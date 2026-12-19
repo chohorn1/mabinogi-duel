@@ -716,7 +716,7 @@
       if (CD.fOwn === 'locked' && Core.hasCard(c.id)) return false;
       return true;
     }), CD.sort);   // v9: 기본 등급순 정렬 (v13: 태초 → 👑 보스 → 신화 → 전설 → 영웅급 → 희귀 → 일반)
-    /* v13: 등급별 카운터 — 👑 보스 N/6 별도 강조 */
+    /* v13·v19: 등급별 카운터 — 👑 보스 N/12 별도 강조 */
     const byRarity = RARITY_FILTER.map(r => ({ r, n: MD.CARDS.filter(c => c.rarity === r && Core.hasCard(c.id)).length, t: MD.CARDS.filter(c => c.rarity === r).length }));
     const bossR = byRarity.find(x => x.r === 'boss');
     el.innerHTML = subHead('📚 카드 도감', `수집 진행률 ${owned}/${total} (${pct}%) · 카드 가치 · 주문 8종 분류`) +
@@ -991,6 +991,7 @@
     const lvl = Core.level(), expPct = (Core.me.exp || 0) % 100;
     const st = Core.stats;
     const total = st.wins + st.losses;
+    const bossExclTotal = MD.CARDS.filter(c => c.storyOnly && c.rarity === 'boss').length;   /* v19: 👑 보스 한정 12종 동적 카운트 */
     /* 🔒 공개 웹 빌드(window.IS_WEB_BUILD)는 프로필 하단 버전 표시 5회 연속 탭 → 패스프레이즈(SHA-256) 인증으로
        잠금 해제(mdweb_admin_unlocked='1')된 경우에만 운영자(GM) 탭이 열린다.
        피클 앱 내부 본인 전용 미니앱에서는 role === 'owner' 일 때 보인다. */
@@ -1013,7 +1014,7 @@
         <div class="glass" style="padding:14px;display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-size:12.5px">
           <div><b style="color:#ffe9b0">전체 전적</b><br>${st.wins}승 ${st.losses}패 ${total ? '(' + Math.round(st.wins / total * 100) + '%)' : ''}</div>
           <div><b style="color:#ffe9b0">모드별 승리</b><br>빠른 ${(st.winsByMode || {}).quick || 0} · 스토리 ${(st.winsByMode || {}).story || 0} · 아레나 ${(st.winsByMode || {}).arena || 0} · PvP ${(st.winsByMode || {}).pvp || 0}</div>
-          <div><b style="color:#ffe9b0">스토리 진행</b><br>${Core.story.cleared.length}/${MD.STORY.length}장 · 🔥 최고 난이도 ${(Core.story.hardCleared || []).length}장 · 👑 보스 한정 ${(Core.story.hardCleared || []).filter(no => MD.BOSS_STORY_NOS.includes(no)).length}/6 · 아레나 최고 ${Core.arena.best || 0}승</div>
+          <div><b style="color:#ffe9b0">스토리 진행</b><br>${Core.story.cleared.length}/${MD.STORY.length}장 · 🔥 최고 난이도 ${(Core.story.hardCleared || []).length}장 · 👑 보스 한정 ${(Core.story.hardCleared || []).filter(no => MD.BOSS_STORY_NOS.includes(no)).length}/${(MD.BOSS_STORY_NOS || []).length} · 아레나 최고 ${Core.arena.best || 0}승</div>
           <div><b style="color:#ffe9b0">수집/플레이</b><br>도감 ${Core.collectionCount()}/${MD.CARDS.length} · 주문 ${st.spells || 0}회 · 레벨업 ${st.levelups || 0}회 · 팩 ${st.packs || 0}개</div>
           <div style="grid-column:1 / -1"><b style="color:#ffe9b0">서버 연결</b> ${Core.server.online ? '<span class="ok">● 연결됨</span>' : '<span class="bad">● 오프라인</span>'} · ${UI.esc(Core.me.uid).slice(0, 12)}… · 역할 <span class="chip">${UI.esc(Core.me.role)}</span></div>
         </div>
@@ -1059,7 +1060,7 @@
             <button class="btn sm blue" id="gm-packR">👑 황실 전설 팩 지급</button>
             <button class="btn sm red" id="gm-unlock">🃏 전체 카드 해금(1장씩)</button>
             <button class="btn sm" id="gm-prim">✦ 태초 5종 해금</button>
-            <button class="btn sm" id="gm-boss" style="border-color:rgba(255,120,140,.6);color:#ffd0d8">👑 보스 한정 6종 해금 (GM 테스트)</button>
+            <button class="btn sm" id="gm-boss" style="border-color:rgba(255,120,140,.6);color:#ffd0d8">👑 보스 한정 ${bossExclTotal}종 해금 (GM 테스트)</button>
             <button class="btn sm ghost" id="gm-stats">📊 서버/밸런스 통계</button>
           </div>
           ${window.IS_WEB_BUILD ? `<div id="gm-gift-gen" style="margin-top:4px;padding:12px;border-radius:12px;background:rgba(255,220,140,.07);border:1px solid rgba(255,220,140,.3);display:flex;flex-direction:column;gap:8px">
@@ -1106,7 +1107,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v18' : 'app v18'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v19' : 'app v19'}</div>
       </div>`;
     bindBack(el);
     /* v18: 프로필 사운드 설정 (BGM/SFX 슬라이드 토글 · 볼륨 슬라이더) */
@@ -1136,9 +1137,9 @@
       g('#gm-packN', () => { const contents = Core.grantPackCards(Core.rollPack('normal')); Packs.open(contents, { pack: MD.PACK_BY_ID.normal, title: 'GM 지급 — 기본 부스터 팩', onDone: () => S.renderProfile() }); });
       g('#gm-packP', () => { const contents = Core.grantPackCards(Core.rollPack('premium')); Packs.open(contents, { pack: MD.PACK_BY_ID.premium, title: 'GM 지급 — 프리미엄 팩', onDone: () => S.renderProfile() }); });
       g('#gm-packR', () => { const contents = Core.grantPackCards(Core.rollPack('royal')); Packs.open(contents, { pack: MD.PACK_BY_ID.royal, title: 'GM 지급 — 황실 전설 확정 팩', onDone: () => S.renderProfile() }); });
-      g('#gm-unlock', async () => { const ok = await UI.confirm('전체 카드 해금', '일반 카드를 모두 1장씩 보유하게 합니다. (👑 보스 한정 6종은 제외 — 별도 버튼 또는 스토리 최고 난이도 격파로만)', '해금'); if (!ok) return; MD.CARDS.forEach(c => { if (!c.storyOnly && c.rarity !== 'boss' && !Core.owned[c.id]) Core.owned[c.id] = 1; }); Core.saveOwned(); UI.toast('🃏 ' + MD.CARDS.filter(c => !c.storyOnly && c.rarity !== 'boss').length + '종 전체 해금 완료! (👑 보스 한정 6종 제외)'); S.renderProfile(); });
+      g('#gm-unlock', async () => { const ok = await UI.confirm('전체 카드 해금', '일반 카드를 모두 1장씩 보유하게 합니다. (👑 보스 한정 ' + bossExclTotal + '종은 제외 — 별도 버튼 또는 스토리 최고 난이도 격파로만)', '해금'); if (!ok) return; MD.CARDS.forEach(c => { if (!c.storyOnly && c.rarity !== 'boss' && !Core.owned[c.id]) Core.owned[c.id] = 1; }); Core.saveOwned(); UI.toast('🃏 ' + MD.CARDS.filter(c => !c.storyOnly && c.rarity !== 'boss').length + '종 전체 해금 완료! (👑 보스 한정 ' + bossExclTotal + '종 제외)'); S.renderProfile(); });
       g('#gm-prim', () => { MD.CARDS.filter(c => c.rarity === 'primordial').forEach(c => { if (!Core.owned[c.id]) Core.owned[c.id] = 1; }); Core.saveOwned(); AU.reveal('primordial'); UI.toast('✦ 태초 카드 5종을 지급했습니다'); S.renderProfile(); });
-      g('#gm-boss', async () => { const ok = await UI.confirm('👑 보스 한정 6종 해금 (GM 테스트)', '일반 유저는 스토리 🔥 최고 난이도 보스 격파로만 얻습니다. GM 테스트용으로만 지급합니다.', '지급'); if (!ok) return; MD.CARDS.filter(c => c.storyOnly && c.rarity === 'boss').forEach(c => { if (!Core.owned[c.id]) Core.owned[c.id] = 1; }); Core.saveOwned(); AU.reveal('hero'); UI.toast('👑 보스 한정 카드 6종을 지급했습니다 (GM 테스트 전용)'); S.renderProfile(); });
+      g('#gm-boss', async () => { const ok = await UI.confirm('👑 보스 한정 ' + bossExclTotal + '종 해금 (GM 테스트)', '일반 유저는 스토리 🔥 최고 난이도 보스 격파로만 얻습니다. GM 테스트용으로만 지급합니다.', '지급'); if (!ok) return; MD.CARDS.filter(c => c.storyOnly && c.rarity === 'boss').forEach(c => { if (!Core.owned[c.id]) Core.owned[c.id] = 1; }); Core.saveOwned(); AU.reveal('hero'); UI.toast('👑 보스 한정 카드 ' + bossExclTotal + '종을 지급했습니다 (GM 테스트 전용)'); S.renderProfile(); });
       g('#gm-web-logout', async () => {
         if (window.MDWeb && window.MDWeb.admin) window.MDWeb.admin.lock();
         Core.me.role = 'member';

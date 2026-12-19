@@ -820,7 +820,7 @@ window.MD = window.MD || {};
     ]
   });
 
-  // ============ 👑 보스 한정 (v13 · STORY ONLY) — 스토리 최고 난이도 보스 격파 보상 6종 ============
+  // ============ 👑 보스 한정 (v13·v19 · STORY ONLY) — 스토리 최고 난이도 보스 격파 보상 12종 ============
   // 같은 코스트의 일반/희귀/전설/신화 뽑기 카드보다 확실히 한 수 위인 '덱의 에이스' 성능.
   // storyOnly: true → 부스터 팩 · 카드 조합소 · 아레나 드래프트 · 거래소 어디에서도 등장하지 않는다.
   // (일반 카드 COST_MAP 압축을 거치지 않도록 그 아래에 정의 — 비용 범위 3~6)
@@ -876,6 +876,64 @@ window.MD = window.MD || {};
       { cost: 4, atk: 7, def: 3, hp: 9, kw: ['guard', 'pierce', 'mres:2'], entry: [{ op: 'dmgAllEnemy', v: 2 }, { op: 'buffAllAlly', atk: 1, hp: 1 }, { op: 'healHero', v: 6 }, { op: 'addRes', attr: 'L', v: 2 }], text: '수호, 관통, 마법 내성 2. 등장: 모든 적 크리처에게 2 피해, 내 크리처 모두 +1/+1, 내 영웅 6 회복, 빛 +2.' },
       { cost: 5, atk: 11, def: 4, hp: 12, kw: ['guard', 'pierce', 'mres:4', 'reborn:6'], entry: [{ op: 'dmgAllEnemy', v: 3 }, { op: 'buffAllAlly', atk: 2, hp: 2 }, { op: 'healHero', v: 9 }, { op: 'addRes', attr: 'L', v: 2 }], text: '수호, 관통, 마법 내성 4, 부활 6. 등장: 모든 적 크리처에게 3 피해, 내 크리처 모두 +2/+2, 내 영웅 9 회복, 빛 +2.' },
       { cost: 6, atk: 16, def: 5, hp: 17, kw: ['guard', 'pierce', 'mres:5', 'reborn:10'], entry: [{ op: 'dmgAllEnemy', v: 5 }, { op: 'buffAllAlly', atk: 3, hp: 3 }, { op: 'grantKeywordAllAlly', kw: 'pierce' }, { op: 'healHero', v: 12 }, { op: 'addRes', attr: 'L', v: 3 }, { op: 'destroyStrongestEnemy' }], text: '수호, 관통, 마법 내성 5, 부활 10. 등장: 모든 적 크리처에게 5 피해, 내 크리처 +3/+3·관통 부여, 가장 강한 적 제거, 내 영웅 12 회복, 빛 +3.' }
+    ]
+  });
+
+  // ============ 👑 보스 한정 · 시즌 3·4 (v19 · STORY ONLY) — 스토리 14·16·18·20·22·24장 최고 난이도 보스 격파 보상 6종 ============
+  // 시즌 3·4 최고 난이도 보스 전용 에이스 카드. storyOnly: true → 팩·조합소·아레나·거래소 등장 0%, 오직 해당 장 🔥 최고 난이도 첫 격파로만 획득.
+  // 비용 범위 4~7 (시즌 3·4 후반부 보스에 맞춰 기존 2~12장 보스 한정보다 한 단계 높은 스케일)
+  C.push({
+    id: 'b_ria', name: '별노래 사제 리아', attr: 'L', type: 'creature', rarity: 'boss', storyOnly: true, bossStage: 14,
+    lore: '별의 노래로 성전을 밝히는 사제. 그녀의 성가가 울려 퍼지면 성전의 스테인드글라스가 별빛으로 물들고, 쓰러진 이들도 다시 노래를 따라 일어난다.',
+    lv: [
+      { cost: 4, atk: 6, def: 2, hp: 8, kw: ['regen:2'], entry: [{ op: 'healAllAllyCreatures', v: 2 }, { op: 'healHero', v: 5 }, { op: 'addRes', attr: 'L', v: 1 }], text: '재생 2. 등장: 내 모든 크리처 2 회복, 내 영웅 5 회복, 빛 +1.' },
+      { cost: 5, atk: 9, def: 3, hp: 11, kw: ['regen:3', 'mres:2'], entry: [{ op: 'healAllAllyCreatures', v: 3 }, { op: 'buffAllAlly', atk: 1, hp: 1 }, { op: 'healHero', v: 8 }, { op: 'addRes', attr: 'L', v: 2 }], text: '재생 3, 마법 내성 2. 등장: 내 모든 크리처 3 회복, 내 크리처 모두 +1/+1, 내 영웅 8 회복, 빛 +2.' },
+      { cost: 6, atk: 13, def: 4, hp: 15, kw: ['regen:4', 'mres:3', 'guard'], entry: [{ op: 'healAllAllyCreatures', v: 4 }, { op: 'buffAllAlly', atk: 2, hp: 2 }, { op: 'healHero', v: 11 }, { op: 'addRes', attr: 'L', v: 2 }, { op: 'cleanseAllAlly' }], text: '재생 4, 마법 내성 3, 수호. 등장: 내 모든 크리처 4 회복 및 독 정화(독 면역), 내 크리처 모두 +2/+2, 내 영웅 11 회복, 빛 +2.' }
+    ]
+  });
+  C.push({
+    id: 'b_vega', name: '별그림자 사냥꾼 베가', attr: 'D', type: 'creature', rarity: 'boss', storyOnly: true, bossStage: 16,
+    lore: '별빛이 닿지 않는 별자리를 쫓는 사냥꾼. 어둠 속에서 벼려낸 검은 별의 그림자가 적의 그림자보다 먼저 그 목을 베어 낸다.',
+    lv: [
+      { cost: 4, atk: 7, def: 2, hp: 6, kw: ['rush', 'vamp'], entry: [{ op: 'dmgRandomEnemy', v: 2, n: 2 }, { op: 'addRes', attr: 'D', v: 1 }], text: '속공, 흡혈. 등장: 무작위 적 크리처 2명에게 2 피해, 어둠 +1.' },
+      { cost: 5, atk: 10, def: 3, hp: 9, kw: ['rush', 'vamp', 'pierce'], entry: [{ op: 'dmgRandomEnemy', v: 3, n: 2 }, { op: 'destroyWeakRandomEnemy', maxAtk: 4 }, { op: 'addRes', attr: 'D', v: 1 }, { op: 'recallRandom', n: 1 }], text: '속공, 흡혈, 관통. 등장: 무작위 적 크리처 2명에게 3 피해, 공격력 4 이하 적 1명 제거, 어둠 +1, 내 묘지에서 무작위 카드 1장을 손패로.' },
+      { cost: 6, atk: 15, def: 4, hp: 13, kw: ['rush', 'vamp', 'pierce', 'reborn:6'], entry: [{ op: 'dmgRandomEnemy', v: 4, n: 2 }, { op: 'destroyWeakRandomEnemy', maxAtk: 6 }, { op: 'addRes', attr: 'D', v: 2 }, { op: 'drainEnemyRes', v: 1 }, { op: 'healHero', v: 6 }], text: '속공, 흡혈, 관통, 부활 6. 등장: 무작위 적 크리처 2명에게 4 피해, 공격력 6 이하 적 1명 제거, 어둠 +2, 상대 자원 -1, 내 영웅 6 회복.' }
+    ]
+  });
+  C.push({
+    id: 'b_lucien', name: '별빛의 대주교 루시엔', attr: 'L', type: 'creature', rarity: 'boss', storyOnly: true, bossStage: 18,
+    lore: '별빛 성전을 세운 대주교. 한 몸에 새긴 무수한 별의 노래로, 그녀의 지팡이가 가리키는 곳에 별빛의 심판이 쏟아지고 성전의 모든 이가 수호의 막 뒤에 선다.',
+    lv: [
+      { cost: 5, atk: 8, def: 3, hp: 10, kw: ['guard', 'mres:3'], entry: [{ op: 'dmgAllEnemy', v: 2 }, { op: 'buffAllAlly', atk: 1, hp: 1 }, { op: 'healHero', v: 7 }, { op: 'addRes', attr: 'L', v: 2 }], text: '수호, 마법 내성 3. 등장: 모든 적 크리처에게 2 피해, 내 크리처 모두 +1/+1, 내 영웅 7 회복, 빛 +2.' },
+      { cost: 6, atk: 11, def: 4, hp: 14, kw: ['guard', 'mres:4', 'reborn:5'], entry: [{ op: 'dmgAllEnemy', v: 3 }, { op: 'buffAllAlly', atk: 2, hp: 2 }, { op: 'destroyWeakRandomEnemy', maxAtk: 4 }, { op: 'healHero', v: 10 }, { op: 'addRes', attr: 'L', v: 2 }], text: '수호, 마법 내성 4, 부활 5. 등장: 모든 적 크리처에게 3 피해, 내 크리처 모두 +2/+2, 공격력 4 이하 적 1명 제거, 내 영웅 10 회복, 빛 +2.' },
+      { cost: 7, atk: 16, def: 5, hp: 19, kw: ['guard', 'mres:5', 'reborn:9', 'pierce'], entry: [{ op: 'dmgAllEnemy', v: 5 }, { op: 'buffAllAlly', atk: 3, hp: 3 }, { op: 'grantKeywordAllAlly', kw: 'guard' }, { op: 'destroyStrongestEnemy' }, { op: 'healHero', v: 14 }, { op: 'addRes', attr: 'L', v: 3 }], text: '수호, 마법 내성 5, 부활 9, 관통. 등장: 모든 적 크리처에게 5 피해, 내 크리처 모두 +3/+3 및 수호 부여, 가장 강한 적 1명 제거, 내 영웅 14 회복, 빛 +3.' }
+    ]
+  });
+  C.push({
+    id: 'b_adelheid', name: '몰락한 왕국의 여왕 아델하이트', attr: 'L', type: 'creature', rarity: 'boss', storyOnly: true, bossStage: 20,
+    lore: '시간의 모래에 묻힌 왕국의 마지막 여왕. 무너진 대궁에서도 잊혀진 신하들의 맹세가 그녀의 왕관을 지키고, 묻힌 자들이 다시 그녀 곁으로 걸어 나온다.',
+    lv: [
+      { cost: 5, atk: 8, def: 3, hp: 11, kw: ['vamp', 'mres:2'], entry: [{ op: 'dmgAllEnemy', v: 2 }, { op: 'poisonAllEnemy', v: 1 }, { op: 'drainEnemyRes', v: 1 }, { op: 'healHero', v: 5 }], text: '흡혈, 마법 내성 2. 등장: 모든 적 크리처에게 2 피해와 독 1, 상대 자원 -1, 내 영웅 5 회복.' },
+      { cost: 6, atk: 11, def: 4, hp: 14, kw: ['vamp', 'mres:3', 'reborn:5'], entry: [{ op: 'dmgAllEnemy', v: 3 }, { op: 'poisonAllEnemy', v: 2 }, { op: 'drainEnemyRes', v: 1 }, { op: 'reviveFromCemetery', n: 1, hpPct: 50 }, { op: 'healHero', v: 8 }], text: '흡혈, 마법 내성 3, 부활 5. 등장: 모든 적 크리처에게 3 피해와 독 2, 상대 자원 -1, 내 묘지에서 무작위 아군 크리처 1장을 빈 레인에 부활(최대 HP의 50%), 내 영웅 8 회복.' },
+      { cost: 7, atk: 15, def: 5, hp: 18, kw: ['vamp', 'mres:4', 'reborn:9'], entry: [{ op: 'dmgAllEnemy', v: 4 }, { op: 'poisonAllEnemy', v: 3 }, { op: 'drainEnemyRes', v: 2 }, { op: 'reviveFromCemetery', n: 2, hpPct: 100 }, { op: 'healHero', v: 12 }], text: '흡혈, 마법 내성 4, 부활 9. 등장: 모든 적 크리처에게 4 피해와 독 3, 상대 자원 -2, 내 묘지에서 무작위 아군 크리처 2장을 빈 레인에 부활, 내 영웅 12 회복.' }
+    ]
+  });
+  C.push({
+    id: 'b_ignis', name: '영원불꽃의 화신 이그니스', attr: 'G', type: 'creature', rarity: 'boss', storyOnly: true, bossStage: 22,
+    lore: '영원의 왕좌를 지키는 불의 화신. 천 년이 지나도 꺼지지 않는 불꽃이 그녀의 날개에서 피어올라, 적의 진영을 한 점의 재로 돌린다.',
+    lv: [
+      { cost: 5, atk: 9, def: 2, hp: 9, kw: ['rush', 'pierce'], entry: [{ op: 'dmgAllEnemy', v: 3 }, { op: 'dmgEnemyHero', v: 2 }, { op: 'addRes', attr: 'G', v: 1 }], text: '속공, 관통. 등장: 모든 적 크리처에게 3 피해, 상대 영웅에게 2 피해, 골드 +1.' },
+      { cost: 6, atk: 12, def: 3, hp: 12, kw: ['rush', 'pierce', 'reborn:5'], entry: [{ op: 'dmgAllEnemy', v: 4 }, { op: 'dmgEnemyHero', v: 3 }, { op: 'buffAllAlly', atk: 1, hp: 1 }, { op: 'addRes', attr: 'G', v: 2 }], text: '속공, 관통, 부활 5. 등장: 모든 적 크리처에게 4 피해, 상대 영웅에게 3 피해, 내 크리처 모두 +1/+1, 골드 +2.' },
+      { cost: 7, atk: 18, def: 4, hp: 16, kw: ['rush', 'pierce', 'reborn:10'], entry: [{ op: 'dmgAllEnemy', v: 6 }, { op: 'dmgEnemyHero', v: 5 }, { op: 'buffAllAlly', atk: 2, hp: 2 }, { op: 'grantKeywordAllAlly', kw: 'rush' }, { op: 'addRes', attr: 'G', v: 3 }], text: '속공, 관통, 부활 10. 등장: 모든 적 크리처에게 6 피해, 상대 영웅에게 5 피해, 내 크리처 모두 +2/+2 및 속공 부여, 골드 +3.' }
+    ]
+  });
+  C.push({
+    id: 'b_arlen', name: '영원의 왕 아를렌', attr: 'L', type: 'creature', rarity: 'boss', storyOnly: true, bossStage: 24,
+    lore: '시간이 시작되기 전부터 영원의 왕좌를 지켜 온 왕. 별이 태어나고 사라지는 것을 모두 지켜본 그는, 진정한 후계자에게 왕좌를 건네기 위해 다시 별들의 심판을 부른다.',
+    lv: [
+      { cost: 5, atk: 9, def: 3, hp: 11, kw: ['guard', 'pierce', 'reborn:4'], entry: [{ op: 'dmgAllEnemy', v: 3 }, { op: 'destroyWeakRandomEnemy', maxAtk: 3 }, { op: 'buffAllAlly', atk: 1, hp: 1 }, { op: 'healHero', v: 7 }, { op: 'addRes', attr: 'L', v: 2 }], text: '수호, 관통, 부활 4. 등장: 모든 적 크리처에게 3 피해, 공격력 3 이하 적 1명 제거, 내 크리처 모두 +1/+1, 내 영웅 7 회복, 빛 +2.' },
+      { cost: 6, atk: 13, def: 4, hp: 15, kw: ['guard', 'pierce', 'reborn:8', 'mres:3'], entry: [{ op: 'dmgAllEnemy', v: 4 }, { op: 'destroyWeakRandomEnemy', maxAtk: 5 }, { op: 'buffAllAlly', atk: 2, hp: 2 }, { op: 'healHero', v: 10 }, { op: 'addRes', attr: 'L', v: 3 }], text: '수호, 관통, 부활 8, 마법 내성 3. 등장: 모든 적 크리처에게 4 피해, 공격력 5 이하 적 1명 제거, 내 크리처 모두 +2/+2, 내 영웅 10 회복, 빛 +3.' },
+      { cost: 7, atk: 20, def: 5, hp: 21, kw: ['guard', 'pierce', 'reborn:12', 'mres:5'], entry: [{ op: 'dmgAllEnemy', v: 6 }, { op: 'buffAllAlly', atk: 3, hp: 3 }, { op: 'grantKeywordAllAlly', kw: 'pierce' }, { op: 'destroyStrongestEnemy' }, { op: 'healHero', v: 15 }, { op: 'addRes', attr: 'L', v: 3 }, { op: 'recallRandom', n: 1 }], text: '수호, 관통, 부활 12, 마법 내성 5. 등장: 모든 적 크리처에게 6 피해, 내 크리처 모두 +3/+3 및 관통 부여, 가장 강한 적 1명 제거, 내 영웅 15 회복, 빛 +3, 내 묘지에서 무작위 카드 1장을 손패로.' }
     ]
   });
 
@@ -1347,11 +1405,13 @@ window.MD = window.MD || {};
       passive: { heroRegen: 2, boardBuff: { atk: 1, hp: 1 } }, passiveText: '매 턴 영웅 2 회복 · 크리처 +1/+1', ai: 'intermediate', bossHp: 44,
       winQuote: '별의 노래가… 그대의 승리를 노래하네요. 성전의 다음 회랑은 그대로 이어집니다.', loseQuote: '별의 노래 앞에서 그대의 힘은 잦아들었어요. 다시 수련하러 오세요.',
       reward: { gold: 1400, gems: 90, starlight: 235, card: 'l_sunburst', pack: 'attr_L', repeat: { gold: 560, gems: 17, starlight: 58 } },
+      /* v19: 👑 보스 한정 카드 — 🔥 최고 난이도 격파 시에만 획득 */
+      rewardCard: 'b_ria',
       hard: {
         bossHp: 52, ai: 'master',
         passive: { heroRegen: 2, heroArmor: 1, boardBuff: { atk: 1, hp: 1 } },
         passiveText: '매 턴 영웅 2 회복 · 영웅 방어 +1 · 크리처 +1/+1',
-        deck: ['l_acolyte', 'l_priest', 'l_cleric', 'l_paladin', 'l_valkyrie', 'l_angel', 'l_crusader', 'l_sunburst', 'l_archangel', 'l_sanctuary', 'l_morrighan', 'l_blessing']
+        deck: ['b_ria', 'l_priest', 'l_cleric', 'l_paladin', 'l_valkyrie', 'l_angel', 'l_crusader', 'l_sunburst', 'l_archangel', 'l_sanctuary', 'l_morrighan', 'l_blessing']
       }
     },
     {
@@ -1386,11 +1446,13 @@ window.MD = window.MD || {};
       passive: { resBonus: { attr: 'D', amt: 1 }, boardBuff: { atk: 1, hp: 1 } }, passiveText: '매 턴 어둠 +1 · 크리처 +1/+1', ai: 'master', bossHp: 48,
       winQuote: '내 별자리가… 끊어졌군. 별빛 성전의 속삭임에 도달했는지 확인해 봐라.', loseQuote: '그림자 별자리 속에 영원히 새겨졌군.',
       reward: { gold: 1600, gems: 100, starlight: 265, card: 'd_abyss_gate', pack: 'attr_D', repeat: { gold: 640, gems: 19, starlight: 66 } },
+      /* v19: 👑 보스 한정 카드 — 🔥 최고 난이도 격파 시에만 획득 */
+      rewardCard: 'b_vega',
       hard: {
         bossHp: 55, ai: 'master',
         passive: { resBonus: { attr: 'D', amt: 2 }, boardBuff: { atk: 1, hp: 1 } },
         passiveText: '매 턴 어둠 +2 · 크리처 +1/+1',
-        deck: ['d_skeleton', 'd_assassin', 'd_wraith', 'd_vampire', 'd_blood_priestess', 'd_hex_doll', 'd_curse', 'd_contract', 'd_soul_armor', 'd_abyss_gate', 'd_king_of_ghouls', 'd_crom']
+        deck: ['b_vega', 'd_assassin', 'd_wraith', 'd_vampire', 'd_blood_priestess', 'd_hex_doll', 'd_curse', 'd_contract', 'd_soul_armor', 'd_abyss_gate', 'd_king_of_ghouls', 'd_crom']
       }
     },
     {
@@ -1425,11 +1487,13 @@ window.MD = window.MD || {};
       passive: { resBonus: { attr: 'L', amt: 1 }, heroRegen: 2, heroArmor: 1, boardBuff: { atk: 1, hp: 1 } }, passiveText: '매 턴 빛 +1 · 영웅 2 회복 · 영웅 방어 +1 · 크리처 +1/+1', ai: 'master', bossHp: 54,
       winQuote: '별빛이 그대의 손에 들어왔구나…! 이제 성전 깊은 곳, 영원의 왕좌가 그대를 부를 것이다.', loseQuote: '별빛의 성전 앞에서 그대의 길은 끝났도다.',
       reward: { gold: 2000, gems: 130, starlight: 320, card: 'l_crusader', pack: 'royal', repeat: { gold: 800, gems: 25, starlight: 80 } },
+      /* v19: 👑 보스 한정 카드 — 🔥 최고 난이도 격파 시에만 획득 */
+      rewardCard: 'b_lucien',
       hard: {
         bossHp: 58, ai: 'master',
         passive: { resBonus: { attr: 'L', amt: 2 }, heroRegen: 2, heroArmor: 1, boardBuff: { atk: 1, hp: 1 } },
         passiveText: '매 턴 빛 +2 · 영웅 2 회복 · 영웅 방어 +1 · 크리처 +1/+1',
-        deck: ['l_morrighan', 'l_crusader', 'l_sanctuary', 'l_sunburst', 'l_archangel', 'l_valkyrie', 'm_elatha', 'm_meteor', 'g_hero_kadan', 'g_gilded_lion', 'n_avatar', 'n_forest_guardian']
+        deck: ['b_lucien', 'l_crusader', 'l_sanctuary', 'l_sunburst', 'l_archangel', 'l_morrighan', 'm_elatha', 'm_meteor', 'g_hero_kadan', 'g_gilded_lion', 'n_avatar', 'n_forest_guardian']
       }
     },
 
@@ -1466,11 +1530,13 @@ window.MD = window.MD || {};
       passive: { resBonus: { attr: 'L', amt: 1 }, heroRegen: 2, boardBuff: { atk: 1, hp: 1 } }, passiveText: '매 턴 빛 +1 · 영웅 2 회복 · 크리처 +1/+1', ai: 'master', bossHp: 50,
       winQuote: '나의 왕국은… 이제 정말 잠들었구나. 부디 그대의 왕국은 잊히지 않기를.', loseQuote: '잊혀진 왕국에 또 하나의 이름이 묻혔구나.',
       reward: { gold: 2350, gems: 155, starlight: 370, card: 'l_sanctuary', pack: 'premium', repeat: { gold: 940, gems: 29, starlight: 92 } },
+      /* v19: 👑 보스 한정 카드 — 🔥 최고 난이도 격파 시에만 획득 */
+      rewardCard: 'b_adelheid',
       hard: {
         bossHp: 60, ai: 'master',
         passive: { resBonus: { attr: 'L', amt: 2 }, heroRegen: 2, heroArmor: 1, boardBuff: { atk: 1, hp: 1 } },
         passiveText: '매 턴 빛 +2 · 영웅 2 회복 · 영웅 방어 +1 · 크리처 +1/+1',
-        deck: ['l_sanctuary', 'l_crusader', 'l_sunburst', 'l_morrighan', 'd_crom', 'd_lord', 'd_king_of_ghouls', 'd_soul_armor', 'd_abyss_gate', 'd_blood_priestess', 'l_archangel', 'l_valkyrie']
+        deck: ['b_adelheid', 'l_sanctuary', 'l_crusader', 'l_sunburst', 'l_morrighan', 'd_crom', 'd_lord', 'd_king_of_ghouls', 'd_soul_armor', 'd_abyss_gate', 'd_blood_priestess', 'l_archangel']
       }
     },
     {
@@ -1505,11 +1571,13 @@ window.MD = window.MD || {};
       passive: { resBonus: { attr: 'G', amt: 1 }, boardBuff: { atk: 2, hp: 1 } }, passiveText: '매 턴 골드 +1 · 크리처 공격력 +2·체력 +1', ai: 'master', bossHp: 54,
       winQuote: '영원의 불꽃이 꺼지다니… 그대 안에 더 뜨거운 불이 타오르고 있군.', loseQuote: '영원의 불꽃에 모든 것이 재가 되어 사라졌다.',
       reward: { gold: 2700, gems: 180, starlight: 415, card: 'l_archangel', pack: 'premium', repeat: { gold: 1080, gems: 33, starlight: 105 } },
+      /* v19: 👑 보스 한정 카드 — 🔥 최고 난이도 격파 시에만 획득 */
+      rewardCard: 'b_ignis',
       hard: {
         bossHp: 62, ai: 'master',
         passive: { resBonus: { attr: 'G', amt: 2 }, heroRegen: 2, boardBuff: { atk: 2, hp: 1 } },
         passiveText: '매 턴 골드 +2 · 영웅 2 회복 · 크리처 공격력 +2·체력 +1',
-        deck: ['g_nuada', 'g_hero_kadan', 'g_gilded_lion', 'g_warlord', 'l_morrighan', 'l_crusader', 'l_sunburst', 'l_archangel', 'm_elatha', 'm_meteor', 'm_archmage', 'l_sanctuary']
+        deck: ['b_ignis', 'g_nuada', 'g_hero_kadan', 'g_gilded_lion', 'l_morrighan', 'l_crusader', 'l_sunburst', 'l_archangel', 'm_elatha', 'm_meteor', 'm_archmage', 'l_sanctuary']
       }
     },
     {
@@ -1539,22 +1607,24 @@ window.MD = window.MD || {};
           '고공격력 크리처와 관통·광역으로 보스 영웅의 회복량을 이겨 내고, 태초 크리처는 침묵·변신으로 끊으세요.',
           '마나(M) 폭발과 골드(G) 속공, 빛(L) 회복·수호를 섞은 3속성 균형 덱이 가장 안정적입니다.'
         ],
-        hardTip: '최고 난이도는 보스 전용 카드 3종과 태초 카드가 한 덱에 모입니다. 침묵·변신·관통을 아끼지 말고 매 턴 3 이상 영웅 피해를 유지하세요.' },
+        hardTip: '최고 난이도는 보스 전용 카드 4종과 태초 카드가 한 덱에 모입니다. 침묵·변신·관통을 아끼지 말고 매 턴 3 이상 영웅 피해를 유지하세요.' },
       deck: ['g_nuada', 'g_hero_kadan', 'g_gilded_lion', 'm_elatha', 'm_meteor', 'l_morrighan', 'l_crusader', 'l_sunburst', 'd_crom', 'd_king_of_ghouls', 'n_ceridwen', 'n_forest_guardian'],
       passive: { resBonus: { attr: 'L', amt: 2 }, heroRegen: 3, heroArmor: 2, boardBuff: { atk: 2, hp: 2 } }, passiveText: '매 턴 빛 +2 · 영웅 3 회복 · 영웅 방어 +2 · 크리처 +2/+2', ai: 'master', bossHp: 60,
       winQuote: '…완벽하구나. 영원의 왕좌가 마침내 진정한 주인을 맞이했도다. 에린의 연대기는 이제 그대의 것이다.', loseQuote: '영원의 왕좌는 여전히 그대를 기다리고 있다. 별들이 다시 모일 것을.',
       reward: { gold: 3200, gems: 220, starlight: 480, card: 'l_crusader', pack: 'royal', repeat: { gold: 1280, gems: 40, starlight: 120 } },
+      /* v19: 👑 보스 한정 카드 — 🔥 최고 난이도 격파 시에만 획득 */
+      rewardCard: 'b_arlen',
       hard: {
         bossHp: 66, ai: 'master',
         passive: { resBonus: { attr: 'L', amt: 2 }, heroRegen: 3, heroArmor: 2, boardBuff: { atk: 2, hp: 2 } },
         passiveText: '매 턴 빛 +2 · 영웅 3 회복 · 영웅 방어 +2 · 크리처 +2/+2',
-        deck: ['b_arcana', 'b_morgana', 'b_avis', 'g_nuada', 'm_elatha', 'n_ceridwen', 'd_crom', 'l_morrighan', 'l_crusader', 'g_hero_kadan', 'd_king_of_ghouls', 'n_forest_guardian']
+        deck: ['b_arlen', 'b_arcana', 'b_morgana', 'b_avis', 'g_nuada', 'm_elatha', 'n_ceridwen', 'd_crom', 'l_morrighan', 'l_crusader', 'g_hero_kadan', 'n_forest_guardian']
       }
     }
   ];
 
   /* ---------------- v13: 👑 보스 한정 카드 조회 헬퍼 ---------------- */
-  MD.BOSS_STORY_NOS = MD.STORY.filter(s => s.rewardCard).map(s => s.no);   // [2,4,6,8,10,12]
+  MD.BOSS_STORY_NOS = MD.STORY.filter(s => s.rewardCard).map(s => s.no);   // [2,4,6,8,10,12,14,16,18,20,22,24] (v19: 시즌 3·4 보스 한정 6종 추가)
   MD.storyBossCard = function (no) {
     const st = MD.STORY.find(x => x.no === no);
     return (st && st.rewardCard && MD.CARD[st.rewardCard]) || null;

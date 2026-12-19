@@ -171,8 +171,8 @@
     });
     setJSON(LS + 'decks', decks);
 
-    /* 거래소 시드 — NPC 판매 상품 12종 */
-    var cards = MD.CARDS.filter(function (c) { return !c.token; });
+    /* 거래소 시드 — NPC 판매 상품 12종 (v13: 👑 보스 한정 카드는 거래소에 등장하지 않는다) */
+    var cards = MD.CARDS.filter(function (c) { return !c.token && !c.storyOnly && c.rarity !== 'boss'; });
     var listings = safeArr(getJSON(LS + 'listings', []));
     for (var i = 0; i < 12 && cards.length; i++) {
       var c = cards[(i * 4 + 3) % cards.length];
@@ -927,6 +927,7 @@
     var b = ctx.body || {};
     var card_id = str(b.card, 24), card_name = str(b.name, 24), attr = str(b.attr, 4), rarity = str(b.rarity, 16);
     var price = toInt(b.price, 0);
+    if (rarity === 'boss' || card_id.indexOf('b_') === 0) return { ok: false, error: 'boss_exclusive' };
     if (!card_id) fail(400, 'no_card');
     if (price < 10 || price > 99999) fail(400, 'bad_price');
     var p = ensurePlayer();
@@ -989,6 +990,7 @@
     ensureHub();
     var b = ctx.body || {};
     var to_name = str(b.toName, 16), offer_card = str(b.offerCard, 24), want_card = str(b.wantCard, 24), message = str(b.message, 60);
+    if (offer_card.indexOf('b_') === 0 || want_card.indexOf('b_') === 0) return { ok: false, error: 'boss_exclusive' };
     if (!to_name || !offer_card || !want_card) fail(400, 'missing');
     var p = ensurePlayer();
     if (p.name === to_name) return { ok: false, error: 'self_trade' };

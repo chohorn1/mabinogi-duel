@@ -82,19 +82,22 @@
     else L = t;
     L = L || {};
     const el = document.createElement('div');
-    el.className = 'card attr-' + attr + ' r-' + rarity + ' lv-' + lv + ' ' + (opt.cls || '') +
+    el.className = 'card attr-' + attr + ' r-' + rarity + ' rarity-' + rarity + ' lv-' + lv + ' ' + (opt.cls || '') +
       (type === 'spell' ? ' is-spell' : '') +
-      ((rarity === 'epic' || rarity === 'legend' || rarity === 'hero' || rarity === 'primordial') ? ' gloss' : '');
+      ((rarity === 'epic' || rarity === 'legend' || rarity === 'hero' || rarity === 'primordial' || rarity === 'boss') ? ' gloss' : '');
+    if (def && def.storyOnly) el.classList.add('story-only');
     if (opt.w != null) el.style.setProperty('--w', typeof opt.w === 'number' ? opt.w + 'px' : opt.w);
     el.dataset.id = id;
     if (opt.dataset) Object.keys(opt.dataset).forEach(k => { el.dataset[k] = opt.dataset[k]; });
 
     const rar = MD.RARITY[rarity] || MD.RARITY.common;
     const isPrim = rarity === 'primordial';
-    const stars = isPrim ? 6 : rar.stars;
+    const isBoss = rarity === 'boss';
+    const stars = (isPrim || isBoss) ? 6 : rar.stars;
     let starsHtml = '';
+    if (isBoss) starsHtml += '<i class="boss-crown" aria-hidden="true">👑</i>';
     for (let i = 0; i < stars; i++) starsHtml += '<i class="star"></i>';
-    const starsTitle = isPrim ? '✦ 태초' : (rar.name + ' ' + rar.stars + '★');
+    const starsTitle = isBoss ? '👑 보스 6★' : (isPrim ? '✦ 태초' : (rar.name + ' ' + rar.stars + '★'));
 
     const hasCost = L.cost != null;
     const costN = hasCost ? (L.cost | 0) : 0;
@@ -133,6 +136,7 @@
         `<div class="card-text">${textHtml}</div>` +
       `</div></div>` +
       (isPrim ? `<div class="prim-badge">✦ 태초 ✦</div>` : '') +
+      (isBoss ? `<div class="boss-badge">👑 보스 👑</div>` : '') +
       `<div class="fc tl"></div><div class="fc tr"></div><div class="fc bl"></div><div class="fc br"></div>` +
       `<div class="foil"></div>`;
     if (opt.cls && opt.cls.indexOf('selected') >= 0) el.classList.add('selected');
@@ -208,17 +212,26 @@
     }).join('');
     const cats = def.spellCats ? `<div class="detail-meta">${def.spellCats.map(c => `<span class="chip gold">${UI.esc(c)} 주문</span>`).join('')}</div>` : '';
     const rar = MD.RARITY[def.rarity];
+    const exclStage = def.storyOnly && MD.bossCardStage ? MD.bossCardStage(id) : null;
+    const exclBox = def.storyOnly ? `<div class="detail-excl-box">` +
+      `<span class="boss-excl-badge">👑 보스 한정</span>` +
+      `<b class="dex-main">획득처: 스토리 ${exclStage ? exclStage.no : def.bossStage}장 「${UI.esc(exclStage ? exclStage.title : '')}」${exclStage ? ' — ' + UI.esc(exclStage.bossName) : ''} 🔥 최고 난이도 클리어</b>` +
+      `<span class="dex-note">팩 · 카드 조합소 · 아레나 드래프트 · 거래소에서는 획득할 수 없습니다. 오직 해당 스토리 보스를 <b>🔥 최고 난이도</b>로 격파해야만 얻을 수 있는 한정 카드!</span>` +
+      `</div>` : '';
+    const bossTitleTag = def.rarity === 'boss' ? '👑 보스 👑' : (def.rarity === 'primordial' ? '✦ 태초 ✦' : '★'.repeat(rar.stars) + ' ' + UI.esc(rar.name));
     const actions = (opt.actions || []).map((a, i) => `<button class="btn ${a.cls || ''}" data-act="${i}">${UI.esc(a.label)}</button>`).join('');
     const html =
-      `<h3>${UI.esc(def.name)} <span style="font-family:var(--f-num);font-size:15px;color:${rar.color}">${def.rarity === 'primordial' ? '✦ 태초 ✦' : '★'.repeat(rar.stars) + ' ' + UI.esc(rar.name)}</span></h3>` +
+      `<h3>${UI.esc(def.name)} <span style="font-family:var(--f-num);font-size:15px;color:${rar.color}">${bossTitleTag}</span></h3>` +
       `<div class="detail-zoom">` +
         `<div class="lv-tabs" role="tablist" aria-label="카드 레벨 선택">${lvTabs}</div>` +
         `<div class="detail-stage" id="detail-stage" data-lv="${startLv}">${bigCardHtml}</div>` +
         `<div class="detail-lv-note" id="detail-lv-note">지금 보는 레벨: <b>Lv.${startLv}</b></div>` +
       `</div>` +
       `<div class="detail-info">` +
-        `<div class="detail-name">${UI.esc(def.name)} <span class="chip attr-${def.attr}">${MD.ATTRS[def.attr].name}${def.attr}</span> <span class="chip">${def.type === 'creature' ? '크리처' : '주문'}</span></div>` +
+        `<div class="detail-name">${UI.esc(def.name)} <span class="chip attr-${def.attr}">${MD.ATTRS[def.attr].name}${def.attr}</span> <span class="chip">${def.type === 'creature' ? '크리처' : '주문'}</span>` +
+          (def.storyOnly ? ` <span class="boss-excl-badge sm">👑 보스 한정</span>` : '') + `</div>` +
         cats +
+        exclBox +
         `<div class="detail-lore">${UI.esc(def.lore)}</div>` +
         `<div class="detail-meta">` +
           `<span class="chip gold">💰 기준가 ${Core.cardValue(id).toLocaleString()} G</span>` +

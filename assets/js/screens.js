@@ -168,8 +168,36 @@
   };
 
   /* ================= 스토리 (에린 연대기 — 시즌 1 · 시즌 2 = 12장) ================= */
-  function stageUnlocked(no) { return no === 1 || Core.story.cleared.includes(no - 1); }
+  /* v13: 일반 해금 규칙과 동일 — 직전 장을 일반 또는 🔥 최고 난이도로 클리어하면 다음 장 해금 */
+  function stageUnlocked(no) { return no === 1 || Core.story.cleared.includes(no - 1) || Core.story.hardCleared.includes(no - 1); }
   S.stageUnlocked = stageUnlocked;
+  /* v13: 스토리 난이도 토글 (일반 | 🔥 최고 난이도) — 이 기기에 저장 */
+  S.STORY_DIFF_KEY = 'md_story_diff';
+  S.getStoryDiff = function () { let v = null; try { v = MD.Store.get(S.STORY_DIFF_KEY, 'normal'); } catch (e) { v = 'normal'; } return v === 'hard' ? 'hard' : 'normal'; };
+  S.setStoryDiff = function (d) { try { MD.Store.set(S.STORY_DIFF_KEY, d === 'hard' ? 'hard' : 'normal'); } catch (e) { } };
+  /* 🔥 최고 난이도 보스 설정 — 보스는 자기 전용 👑 보스 한정 카드를 덱에 넣고 강화 패시브로 등장 */
+  function hardCfg(st) {
+    const h = (st && st.hard) || {};
+    return {
+      enabled: !!(st && st.hard),
+      bossHp: h.bossHp || st.bossHp + 12,
+      ai: h.ai || 'master',
+      deck: h.deck || st.deck,
+      passive: h.passive || st.passive,
+      passiveText: h.passiveText || st.passiveText
+    };
+  }
+  S.hardCfg = hardCfg;
+  function storyStageView(st, hard) {
+    if (!hard) return st;
+    const hc = hardCfg(st);
+    return Object.assign({}, st, {
+      hardMode: true, bossHp: hc.bossHp, ai: hc.ai, deck: hc.deck, passive: hc.passive,
+      netPassiveText: hc.passiveText,
+      passiveText: '🔥 최고 난이도 · ' + hc.passiveText
+    });
+  }
+  S.storyStageView = storyStageView;
   function seasonCleared(sn) { return MD.STORY.filter(x => x.season === sn.id && Core.story.cleared.includes(x.no)).length; }
   function seasonAllCleared(sn) { return MD.STORY.filter(x => x.season === sn.id).every(x => Core.story.cleared.includes(x.no)); }
   function seasonClaimed(sn) { return !!(Core.story.seasonClaimed && Core.story.seasonClaimed[sn.id]); }
@@ -202,17 +230,35 @@
     });
   };
 
+  S.diffSegHTML = function (cur, attrName) {
+    const a = attrName || 'diff';
+    const isHard = cur === 'hard';
+    return `<div class="diff-seg" role="tablist" aria-label="스토리 난이도 선택">` +
+      `<button type="button" class="diff-btn ${!isHard ? 'active' : ''}" data-${a}="normal" role="tab" aria-selected="${!isHard}">⚔ 일반</button>` +
+      `<button type="button" class="diff-btn hard ${isHard ? 'active' : ''}" data-${a}="hard" role="tab" aria-selected="${isHard}">🔥 최고 난이도</button>` +
+      `</div>`;
+  };
+
   renderers.story = function () {
     const el = document.getElementById('screen-story');
     const cleared = Core.story.cleared.length, total = MD.STORY.length;
-    let html = subHead('📖 에린 연대기', `스토리 모드 · ${cleared}/${total}장 클리어 · 보스를 이겨야 다음 장이 열립니다`) +
-      `<div class="sub-body">
-        <div class="glass" style="padding:10px 12px;font-size:12px;color:#e2dac8;line-height:1.5">🎭 <b style="color:#ffe9b0">스토리 진행</b> — 각 장의 보스를 이기면 다음 장이 해금됩니다. <b style="color:#ffe9b0">초회 클리어</b> 시 골드·💎·✨별빛·전용 카드·<b>전용 카드팩</b>을 받고, 이미 깬 장도 다시 이기면 <b style="color:#ffe9b0">반복 파밍 보상</b>(골드·💎·✨)을 받습니다.</div>`;
+    const diff = S.getStoryDiff();
+    const isHard = diff === 'hard';
+    const bossNos = MD.BOSS_STORY_NOS || [];
+    const bossCleared = bossNos.filter(no => Core.story.hardCleared.includes(no)).length;
+    let html = subHead('📖 에린 연대기', `스토리 모드 · ${cleared}/${total}장 클리어 · 👑 보스 한정 ${bossCleared}/${bossNos.length} 획득`) +
+      `<div class="sub-body">` +
+      `<div class="diff-bar glass ${isHard ? 'hard' : ''}">` +
+        `<div class="db-lbl">난이도</div>` + S.diffSegHTML(diff, 'diff') +
+        `<div class="db-info">${isHard ? `🔥 최고 난이도 · 보스 HP 대폭 상향 + 마스터 AI + 강화 패시브 · <b>2·4·6·8·10·12장 보스를 최고 난이도로 격파하면 👑 보스 한정 카드 획득!</b>` : `⚔ 일반 난이도 · 기존 보스와 보상 그대로, 다음 장 해금 · <b>일반 난이도에서는 👑 보스 한정 카드가 지급되지 않습니다</b>`}</div>` +
+      `</div>` +
+      `<div class="glass" style="padding:10px 12px;font-size:12px;color:#e2dac8;line-height:1.5">🎭 <b style="color:#ffe9b0">스토리 진행</b> — 각 장의 보스를 이기면 다음 장이 해금됩니다. <b style="color:#ffe9b0">초회 클리어</b> 시 골드·💎·✨별빛·전용 카드·<b>전용 카드팩</b>을 받고, 이미 깬 장도 다시 이기면 <b style="color:#ffe9b0">반복 파밍 보상</b>(골드·💎·✨)을 받습니다.${isHard ? ` <span style="color:#ffb0bd">🔥 최고 난이도는 현재 해금된 장이면 바로 도전할 수 있습니다.</span>` : ''}</div>`;
     (MD.STORY_SEASONS || []).forEach(sn => {
       const list = MD.STORY.filter(x => x.season === sn.id);
       const sc = seasonCleared(sn), all = seasonAllCleared(sn), claimed = seasonClaimed(sn);
+      const hardInSeason = list.filter(x => x.rewardCard);
       html += `<div class="season-head">
-          <div class="sh-title"><b>${UI.esc(sn.sub)}</b><span class="sh-cnt">${sc}/${list.length} 클리어</span></div>
+          <div class="sh-title"><b>${UI.esc(sn.sub)}</b><span class="sh-cnt">${sc}/${list.length} 클리어${hardInSeason.length ? ` · 🔥 ${hardInSeason.filter(x => Core.story.hardCleared.includes(x.no)).length}/${hardInSeason.length}` : ''}</span></div>
           <div class="sh-desc">${UI.esc(sn.desc)}</div>
           <div class="season-bonus ${all ? 'ready' : ''} ${claimed ? 'claimed' : ''}">
             <span class="sb-ico">${claimed ? '✔' : '🎁'}</span>
@@ -224,22 +270,25 @@
         list.map(st => {
           const unlocked = stageUnlocked(st.no);
           const isCleared = Core.story.cleared.includes(st.no);
-          const nextTarget = !isCleared && unlocked;
-          return `<div class="story-card ${unlocked ? '' : 'locked'} ${isCleared ? 'cleared' : ''}" data-stage="${st.no}">
+          const isHardCleared = Core.story.hardCleared.includes(st.no);
+          const nextTarget = isHard ? (unlocked && !isHardCleared) : (!isCleared && unlocked);
+          const rc = st.rewardCard ? MD.CARD[st.rewardCard] : null;
+          return `<div class="story-card ${unlocked ? '' : 'locked'} ${(isCleared || isHardCleared) ? 'cleared' : ''} ${isHard ? 'hard-view' : ''}" data-stage="${st.no}">
             <div class="story-portrait"><img src="${MD.Art.url(st.bossImg)}" alt=""></div>
             <div class="story-info">
               <div class="st">${UI.esc(st.title)}</div>
               <div class="bn">${unlocked ? UI.esc(st.bossName) : '🔒 잠겨 있음 — ' + (st.no - 1) + '장 클리어 필요'}</div>
               <div class="ds">${UI.esc(st.desc)}</div>
-              <div class="rw"><span class="chip attr-${['G', 'M', 'L', 'D', 'N'][(st.no - 1) % 5]}">✦ ${UI.esc(st.passiveText)}</span><span class="chip gold">💰 ${fmt(st.reward.gold)}</span><span class="chip">💎 ${st.reward.gems}</span><span class="chip" style="color:#e2c4ff">✨ ${st.reward.starlight || 0}</span><span class="chip">🎁 ${UI.esc((MD.PACK_BY_ID[st.reward.pack] || {}).short || '팩')}</span></div>
+              <div class="rw"><span class="chip attr-${['G', 'M', 'L', 'D', 'N'][(st.no - 1) % 5]}">✦ ${UI.esc(isHard && st.hard ? st.hard.passiveText : st.passiveText)}</span><span class="chip gold">💰 ${fmt(st.reward.gold)}</span><span class="chip">💎 ${st.reward.gems}</span><span class="chip" style="color:#e2c4ff">✨ ${st.reward.starlight || 0}</span><span class="chip">🎁 ${UI.esc((MD.PACK_BY_ID[st.reward.pack] || {}).short || '팩')}</span>${rc ? `<span class="chip boss-excl ${isHardCleared ? 'owned' : 'locked'}" data-boss-chip="${st.no}">👑 한정: ${UI.esc(rc.name)} ${isHardCleared ? '✅ 획득 완료' : '🔒 최고 난이도 격파'}</span>` : ''}</div>
             </div>
-            ${isCleared ? '<span class="story-badge ok">✔ 클리어</span>' : (unlocked ? (nextTarget ? '<span class="story-badge boss">도전!</span>' : '') : '<span class="story-badge no">🔒</span>')}
+            ${isHard ? (isHardCleared ? '<span class="story-badge hard-ok">🔥 최고 클리어</span>' : (unlocked ? '<span class="story-badge hard">🔥 도전!</span>' : '<span class="story-badge no">🔒</span>')) : (isCleared ? '<span class="story-badge ok">✔ 클리어</span>' : (unlocked ? (nextTarget ? '<span class="story-badge boss">도전!</span>' : '') : '<span class="story-badge no">🔒</span>'))}
           </div>`;
         }).join('') + `</div>`;
     });
     html += `</div>`;
     el.innerHTML = html;
     bindBack(el);
+    el.querySelectorAll('[data-diff]').forEach(b => { b.onclick = () => { AU.click(); S.setStoryDiff(b.dataset.diff); renderers.story(); }; });
     el.querySelectorAll('.story-card').forEach(c => {
       c.onclick = () => { AU.click(); S.openStoryModal(+c.dataset.stage); };
     });
@@ -252,55 +301,79 @@
     const st = MD.STORY.find(x => x.no === no); if (!st) return;
     if (!stageUnlocked(no)) { UI.toast('이전 스테이지를 먼저 클리어해야 해금됩니다'); return; }
     const deck = Core.activeDeck();
+    const diff = S.getStoryDiff();
+    const isHard = diff === 'hard';
     const cleared = Core.story.cleared.includes(no);
+    const hardCleared = Core.story.hardCleared.includes(no);
     const rw = st.reward, rep = rw.repeat || { gold: Math.round(rw.gold * 0.4), gems: 0, starlight: 0 };
+    const hc = hardCfg(st);
+    const rc = st.rewardCard ? MD.CARD[st.rewardCard] : null;
+    const pText = isHard && st.hard ? '🔥 최고 난이도 · ' + hc.passiveText : st.passiveText;
+    const bossHpShown = isHard ? hc.bossHp : st.bossHp;
+    const hardNote = rc ? (isHard
+      ? `<div class="glass boss-reward-box ${hardCleared ? 'done' : ''}" style="padding:8px 12px;font-size:12px;margin-bottom:8px;display:flex;flex-direction:column;gap:4px">
+           <div><span class="boss-excl-badge sm">👑 보스 한정</span> <b style="color:#ffd0d8">${UI.esc(rc.name)}</b> ${hardCleared ? '<span class="chip ok">✅ 획득 완료</span>' : '<span class="chip boss-excl locked">🔒 최고 난이도 격파 시 획득</span>'}</div>
+           <div style="color:var(--dim)">획득처: 스토리 ${st.no}장 「${UI.esc(st.title)}」 🔥 최고 난이도 클리어 — 팩·조합소 획득 불가!</div>
+         </div>`
+      : `<div class="glass boss-reward-box" style="padding:8px 12px;font-size:12px;margin-bottom:8px;display:flex;flex-direction:column;gap:4px">
+           <div><span class="boss-excl-badge sm">👑 보스 한정</span> <b style="color:#ffd0d8">${UI.esc(rc.name)}</b> <span class="chip boss-excl locked">🔒 최고 난이도 전용</span></div>
+           <div style="color:var(--dim)">획득처: 스토리 ${st.no}장 「${UI.esc(st.title)}」 🔥 최고 난이도 클리어 — 일반 난이도에서는 지급되지 않습니다.</div>
+         </div>`) : '';
     UI.modal(`<h3>${UI.esc(st.sub)} — ${UI.esc(st.title)}</h3>
+      <div style="margin-bottom:8px">${S.diffSegHTML(diff, 'mdiff')}</div>
       <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px">
         <div class="story-portrait" style="width:96px;height:96px"><img src="${MD.Art.url(st.bossImg)}" alt=""></div>
         <div style="flex:1;min-width:0">
-          <div class="bn" style="font-size:15px">${UI.esc(st.bossName)}</div>
+          <div class="bn" style="font-size:15px">${UI.esc(st.bossName)} ${isHard ? '<span class="boss-excl-badge sm">🔥 최고 난이도</span>' : ''}</div>
           <div class="detail-lore" style="margin:4px 0 6px">“${UI.esc(st.quote)}”</div>
-          <div class="chip attr-${['G', 'M', 'L', 'D', 'N'][(st.no - 1) % 5]}">✦ ${UI.esc(st.passiveText)}</div>
+          <div class="chip attr-${['G', 'M', 'L', 'D', 'N'][(st.no - 1) % 5]}">✦ ${UI.esc(pText)}</div>
+          <div class="chip ${isHard ? 'boss-excl' : ''}">❤ 보스 HP ${bossHpShown}${isHard ? ` <span style="opacity:.8">(일반 ${st.bossHp} → +${hc.bossHp - st.bossHp})</span>` : ''}</div>
         </div>
       </div>
       ${st.lore ? `<div class="detail-lore" style="margin-bottom:6px;font-size:12px">${UI.esc(st.lore)}</div>` : ''}
-      <div style="font-size:12.5px;color:#d9d0c0;line-height:1.5;margin-bottom:8px">${UI.esc(st.desc)}</div>
+      <div style="font-size:12.5px;color:#d9d0c0;line-height:1.5;margin-bottom:8px">${UI.esc(st.desc)}${isHard && st.hard ? ` <b style="color:#ffb0bd">🔥 최고 난이도: 마스터 AI + 강화 패시브 + 보스 전용 카드 「${rc ? UI.esc(rc.name) : ''}」 사용!</b>` : ''}</div>
       <div class="glass" style="padding:8px 12px;font-size:12px;margin-bottom:8px;display:flex;flex-direction:column;gap:4px">
         <div><b style="color:#ffe9b0">내 덱</b> ${attrDots(deck.cards)} ${UI.esc(deck.name)} (${deck.cards.length}/12)</div>
         <div><b style="color:#ffd35e">초회 클리어 보상</b>${cleared ? ' <span style="color:var(--dim)">(수령 완료)</span>' : ''} 💰 ${fmt(rw.gold)} · 💎 ${rw.gems} · ✨ ${rw.starlight || 0} · 🃏 ${UI.esc(MD.CARD[rw.card].name)} · 🎁 ${UI.esc((MD.PACK_BY_ID[rw.pack] || {}).name || '팩')}</div>
         <div><b style="color:#9fefff">반복 클리어 보상</b> 💰 ${fmt(rep.gold)} G · 💎 ${rep.gems || 0} · ✨ ${rep.starlight || 0} <span style="color:var(--dim)">(매 승리마다)</span></div>
       </div>
-      <div class="modal-actions"><button class="btn ghost" id="st-deck">덱 변경</button><button class="btn ghost" id="st-cancel">취소</button><button class="btn lg" id="st-go">⚔ 전투 시작!</button></div>`,
+      ${hardNote}
+      <div class="modal-actions"><button class="btn ghost" id="st-deck">덱 변경</button><button class="btn ghost" id="st-cancel">취소</button><button class="btn lg ${isHard ? 'boss-go' : ''}" id="st-go">${isHard ? '🔥 최고 난이도 전투 시작!' : '⚔ 전투 시작!'}</button></div>`,
       { onMount: (m) => {
+        m.querySelectorAll('[data-mdiff]').forEach(b => { b.onclick = () => { AU.click(); S.setStoryDiff(b.dataset.mdiff); UI.closeModal(); S.openStoryModal(no); }; });
         m.querySelector('#st-deck').onclick = () => { UI.closeModal(); UI.show('deck'); };
         m.querySelector('#st-cancel').onclick = () => UI.closeModal();
-        m.querySelector('#st-go').onclick = () => { UI.closeModal(); S.startStoryBattle(no); };
+        m.querySelector('#st-go').onclick = () => { UI.closeModal(); S.startStoryBattle(no, isHard); };
       } });
   };
 
-  S.startStoryBattle = function (no) {
+  S.startStoryBattle = function (no, hard) {
     const st = MD.STORY.find(x => x.no === no); if (!st) return;
+    const isHard = !!hard;
     const deck = Core.activeDeck();
     const errs = Core.validateDeck(deck.cards); if (errs.length) { UI.toast(errs[0]); return; }
+    const sv = storyStageView(st, isHard);
     const state = E.newGame({
       seed: rndInt(1e9) + 1, mode: 'story',
       p0: { uid: Core.me.uid, name: Core.me.name, heroImg: MD.PLAYER_HERO.img, heroName: MD.PLAYER_HERO.name, deck: deck.cards, deckName: deck.name },
-      p1: { uid: 'boss' + no, name: st.bossName, heroImg: st.bossImg, heroName: st.title, deck: st.deck, deckName: '보스 덱', isAI: true, ai: st.ai, passive: st.passive, boardBuff: st.passive && st.passive.boardBuff, bossHp: st.bossHp }
+      p1: { uid: 'boss' + no, name: st.bossName, heroImg: st.bossImg, heroName: st.title, deck: sv.deck, deckName: isHard ? '🔥 최고 난이도 보스 덱' : '보스 덱', isAI: true, ai: sv.ai, passive: sv.passive, boardBuff: sv.passive && sv.passive.boardBuff, bossHp: sv.bossHp }
     });
     MD.Battle.start({
-      state, myIdx: 0, mode: 'story', meta: { stage: st, aiLevel: st.ai, deckRef: deck.key, deckCards: deck.cards.slice() },
-      onFinish: (win, s) => S.finishStoryBattle(no, win, s, { deckRef: deck.key, deckCards: deck.cards.slice() }),
+      state, myIdx: 0, mode: 'story', meta: { stage: sv, hard: isHard, aiLevel: sv.ai, deckRef: deck.key, deckCards: deck.cards.slice() },
+      onFinish: (win, s) => S.finishStoryBattle(no, win, s, { deckRef: deck.key, deckCards: deck.cards.slice(), hard: isHard }),
       onForfeit: () => { }
     });
   };
 
   S.finishStoryBattle = function (no, win, s, extra) {
     const st = MD.STORY.find(x => x.no === no);
+    const isHard = !!(extra && extra.hard);
     const streak = recordCommon(win, 'story', extra, win ? 45 : 15);
     const rw = st.reward, rep = rw.repeat || { gold: Math.round(rw.gold * 0.4), gems: 0, starlight: 0 };
     if (win) {
       Core.missionEvent('win_story', 1);
       const first = !Core.story.cleared.includes(no);
+      const firstHard = isHard && !Core.story.hardCleared.includes(no);
       const rewards = [];
       if (first) {
         Core.story.cleared.push(no); Core.saveStory();
@@ -315,6 +388,16 @@
         rewards.push({ txt: '💰 +' + fmt(rep.gold) + ' G (반복 클리어)' });
         if (rep.gems) rewards.push({ txt: '💎 +' + rep.gems });
         if (rep.starlight) rewards.push({ txt: '✨ +' + rep.starlight });
+      }
+      /* v13: 👑 보스 한정 카드는 🔥 최고 난이도로 처음 격파(hardCleared 진입)할 때만 지급 */
+      let bossReward = null;
+      if (firstHard) {
+        bossReward = Core.grantHardBossCard(no);
+        if (bossReward) {
+          rewards.push({ txt: '👑 최고 난이도 보스 한정 — ' + bossReward.card.name + (bossReward.isNew ? ' (NEW!)' : ' → ✨+' + bossReward.starlight), cls: 'boss-excl' });
+        }
+      } else if (isHard && rw.rewardCard) {
+        rewards.push({ txt: '🔥 최고 난이도 클리어 · 👑 ' + MD.CARD[rw.rewardCard].name + ' 획득 완료', cls: 'boss-excl done' });
       }
       rewards.push({ txt: '⭐ EXP +45' });
       if (streak && streak.streak >= 2) rewards.push({ html: streakBadgeHTML(streak), cls: 'streak' });
@@ -334,29 +417,31 @@
       }
       if (next && unlockedNext) buttons.push({ label: '▶ ' + next.sub + ' 도전', cls: seasonDone ? '' : 'lg', onClick: () => { UI.show('story'); S.openStoryModal(next.no); } });
       buttons.push({ label: '스토리 목록', cls: 'ghost', onClick: () => UI.show('story') });
+      const newBoss = !!(bossReward && bossReward.card);
       Packs.showResult({
-        win: true, title: 'VICTORY', sub: `“${st.winQuote}” — ${st.bossName} 격파!` + (first && next ? ` · 🔓 ${next.sub} 「${next.title}」 해금!` : ''),
+        win: true,
+        title: 'VICTORY',
+        sub: (isHard ? '🔥 최고 난이도 · ' : '') + `“${st.winQuote}” — ${st.bossName} 격파!` + (first && next ? ` · 🔓 ${next.sub} 「${next.title}」 해금!` : ''),
+        bossBanner: newBoss ? '최고 난이도 보스 한정 카드 획득! — ' + bossReward.card.name : '',
+        cardShow: newBoss ? UI.cardEl(bossReward.card.id, { lv: 1, w: 'clamp(140px, 36vw, 185px)', cls: 'res-boss-card' }).outerHTML : '',
         rewards, buttons
       });
+      if (newBoss) { try { AU.reveal('hero'); } catch (e) { } }
       if (seasonDone) setTimeout(() => UI.toast('🎉 ' + sn.name + ' 시즌 완주! 시즌 완주 보너스를 받을 수 있습니다!', 3600), 400);
       else if (first && next) setTimeout(() => UI.toast('🔓 ' + next.sub + ' 「' + next.title + '」가 해금되었습니다!', 3200), 400);
+      if (newBoss) setTimeout(() => UI.toast('👑 최고 난이도 보스 한정 카드 「' + bossReward.card.name + '」 획득!', 3600), 600);
     } else {
       Core.addGold(20); Core.addStarlight(5);
       Packs.showResult({
-        win: false, title: 'DEFEAT', sub: `“${st.loseQuote}” — ${st.bossName}에게 패배했습니다`,
+        win: false, title: 'DEFEAT', sub: (isHard ? '🔥 최고 난이도 · ' : '') + `“${st.loseQuote}” — ${st.bossName}에게 패배했습니다`,
         rewards: [{ txt: '💰 +20 G (위로금)' }, { txt: '✨ +5' }, { txt: '⭐ EXP +15' }],
         buttons: [
-          { label: '다시 도전', cls: 'lg', onClick: () => { S.startStoryBattle(no); } },
+          { label: '다시 도전', cls: 'lg', onClick: () => { S.startStoryBattle(no, isHard); } },
           { label: '덱 변경', cls: 'ghost', onClick: () => UI.show('deck') },
           { label: '스토리 목록', cls: 'ghost', onClick: () => UI.show('story') }
         ]
       });
     }
-  };
-
-  S.afterStoryContinue = function (no, next, unlockedNext) {
-    if (next && unlockedNext) { UI.show('story'); S.openStoryModal(next.no); }
-    else UI.show('story');
   };
 
   /* ================= 공통 전적/보상 처리 ================= */
@@ -420,7 +505,8 @@
   function arenaOffer(run) {
     const rng = arenaSeedRng(run.seed, run.cards.length + 1);
     const picked = new Set(run.cards);
-    const pool = MD.CARDS.filter(c => !picked.has(c.id));
+    /* v13: 👑 보스 한정(storyOnly) · 보스 등급 카드는 아레나 드래프트에서 절대 등장하지 않는다 */
+    const pool = MD.CARDS.filter(c => !picked.has(c.id) && !c.storyOnly && c.rarity !== 'boss');
     const offer = []; const usedAttr = {};
     let guard = 0;
     while (offer.length < 3 && guard++ < 200) {
@@ -440,7 +526,7 @@
   function arenaAiDeck(run) {
     const rng = arenaSeedRng(run.seed + 999, run.wins + run.losses + 1);
     const attrs = MD.ATTR_ORDER.slice().sort(() => rng() - .5).slice(0, 2 + (rng() < 0.5 ? 1 : 0));
-    const pool = MD.CARDS.filter(c => attrs.includes(c.attr));
+    const pool = MD.CARDS.filter(c => attrs.includes(c.attr) && !c.storyOnly && c.rarity !== 'boss');
     const deck = [];
     let guard = 0;
     while (deck.length < 12 && guard++ < 300) {

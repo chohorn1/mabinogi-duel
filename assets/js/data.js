@@ -20,8 +20,14 @@ window.MD = window.MD || {};
     epic: { key: 'epic', name: '영웅급', color: '#c27bff', stars: 3, dupGems: 20 },
     legend: { key: 'legend', name: '전설', color: '#ffc63d', stars: 4, dupGems: 60 },
     hero: { key: 'hero', name: '신화', color: '#ff7ad9', stars: 5, dupGems: 120 },
-    primordial: { key: 'primordial', name: '태초', color: '#9fefff', stars: 6, dupGems: 500 }
+    primordial: { key: 'primordial', name: '태초', color: '#9fefff', stars: 6, dupGems: 500 },
+    /* v13: 👑 보스 — 스토리 최고 난이도 보스 격파로만 얻는 전용 등급 (진홍 + 로열 골드) */
+    boss: { key: 'boss', name: '보스', icon: '👑', color: '#ff4d6d', color2: '#f6c453', stars: 6, dupGems: 300 }
   };
+  /* 등급순 정렬: 태초 → 보스 → 신화 → 전설 → 영웅급 → 희귀 → 일반 */
+  MD.RARITY_ORDER = ['primordial', 'boss', 'hero', 'legend', 'epic', 'rare', 'common'];
+  /* 필터 칩 순서: 보스 → 태초 → 신화 → 전설 → 영웅급 → 희귀 → 일반 */
+  MD.RARITY_FILTER_ORDER = ['boss', 'primordial', 'hero', 'legend', 'epic', 'rare', 'common'];
 
   MD.KW_INFO = {
     guard: { name: '수호', desc: '인접한 레인의 아군(영웅 포함)이 공격받을 때 대신 맞아냅니다.' },
@@ -814,6 +820,65 @@ window.MD = window.MD || {};
     ]
   });
 
+  // ============ 👑 보스 한정 (v13 · STORY ONLY) — 스토리 최고 난이도 보스 격파 보상 6종 ============
+  // 같은 코스트의 일반/희귀/전설/신화 뽑기 카드보다 확실히 한 수 위인 '덱의 에이스' 성능.
+  // storyOnly: true → 부스터 팩 · 카드 조합소 · 아레나 드래프트 · 거래소 어디에서도 등장하지 않는다.
+  // (일반 카드 COST_MAP 압축을 거치지 않도록 그 아래에 정의 — 비용 범위 3~6)
+  C.push({
+    id: 'b_selina', name: '빙결의 탑주 세리나', attr: 'M', type: 'creature', rarity: 'boss', storyOnly: true, bossStage: 2,
+    lore: '하늘에 떠 있는 얼음 탑의 주인. 차가운 눈보라 속에서도 그녀의 눈동자만은 푸른 불꽃처럼 빛난다.',
+    lv: [
+      { cost: 3, atk: 5, def: 2, hp: 6, kw: ['mres:2'], entry: [{ op: 'dmgAllEnemy', v: 1 }, { op: 'addRes', attr: 'M', v: 1 }], text: '마법 내성 2. 등장: 모든 적 크리처에게 1 피해, 마나 +1.' },
+      { cost: 4, atk: 7, def: 3, hp: 8, kw: ['mres:3', 'guard'], entry: [{ op: 'dmgAllEnemy', v: 2 }, { op: 'addRes', attr: 'M', v: 1 }, { op: 'healHero', v: 4 }], text: '마법 내성 3, 수호. 등장: 모든 적 크리처에게 2 피해, 마나 +1, 내 영웅 4 회복.' },
+      { cost: 5, atk: 10, def: 4, hp: 11, kw: ['mres:4', 'guard', 'reborn:5'], entry: [{ op: 'dmgAllEnemy', v: 3 }, { op: 'addRes', attr: 'M', v: 2 }, { op: 'healHero', v: 6 }, { op: 'discardRandomEnemy', n: 1 }], text: '마법 내성 4, 수호, 부활 5. 등장: 모든 적 크리처에게 3 피해, 마나 +2, 내 영웅 6 회복, 상대 손패 1장 버리기.' }
+    ]
+  });
+  C.push({
+    id: 'b_knox', name: '그림자 길드장 녹스', attr: 'D', type: 'creature', rarity: 'boss', storyOnly: true, bossStage: 4,
+    lore: '달빛이 닿지 않는 골목의 주인. 그림자로 걸어 들어가 적의 심장을 꿰뚫는 단 한 번의 일격을 노린다.',
+    lv: [
+      { cost: 3, atk: 4, def: 1, hp: 5, kw: ['rush', 'vamp'], entry: [{ op: 'dmgRandomEnemy', v: 2, n: 1 }, { op: 'addRes', attr: 'D', v: 1 }], text: '속공, 흡혈. 등장: 무작위 적 크리처 1명에게 2 피해, 어둠 +1.' },
+      { cost: 4, atk: 6, def: 2, hp: 7, kw: ['rush', 'vamp', 'reborn:4'], entry: [{ op: 'dmgRandomEnemy', v: 3, n: 1 }, { op: 'addRes', attr: 'D', v: 1 }, { op: 'recallRandom', n: 1 }], text: '속공, 흡혈, 부활 4. 등장: 무작위 적 크리처 1명에게 3 피해, 어둠 +1, 내 묘지에서 무작위 카드 1장을 손패로.' },
+      { cost: 5, atk: 9, def: 3, hp: 10, kw: ['rush', 'vamp', 'pierce', 'reborn:6'], entry: [{ op: 'dmgRandomEnemy', v: 3, n: 2 }, { op: 'destroyWeakRandomEnemy', maxAtk: 5 }, { op: 'addRes', attr: 'D', v: 2 }, { op: 'healHero', v: 5 }], text: '속공, 흡혈, 관통, 부활 6. 등장: 무작위 적 크리처 2명에게 3 피해, 공격력 5 이하 적 1명 제거, 어둠 +2, 내 영웅 5 회복.' }
+    ]
+  });
+  C.push({
+    id: 'b_morgana', name: '흑룡 여왕 모르가나', attr: 'D', type: 'creature', rarity: 'boss', storyOnly: true, bossStage: 6,
+    lore: '고대 에린을 불태웠던 흑룡의 여왕. 봉인이 풀린 그녀의 날개는 밤하늘을 새빨간 불꽃으로 물들인다.',
+    lv: [
+      { cost: 4, atk: 7, def: 3, hp: 8, kw: ['guard', 'pierce', 'vamp'], entry: [{ op: 'dmgAllEnemy', v: 2 }, { op: 'poisonAllEnemy', v: 1 }, { op: 'healHero', v: 4 }], text: '수호, 관통, 흡혈. 등장: 모든 적 크리처에게 2 피해와 독 1, 내 영웅 4 회복.' },
+      { cost: 5, atk: 10, def: 4, hp: 11, kw: ['guard', 'pierce', 'vamp', 'reborn:5'], entry: [{ op: 'dmgAllEnemy', v: 3 }, { op: 'poisonAllEnemy', v: 2 }, { op: 'buffAllAlly', atk: 1, hp: 1 }, { op: 'healHero', v: 7 }, { op: 'drainEnemyRes', v: 1 }], text: '수호, 관통, 흡혈, 부활 5. 등장: 모든 적 크리처에게 3 피해와 독 2, 내 크리처 모두 +1/+1, 내 영웅 7 회복, 상대 자원 -1.' },
+      { cost: 6, atk: 14, def: 5, hp: 15, kw: ['guard', 'pierce', 'vamp', 'reborn:9', 'mres:3'], entry: [{ op: 'dmgAllEnemy', v: 4 }, { op: 'poisonAllEnemy', v: 2 }, { op: 'buffAllAlly', atk: 2, hp: 2 }, { op: 'healHero', v: 10 }, { op: 'drainEnemyRes', v: 1 }], text: '수호, 관통, 흡혈, 부활 9, 마법 내성 3. 등장: 모든 적 크리처에게 4 피해와 독 2, 내 크리처 +2/+2, 내 영웅 10 회복, 상대 자원 -1.' }
+    ]
+  });
+  C.push({
+    id: 'b_astra', name: '별의 탑주 아스트라', attr: 'M', type: 'creature', rarity: 'boss', storyOnly: true, bossStage: 8,
+    lore: '별들의 운명을 읽는 별의 탑주. 그녀의 지팡이가 가리키는 곳에 유성처럼 빛나는 심판이 떨어진다.',
+    lv: [
+      { cost: 4, atk: 5, def: 2, hp: 7, kw: ['mres:3'], entry: [{ op: 'dmgAllEnemy', v: 2 }, { op: 'addRes', attr: 'M', v: 2 }, { op: 'dmgEnemyHero', v: 1 }], text: '마법 내성 3. 등장: 모든 적 크리처에게 2 피해, 마나 +2, 상대 영웅에게 1 피해.' },
+      { cost: 5, atk: 8, def: 3, hp: 10, kw: ['mres:4', 'pierce'], entry: [{ op: 'dmgAllEnemy', v: 3 }, { op: 'addRes', attr: 'M', v: 2 }, { op: 'healHero', v: 5 }, { op: 'recallRandom', n: 1 }], text: '마법 내성 4, 관통. 등장: 모든 적 크리처에게 3 피해, 마나 +2, 내 영웅 5 회복, 내 묘지에서 무작위 카드 1장을 손패로.' },
+      { cost: 6, atk: 12, def: 4, hp: 14, kw: ['mres:5', 'pierce', 'reborn:8'], entry: [{ op: 'dmgAllEnemy', v: 4 }, { op: 'dmgEnemyHero', v: 3 }, { op: 'addRes', attr: 'M', v: 3 }, { op: 'healHero', v: 8 }, { op: 'destroyWeakRandomEnemy', maxAtk: 4 }], text: '마법 내성 5, 관통, 부활 8. 등장: 모든 적 크리처에게 4 피해, 상대 영웅 3 피해, 마나 +3, 내 영웅 8 회복, 공격력 4 이하 적 1명 제거.' }
+    ]
+  });
+  C.push({
+    id: 'b_avis', name: '심연의 지배자 아비스', attr: 'D', type: 'creature', rarity: 'boss', storyOnly: true, bossStage: 10,
+    lore: '심연의 가장 깊은 곳에서 깨어난 지배자. 그녀가 손짓하면 어둠이 적의 생명과 자원을 함께 삼킨다.',
+    lv: [
+      { cost: 4, atk: 6, def: 3, hp: 8, kw: ['vamp', 'regen:2'], entry: [{ op: 'dmgAllEnemy', v: 2 }, { op: 'drainEnemyRes', v: 1 }, { op: 'healHero', v: 3 }], text: '흡혈, 재생 2. 등장: 모든 적 크리처에게 2 피해, 상대의 가장 많은 자원 -1, 내 영웅 3 회복.' },
+      { cost: 5, atk: 9, def: 4, hp: 11, kw: ['vamp', 'pierce', 'regen:3'], entry: [{ op: 'dmgAllEnemy', v: 3 }, { op: 'poisonAllEnemy', v: 1 }, { op: 'drainEnemyRes', v: 1 }, { op: 'healHero', v: 5 }], text: '흡혈, 관통, 재생 3. 등장: 모든 적 크리처에게 3 피해와 독 1, 상대의 가장 많은 자원 -1, 내 영웅 5 회복.' },
+      { cost: 6, atk: 13, def: 5, hp: 15, kw: ['vamp', 'pierce', 'regen:4', 'reborn:7'], entry: [{ op: 'dmgAllEnemy', v: 4 }, { op: 'poisonAllEnemy', v: 2 }, { op: 'destroyStrongestEnemy' }, { op: 'drainEnemyRes', v: 2 }, { op: 'healHero', v: 8 }], text: '흡혈, 관통, 재생 4, 부활 7. 등장: 모든 적 크리처에게 4 피해와 독 2, 가장 강한 적 크리처 1명 제거, 상대 자원 -2, 내 영웅 8 회복.' }
+    ]
+  });
+  C.push({
+    id: 'b_arcana', name: '태초의 균열 아르카나', attr: 'L', type: 'creature', rarity: 'boss', storyOnly: true, bossStage: 12,
+    lore: '모든 신화가 시작되고 끝나는 자리. 에린을 만든 태초의 힘이 스스로 형상을 얻어, 빛나는 날개로 세상을 다시 쓰려 한다.',
+    lv: [
+      { cost: 4, atk: 7, def: 3, hp: 9, kw: ['guard', 'pierce', 'mres:2'], entry: [{ op: 'dmgAllEnemy', v: 2 }, { op: 'buffAllAlly', atk: 1, hp: 1 }, { op: 'healHero', v: 6 }, { op: 'addRes', attr: 'L', v: 2 }], text: '수호, 관통, 마법 내성 2. 등장: 모든 적 크리처에게 2 피해, 내 크리처 모두 +1/+1, 내 영웅 6 회복, 빛 +2.' },
+      { cost: 5, atk: 11, def: 4, hp: 12, kw: ['guard', 'pierce', 'mres:4', 'reborn:6'], entry: [{ op: 'dmgAllEnemy', v: 3 }, { op: 'buffAllAlly', atk: 2, hp: 2 }, { op: 'healHero', v: 9 }, { op: 'addRes', attr: 'L', v: 2 }], text: '수호, 관통, 마법 내성 4, 부활 6. 등장: 모든 적 크리처에게 3 피해, 내 크리처 모두 +2/+2, 내 영웅 9 회복, 빛 +2.' },
+      { cost: 6, atk: 16, def: 5, hp: 17, kw: ['guard', 'pierce', 'mres:5', 'reborn:10'], entry: [{ op: 'dmgAllEnemy', v: 5 }, { op: 'buffAllAlly', atk: 3, hp: 3 }, { op: 'grantKeywordAllAlly', kw: 'pierce' }, { op: 'healHero', v: 12 }, { op: 'addRes', attr: 'L', v: 3 }, { op: 'destroyStrongestEnemy' }], text: '수호, 관통, 마법 내성 5, 부활 10. 등장: 모든 적 크리처에게 5 피해, 내 크리처 +3/+3·관통 부여, 가장 강한 적 제거, 내 영웅 12 회복, 빛 +3.' }
+    ]
+  });
+
   // ============ 주문 8종 분류 ============
   MD.SPELL_CATS = ['공격', '광역', '회복', '강화', '약화', '제거', '부활', '자원'];
   const SPELL_CAT_MAP = {
@@ -832,7 +897,7 @@ window.MD = window.MD || {};
   C.forEach(c => { if (c.type === 'spell') c.spellCats = SPELL_CAT_MAP[c.id] || ['공격']; });
 
   // ============ 카드 가치 (거래 기준가) ============
-  MD.CARD_VALUE = { common: 60, rare: 150, epic: 400, legend: 1200, hero: 3000, primordial: 30000 };
+  MD.CARD_VALUE = { common: 60, rare: 150, epic: 400, legend: 1200, hero: 3000, primordial: 30000, boss: 30000 };
   MD.cardValue = function (id) { const c = MD.CARD[id]; return c ? (MD.CARD_VALUE[c.rarity] || 60) : 0; };
 
   // ============ 일일 미션 템플릿 ============
@@ -1009,7 +1074,15 @@ window.MD = window.MD || {};
       deck: ['m_ice_mage', 'm_ice_mage', 'm_scholar', 'm_storm', 'm_storm', 'm_frostshield', 'm_fireball', 'm_fireball', 'm_icegiant', 'm_witchlady', 'n_archer', 'n_wolf'],
       passive: { resBonus: { attr: 'M', amt: 1 } }, passiveText: '매 턴 시작 마나 +1', ai: 'intermediate', bossHp: 32,
       winQuote: '내 얼음탑이… 무너지다니. 다음에 다시 만나지. 그때는 더 차갑게 준비해 두겠어.', loseQuote: '얼음처럼 차가운 절망을 맛보았지? 얼음 아래에서 다시 도전해 오렴.',
-      reward: { gold: 400, gems: 25, starlight: 70, card: 'm_witchlady', pack: 'attr_M', repeat: { gold: 170, gems: 6, starlight: 24 } }
+      reward: { gold: 400, gems: 25, starlight: 70, card: 'm_witchlady', pack: 'attr_M', repeat: { gold: 170, gems: 6, starlight: 24 } },
+      /* v13: 👑 보스 한정 카드 — 🔥 최고 난이도 격파 시에만 획득 */
+      rewardCard: 'b_selina',
+      hard: {
+        bossHp: 44, ai: 'master',
+        passive: { resBonus: { attr: 'M', amt: 2 }, heroRegen: 1, boardBuff: { atk: 0, hp: 1 } },
+        passiveText: '매 턴 마나 +2 · 영웅 회복 1 · 크리처 체력 +1',
+        deck: ['b_selina', 'm_archmage', 'm_witchlady', 'm_icegiant', 'm_icegiant', 'm_storm', 'm_storm', 'm_frostshield', 'm_fireball', 'm_fireball', 'm_scholar', 'm_ice_mage']
+      }
     },
     {
       no: 3, season: 1, title: '심판의 성당', sub: '시즌 1 · 에린의 그림자 · 제3장', bossName: '심판관 아리에', bossImg: 'assets/bg/portraits/boss3.webp',
@@ -1029,7 +1102,14 @@ window.MD = window.MD || {};
       deck: ['d_skeleton', 'd_ghoul', 'd_assassin', 'd_vampire', 'd_soulthief', 'd_curse', 'd_contract', 'd_reaper', 'd_lord', 'n_archer', 'n_wolf', 'n_poison'],
       passive: { resBonus: { attr: 'D', amt: 1 }, boardBuff: { atk: 1, hp: 0 } }, passiveText: '매 턴 어둠 +1, 내 크리처 공격력 +1', ai: 'intermediate', bossHp: 36,
       winQuote: '그림자조차 네 앞길을 막지 못하는군… 길드의 문이 닫힌다.', loseQuote: '그림자에 삼켜진 기분은 어때? 영원히 잊지 못할 거야.',
-      reward: { gold: 600, gems: 35, starlight: 110, card: 'd_reaper', pack: 'attr_D', repeat: { gold: 210, gems: 8, starlight: 32 } }
+      reward: { gold: 600, gems: 35, starlight: 110, card: 'd_reaper', pack: 'attr_D', repeat: { gold: 210, gems: 8, starlight: 32 } },
+      rewardCard: 'b_knox',
+      hard: {
+        bossHp: 48, ai: 'master',
+        passive: { resBonus: { attr: 'D', amt: 2 }, heroArmor: 1, boardBuff: { atk: 2, hp: 1 } },
+        passiveText: '매 턴 어둠 +2 · 영웅 방어 +1 · 크리처 공격력 +2·체력 +1',
+        deck: ['b_knox', 'd_lord', 'd_reaper', 'd_vampire', 'd_assassin', 'd_curse', 'd_contract', 'd_wraith', 'd_blood_priestess', 'd_soul_armor', 'd_hex_doll', 'd_skeleton']
+      }
     },
     {
       no: 5, season: 1, title: '고대의 숲', sub: '시즌 1 · 에린의 그림자 · 제5장', bossName: '대현자 실바누스', bossImg: 'assets/bg/portraits/boss5.webp',
@@ -1049,7 +1129,14 @@ window.MD = window.MD || {};
       deck: ['d_skeleton', 'd_assassin', 'd_vampire', 'd_curse', 'd_contract', 'd_reaper', 'd_lord', 'm_witchlady', 'm_archmage', 'g_warlord', 'g_hero_kadan', 'l_sanctuary'],
       passive: { heroRegen: 2, heroArmor: 1, resBonus: { attr: 'D', amt: 1 }, boardBuff: { atk: 1, hp: 1 } }, passiveText: '매 턴 어둠 +1 · 영웅 회복 2 · 영웅 방어 +1 · 크리처 +1/+1', ai: 'master', bossHp: 42,
       winQuote: '크아아…! 이 몸이… 꺾이다니…! 에린에 진정한 왕이 태어났구나…! …하지만 조심해라. 내가 지킨 봉인이, 이제 꺾이려 하니…', loseQuote: '어리석은 필멸자여, 내 불꽃 앞에 무릎을 꿇어라!',
-      reward: { gold: 900, gems: 50, starlight: 160, card: 'd_lord', pack: 'royal', repeat: { gold: 250, gems: 10, starlight: 40 } }
+      reward: { gold: 900, gems: 50, starlight: 160, card: 'd_lord', pack: 'royal', repeat: { gold: 250, gems: 10, starlight: 40 } },
+      rewardCard: 'b_morgana',
+      hard: {
+        bossHp: 55, ai: 'master',
+        passive: { heroRegen: 3, heroArmor: 2, resBonus: { attr: 'D', amt: 2 }, boardBuff: { atk: 2, hp: 2 } },
+        passiveText: '매 턴 어둠 +2 · 영웅 회복 3 · 영웅 방어 +2 · 크리처 +2/+2',
+        deck: ['b_morgana', 'd_crom', 'd_lord', 'd_reaper', 'd_vampire', 'd_curse', 'd_contract', 'd_assassin', 'm_witchlady', 'm_archmage', 'g_hero_kadan', 'l_sanctuary']
+      }
     },
 
     /* ===================== 시즌 2 · 신들의 균열 (7~12장) ===================== */
@@ -1071,7 +1158,14 @@ window.MD = window.MD || {};
       deck: ['m_ice_mage', 'm_storm', 'm_mirror_mage', 'm_scholar', 'm_arcane_tome', 'm_seal', 'm_runic_golem', 'm_meteor', 'm_elatha', 'm_witchlady', 'm_archmage', 'm_icegiant'],
       passive: { resBonus: { attr: 'M', amt: 1 }, heroRegen: 2 }, passiveText: '매 턴 마나 +1 · 영웅 2 회복', ai: 'master', bossHp: 48,
       winQuote: '별들이… 너를 선택했구나. 부탁이야, 엘라하를… 달래 주거라…', loseQuote: '별의 탑에 오른 것을 후회하게 해 주마. 모든 것이 별빛 아래 사라진다.',
-      reward: { gold: 800, gems: 50, starlight: 140, card: 'm_runic_golem', pack: 'premium', repeat: { gold: 230, gems: 9, starlight: 34 } }
+      reward: { gold: 800, gems: 50, starlight: 140, card: 'm_runic_golem', pack: 'premium', repeat: { gold: 230, gems: 9, starlight: 34 } },
+      rewardCard: 'b_astra',
+      hard: {
+        bossHp: 60, ai: 'master',
+        passive: { resBonus: { attr: 'M', amt: 2 }, heroRegen: 3, heroArmor: 1, boardBuff: { atk: 1, hp: 1 } },
+        passiveText: '매 턴 마나 +2 · 영웅 회복 3 · 영웅 방어 +1 · 크리처 +1/+1',
+        deck: ['b_astra', 'm_elatha', 'm_archmage', 'm_witchlady', 'm_icegiant', 'm_meteor', 'm_seal', 'm_arcane_tome', 'm_runic_golem', 'm_mirror_mage', 'm_storm', 'm_ice_mage']
+      }
     },
     {
       no: 9, season: 2, title: '황금 성채', sub: '시즌 2 · 신들의 균열 · 제9장', bossName: '심판의 대천사 세라핌', bossImg: 'assets/bg/portraits/boss9.webp',
@@ -1091,7 +1185,14 @@ window.MD = window.MD || {};
       deck: ['d_skeleton', 'd_assassin', 'd_wraith', 'd_ghoul', 'd_blood_priestess', 'd_hex_doll', 'd_vampire', 'd_soul_armor', 'd_abyss_gate', 'd_king_of_ghouls', 'd_lord', 'd_crom'],
       passive: { resBonus: { attr: 'D', amt: 1 }, heroRegen: 2, boardBuff: { atk: 1, hp: 0 } }, passiveText: '매 턴 어둠 +1 · 영웅 2 회복 · 크리처 공격력 +1', ai: 'master', bossHp: 52,
       winQuote: '흥… 심연조차 네 앞에서 문을 닫는군. 가 봐라, 세계수의 곁으로… 거기서 모든 것이 끝난다.', loseQuote: '어둠에 삼켜진 이름이 하나 늘었군.',
-      reward: { gold: 950, gems: 60, starlight: 170, card: 'd_soul_armor', pack: 'attr_D', repeat: { gold: 290, gems: 12, starlight: 42 } }
+      reward: { gold: 950, gems: 60, starlight: 170, card: 'd_soul_armor', pack: 'attr_D', repeat: { gold: 290, gems: 12, starlight: 42 } },
+      rewardCard: 'b_avis',
+      hard: {
+        bossHp: 66, ai: 'master',
+        passive: { resBonus: { attr: 'D', amt: 2 }, heroRegen: 3, heroArmor: 1, boardBuff: { atk: 2, hp: 1 } },
+        passiveText: '매 턴 어둠 +2 · 영웅 회복 3 · 영웅 방어 +1 · 크리처 공격력 +2·체력 +1',
+        deck: ['b_avis', 'd_crom', 'd_lord', 'd_king_of_ghouls', 'd_soul_armor', 'd_abyss_gate', 'd_blood_priestess', 'd_wraith', 'd_hex_doll', 'd_vampire', 'd_curse', 'd_assassin']
+      }
     },
     {
       no: 11, season: 2, title: '세계수의 뿌리', sub: '시즌 2 · 신들의 균열 · 제11장', bossName: '세계수를 삼킨 재앙', bossImg: 'assets/bg/portraits/boss11.webp',
@@ -1111,9 +1212,28 @@ window.MD = window.MD || {};
       deck: ['g_gilded_lion', 'g_hero_kadan', 'm_elatha', 'm_meteor', 'l_morrighan', 'l_crusader', 'd_crom', 'd_king_of_ghouls', 'n_ceridwen', 'n_forest_guardian', 'l_sunburst', 'g_nuada'],
       passive: { heroRegen: 3, heroArmor: 1, resBonus: { attr: 'M', amt: 1 }, boardBuff: { atk: 1, hp: 1 } }, passiveText: '매 턴 마나 +1 · 영웅 3 회복 · 영웅 방어 +1 · 크리처 +1/+1', ai: 'master', bossHp: 60,
       winQuote: '…그렇구나. 나는 너를 막으려 한 것이 아니라, 너를 기다리고 있었던 것이었구나. 에린이여, 영원히 피어나라…!', loseQuote: '모든 것은 태초로 돌아간다. 에린에 영원은 없으리라.',
-      reward: { gold: 1200, gems: 80, starlight: 200, card: 'n_forest_guardian', pack: 'royal', repeat: { gold: 350, gems: 15, starlight: 50 } }
+      reward: { gold: 1200, gems: 80, starlight: 200, card: 'n_forest_guardian', pack: 'royal', repeat: { gold: 350, gems: 15, starlight: 50 } },
+      rewardCard: 'b_arcana',
+      hard: {
+        bossHp: 75, ai: 'master',
+        passive: { heroRegen: 4, heroArmor: 2, resBonus: { attr: 'L', amt: 2 }, boardBuff: { atk: 2, hp: 2 } },
+        passiveText: '매 턴 빛 +2 · 영웅 회복 4 · 영웅 방어 +2 · 크리처 +2/+2',
+        deck: ['b_arcana', 'l_morrighan', 'd_crom', 'g_nuada', 'm_elatha', 'n_ceridwen', 'g_gilded_lion', 'g_hero_kadan', 'l_crusader', 'm_meteor', 'l_sunburst', 'n_forest_guardian']
+      }
     }
   ];
+
+  /* ---------------- v13: 👑 보스 한정 카드 조회 헬퍼 ---------------- */
+  MD.BOSS_STORY_NOS = MD.STORY.filter(s => s.rewardCard).map(s => s.no);   // [2,4,6,8,10,12]
+  MD.storyBossCard = function (no) {
+    const st = MD.STORY.find(x => x.no === no);
+    return (st && st.rewardCard && MD.CARD[st.rewardCard]) || null;
+  };
+  MD.bossCardStage = function (cardId) {
+    const c = MD.CARD[cardId];
+    if (!c || !c.storyOnly) return null;
+    return MD.STORY.find(x => x.no === c.bossStage) || null;
+  };
 
   /* ---------------- 드래프트 아레나 ---------------- */
   MD.ARENA = {

@@ -1533,3 +1533,132 @@ img{display:block; -webkit-user-drag:none;}
 /* --- 연승 보너스 배지 (결과 화면) --- */
 .res-reward.streak{ background:linear-gradient(180deg, rgba(255,120,40,.36), rgba(255,60,20,.18)); border-color:rgba(255,170,80,.85);
   color:#ffe6b0; font-weight:800; text-shadow:0 0 14px rgba(255,140,60,.75); }
+
+/* ============================================================
+   v13 — 👑 보스 (BOSS) 전용 등급 · 스토리 최고 난이도 · 보스 한정 카드
+   ============================================================ */
+.card.r-boss, .card.rarity-boss{ --fr1:#ffe6a8; --fr2:#ff4d6d; --fr3:#7a1024; --frg:255,90,110;
+  --ribbon-tail:linear-gradient(180deg,#f6c453,#8e1024); --ribbon-fold:#4a0a16; }
+.card.r-boss .card-frame{
+  padding:2.4cqw;
+  background:linear-gradient(135deg,#ffe9a8 0%,#f6c453 16%,#ff4d6d 38%,#8e1024 50%,#ff4d6d 62%,#f6c453 84%,#ffe9a8 100%);
+  background-size:300% 300%; animation:bossFrameShift 3.6s ease-in-out infinite;
+  box-shadow:0 0 0 1px rgba(0,0,0,.92), 0 0 0 .5cqw #ffe1a0, 0 0 0 1.1cqw rgba(150,16,40,.9),
+             0 4px 16px rgba(0,0,0,.75), 0 0 24px rgba(255,77,109,.85), 0 0 48px rgba(246,196,83,.55);
+}
+@keyframes bossFrameShift{ 0%,100%{background-position:0% 50%;} 50%{background-position:100% 50%;} }
+.card.r-boss .card-frame::after{
+  content:''; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+  background:linear-gradient(115deg, transparent 30%, rgba(255,240,190,.38) 45%, rgba(255,120,140,.32) 52%, rgba(246,196,83,.35) 58%, transparent 72%);
+  background-size:280% 280%; background-position:120% 0%;
+  animation:primSheen 3.2s ease-in-out infinite; mix-blend-mode:screen;
+}
+.card.r-boss .card-inner{
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(255,150,170,.30) 0%, rgba(246,196,83,.14) 36%, rgba(14,8,14,0) 62%),
+    linear-gradient(180deg,#2a1018 0%, #1a0c12 48%, #0e0608 100%);
+}
+.card.r-boss .card-crest{ filter:drop-shadow(0 0 .8cqw rgba(255,90,110,.9)) drop-shadow(0 0 .4cqw rgba(246,196,83,.9)); }
+.card.r-boss .rb-band{
+  background:linear-gradient(90deg,#8e1024,#ff4d6d 25%,#ffe9a0 50%,#f6c453 72%,#8e1024 100%);
+  background-size:220% 100%; animation:auroraShift 3.2s linear infinite;
+  box-shadow:inset 0 .55cqw 0 rgba(255,255,255,.45), inset 0 -.9cqw .7cqw rgba(60,8,16,.45), 0 .9cqw 1.8cqw rgba(0,0,0,.55), 0 0 1.4cqw rgba(255,90,110,.7);
+}
+.card.r-boss .rb-name{ color:#fff6e0; text-shadow:0 .2cqw 0 rgba(60,0,10,.9), 0 0 1.2cqw rgba(255,120,140,.8); }
+.card.r-boss .rarity-stars{ filter:drop-shadow(0 0 .5cqw rgba(60,8,16,.95)) drop-shadow(0 .35cqw .3cqw rgba(0,0,0,.9)); top:19.6cqw; }
+.card.r-boss .rarity-stars .star{
+  clip-path:polygon(50% 0%, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0% 50%, 40% 40%);
+  background:linear-gradient(120deg,#ffe9a0,#ff4d6d 40%,#f6c453 70%,#ff4d6d 100%);
+  background-size:220% 220%; animation:auroraShift 2.8s linear infinite;
+}
+.card.r-boss .rarity-stars .boss-crown{ display:block; font-size:7.4cqw; line-height:1; margin-bottom:.3cqw; font-style:normal; filter:drop-shadow(0 0 .6cqw rgba(246,196,83,.95)); }
+.card.r-boss .card-text{
+  box-shadow:inset 0 .6cqw 0 rgba(255,250,230,.28), inset 0 0 0 .55cqw rgba(246,196,83,.95),
+             0 0 1.4cqw rgba(255,77,109,.75), 0 0 2.4cqw rgba(246,196,83,.5), 0 .7cqw 1.6cqw rgba(0,0,0,.55);
+}
+.card.r-boss .foil{
+  background-image:linear-gradient(115deg, transparent 24%, rgba(255,120,140,.55) 38%, rgba(255,233,170,.8) 47%, rgba(255,77,109,.5) 55%, rgba(246,196,83,.6) 62%, transparent 76%);
+  mix-blend-mode:color-dodge;
+}
+.card.r-boss.gloss .foil{ opacity:.55; }
+
+/* 👑 보스 👑 하단 씰 */
+.boss-badge{
+  position:absolute; left:50%; bottom:-1.3cqw; transform:translateX(-50%); z-index:16; pointer-events:none;
+  font-family:var(--f-head); font-size:max(3.1cqw, 6px); letter-spacing:.06em; line-height:1;
+  padding:.75cqw 2.3cqw .65cqw; border-radius:99cqw; color:#2a050c; white-space:nowrap;
+  background:linear-gradient(90deg,#ff4d6d,#f6c453 35%,#fff0b8 50%,#f6c453 65%,#ff4d6d 100%);
+  background-size:220% 100%; animation:auroraShift 2.8s linear infinite;
+  box-shadow:0 0 10px rgba(255,77,109,.95), 0 0 22px rgba(246,196,83,.7), inset 0 1px 0 rgba(255,255,255,.65);
+  text-shadow:0 1px 0 rgba(255,255,255,.4);
+}
+
+/* 👑 보스 한정 배지 · 칩 */
+.boss-excl-badge{
+  display:inline-flex; align-items:center; gap:.35em; padding:.28em .8em; border-radius:99px;
+  font-family:var(--f-head); font-weight:800; font-size:12px; letter-spacing:.02em; line-height:1.1;
+  color:#240611; background:linear-gradient(90deg,#f6c453,#c79bff 48%,#ff4d6d);
+  box-shadow:0 0 12px rgba(255,77,109,.55), 0 0 20px rgba(246,196,83,.45), inset 0 1px 0 rgba(255,255,255,.55);
+  border:1px solid rgba(255,240,190,.65); white-space:nowrap;
+}
+.boss-excl-badge.sm{ font-size:10.5px; padding:.2em .62em; }
+.chip.boss-excl{ color:#ffe2a8; background:linear-gradient(90deg, rgba(246,196,83,.16), rgba(184,108,255,.16) 50%, rgba(255,77,109,.18)); border-color:rgba(246,196,83,.55); box-shadow:0 0 10px rgba(255,77,109,.25); }
+.chip.boss-excl.owned{ color:#b8ffd0; border-color:rgba(125,240,164,.6); background:linear-gradient(90deg, rgba(246,196,83,.14), rgba(125,240,164,.16)); }
+.chip.boss-excl.locked{ color:#ffd0d8; }
+.chip.boss-chip{ border-color:rgba(255,120,140,.5); color:#ffd0d8; }
+.chip.boss-chip.active, .fchip.boss-chip.active{ background:linear-gradient(180deg,#ff8a9a,#b21f3a); color:#fff6e0; border-color:#ffd6a0; box-shadow:0 0 12px rgba(255,77,109,.55); }
+.fchip.boss-chip{ border-color:rgba(255,120,140,.45); color:#ffd0d8; }
+
+/* 도감 미보유 보스 한정 카드 실루엣 */
+.collection-grid .card.r-boss.locked{ filter:brightness(.45) saturate(.7); }
+.collection-grid .card.r-boss.locked::after{
+  content:'👑 ? 👑'; font-family:var(--f-head); font-size:max(.55em, 10px); letter-spacing:.06em;
+  color:#ffe2c2; text-shadow:0 0 12px rgba(255,77,109,.95), 0 0 22px rgba(246,196,83,.7);
+  background:radial-gradient(circle, rgba(26,8,14,.5), rgba(8,4,8,.1));
+}
+
+/* 카드 상세 팝업 — 보스 한정 획득처 박스 */
+.detail-excl-box{
+  display:flex; flex-direction:column; gap:5px; padding:9px 11px; border-radius:12px; margin:6px 0 4px;
+  background:linear-gradient(135deg, rgba(246,196,83,.12), rgba(150,80,220,.14) 48%, rgba(255,77,109,.14));
+  border:1px solid rgba(255,150,170,.5); box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 0 14px rgba(255,77,109,.18);
+}
+.detail-excl-box .dex-main{ font-size:12px; color:#ffe9c4; line-height:1.4; }
+.detail-excl-box .dex-note{ font-size:11px; color:#d9c8d4; line-height:1.4; }
+.detail-excl-box .dex-note b{ color:#ffb0bd; }
+
+/* 스토리 난이도 토글 (일반 | 🔥 최고 난이도) */
+.diff-bar{ padding:10px 12px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; border-color:rgba(255,214,110,.3); }
+.diff-bar.hard{ border-color:rgba(255,77,109,.65); background:linear-gradient(180deg, rgba(60,14,24,.9), rgba(14,8,12,.95)); box-shadow:0 0 18px rgba(255,77,109,.22); }
+.diff-bar .db-lbl{ font-family:var(--f-head); font-size:14px; color:#ffe9b0; letter-spacing:.02em; }
+.diff-bar .db-info{ flex:1 1 100%; font-size:11.5px; color:#d9d0c0; line-height:1.45; }
+.diff-bar .db-info b{ color:#ffd0d8; }
+.diff-seg{ display:inline-flex; gap:4px; padding:4px; border-radius:99px; background:rgba(0,0,0,.55); border:1px solid rgba(255,255,255,.16); }
+.diff-btn{ border:0; background:transparent; color:#cfc6b4; font-family:var(--f-head); font-weight:800; font-size:13px; padding:.42em 1em; border-radius:99px; cursor:pointer; white-space:nowrap; }
+.diff-btn.active{ color:#231705; background:linear-gradient(180deg,#ffe7a0,#d9a538); box-shadow:0 0 12px rgba(255,200,90,.45); }
+.diff-btn.hard.active{ color:#fff6e6; background:linear-gradient(180deg,#ff7a8c,#b21f3a 62%,#6e0f20); box-shadow:0 0 14px rgba(255,77,109,.65); text-shadow:0 1px 0 rgba(60,0,10,.8); }
+.story-card.hard-view:not(.locked){ border-color:rgba(255,110,130,.5); box-shadow:0 0 16px rgba(255,77,109,.12); }
+.story-badge.hard{ background:linear-gradient(180deg,#ff8a9a,#b21f3a); color:#fff; box-shadow:0 0 10px rgba(255,77,109,.5); }
+.story-badge.hard-ok{ background:linear-gradient(180deg,#ffe7a0,#d9a538 45%,#b21f3a); color:#2a050c; box-shadow:0 0 10px rgba(246,196,83,.55); }
+.boss-reward-box{ border-color:rgba(246,196,83,.55); background:linear-gradient(135deg, rgba(246,196,83,.1), rgba(255,77,109,.12)); }
+.boss-reward-box.done{ border-color:rgba(125,240,164,.55); }
+.btn.boss-go{ background:linear-gradient(180deg,#ff7a8c,#b21f3a 60%,#6e0f20); color:#fff6e6; border-color:#ffd6a0; box-shadow:0 0 18px rgba(255,77,109,.55), inset 0 1px 0 rgba(255,255,255,.35); }
+
+/* 결과 화면 — 최고 난이도 보스 한정 카드 획득 축하 */
+#result-overlay.has-card-show{ gap:6px; }
+#result-overlay.has-card-show .res-emblem{ display:none; }
+#result-overlay.has-card-show .res-title{ font-size:clamp(34px, 9vw, 60px); }
+.res-boss-banner{
+  position:relative; font-family:var(--f-head); font-weight:800; font-size:clamp(14px, 3.9vw, 19px); line-height:1.25;
+  padding:.42em 1em; border-radius:99px; color:#fff6e0;
+  background:linear-gradient(90deg, rgba(255,77,109,.92), rgba(178,31,58,.92) 45%, rgba(246,196,83,.92) 100%);
+  border:1px solid rgba(255,240,190,.75);
+  box-shadow:0 0 18px rgba(255,77,109,.65), 0 0 34px rgba(246,196,83,.4), inset 0 1px 0 rgba(255,255,255,.45);
+  text-shadow:0 2px 0 rgba(60,0,10,.8); animation:bossBannerPop .55s cubic-bezier(.2,1.5,.4,1) backwards;
+}
+@keyframes bossBannerPop{ from{ transform:scale(.4) translateY(14px); opacity:0; } }
+.res-card-show{ position:relative; display:flex; justify-content:center; margin-top:2px; animation:resCardIn .6s cubic-bezier(.2,1.4,.4,1) backwards; }
+@keyframes resCardIn{ from{ transform:scale(.55) rotate(-4deg); opacity:0; } }
+.res-card-show .card{ filter:drop-shadow(0 0 24px rgba(255,90,110,.7)) drop-shadow(0 0 44px rgba(246,196,83,.45)); }
+.res-reward.boss-excl{ background:linear-gradient(90deg, rgba(255,77,109,.4), rgba(246,196,83,.28)); border-color:rgba(255,200,160,.85); color:#fff6e0; text-shadow:0 0 10px rgba(255,120,140,.65); }
+.res-reward.boss-excl.done{ background:linear-gradient(90deg, rgba(255,77,109,.22), rgba(125,240,164,.16)); }

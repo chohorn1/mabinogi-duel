@@ -235,16 +235,21 @@
   // opts: {win, title, sub, rewards:[{txt,cls, delay}], buttons:[{label, cls, onClick}], onMount}
   Packs.showResult = function (opts) {
     const ov = document.getElementById('result-overlay');
-    ov.className = 'show ' + (opts.win ? 'win' : 'lose');
+    ov.className = 'show ' + (opts.win ? 'win' : 'lose') + (opts.cardShow ? ' has-card-show' : '');
     const rewardsHtml = (opts.rewards || []).map((r, i) => `<div class="res-reward ${r.cls || ''}" style="animation-delay:${.25 + i * 0.12}s">${r.html || UI.esc(r.txt)}</div>`).join('');
     const buttonsHtml = (opts.buttons || []).map((b, i) => `<button class="btn ${b.cls || ''} lg" data-i="${i}">${UI.esc(b.label)}</button>`).join('');
+    /* v13: 보스 한정 카드 획득 축하 배너 + 큰 카드 미리보기 */
+    const bossBannerHtml = opts.bossBanner ? `<div class="res-boss-banner" id="res-boss-banner">👑 ${UI.esc(opts.bossBanner)}</div>` : '';
+    const cardShowHtml = opts.cardShow ? `<div class="res-card-show" id="res-card-show">${opts.cardShow}</div>` : '';
     ov.innerHTML = `
       <div class="res-rays"></div>
       <div class="res-emblem" style="background-image:url('${MD.Art.url('assets/bg/emblem.webp')}')"></div>
       <h2 class="res-title">${UI.esc(opts.title || (opts.win ? 'VICTORY' : 'DEFEAT'))}</h2>
       <div class="res-sub">${UI.esc(opts.sub || '')}</div>
+      ${bossBannerHtml}${cardShowHtml}
       <div class="res-rewards">${rewardsHtml}</div>
       <div class="res-actions">${buttonsHtml}</div>`;
+    if (opts.cardShow) UI.bindTilt(ov);
     ov.querySelectorAll('.res-actions button').forEach(b => {
       b.onclick = () => { AU.click(); const o = opts.buttons[+b.dataset.i]; Packs.hideResult(); if (o && o.onClick) o.onClick(); };
     });
@@ -254,6 +259,12 @@
     if (opts.win) {
       FX.burst(cx, cy, { count: 34, color: ['#ffe27a', '#fff6c4', '#ffb347', '#ff8a5c'], speed: 9, size: 3.6, life: 1.3, shape: 'star', gravity: .06 });
       FX.ring(cx, cy, '#ffe27a', 420);
+      if (opts.bossBanner) {
+        FX.ring(cx, cy, '#ff4d6d', 520);
+        FX.burst(cx, cy, { count: 46, color: ['#ff4d6d', '#f6c453', '#fff3b0', '#ffffff'], speed: 10, size: 3.8, life: 1.4, shape: 'star', gravity: .03 });
+        FX.banner('👑 BOSS EXCLUSIVE!', '최고 난이도 보스 한정 카드 획득!', 'aurora', 2400);
+        FX.shake(ov, 'screen-shake');
+      }
       AU.win();
     } else {
       FX.burst(cx, cy, { count: 16, color: ['#9a6ad0', '#4a2a78', '#c9a8ff'], speed: 4, size: 3, life: 1.1, gravity: -.02 });

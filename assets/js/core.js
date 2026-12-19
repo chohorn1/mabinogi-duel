@@ -95,7 +95,7 @@
   Core.owned = {};
   Core.ownedPacks = {};   /* v11: 보유(미개봉) 팩 보관함 — ×10 개봉 지원 */
   Core.decks = { slots: [], active: 0, activeKey: 'slot0' };
-  Core.story = { cleared: [] };
+  Core.story = { cleared: [], hardCleared: [] };
   Core.arena = { best: 0, run: null };
   Core.missions = { date: '', progress: {}, claimed: {} };
   Core.stats = { wins: 0, losses: 0, winsByMode: {}, spells: 0, levelups: 0, summons: 0, packs: 0, recalls: 0, discards: 0 };
@@ -143,8 +143,11 @@
     Core.decks = ensured.decks;
     if (ensured.changed) S.set('md_decks', Core.decks);
     // story / arena / missions / stats
-    Core.story = S.get('md_story', { cleared: [] });
+    Core.story = S.get('md_story', { cleared: [], hardCleared: [] });
     if (!Array.isArray(Core.story.cleared)) Core.story.cleared = [];
+    /* v13: 🔥 최고 난이도 클리어 기록은 일반 cleared 와 분리 저장한다.
+       기존에 일반 난이도만 클리어한 유저의 hardCleared 는 비어 있으며, 👑 보스 한정 카드는 자동 소급 지급하지 않는다. */
+    if (!Array.isArray(Core.story.hardCleared)) Core.story.hardCleared = [];
     if (!Core.story.seasonClaimed || typeof Core.story.seasonClaimed !== 'object') Core.story.seasonClaimed = {};
     Core.arena = S.get('md_arena', { best: 0, run: null });
     Core.stats = Object.assign(Core.stats, S.get('md_stats', {}));
@@ -449,7 +452,9 @@
   Core.rollPack = function (packId) {
     const pack = MD.PACK_BY_ID[packId];
     const cards = [];
-    const pool = MD.CARDS.filter(c => !pack.attr || c.attr === pack.attr);
+    /* v13: 👑 보스 한정(storyOnly) 카드는 rarity 'boss' 이면서 storyOnly — 뽑기 어디에서도 절대 등장하지 않는다 */
+    const rollable = c => !c.storyOnly && c.rarity !== 'boss';
+    const pool = MD.CARDS.filter(c => rollable(c) && (!pack.attr || c.attr === pack.attr));
     /* ✦ 태초(primordial)는 일반 등급 확률표(odds)에 넣지 않는다.
        오직 pack.primordialOdds(카드 1장당 %)의 별도 독립 추첨으로만 등장하며,
        당첨된 슬롯은 일반 확정 슬롯(보장 포함) 대신 태초 카드로 대체된다. */
@@ -470,16 +475,16 @@
       let cands = poolNormal.filter(c => c.rarity === rar);
       if (!cands.length) cands = poolNormal.filter(c => c.rarity === (rar === 'hero' ? 'legend' : 'epic'));
       if (!cands.length) cands = poolNormal;
-      if (!cands.length) cands = MD.CARDS.filter(c => c.rarity !== 'primordial');
+      if (!cands.length) cands = MD.CARDS.filter(c => rollable(c) && c.rarity !== 'primordial');
       const def = cands[Math.floor(Math.random() * cands.length)];
       cards.push({ id: def.id });
     }
     return cards;
   };  
-  /* ---------- ⚗️ 카드 조합소 — 상위 등급 확정 조합 (✦ 태초는 절대 나오지 않음) ---------- */
+  /* ---------- ⚗️ 카드 조합소 — 상위 등급 확정 조합 (✦ 태초·👑 보스는 절대 나오지 않음) ---------- */
   Core.rollCraft = function (toRarity) {
-    if (!toRarity || toRarity === 'primordial') return null;   // ✦ 태초는 조합 불가 · 뽑기 전용
-    const pool = MD.CARDS.filter(c => c.rarity === toRarity && c.rarity !== 'primordial');
+    if (!toRarity || toRarity === 'primordial' || toRarity === 'boss') return null;   // ✦ 태초 · 👑 보스는 조합 불가
+    const pool = MD.CARDS.filter(c => c.rarity === toRarity && c.rarity !== 'primordial' && c.rarity !== 'boss' && !c.storyOnly);
     if (!pool.length) return null;
     const unowned = pool.filter(c => !Core.hasCard(c.id));      // 미보유 우선
     const pick = unowned.length ? unowned : pool;               // 전부 보유 시 중복
@@ -494,6 +499,19 @@
     Core.addStarlight(-c.need);
     const res = Core.addCard(def.id);
     return { ok: true, card: def, need: c.need, isNew: res.isNew, starlight: res.starlight, rarity: def.rarity };
+  };
+  /* ---------- v13: 👑 스토리 최고 난이도 보스 한정 카드 ----------
+     storyOnly 카드는 오직 "🔥 최고 난이도"로 해당 장 보스를 격파해 hardCleared 에 들어갈 때만 1회 지급된다.
+     (일반 난이도 클리어 · 기존 일반 클리어자 소급 지급 · 팩 · 조합소 · 아레나 어디에서도 지급되지 않음) */
+  Core.isHardCleared = function (no) { return (Core.story.hardCleared || []).includes(no); };
+  Core.grantHardBossCard = function (no) {
+    if (Core.isHardCleared(no)) return null;
+    const card = MD.storyBossCard ? MD.storyBossCard(no) : null;
+    if (!card || !card.storyOnly || card.bossStage !== no) return null;
+    Core.story.hardCleared.push(no);
+    Core.saveStory();
+    const res = Core.addCard(card.id);
+    return { card: card, isNew: res.isNew, starlight: res.starlight };
   };
   Core.grantPackCards = function (rolled) {
     // apply ownership & returns enriched list

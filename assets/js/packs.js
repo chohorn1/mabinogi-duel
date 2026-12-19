@@ -11,6 +11,7 @@
   Packs.open = function (contents, opts) {
     opts = opts || {};
     const pack = opts.pack || MD.PACK_BY_ID.normal;
+    try { if (MD.Stats && MD.Stats.pack) MD.Stats.pack((contents || []).length, pack.id); } catch (e) { }
     const ov = document.getElementById('pack-overlay');
     const rarName = r => MD.RARITY[r] ? MD.RARITY[r].name : '';
     const bestRarity = ['primordial', 'hero', 'legend', 'epic', 'rare', 'common'].find(r => contents.some(c => c.rarity === r));
@@ -148,6 +149,7 @@
     opts = opts || {};
     contents = contents || [];
     const pack = opts.pack || MD.PACK_BY_ID.normal;
+    try { if (MD.Stats && MD.Stats.pack) MD.Stats.pack(contents.length, pack.id); } catch (e) { }
     const ov = document.getElementById('pack-overlay');
     const RANK = { primordial: 0, hero: 1, legend: 2, epic: 3, rare: 4, common: 5 };
     const rarName = r => MD.RARITY[r] ? MD.RARITY[r].name : '';

@@ -76,7 +76,7 @@
         </div>
         <div class="lobby-modes">
           <button class="mode-btn play" data-go="quick"><span class="mi">⚔️</span><span class="mt">PLAY</span><span class="ms">빠른 대전 — 초급 · 중급 · 마스터 AI와 즉시 결투</span></button>
-          <button class="mode-btn story" data-go="story"><span class="mi">📖</span><span class="mt">스토리</span><span class="ms">에린 연대기 12장 · ${Core.story.cleared.length}/${MD.STORY.length} 클리어</span></button>
+          <button class="mode-btn story" data-go="story"><span class="mi">📖</span><span class="mt">스토리</span><span class="ms">에린 연대기 ${MD.STORY.length}장 · ${Core.story.cleared.length}/${MD.STORY.length} 클리어</span></button>
           <button class="mode-btn arena" data-go="arena"><span class="mi">🏆</span><span class="mt">아레나</span><span class="ms">${Core.arena.run ? '도전 중 ' + Core.arena.run.wins + '승 ' + Core.arena.run.losses + '패' : '드래프트 최고 ' + Core.arena.best + '승'}</span></button>
           <button class="mode-btn pvp" data-go="pvp"><span class="mi">👥</span><span class="mt">친구 대전</span><span class="ms">방 코드 실시간 · 랭킹 · 공유 덱</span></button>
           <button class="mode-btn deck" data-go="deck"><span class="mi">🃏</span><span class="mt">덱 빌더</span><span class="ms">${UI.esc(deck.name)} · ${deck.cards.length}/12</span></button>
@@ -167,7 +167,7 @@
     });
   };
 
-  /* ================= 스토리 (에린 연대기 — 시즌 1 · 시즌 2 = 12장) ================= */
+  /* ================= 스토리 (에린 연대기 — 시즌 1~4 = 24장) ================= */
   /* v13: 일반 해금 규칙과 동일 — 직전 장을 일반 또는 🔥 최고 난이도로 클리어하면 다음 장 해금 */
   function stageUnlocked(no) { return no === 1 || Core.story.cleared.includes(no - 1) || Core.story.hardCleared.includes(no - 1); }
   S.stageUnlocked = stageUnlocked;
@@ -250,7 +250,7 @@
       `<div class="sub-body">` +
       `<div class="diff-bar glass ${isHard ? 'hard' : ''}">` +
         `<div class="db-lbl">난이도</div>` + S.diffSegHTML(diff, 'diff') +
-        `<div class="db-info">${isHard ? `🔥 최고 난이도 · 보스 HP 대폭 상향 + 마스터 AI + 강화 패시브 · <b>2·4·6·8·10·12장 보스를 최고 난이도로 격파하면 👑 보스 한정 카드 획득!</b>` : `⚔ 일반 난이도 · 기존 보스와 보상 그대로, 다음 장 해금 · <b>일반 난이도에서는 👑 보스 한정 카드가 지급되지 않습니다</b>`}</div>` +
+        `<div class="db-info">${isHard ? `🔥 최고 난이도 · 보스 HP 상향 + 강화 AI·패시브 · <b>${bossNos.join('·')}장 보스를 최고 난이도로 격파하면 👑 보스 한정 카드 획득!</b>` : `⚔ 일반 난이도 · 다음 장 해금 · <b>일반 난이도에서는 👑 보스 한정 카드가 지급되지 않습니다</b>`}</div>` +
       `</div>` +
       `<div class="glass" style="padding:10px 12px;font-size:12px;color:#e2dac8;line-height:1.5">🎭 <b style="color:#ffe9b0">스토리 진행</b> — 각 장의 보스를 이기면 다음 장이 해금됩니다. <b style="color:#ffe9b0">초회 클리어</b> 시 골드·💎·✨별빛·전용 카드·<b>전용 카드팩</b>을 받고, 이미 깬 장도 다시 이기면 <b style="color:#ffe9b0">반복 파밍 보상</b>(골드·💎·✨)을 받습니다.${isHard ? ` <span style="color:#ffb0bd">🔥 최고 난이도는 현재 해금된 장이면 바로 도전할 수 있습니다.</span>` : ''}</div>`;
     (MD.STORY_SEASONS || []).forEach(sn => {
@@ -331,7 +331,7 @@
         </div>
       </div>
       ${st.lore ? `<div class="detail-lore" style="margin-bottom:6px;font-size:12px">${UI.esc(st.lore)}</div>` : ''}
-      <div style="font-size:12.5px;color:#d9d0c0;line-height:1.5;margin-bottom:8px">${UI.esc(st.desc)}${isHard && st.hard ? ` <b style="color:#ffb0bd">🔥 최고 난이도: 마스터 AI + 강화 패시브 + 보스 전용 카드 「${rc ? UI.esc(rc.name) : ''}」 사용!</b>` : ''}</div>
+      <div style="font-size:12.5px;color:#d9d0c0;line-height:1.5;margin-bottom:8px">${UI.esc(st.desc)}${isHard && st.hard ? ` <b style="color:#ffb0bd">🔥 최고 난이도: ${st.hard.ai === 'master' ? '마스터' : '중급'} AI + 강화 패시브${rc ? ` + 보스 전용 카드 「${UI.esc(rc.name)}」` : ''} 사용!</b>` : ''}</div>
       <div class="glass" style="padding:8px 12px;font-size:12px;margin-bottom:8px;display:flex;flex-direction:column;gap:4px">
         <div><b style="color:#ffe9b0">내 덱</b> ${attrDots(deck.cards)} ${UI.esc(deck.name)} (${deck.cards.length}/12)</div>
         <div><b style="color:#ffd35e">초회 클리어 보상</b>${cleared ? ' <span style="color:var(--dim)">(수령 완료)</span>' : ''} 💰 ${fmt(rw.gold)} · 💎 ${rw.gems} · ✨ ${rw.starlight || 0} · 🃏 ${UI.esc(MD.CARD[rw.card].name)} · 🎁 ${UI.esc((MD.PACK_BY_ID[rw.pack] || {}).name || '팩')}</div>
@@ -400,6 +400,7 @@
         rewards.push({ txt: '🔥 최고 난이도 클리어 · 👑 ' + MD.CARD[rw.rewardCard].name + ' 획득 완료', cls: 'boss-excl done' });
       }
       rewards.push({ txt: '⭐ EXP +45' });
+      try { if (MD.Stats && MD.Stats.story) MD.Stats.story(no, isHard); } catch (e) { }
       if (streak && streak.streak >= 2) rewards.push({ html: streakBadgeHTML(streak), cls: 'streak' });
       const next = MD.STORY.find(x => x.no === no + 1);
       const unlockedNext = next && stageUnlocked(next.no);
@@ -461,7 +462,7 @@
       S.openStoryModal(next.no);
       return;
     }
-    /* 마지막 12장(또는 다음 장이 없는 경우)은 스토리 목록 화면으로 깔끔히 복귀 */
+    /* 마지막 장(또는 다음 장이 없는 경우)은 스토리 목록 화면으로 깔끔히 복귀 */
   };
 
   /* ================= 공통 전적/보상 처리 ================= */
@@ -484,6 +485,7 @@
       Core.missionEvent('win', 1, { deckCards: extra && extra.deckCards });
       if (mode === 'quick') Core.missionEvent('win_quick', 1, { deckCards: extra && extra.deckCards });
     }
+    try { if (MD.Stats && MD.Stats.battle) MD.Stats.battle(win, mode); } catch (e) { }
     return Core.applyWinStreak(win);   // 🔥 연승 보너스 (2연승 +50G · 3연승 +100G·💎5 · 5연승+ +200G·💎15)
   }
   S.recordCommon = recordCommon;

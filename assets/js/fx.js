@@ -206,7 +206,12 @@
   AU.win = () => { [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.4, 'triangle', 0.07, i * 0.1)); };
   AU.lose = () => { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.45, 'sine', 0.06, i * 0.16)); };
   AU.pack = () => { tone(300, 0.3, 'sawtooth', 0.05, 0, 900); noise(0.25, 0.05); };
-  AU.reveal = (r) => { const base = r === 'hero' ? 880 : r === 'legend' ? 740 : r === 'epic' ? 620 : r === 'rare' ? 520 : 440; tone(base, 0.25, 'triangle', 0.06, 0, base * 1.5); if (r === 'legend' || r === 'hero') [1, 1.25, 1.5, 2].forEach((m, i) => tone(base * m, 0.4, 'sine', 0.05, i * 0.08)); };
+  AU.reveal = (r) => {
+    const base = r === 'primordial' ? 1040 : r === 'hero' ? 880 : r === 'legend' ? 740 : r === 'epic' ? 620 : r === 'rare' ? 520 : 440;
+    tone(base, 0.25, 'triangle', 0.06, 0, base * 1.5);
+    if (r === 'primordial') [1, 1.25, 1.5, 2, 2.5].forEach((m, i) => tone(base * m * 0.75, 0.55, 'sine', 0.045, i * 0.1));
+    else if (r === 'legend' || r === 'hero') [1, 1.25, 1.5, 2].forEach((m, i) => tone(base * m, 0.4, 'sine', 0.05, i * 0.08));
+  };
   AU.setMuted = (m) => { muted = m; try { localStorage.setItem('md_muted', m ? '1' : '0'); } catch (e) { } };
   AU.isMuted = () => muted;
   AU.unlock = () => { const a = ctxAudio(); if (a && a.state === 'suspended') { try { a.resume(); } catch (e) { } } };

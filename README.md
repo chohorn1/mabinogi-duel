@@ -16,6 +16,8 @@
 | 초대 | - | 방 생성 시 **초대 링크 복사**(`https://chohorn1.github.io/mabinogi-duel/?room=XXXX`) — 친구가 링크를 열면 자동 입장 |
 | 🎁 선물 링크 | - | `?gift=friend10k` 링크를 열면 **골드 +10,000 · 다이아 +10,000** 1회 지급(같은 기기 중복 수령 차단: `mdweb_claimed_gifts`) |
 | PWA | - | `manifest.webmanifest` + `sw.js` + 아이콘 — 휴대폰 홈 화면에 추가하면 주소창 없는 전체화면(standalone) |
+| ✦ 태초(PRIMORDIAL) | - | 신화 위 초희귀 최고 등급 3장(여신 모리안의 강림 · 흑룡왕 크롬 바스 · 황금의 영웅왕 누아자) — 일반 확률표 제외, 별도 독립 추첨(기본 0.05% · 속성 0.08% · 프리미엄 0.15% · 황실 0.5%, 카드 1장당) |
+| ⚗️ 카드 조합소 | - | ✨ 별빛 60/180/450/1,200으로 상위 등급(희귀/영웅급/전설/신화) 확정 조합 — 미보유 우선, ✦ 태초는 조합 불가(뽑기 전용) |
 | GM 탭 | `X-User-Role: owner` | 🔒 **공개 웹 빌드에는 없음** — 플레이어 역할은 항상 `member`, 프로필의 운영자(GM) 탭은 숨겨지고 `api/gm/*` 는 403 `{ok:false, error:'권한 없음'}`. 운영자(GM) 도구는 피클 앱 내부 본인 전용 미니앱(`mini-apps/mabinogi-duel`)에서만 쓴다 |
 
 > 데이터는 **기기(브라우저)별**로 저장됩니다. 브라우저 데이터를 지우면 프로필·보유 카드·덱도 초기화됩니다.
@@ -37,11 +39,11 @@
 ```
 index.html                게임 셸 (PWA 메타태그 · 스크립트 로드 순서)
 manifest.webmanifest      PWA 매니페스트 (display: standalone)
-sw.js                     서비스 워커 (앱 셸 오프라인 캐시, 캐시명 mabinogi-duel-v5)
+sw.js                     서비스 워커 (앱 셸 오프라인 캐시, 캐시명 mabinogi-duel-v7)
 .nojekyll                 GitHub Pages Jekyll 처리 생략
 assets/
   css/style.css           게임 스타일 (원본 + 웹 빌드 버튼 줄바꿈 보정 + 로비 한 화면 맞춤 반응형: 390×844·375×667·728×560·840×720·1280×800)
-  js/data.js … main.js    원본 게임 코드 (+ 공개 웹 빌드용 GM 탭 잠금 — screens2.js 의 IS_WEB_BUILD 가드)
+  js/data.js … screens2.js  원본 게임 코드 (+ 부트는 screens2.js 끝에 통합 · 공개 웹 빌드용 GM 탭 잠금 — screens2.js 의 IS_WEB_BUILD 가드)
   js/web-api.js           ★ 웹 백엔드 어댑터 — fetch("api/...") 가로채기 + localStorage + MQTT
   js/web-ui.js            ★ 웹 UI 확장 — ?room= 자동 입장, ?gift=friend10k 선물 링크, 초대 링크 복사 UI, SW 등록
   icons/                  PWA 아이콘 (192/512/maskable/apple-touch/favicon)
@@ -77,8 +79,8 @@ server-optional/app.py    원래의 Flask+SQLite 백엔드 (참고용, GitHub Pa
 ### 수정 후 다시 배포할 때
 
 - 원본 `mini-apps/mabinogi-duel` 을 고쳤다면 `index.html`, `assets/`, `style.css` 를 이 저장소로 다시 복사하되 **`assets/js/web-api.js`, `assets/js/web-ui.js`, `vendor/`, `manifest.webmanifest`, `sw.js`, `.nojekyll` 는 유지**하세요.
-- `index.html` 의 스크립트 순서를 지켜 주세요: `data.js → engine.js → fx.js → vendor/mqtt.min.js → web-api.js → core.js → dom.js → packs.js → battle.js → screens.js → screens2.js → main.js → web-ui.js`
-- 파일을 바꿨다면 `sw.js` 의 `CACHE` 버전을 올려(현재 `mabinogi-duel-v5`) 방문자 캐시를 갱신하세요.
+- `index.html` 의 스크립트 순서를 지켜 주세요: `data.js → engine.js → fx.js → vendor/mqtt.min.js → web-api.js → core.js → dom.js → packs.js → battle.js → screens.js → screens2.js → web-ui.js`
+- 파일을 바꿨다면 `sw.js` 의 `CACHE` 버전을 올려(현재 `mabinogi-duel-v7`) 방문자 캐시를 갱신하세요.
 
 ## PWA (홈 화면에 추가)
 

@@ -413,7 +413,7 @@
   /* ============================================================
      상점 (부스터 팩 3종 + 속성 특화 팩 5종 + 별빛 교환)
      ============================================================ */
-  const SHOP = S.shopState = { buying: false };
+  const SHOP = S.shopState = { buying: false, crafting: false };
 
   S.renderShop = function () {
     const el = document.getElementById('screen-shop');
@@ -422,12 +422,23 @@
       `<div class="sub-body">
         <div class="glass" style="padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <b style="font-family:var(--f-head);font-size:18px;color:#ffe9b0">보유 재화</b>
-          <span class="chip gold">💰 ${fmt(w.gold)} G</span><span class="chip" style="color:#9fdcff">💎 ${fmt(w.gems)}</span><span class="chip" style="color:#e2c4ff">✨ 별빛 ${fmt(w.starlight)}</span>
+          <span class="chip gold">💰 ${fmt(w.gold)} G</span><span class="chip" style="color:#9fdcff">💎 ${fmt(w.gems)}</span><span class="chip" id="shop-star-chip" style="color:#e2c4ff">✨ 별빛 ${fmt(w.starlight)}</span>
           <span style="font-size:11px;color:var(--dim);margin-left:auto">중복 카드는 자동으로 ✨별빛으로 변환됩니다</span>
+        </div>
+        <div class="glass prim-odds-note" id="prim-odds-note">
+          <div><b style="color:#9fefff">✦ 태초 초희귀 (PRIMORDIAL)</b> <span style="color:var(--dim)">· 카드 1장당 확률 · 별도 독립 추첨</span></div>
+          <div class="pon-row">
+            <span class="pon">📦 기본 <b style="color:#9fefff">0.05%</b></span>
+            <span class="pon">🌟 프리미엄 <b style="color:#9fefff">0.15%</b></span>
+            <span class="pon">👑 황실 <b style="color:#9fefff">0.5%</b></span>
+            <span class="pon">🎨 속성(빛·어둠·골드) <b style="color:#9fefff">0.08%</b></span>
+          </div>
+          <div style="font-size:11px;color:var(--dim)">태초 초희귀: 기본 0.05% · 프리미엄 0.15% · 황실 0.5% — 일반 확정 슬롯과 무관한 별도 추첨으로만 등장합니다.</div>
         </div>
         <div class="shop-grid">
           ${MD.PACKS.map(p => {
-            const odds = p.odds.map(([r, v]) => `<span class="o" style="color:${MD.RARITY[r].color}">${MD.RARITY[r].name} ${v}%</span>`).join('');
+            const odds = p.odds.map(([r, v]) => `<span class="o" style="color:${MD.RARITY[r].color}">${MD.RARITY[r].name} ${v}%</span>`).join('') +
+              (p.primordialOdds > 0 ? `<span class="o prim" style="color:${MD.RARITY.primordial.color}">✦ 태초 ${p.primordialOdds}%</span>` : '');
             const costTxt = p.cost.gold ? `💰 ${p.cost.gold} G` : `💎 ${p.cost.gems}`;
             const altTxt = p.altCost ? `<span style="font-size:10.5px;color:var(--dim)">또는 💰 ${p.altCost.gold} G</span>` : '';
             return `<div class="pack-card ${p.id}">
@@ -450,6 +461,7 @@
               <span style="width:34px;height:34px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;font-family:var(--f-num);font-weight:800;font-size:16px;color:#1a1206;background:radial-gradient(circle at 34% 28%, #fff, ${MD.ATTRS[p.attr].color} 45%, ${MD.ATTRS[p.attr].c3});box-shadow:0 0 12px ${MD.ATTRS[p.attr].glow}">${p.attr}</span>
               <span style="text-align:left"><b style="display:block;font-size:13px;color:#ffe9b0">${UI.esc(p.name)}</b><span style="font-size:11px;color:var(--dim)">4장 · 💰 ${p.cost.gold} G</span></span></button>`).join('')}
           </div>
+          <div style="font-size:11px;color:var(--dim)">✦ 태초 초희귀: 빛·어둠·골드 특화 팩은 카드 1장당 <b style="color:#9fefff">0.08%</b> (마나·자연 특화 팩에는 해당 속성 태초 카드가 없습니다)</div>
         </div>
         <div class="glass" style="padding:12px;display:flex;flex-direction:column;gap:8px">
           <b style="font-family:var(--f-head);font-size:18px;color:#e2c4ff">✨ 별빛 교환소 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">보유 ${fmt(w.starlight)} ✨</span></b>
@@ -457,11 +469,41 @@
             ${MD.STARLIGHT.exchange.map((x, i) => `<button class="btn ghost sm" data-star="${i}" ${w.starlight < x.need ? 'disabled' : ''}>✨ ${x.need} → ${UI.esc(MD.PACK_BY_ID[x.pack].short)}</button>`).join('')}
           </div>
         </div>
+        <div class="glass craft-box" id="craft-box" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+          <b style="font-family:var(--f-head);font-size:18px;color:#c8f3ff">⚗️ 카드 조합소 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">보유 <span id="craft-star-val">✨ ${fmt(w.starlight)}</span></span></b>
+          <div style="font-size:11.5px;color:var(--dim)">✨ 별빛을 모아 <b style="color:#ffe9b0">상위 등급 카드를 확정 조합</b>합니다. 같은 등급이라도 <b style="color:#ffe9b0">미보유 카드 우선</b>, 전부 보유 시에만 중복이 나옵니다.</div>
+          <div class="craft-grid">
+            ${MD.STARLIGHT.craft.map((c, i) => `<button class="craft-btn ${w.starlight >= c.need ? '' : 'dis'}" data-craft="${i}" ${w.starlight >= c.need ? '' : 'disabled'}>
+              <span class="cb-label" style="color:${MD.RARITY[c.to].color}">${UI.esc(c.label)}</span>
+              <span class="cb-need">✨ ${fmt(c.need)} 별빛</span>
+            </button>`).join('')}
+          </div>
+          <div class="prim-no-craft">✦ 태초(primordial) 등급은 <b>조합 불가 · 뽑기 전용</b> — 오직 부스터 팩의 초희귀 추첨으로만 등장합니다.</div>
+        </div>
       </div>`;
     bindBack(el);
     el.querySelectorAll('[data-pack]').forEach(b => { b.onclick = () => S.buyPack(b.dataset.pack); });
     el.querySelectorAll('[data-star]').forEach(b => { b.onclick = () => S.exchangeStarlight(+b.dataset.star); });
+    el.querySelectorAll('[data-craft]').forEach(b => { b.onclick = () => S.craftCard(MD.STARLIGHT.craft[+b.dataset.craft].id); });
     if (UI.current === 'shop' && el.scrollTop > 0) { /* keep */ }
+  };
+
+  /* ⚗️ 카드 조합소 — ✨ 별빛을 소모해 상위 등급 카드를 확정 조합 (✦ 태초는 절대 나오지 않음) */
+  S.craftCard = function (craftId) {
+    const c = (MD.STARLIGHT.craft || []).find(x => x.id === craftId); if (!c) return;
+    if (SHOP.crafting) return;
+    if (Core.wallet.starlight < c.need) { UI.toast('✨ 별빛이 부족합니다 (' + fmt(c.need) + ' 필요)'); return; }
+    const res = Core.craftCard(craftId);
+    if (!res.ok) { UI.toast(res.error === 'no_starlight' ? '✨ 별빛이 부족합니다' : '조합할 수 없습니다'); return; }
+    SHOP.crafting = true;
+    AU.pack();
+    // 잔여 별빛 즉시 반영 (상점 DOM의 별빛 표시를 바로 갱신)
+    const sc = document.getElementById('shop-star-chip'); if (sc) sc.textContent = '✨ 별빛 ' + fmt(Core.wallet.starlight);
+    const cv = document.getElementById('craft-star-val'); if (cv) cv.textContent = '✨ ' + fmt(Core.wallet.starlight);
+    Core.stats.crafts = (Core.stats.crafts || 0) + 1; Core.saveStats();
+    const craftPack = Object.assign({}, MD.CRAFT_PACK, { name: '카드 조합 · ' + MD.RARITY[c.to].name });
+    const contents = [{ id: res.card.id, isNew: res.isNew, starlight: res.starlight, rarity: res.rarity }];
+    Packs.open(contents, { pack: craftPack, title: '⚗️ 카드 조합 — ' + c.label, mode: 'craft', onDone: () => { SHOP.crafting = false; S.renderShop(); } });
   };
 
   S.buyPack = function (packId) {
@@ -838,6 +880,7 @@
             <button class="btn sm blue" id="gm-packP">🌟 프리미엄 팩 지급</button>
             <button class="btn sm blue" id="gm-packR">👑 황실 전설 팩 지급</button>
             <button class="btn sm red" id="gm-unlock">🃏 전체 카드 해금(1장씩)</button>
+            <button class="btn sm" id="gm-prim">✦ 태초 3종 해금</button>
             <button class="btn sm ghost" id="gm-stats">📊 서버/밸런스 통계</button>
           </div>
           ${window.IS_WEB_BUILD ? `<button class="btn sm ghost" id="gm-web-logout" style="align-self:flex-start">🚪 로그아웃 (일반 모드로 돌아가기)</button>` : ''}
@@ -863,7 +906,8 @@
       g('#gm-packN', () => { const contents = Core.grantPackCards(Core.rollPack('normal')); Packs.open(contents, { pack: MD.PACK_BY_ID.normal, title: 'GM 지급 — 기본 부스터 팩', onDone: () => S.renderProfile() }); });
       g('#gm-packP', () => { const contents = Core.grantPackCards(Core.rollPack('premium')); Packs.open(contents, { pack: MD.PACK_BY_ID.premium, title: 'GM 지급 — 프리미엄 팩', onDone: () => S.renderProfile() }); });
       g('#gm-packR', () => { const contents = Core.grantPackCards(Core.rollPack('royal')); Packs.open(contents, { pack: MD.PACK_BY_ID.royal, title: 'GM 지급 — 황실 전설 확정 팩', onDone: () => S.renderProfile() }); });
-      g('#gm-unlock', async () => { const ok = await UI.confirm('전체 카드 해금', '모든 카드를 1장씩 보유하게 합니다. (GM 테스트용)', '해금'); if (!ok) return; MD.CARDS.forEach(c => { if (!Core.owned[c.id]) Core.owned[c.id] = 1; }); Core.saveOwned(); UI.toast('🃏 50종 전체 해금 완료!'); S.renderProfile(); });
+      g('#gm-unlock', async () => { const ok = await UI.confirm('전체 카드 해금', '모든 카드를 1장씩 보유하게 합니다. (GM 테스트용)', '해금'); if (!ok) return; MD.CARDS.forEach(c => { if (!Core.owned[c.id]) Core.owned[c.id] = 1; }); Core.saveOwned(); UI.toast('🃏 ' + MD.CARDS.length + '종 전체 해금 완료!'); S.renderProfile(); });
+      g('#gm-prim', () => { MD.CARDS.filter(c => c.rarity === 'primordial').forEach(c => { if (!Core.owned[c.id]) Core.owned[c.id] = 1; }); Core.saveOwned(); AU.reveal('primordial'); UI.toast('✦ 태초 카드 3종을 지급했습니다'); S.renderProfile(); });
       g('#gm-web-logout', async () => {
         if (window.MDWeb && window.MDWeb.admin) window.MDWeb.admin.lock();
         Core.me.role = 'member';
@@ -883,4 +927,38 @@
       });
     }
   };
+})(window.MD);
+
+
+/* ============================================================
+   부트 (기존 main.js 통합 — 미니앱 80파일 제한 대응)
+   ============================================================ */
+(function (MD) {
+  'use strict';
+  function boot() {
+    const UI = MD.UI, S = MD.Screens, Core = MD.Core;
+    Core.boot();
+    MD.FX.init();
+    // register sub-screen renderers
+    UI.renderers.pvp = () => S.renderPvp();
+    UI.renderers.deck = () => S.renderDeck();
+    UI.renderers.shop = () => S.renderShop();
+    UI.renderers.collection = () => S.renderCollection();
+    UI.renderers.missions = () => S.renderMissions();
+    UI.renderers.market = () => S.renderMarket();
+    UI.renderers.profile = () => S.renderProfile();
+    UI.show('lobby');
+    // server sync may change role (owner) / rating → refresh lobby if visible
+    setTimeout(() => { if (Core.server.online && UI.current === 'lobby') UI.refresh(); }, 900);
+
+    // visibility change: refresh lobby when coming back to the tab
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && UI.current === 'lobby') {
+        Core.ensureMissions(); UI.refresh();
+        if (Core.server.online) Core.syncMe().then(() => { if (UI.current === 'lobby') UI.refresh(); });
+      }
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })(window.MD);

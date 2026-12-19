@@ -67,7 +67,7 @@
     else L = t;
     const el = document.createElement('div');
     el.className = 'card attr-' + attr + ' r-' + rarity + ' lv-' + lv + ' ' + (opt.cls || '') +
-      ((rarity === 'epic' || rarity === 'legend' || rarity === 'hero') ? ' gloss' : '');
+      ((rarity === 'epic' || rarity === 'legend' || rarity === 'hero' || rarity === 'primordial') ? ' gloss' : '');
     if (opt.w != null) el.style.setProperty('--w', typeof opt.w === 'number' ? opt.w + 'px' : opt.w);
     el.dataset.id = id;
     if (opt.dataset) Object.keys(opt.dataset).forEach(k => { el.dataset[k] = opt.dataset[k]; });
@@ -101,11 +101,12 @@
         `<div class="card-head">` +
           `<div class="cost-gem ${opt.unaff ? 'unaff' : ''}"><span>${L.cost != null ? L.cost : ''}</span></div>` +
           `<div class="card-head-name">${UI.esc(name)}</div>` +
-          `<div class="rarity-gem" title="${MD.RARITY[rarity].name}">${'★'.repeat(stars)}</div>` +
+          `<div class="rarity-gem" title="${MD.RARITY[rarity].name}">${rarity === 'primordial' ? '✦✦✦' : '★'.repeat(stars)}</div>` +
         `</div>` +
         stats +
         (textScroll ? `<div class="card-text"><div>${UI.esc(L.text || '—')}</div>${kwDots}</div>` : '') +
         `<div class="card-emblem">${attr}</div>` +
+        (rarity === 'primordial' ? `<div class="prim-badge">✦ 태초 ✦</div>` : '') +
       `</div></div>` +
       `<div class="fc tl"></div><div class="fc tr"></div><div class="fc bl"></div><div class="fc br"></div>` +
       `<div class="foil"></div>`;
@@ -184,7 +185,7 @@
     const rar = MD.RARITY[def.rarity];
     const actions = (opt.actions || []).map((a, i) => `<button class="btn ${a.cls || ''}" data-act="${i}">${UI.esc(a.label)}</button>`).join('');
     const html =
-      `<h3>${UI.esc(def.name)} <span style="font-family:var(--f-num);font-size:15px;color:${rar.color}">${'★'.repeat(rar.stars)} ${UI.esc(rar.name)}</span></h3>` +
+      `<h3>${UI.esc(def.name)} <span style="font-family:var(--f-num);font-size:15px;color:${rar.color}">${def.rarity === 'primordial' ? '✦ 태초 ✦' : '★'.repeat(rar.stars) + ' ' + UI.esc(rar.name)}</span></h3>` +
       `<div class="detail-top">` +
         `<div class="detail-cards">${cardsHtml}</div>` +
         `<div class="detail-info">` +

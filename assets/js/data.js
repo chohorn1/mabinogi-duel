@@ -19,7 +19,8 @@ window.MD = window.MD || {};
     rare: { key: 'rare', name: '희귀', color: '#57b8ff', stars: 2, dupGems: 8 },
     epic: { key: 'epic', name: '영웅급', color: '#c27bff', stars: 3, dupGems: 20 },
     legend: { key: 'legend', name: '전설', color: '#ffc63d', stars: 4, dupGems: 60 },
-    hero: { key: 'hero', name: '신화', color: '#ff7ad9', stars: 5, dupGems: 120 }
+    hero: { key: 'hero', name: '신화', color: '#ff7ad9', stars: 5, dupGems: 120 },
+    primordial: { key: 'primordial', name: '태초', color: '#9fefff', stars: 6, dupGems: 500 }
   };
 
   MD.KW_INFO = {
@@ -519,6 +520,38 @@ window.MD = window.MD || {};
   const COST_MAP = { 1: 1, 2: 1, 3: 2, 4: 2, 5: 3, 6: 4, 7: 4, 8: 5, 9: 5 };
   C.forEach(c => c.lv.forEach(L => { L.cost = COST_MAP[L.cost] || L.cost; }));
 
+  // ============ ✦ 태초 (초희귀 · PRIMORDIAL) — 최고 등급 체이스 카드 3종 ============
+  // 일반 등급 확률표에는 포함되지 않으며, 부스터 팩의 별도 초희귀 추첨(독립 확률)으로만 등장한다.
+  // 압도적인 능력치 대신 Lv.1~3 비용 5·6·7의 초고비용으로 밸런스를 지킨다.
+  // (일반 카드 비용 압축(COST_MAP)을 거치지 않도록 그 아래에 정의)
+  C.push({
+    id: 'l_morrighan', name: '여신 모리안의 강림', attr: 'L', type: 'creature', rarity: 'primordial',
+    lore: '검은 날개에 별빛을 두르고 빛의 여신이 에린에 내려온다. 그 눈동자가 향하는 곳에 심판의 빛이 쏟아진다.',
+    lv: [
+      { cost: 5, atk: 7, def: 2, hp: 8, kw: ['guard', 'pierce'], entry: [{ op: 'dmgAllEnemy', v: 2 }, { op: 'healHero', v: 4 }], text: '수호, 관통. 등장: 모든 적 크리처에게 2 피해, 내 영웅 4 회복.' },
+      { cost: 6, atk: 10, def: 3, hp: 11, kw: ['guard', 'pierce', 'reborn:5'], entry: [{ op: 'dmgAllEnemy', v: 3 }, { op: 'buffAllAlly', atk: 1, hp: 1 }, { op: 'healHero', v: 6 }], text: '수호, 관통, 부활 5. 등장: 모든 적 크리처에게 3 피해, 내 크리처 모두 +1/+1, 내 영웅 6 회복.' },
+      { cost: 7, atk: 14, def: 4, hp: 15, kw: ['guard', 'pierce', 'reborn:9', 'mres:3'], entry: [{ op: 'dmgAllEnemy', v: 4 }, { op: 'buffAllAlly', atk: 2, hp: 2 }, { op: 'healHero', v: 9 }], text: '수호, 관통, 부활 9, 마법 내성 3. 등장: 모든 적 크리처에게 4 피해, 내 크리처 모두 +2/+2, 내 영웅 9 회복.' }
+    ]
+  });
+  C.push({
+    id: 'd_crom', name: '흑룡왕 크롬 바스', attr: 'D', type: 'creature', rarity: 'primordial',
+    lore: '달빛이 가장 짙은 밤, 잠들었던 고대 흑룡왕이 날개를 펼친다. 그 포효에 어둠의 모든 이가 무릎을 꿇는다.',
+    lv: [
+      { cost: 5, atk: 8, def: 3, hp: 8, kw: ['vamp'], entry: [{ op: 'dmgAllEnemy', v: 2 }, { op: 'poisonAllEnemy', v: 1 }, { op: 'drainEnemyRes', v: 1 }], text: '흡혈. 등장: 모든 적 크리처에게 2 피해와 독 1, 상대의 가장 많은 자원 -1.' },
+      { cost: 6, atk: 11, def: 4, hp: 11, kw: ['vamp', 'pierce'], entry: [{ op: 'dmgAllEnemy', v: 3 }, { op: 'poisonAllEnemy', v: 2 }, { op: 'drainEnemyRes', v: 1 }, { op: 'discardRandomEnemy', n: 1 }], text: '흡혈, 관통. 등장: 모든 적 크리처에게 3 피해와 독 2, 상대의 가장 많은 자원 -1, 상대는 무작위로 손패 1장을 버립니다.' },
+      { cost: 7, atk: 15, def: 5, hp: 14, kw: ['vamp', 'pierce', 'mres:2'], entry: [{ op: 'dmgAllEnemy', v: 4 }, { op: 'poisonAllEnemy', v: 3 }, { op: 'drainEnemyRes', v: 2 }, { op: 'discardRandomEnemy', n: 1 }], text: '흡혈, 관통, 마법 내성 2. 등장: 모든 적 크리처에게 4 피해와 독 3, 상대의 가장 많은 자원 -2, 상대는 무작위로 손패 1장을 버립니다.' }
+    ]
+  });
+  C.push({
+    id: 'g_nuada', name: '황금의 영웅왕 누아자', attr: 'G', type: 'creature', rarity: 'primordial',
+    lore: '찬란한 빛의 검을 든 고대 에린의 왕. 그가 검을 높이 들면 황금빛 백성 모두가 다시 일어난다.',
+    lv: [
+      { cost: 5, atk: 7, def: 2, hp: 8, kw: ['rush', 'pierce'], entry: [{ op: 'buffAllAlly', atk: 1, hp: 1 }, { op: 'healHero', v: 5 }, { op: 'addRes', attr: 'G', v: 1 }], text: '속공, 관통. 등장: 내 크리처 모두 +1/+1, 내 영웅 5 회복, 골드 +1.' },
+      { cost: 6, atk: 10, def: 3, hp: 11, kw: ['rush', 'pierce'], entry: [{ op: 'buffAllAlly', atk: 2, hp: 2 }, { op: 'healHero', v: 7 }, { op: 'addRes', attr: 'G', v: 1 }], text: '속공, 관통. 등장: 내 크리처 모두 +2/+2, 내 영웅 7 회복, 골드 +1.' },
+      { cost: 7, atk: 14, def: 4, hp: 14, kw: ['rush', 'pierce', 'reborn:9'], entry: [{ op: 'buffAllAlly', atk: 3, hp: 3 }, { op: 'grantKeywordAllAlly', kw: 'pierce' }, { op: 'healHero', v: 10 }, { op: 'addRes', attr: 'G', v: 2 }], text: '속공, 관통, 부활 9. 등장: 내 크리처 모두 +3/+3 및 관통 부여, 내 영웅 10 회복, 골드 +2.' }
+    ]
+  });
+
   // ============ 주문 8종 분류 ============
   MD.SPELL_CATS = ['공격', '광역', '회복', '강화', '약화', '제거', '부활', '자원'];
   const SPELL_CAT_MAP = {
@@ -531,7 +564,7 @@ window.MD = window.MD || {};
   C.forEach(c => { if (c.type === 'spell') c.spellCats = SPELL_CAT_MAP[c.id] || ['공격']; });
 
   // ============ 카드 가치 (거래 기준가) ============
-  MD.CARD_VALUE = { common: 60, rare: 150, epic: 400, legend: 1200, hero: 3000 };
+  MD.CARD_VALUE = { common: 60, rare: 150, epic: 400, legend: 1200, hero: 3000, primordial: 30000 };
   MD.cardValue = function (id) { const c = MD.CARD[id]; return c ? (MD.CARD_VALUE[c.rarity] || 60) : 0; };
 
   // ============ 일일 미션 템플릿 ============
@@ -596,30 +629,47 @@ window.MD = window.MD || {};
       id: 'normal', name: '기본 부스터 팩', short: '기본 팩', tier: 'normal', cost: { gold: 150 }, count: 5,
       desc: '일반~희귀 중심의 표준 부스터. 가끔 영웅급 이상도 등장합니다.',
       img: 'assets/bg/pack_normal.webp',
-      odds: [['common', 55], ['rare', 32], ['epic', 10], ['legend', 2.4], ['hero', 0.6]]
+      odds: [['common', 55], ['rare', 32], ['epic', 10], ['legend', 2.4], ['hero', 0.6]],
+      primordialOdds: 0.05   // ✦ 태초: 카드 1장당 0.05% (별도 독립 추첨 · 팩 5장 기준 약 0.25%)
     },
     {
       id: 'premium', name: '프리미엄 팩', short: '프리미엄 팩', tier: 'premium', cost: { gems: 40 }, altCost: { gold: 600 }, count: 5,
       desc: '희귀 이상만 등장! 에픽·전설 확률 대폭 UP, 영웅급 1장 이상 확정.',
       img: 'assets/bg/pack_premium.webp', minRarity: 'rare', guaranteeEpic: 1,
-      odds: [['rare', 36], ['epic', 42], ['legend', 17], ['hero', 5]]
+      odds: [['rare', 36], ['epic', 42], ['legend', 17], ['hero', 5]],
+      primordialOdds: 0.15   // ✦ 태초: 카드 1장당 0.15% (팩 5장 기준 약 0.75%)
     },
     {
       id: 'royal', name: '황실 전설 확정 팩', short: '황실 전설 팩', tier: 'royal', cost: { gems: 90 }, count: 5,
       desc: '전설 이상 1장 이상 확정! 황실의 보석함에서 최고의 한 장을 뽑아라.',
       img: 'assets/bg/pack_royal.webp', guaranteeLegend: 1,
-      odds: [['rare', 22], ['epic', 53], ['legend', 20], ['hero', 5]]
+      odds: [['rare', 22], ['epic', 53], ['legend', 20], ['hero', 5]],
+      primordialOdds: 0.5    // ✦ 태초: 카드 1장당 0.5% (팩 5장 기준 약 2.5%)
     }
   ];
   MD.ATTR_PACKS = MD.ATTR_ORDER.map((a, i) => ({
     id: 'attr_' + a, name: MD.ATTRS[a].name + ' 특화 팩', short: MD.ATTRS[a].name + ' 팩', tier: 'attr', attr: a,
     cost: { gold: 180 }, count: 4, img: 'assets/bg/pack_normal.webp',
     desc: MD.ATTRS[a].name + ' 속성 카드만 4장! 원하는 속성 덱을 빠르게 완성하세요.',
-    odds: [['common', 52], ['rare', 32], ['epic', 12], ['legend', 3], ['hero', 1]]
+    odds: [['common', 52], ['rare', 32], ['epic', 12], ['legend', 3], ['hero', 1]],
+    // ✦ 태초: 해당 속성에 태초 카드가 있을 때만 카드 1장당 0.08% (빛·어둠·골드)
+    primordialOdds: (a === 'L' || a === 'D' || a === 'G') ? 0.08 : 0
   }));
   MD.PACK_BY_ID = {};
   MD.PACKS.concat(MD.ATTR_PACKS).forEach(p => { MD.PACK_BY_ID[p.id] = p; });
-  MD.STARLIGHT = { exchange: [{ need: 300, pack: 'normal', label: '기본 팩 교환' }, { need: 700, pack: 'premium', label: '프리미엄 팩 교환' }] };
+  MD.STARLIGHT = {
+    exchange: [{ need: 300, pack: 'normal', label: '기본 팩 교환' }, { need: 700, pack: 'premium', label: '프리미엄 팩 교환' }],
+    /* ⚗️ 카드 조합소 — ✨ 별빛을 소모해 상위 등급 카드를 확정 조합(미보유 우선, 전부 보유 시 중복)
+       ✦ 태초(primordial)는 조합 대상이 아니며 팩 뽑기로만 등장한다. */
+    craft: [
+      { id: 'craft_rare', from: 'common', to: 'rare', need: 60, label: '일반 → 희귀 확정 조합' },
+      { id: 'craft_epic', from: 'rare', to: 'epic', need: 180, label: '희귀 → 영웅급 확정 조합' },
+      { id: 'craft_legend', from: 'epic', to: 'legend', need: 450, label: '영웅급 → 전설 확정 조합' },
+      { id: 'craft_hero', from: 'legend', to: 'hero', need: 1200, label: '전설 → 신화 확정 조합' }
+    ],
+    craftNote: '✦ 태초(primordial) 등급은 조합 불가 · 뽑기 전용'
+  };
+  MD.CRAFT_PACK = { id: 'craft', name: '카드 조합', short: '조합', tier: 'craft', count: 1, img: 'assets/bg/pack_normal.webp' };
   MD.rarityName = r => (MD.RARITY[r] || MD.RARITY.common).name;
 
   /* ---------------- 추천 덱 프리셋 ---------------- */

@@ -25,7 +25,7 @@ DB_PATH = os.path.join(DATA_DIR, "duel.db")
 
 START_RATING = 1000
 ROOM_TTL = 6 * 3600
-CARD_VALUES = {"common": 60, "rare": 150, "epic": 400, "legend": 1200, "hero": 3000}
+CARD_VALUES = {"common": 60, "rare": 150, "epic": 400, "legend": 1200, "hero": 3000, "primordial": 30000}
 ATTR_PREFIX = {"G": "g_", "M": "m_", "L": "l_", "D": "d_", "N": "n_"}
 CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
@@ -426,7 +426,7 @@ def pvp_leave():
 @app.get("/api/shop")
 def shop_list():
     attr = str(request.args.get("attr") or "").strip()[:4]
-    rarity = str(request.args.get("rarity") or "").strip()[:8]
+    rarity = str(request.args.get("rarity") or "").strip()[:16]
     q = str(request.args.get("q") or "").strip()[:24]
 
     def fn(conn):
@@ -466,7 +466,7 @@ def shop_sell():
     card_id = str(b.get("card") or "").strip()[:24]
     card_name = str(b.get("name") or "").strip()[:24]
     attr = str(b.get("attr") or "").strip()[:4]
-    rarity = str(b.get("rarity") or "").strip()[:8]
+    rarity = str(b.get("rarity") or "").strip()[:16]
     try:
         price = int(b.get("price") or 0)
     except Exception:

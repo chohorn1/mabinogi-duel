@@ -13,20 +13,23 @@
     const pack = opts.pack || MD.PACK_BY_ID.normal;
     const ov = document.getElementById('pack-overlay');
     const rarName = r => MD.RARITY[r] ? MD.RARITY[r].name : '';
-    const bestRarity = ['hero', 'legend', 'epic', 'rare', 'common'].find(r => contents.some(c => c.rarity === r));
+    const bestRarity = ['primordial', 'hero', 'legend', 'epic', 'rare', 'common'].find(r => contents.some(c => c.rarity === r));
     const title = opts.title || pack.name;
+    const isCraft = opts.mode === 'craft';
+    const hasPrim = contents.some(c => c.rarity === 'primordial');
     let revealed = 0, opened = false;
 
     ov.innerHTML = `
       <div class="pack-stage" id="pack-stage">
-        <div id="pack-sealed" style="display:flex;flex-direction:column;align-items:center;gap:14px;cursor:pointer">
-          <div style="font-family:var(--f-num);letter-spacing:.3em;font-size:12px;color:#ffd97a">TAP TO OPEN</div>
-          <div id="pack-envelope" style="position:relative;filter:drop-shadow(0 0 34px rgba(255,190,80,.6));transition:transform .12s">
+        <div id="pack-sealed" style="display:flex;flex-direction:column;align-items:center;gap:14px;cursor:pointer;position:relative">
+          ${isCraft ? `<div class="craft-circle" aria-hidden="true"><i></i><i></i><i></i><b>✦</b></div>` : ''}
+          <div style="font-family:var(--f-num);letter-spacing:.3em;font-size:12px;color:#ffd97a;position:relative;z-index:2">${isCraft ? 'TAP TO CRAFT' : 'TAP TO OPEN'}</div>
+          <div id="pack-envelope" style="position:relative;z-index:2;filter:drop-shadow(0 0 34px ${isCraft ? 'rgba(140,220,255,.75)' : 'rgba(255,190,80,.6)'});transition:transform .12s">
             ${UI.packWrap(pack, 'big')}
             <div style="position:absolute;left:0;right:0;top:0;height:42%;background:linear-gradient(180deg,rgba(255,255,255,.16),transparent);clip-path:polygon(0 0,100% 0,50% 100%);pointer-events:none"></div>
           </div>
-          <div class="pack-title">${UI.esc(title)}</div>
-          <div class="pack-sub">탭하여 봉투를 찢고 개봉하세요!</div>
+          <div class="pack-title" style="position:relative;z-index:2">${UI.esc(title)}</div>
+          <div class="pack-sub" style="position:relative;z-index:2">${isCraft ? '탭하여 마법진에 카드를 조합하세요!' : '탭하여 봉투를 찢고 개봉하세요!'}</div>
         </div>
         <div id="pack-revealed" class="pack-stage" style="display:none;min-height:0"></div>
       </div>
@@ -34,6 +37,8 @@
       <div id="pack-footer" style="font-size:12px;color:var(--dim)"></div>`;
 
     ov.classList.add('show');
+    ov.classList.toggle('primordial-open', hasPrim);
+    ov.classList.toggle('craft-open', isCraft);
     const sealed = ov.querySelector('#pack-sealed');
     const env = ov.querySelector('#pack-envelope');
 
@@ -62,7 +67,7 @@
     function showCards() {
       const stage = ov.querySelector('#pack-revealed');
       stage.style.display = 'flex';
-      const flipCls = { rare: 'rare-glow', epic: 'epic-glow', legend: 'legend-glow', hero: 'hero-glow' };
+      const flipCls = { rare: 'rare-glow', epic: 'epic-glow', legend: 'legend-glow', hero: 'hero-glow', primordial: 'prim-glow' };
       contents.forEach((c, i) => {
         const w = document.createElement('div');
         w.className = 'pack-card-flip ' + (flipCls[c.rarity] || '');
@@ -94,7 +99,16 @@
         const r = w.getBoundingClientRect();
         const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
         const col = MD.RARITY[c.rarity].color;
-        if (c.rarity !== 'common') {
+        if (c.rarity === 'primordial') {
+          /* ✦ 태초 초희귀 강림: 오로라·골드 이중 섬광 + 특별 배너 */
+          FX.ring(cx, cy, '#9fefff', 520);
+          FX.ring(cx, cy, '#ffe9a0', 380);
+          FX.burst(cx, cy, { count: 56, color: ['#9fefff', '#fff3b0', '#ffd0f0', '#c8b3ff', '#ffffff'], speed: 10, size: 3.8, life: 1.35, shape: 'star', gravity: .02 });
+          FX.floatNum(cx, cy - 34, '✦ 태초 ✦', 'buff big prim');
+          FX.banner('✦ 태초 초희귀 강림!! ✦', 'PRIMORDIAL · CHASE CARD', 'aurora', 2600);
+          FX.flash(cx, cy, '#fff7d8');
+          FX.shake(document.getElementById('pack-overlay'), 'screen-shake');
+        } else if (c.rarity !== 'common') {
           FX.ring(cx, cy, col, c.rarity === 'hero' ? 340 : c.rarity === 'legend' ? 300 : 220);
           FX.burst(cx, cy, { count: c.rarity === 'hero' ? 30 : 18, color: [col, '#fff', '#ffe27a'], speed: 6, size: 3.2, life: .8, shape: 'star', gravity: .03 });
           FX.floatNum(cx, cy - 30, rarName(c.rarity).toUpperCase(), c.rarity === 'hero' || c.rarity === 'legend' ? 'buff big' : 'buff');
@@ -110,12 +124,12 @@
         if (closeBtn) closeBtn.style.display = '';
         const allBtn = ov.querySelector('#pack-all');
         if (allBtn) allBtn.style.display = 'none';
-        ov.querySelector('#pack-footer').innerHTML = `<b style="color:${MD.RARITY[bestRarity].color}">최고 등급: ${rarName(bestRarity)}</b> · 중복 카드는 ✨별빛으로 자동 변환됩니다`;
+        ov.querySelector('#pack-footer').innerHTML = `<b style="color:${MD.RARITY[bestRarity].color}">최고 등급: ${rarName(bestRarity)}</b>${bestRarity === 'primordial' ? ' ✦' : ''} · 중복 카드는 ✨별빛으로 자동 변환됩니다`;
       }
     }
 
     function close() {
-      ov.classList.remove('show'); ov.innerHTML = '';
+      ov.classList.remove('show', 'primordial-open', 'craft-open'); ov.innerHTML = '';
       if (opts.onDone) opts.onDone();
     }
   };

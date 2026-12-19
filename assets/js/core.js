@@ -304,20 +304,50 @@
     const pack = MD.PACK_BY_ID[packId];
     const cards = [];
     const pool = MD.CARDS.filter(c => !pack.attr || c.attr === pack.attr);
-    const rarityRank = { common: 0, rare: 1, epic: 2, legend: 3, hero: 4 };
+    /* ✦ 태초(primordial)는 일반 등급 확률표(odds)에 넣지 않는다.
+       오직 pack.primordialOdds(카드 1장당 %)의 별도 독립 추첨으로만 등장하며,
+       당첨된 슬롯은 일반 확정 슬롯(보장 포함) 대신 태초 카드로 대체된다. */
+    const poolNormal = pool.filter(c => c.rarity !== 'primordial');
+    const primPool = pool.filter(c => c.rarity === 'primordial');
+    const primRate = Math.max(0, pack.primordialOdds || 0) / 100;
     for (let i = 0; i < pack.count; i++) {
+      if (primRate > 0 && primPool.length && Math.random() < primRate) {
+        const defP = primPool[Math.floor(Math.random() * primPool.length)];
+        cards.push({ id: defP.id });
+        continue;
+      }
       let rar = Core.rollRarity(pack.odds);
       if (pack.attr) rar = Core.rollRarity(pack.odds);
       if (rar === 'common' && pack.minRarity === 'rare') rar = 'rare';
       if (i === 0 && pack.guaranteeEpic) rar = (Math.random() < 0.22 ? 'legend' : (Math.random() < 0.08 ? 'hero' : 'epic'));
       if (i === 0 && pack.guaranteeLegend) rar = (Math.random() < 0.22 ? 'hero' : 'legend');
-      let cands = pool.filter(c => c.rarity === rar);
-      if (!cands.length) cands = pool.filter(c => c.rarity === (rar === 'hero' ? 'legend' : 'epic')) || pool;
-      if (!cands.length) cands = MD.CARDS;
+      let cands = poolNormal.filter(c => c.rarity === rar);
+      if (!cands.length) cands = poolNormal.filter(c => c.rarity === (rar === 'hero' ? 'legend' : 'epic'));
+      if (!cands.length) cands = poolNormal;
+      if (!cands.length) cands = MD.CARDS.filter(c => c.rarity !== 'primordial');
       const def = cands[Math.floor(Math.random() * cands.length)];
       cards.push({ id: def.id });
     }
     return cards;
+  };  
+  /* ---------- ⚗️ 카드 조합소 — 상위 등급 확정 조합 (✦ 태초는 절대 나오지 않음) ---------- */
+  Core.rollCraft = function (toRarity) {
+    if (!toRarity || toRarity === 'primordial') return null;   // ✦ 태초는 조합 불가 · 뽑기 전용
+    const pool = MD.CARDS.filter(c => c.rarity === toRarity && c.rarity !== 'primordial');
+    if (!pool.length) return null;
+    const unowned = pool.filter(c => !Core.hasCard(c.id));      // 미보유 우선
+    const pick = unowned.length ? unowned : pool;               // 전부 보유 시 중복
+    return pick[Math.floor(Math.random() * pick.length)];
+  };
+  Core.craftCard = function (craftId) {
+    const c = (MD.STARLIGHT.craft || []).find(x => x.id === craftId);
+    if (!c) return { ok: false, error: 'no_craft' };
+    if (Core.wallet.starlight < c.need) return { ok: false, error: 'no_starlight' };
+    const def = Core.rollCraft(c.to);
+    if (!def) return { ok: false, error: 'no_card' };
+    Core.addStarlight(-c.need);
+    const res = Core.addCard(def.id);
+    return { ok: true, card: def, need: c.need, isNew: res.isNew, starlight: res.starlight, rarity: def.rarity };
   };
   Core.grantPackCards = function (rolled) {
     // apply ownership & returns enriched list

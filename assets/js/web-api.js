@@ -22,7 +22,7 @@
   var ROOM_TTL = 6 * 3600 * 1000;
   var HUB_TTL = 30 * 24 * 3600 * 1000;
   var START_RATING = 1000;
-  var CARD_VALUES = { common: 60, rare: 150, epic: 400, legend: 1200, hero: 3000 };
+  var CARD_VALUES = { common: 60, rare: 150, epic: 400, legend: 1200, hero: 3000, primordial: 30000 };
   var CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   var TOPIC_ROOT = 'mabinogi-duel/v1/';
 
@@ -350,7 +350,7 @@
         if (now() - toInt(msg.created, now()) > HUB_TTL * 2) return;
         var l = {
           id: msg.id, uid: str(msg.uid, 40), seller_name: str(msg.seller_name, 16) || '모험가',
-          card_id: str(msg.card_id, 24), card_name: str(msg.card_name, 24), attr: str(msg.attr, 4), rarity: str(msg.rarity, 8),
+          card_id: str(msg.card_id, 24), card_name: str(msg.card_name, 24), attr: str(msg.attr, 4), rarity: str(msg.rarity, 16),
           price: toInt(msg.price, 0), status: str(msg.status, 10) || 'open',
           buyer_uid: msg.buyer_uid || null, buyer_name: msg.buyer_name || null,
           created: toInt(msg.created, now()), sold_at: msg.sold_at || null
@@ -901,7 +901,7 @@
   handlers['shop'] = function (ctx) {
     ensureHub(); ensureSeeded();
     return hubWait(500).then(function () {
-      var attr = str(ctx.query.get('attr'), 4), rarity = str(ctx.query.get('rarity'), 8), q = str(ctx.query.get('q'), 24).toLowerCase();
+      var attr = str(ctx.query.get('attr'), 4), rarity = str(ctx.query.get('rarity'), 16), q = str(ctx.query.get('q'), 24).toLowerCase();
       var rows = listingsAll().filter(function (l) {
         if (!l || l.status !== 'open') return false;
         if (attr && l.attr !== attr) return false;
@@ -923,7 +923,7 @@
   handlers['shop/list'] = function (ctx) {
     ensureHub(); ensureSeeded();
     var b = ctx.body || {};
-    var card_id = str(b.card, 24), card_name = str(b.name, 24), attr = str(b.attr, 4), rarity = str(b.rarity, 8);
+    var card_id = str(b.card, 24), card_name = str(b.name, 24), attr = str(b.attr, 4), rarity = str(b.rarity, 16);
     var price = toInt(b.price, 0);
     if (!card_id) fail(400, 'no_card');
     if (price < 10 || price > 99999) fail(400, 'bad_price');

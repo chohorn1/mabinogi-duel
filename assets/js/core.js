@@ -13,6 +13,78 @@
   S.del = function (k) { try { localStorage.removeItem(k); } catch (e) { } };
   MD.Store = S;
 
+  /* ---------- 아트 화풍 (개인 설정) ----------
+     localStorage 'md_art_style' 값: 'mabinogi' (기본, 밝은 2D 애니 수채풍) | 'classic' (기존 어두운 유화풍)
+     · 기본 아트 : assets/cards/*, assets/bg/*
+     · 클래식   : assets/classic/cards/*, assets/classic/bg/* (웹 빌드)
+                  미니앱은 같은 그림을 window.MD_CLASSIC_ART(단일 data-URI 번들)에서 꺼내 쓴다.
+  ------------------------------------------------- */
+  const Art = MD.Art = {
+    KEY: 'md_art_style',
+    DEFAULT: 'mabinogi',
+    get: function () {
+      let v = null;
+      try { v = localStorage.getItem(Art.KEY); } catch (e) { }
+      if (v == null) return Art.DEFAULT;
+      try { v = JSON.parse(v); } catch (e) { }
+      return v === 'classic' ? 'classic' : Art.DEFAULT;
+    },
+    _map: function (style, path) {
+      if (!path) return path;
+      const s = String(path);
+      const m = s.match(/^assets\/(?:classic\/)?(cards|bg)\/(.+)$/);
+      if (!m) return s;
+      const key = m[1] + '/' + m[2];
+      if (style === 'classic') {
+        if (typeof window !== 'undefined' && window.MD_CLASSIC_ART && window.MD_CLASSIC_ART[key]) return window.MD_CLASSIC_ART[key];
+        return 'assets/classic/' + key;
+      }
+      return 'assets/' + key;
+    },
+    url: function (path) { return Art._map(Art.get(), path); },
+    urlAs: function (style, path) { return Art._map(style === 'classic' ? 'classic' : 'mabinogi', path); },
+    set: function (style) {
+      style = style === 'classic' ? 'classic' : 'mabinogi';
+      try { localStorage.setItem(Art.KEY, style); } catch (e) { }
+      Art.apply();
+      try {
+        if (MD.UI && MD.UI.current === 'battle' && MD.Battle && MD.Battle.render) MD.Battle.render();
+        else if (MD.UI && MD.UI.current && MD.UI.refresh) MD.UI.refresh();
+      } catch (e) { }
+      return style;
+    },
+    /* 이미 그려진 DOM(카드 img, 배경 inline style)도 즉시 새 화풍으로 치환한다. */
+    apply: function () {
+      const style = Art.get();
+      try { document.documentElement.setAttribute('data-art-style', style); } catch (e) { }
+      try {
+        const imgs = document.querySelectorAll('img');
+        for (let i = 0; i < imgs.length; i++) {
+          const im = imgs[i];
+          const s = im.getAttribute('src') || '';
+          let lp = im.getAttribute('data-art-path');
+          if (!lp && /^assets\/(classic\/)?(cards|bg)\//.test(s)) lp = s;
+          if (!lp) continue;
+          lp = lp.replace(/^assets\/classic\//, 'assets/');
+          im.setAttribute('data-art-path', lp);
+          const nu = Art._map(style, lp);
+          if (nu && nu !== s) im.setAttribute('src', nu);
+        }
+      } catch (e) { }
+      try {
+        const els = document.querySelectorAll('[style*="assets/cards/"], [style*="assets/bg/"], [style*="assets/classic/"]');
+        for (let j = 0; j < els.length; j++) {
+          const st = els[j].getAttribute('style') || '';
+          if (st.indexOf('url(') < 0) continue;
+          const ns = st.replace(/url\((['"]?)assets\/(?:classic\/)?(cards|bg)\/([^)'"]+)\1\)/g, function (m0, q, grp, rest) {
+            return 'url(' + (q || "'") + Art._map(style, 'assets/' + grp + '/' + rest) + (q || "'") + ')';
+          });
+          if (ns !== st) els[j].setAttribute('style', ns);
+        }
+      } catch (e) { }
+    }
+  };
+
   const Core = {};
   Core.me = { uid: 'local', name: '에린의 모험가', rating: 1000, wins: 0, losses: 0, exp: 0, role: 'member', online: false };
   Core.wallet = { gold: MD.START_GOLD, gems: MD.START_GEMS, starlight: 0 };
@@ -70,6 +142,7 @@
     Core.arena = S.get('md_arena', { best: 0, run: null });
     Core.stats = Object.assign(Core.stats, S.get('md_stats', {}));
     Core.ensureMissions();
+    try { MD.Art.apply(); } catch (e) { }
     Core.syncMe();
   };
   Core.saveProfile = function () { S.set('md_profile', { name: Core.me.name, exp: Core.me.exp }); };

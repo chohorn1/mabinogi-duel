@@ -50,12 +50,12 @@
       return `<span class="ember" style="left:${l}%;bottom:-10px;--dx:${(Math.random() * 80 - 40).toFixed(0)}px;animation-duration:${d}s;animation-delay:-${dl}s"></span>`;
     }).join('');
     el.innerHTML = `
-      <div class="lobby-bg" style="background-image:url('assets/bg/bg_lobby.webp')"></div>
+      <div class="lobby-bg" style="background-image:url('${MD.Art.url('assets/bg/bg_lobby.webp')}')"></div>
       <div class="lobby-embers">${embers}</div>
       <div class="lobby-wrap">
         <div class="lobby-top">
           <button class="profile-chip" id="lobby-profile" style="min-height:44px">
-            <img src="${MD.PLAYER_HERO.img}" alt="">
+            <img src="${MD.Art.url(MD.PLAYER_HERO.img)}" alt="">
             <span style="min-width:0;text-align:left"><span class="pn" style="display:block">${UI.esc(Core.me.name)}</span><span class="pr">Lv.${Core.level()} · 🏆 ${fmt(Core.me.rating)}</span></span>
           </button>
           ${walletHTML()}
@@ -182,7 +182,7 @@
           const isCleared = Core.story.cleared.includes(st.no);
           const nextTarget = !isCleared && unlocked;
           return `<div class="story-card ${unlocked ? '' : 'locked'} ${isCleared ? 'cleared' : ''}" data-stage="${st.no}">
-            <div class="story-portrait"><img src="${st.bossImg}" alt=""></div>
+            <div class="story-portrait"><img src="${MD.Art.url(st.bossImg)}" alt=""></div>
             <div class="story-info">
               <div class="st">${UI.esc(st.title)}</div>
               <div class="bn">${unlocked ? UI.esc(st.bossName) : '🔒 잠겨 있음 — ' + (st.no - 1) + '장 클리어 필요'}</div>
@@ -205,7 +205,7 @@
     const cleared = Core.story.cleared.includes(no);
     UI.modal(`<h3>${UI.esc(st.sub)} — ${UI.esc(st.title)}</h3>
       <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px">
-        <div class="story-portrait" style="width:96px;height:96px"><img src="${st.bossImg}" alt=""></div>
+        <div class="story-portrait" style="width:96px;height:96px"><img src="${MD.Art.url(st.bossImg)}" alt=""></div>
         <div style="flex:1;min-width:0">
           <div class="bn" style="font-size:15px">${UI.esc(st.bossName)}</div>
           <div class="detail-lore" style="margin:4px 0 6px">“${UI.esc(st.quote)}”</div>

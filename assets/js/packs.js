@@ -68,7 +68,7 @@
         w.className = 'pack-card-flip ' + (flipCls[c.rarity] || '');
         w.dataset.idx = i;
         const cardHtml = UI.cardEl(c.id, { lv: 1, cls: '' }).outerHTML;
-        w.innerHTML = `<div class="flip-inner"><div class="flip-face flip-back"></div><div class="flip-face flip-front">${cardHtml}</div></div>` +
+        w.innerHTML = `<div class="flip-inner"><div class="flip-face flip-back" style="background-image:url('${MD.Art.url('assets/bg/cardback.webp')}')"></div><div class="flip-face flip-front">${cardHtml}</div></div>` +
           `<span class="new-badge">${c.isNew ? 'NEW!' : '✨×' + c.starlight}</span>`;
         w.style.animation = `rewardPop .35s ${i * 0.08}s backwards`;
         stage.appendChild(w);
@@ -129,7 +129,7 @@
     const buttonsHtml = (opts.buttons || []).map((b, i) => `<button class="btn ${b.cls || ''} lg" data-i="${i}">${UI.esc(b.label)}</button>`).join('');
     ov.innerHTML = `
       <div class="res-rays"></div>
-      <div class="res-emblem" style="background-image:url('assets/bg/emblem.webp')"></div>
+      <div class="res-emblem" style="background-image:url('${MD.Art.url('assets/bg/emblem.webp')}')"></div>
       <h2 class="res-title">${UI.esc(opts.title || (opts.win ? 'VICTORY' : 'DEFEAT'))}</h2>
       <div class="res-sub">${UI.esc(opts.sub || '')}</div>
       <div class="res-rewards">${rewardsHtml}</div>

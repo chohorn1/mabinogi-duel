@@ -235,7 +235,101 @@
     showGiftModal(gift);
   }
 
-  /* ---------- 4. PWA 서비스 워커 ---------- */
+  /* ---------- 4. 숨김 관리자(GM) 잠금 해제 ----------
+     · 프로필 화면 맨 아래 버전 표시(#prof-version)를 5회 연속 탭하면 패스프레이즈 입력 모달이 열린다.
+     · 입력값의 SHA-256 hex 를 web-api.js 의 해시 상수와 비교해 일치하면
+       mdweb_admin_unlocked='1' → api/me role 'owner' → GM 탭·api/gm/* 즉시 허용.
+     · 일반 방문자 화면에는 GM 탭·안내가 전혀 보이지 않는다. */
+  var ADMIN_TAPS = 5;
+  var ADMIN_TAP_GAP = 1500; /* ms — 이보다 오래 쉬면 연속 탭 횟수를 초기화 */
+
+  function sha256Hex(text) {
+    if (!(window.crypto && window.crypto.subtle && window.crypto.subtle.digest)) {
+      return Promise.reject(new Error('subtle_unavailable'));
+    }
+    var data = new TextEncoder().encode(String(text));
+    return window.crypto.subtle.digest('SHA-256', data).then(function (buf) {
+      return Array.prototype.map.call(new Uint8Array(buf), function (b) {
+        return ('0' + b.toString(16)).slice(-2);
+      }).join('');
+    });
+  }
+
+  function openAdminModal() {
+    var UI = MD.UI;
+    if (!UI || !UI.modal) return;
+    var html =
+      '<h3 style="text-align:center">🔐 관리자(GM) 잠금 해제</h3>' +
+      '<p style="font-size:12.5px;color:#d9d0c0;line-height:1.55;text-align:center;margin:0 0 10px">운영자 패스프레이즈를 입력하면 이 기기에서만 GM 도구가 열립니다.</p>' +
+      '<input type="password" class="input-dark" id="admin-pass" placeholder="패스프레이즈" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;min-height:44px;text-align:center;letter-spacing:.08em">' +
+      '<div id="admin-msg" style="font-size:12px;text-align:center;min-height:18px;margin-top:6px;color:#ff9b9b"></div>' +
+      '<div class="modal-actions" style="justify-content:center"><button class="btn ghost" id="admin-cancel" type="button">취소</button><button class="btn" id="admin-ok" type="button">잠금 해제</button></div>';
+    UI.modal(html, { cls: 'admin-modal', onMount: function (m) {
+      var inp = m.querySelector('#admin-pass');
+      var msg = m.querySelector('#admin-msg');
+      var busy = false;
+      function submit() {
+        if (busy) return;
+        var val = inp.value || '';
+        if (!val.trim()) { msg.textContent = '패스프레이즈를 입력하세요'; return; }
+        busy = true;
+        sha256Hex(val).then(function (hex) {
+          busy = false;
+          var ok = !!(window.MDWeb && window.MDWeb.admin && window.MDWeb.admin.unlock(hex));
+          if (!ok) {
+            msg.textContent = '패스프레이즈가 올바르지 않습니다';
+            inp.value = ''; try { inp.focus(); } catch (e) { }
+            return;
+          }
+          UI.closeModal();
+          MD.Core.syncMe().then(function () {
+            try { if (MD.Screens && MD.Screens.renderProfile) MD.Screens.renderProfile(); } catch (e) { }
+            if (UI.toast) UI.toast('👑 관리자(GM) 모드가 열렸습니다');
+          }, function () {
+            try { if (MD.Screens && MD.Screens.renderProfile) MD.Screens.renderProfile(); } catch (e) { }
+          });
+        }, function () {
+          busy = false;
+          msg.textContent = '이 브라우저에서는 보안 해시를 사용할 수 없습니다';
+        });
+      }
+      m.querySelector('#admin-ok').onclick = submit;
+      m.querySelector('#admin-cancel').onclick = function () { UI.closeModal(); };
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+      setTimeout(function () { try { inp.focus(); } catch (e) { } }, 60);
+    } });
+  }
+
+  function bindAdminTrigger() {
+    var v = document.getElementById('prof-version');
+    if (!v || v.dataset.adminBound) return;
+    v.dataset.adminBound = '1';
+    v.dataset.taps = '0';
+    v.dataset.lastTap = '0';
+    v.addEventListener('click', function () {
+      var t = Date.now();
+      if (t - (+v.dataset.lastTap || 0) > ADMIN_TAP_GAP) v.dataset.taps = '0';
+      v.dataset.lastTap = t;
+      var n = (+v.dataset.taps || 0) + 1;
+      v.dataset.taps = n;
+      if (n >= ADMIN_TAPS) {
+        v.dataset.taps = '0';
+        openAdminModal();
+      }
+    });
+  }
+
+  function watchProfileVersion() {
+    var scr = document.getElementById('screen-profile');
+    if (!scr) return;
+    try {
+      var mo = new MutationObserver(function () { bindAdminTrigger(); });
+      mo.observe(scr, { childList: true, subtree: true });
+    } catch (e) { }
+    bindAdminTrigger();
+  }
+
+  /* ---------- 5. PWA 서비스 워커 ---------- */
   function registerSW() {
     if (!('serviceWorker' in navigator)) return;
     if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
@@ -246,6 +340,7 @@
 
   function start() {
     watchHostArea();
+    watchProfileVersion();
     registerSW();
     processGiftFromUrl().catch(function () { });
     autoJoinFromUrl().catch(function () { });

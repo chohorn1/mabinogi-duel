@@ -635,7 +635,7 @@
           ${rows.length ? rows.map(l => {
             const def = MD.CARD[l.card_id]; const val = MD.cardValue(l.card_id);
             return `<div class="share-deck-row" style="padding:8px 10px">
-              <div style="width:46px;height:62px;border-radius:6px;overflow:hidden;flex:0 0 auto;box-shadow:0 0 0 1px ${MD.RARITY[l.rarity] ? MD.RARITY[l.rarity].color : '#888'}"><img src="${def ? def.art : ''}" style="width:100%;height:100%;object-fit:cover"></div>
+              <div style="width:46px;height:62px;border-radius:6px;overflow:hidden;flex:0 0 auto;box-shadow:0 0 0 1px ${MD.RARITY[l.rarity] ? MD.RARITY[l.rarity].color : '#888'}"><img src="${def ? MD.Art.url(def.art) : ''}" style="width:100%;height:100%;object-fit:cover"></div>
               <div class="sd-info"><b>${UI.esc(l.card_name)} <span style="color:${MD.RARITY[l.rarity] ? MD.RARITY[l.rarity].color : '#aaa'};font-size:11px">${MD.RARITY[l.rarity] ? MD.RARITY[l.rarity].name : ''}</span> ${def ? attrDots([l.card_id]) : ''}</b>
                 <span>판매자 ${UI.esc(l.seller_name)} · 기준가 ${fmt(val)} G</span></div>
               <div style="text-align:right"><div style="font-family:var(--f-num);font-weight:800;font-size:17px;color:#ffe9b0">${fmt(l.price)} G</div>
@@ -666,7 +666,7 @@
             const def = MD.CARD[l.card_id];
             const badge = l.status === 'open' ? '<span class="chip gold">판매 중</span>' : l.status === 'sold' ? `<span class="chip ok">판매 완료 → ${UI.esc(l.buyer_name || '구매자')}</span>` : '<span class="chip">취소됨</span>';
             return `<div class="share-deck-row" style="padding:8px 10px">
-              <div style="width:40px;height:54px;border-radius:5px;overflow:hidden;flex:0 0 auto"><img src="${def ? def.art : ''}" style="width:100%;height:100%;object-fit:cover"></div>
+              <div style="width:40px;height:54px;border-radius:5px;overflow:hidden;flex:0 0 auto"><img src="${def ? MD.Art.url(def.art) : ''}" style="width:100%;height:100%;object-fit:cover"></div>
               <div class="sd-info"><b>${UI.esc(l.card_name)}</b><span>${badge} · ${fmt(l.price)} G</span></div>
               ${l.status === 'open' ? `<button class="btn red sm" data-cancel-listing="${l.id}">취소</button>` : ''}
             </div>`;
@@ -785,13 +785,16 @@
     const lvl = Core.level(), expPct = (Core.me.exp || 0) % 100;
     const st = Core.stats;
     const total = st.wins + st.losses;
-    /* 🔒 공개 웹 빌드(window.IS_WEB_BUILD)에서는 운영자(GM) 탭을 완전히 잠근다.
-       피클 앱 내부 본인 전용 미니앱에서만 role === 'owner' 일 때 보인다. */
-    const isOwner = !window.IS_WEB_BUILD && Core.me.role === 'owner';
+    /* 🔒 공개 웹 빌드(window.IS_WEB_BUILD)는 프로필 하단 버전 표시 5회 연속 탭 → 패스프레이즈(SHA-256) 인증으로
+       잠금 해제(mdweb_admin_unlocked='1')된 경우에만 운영자(GM) 탭이 열린다.
+       피클 앱 내부 본인 전용 미니앱에서는 role === 'owner' 일 때 보인다. */
+    const webAdmin = !!(window.IS_WEB_BUILD && window.MDWeb && window.MDWeb.admin && window.MDWeb.admin.unlocked());
+    const isOwner = window.IS_WEB_BUILD ? (webAdmin && Core.me.role === 'owner') : Core.me.role === 'owner';
+    const curArt = MD.Art.get();
     el.innerHTML = subHead('👤 프로필' + (isOwner ? ' · 운영자(GM)' : ''), `닉네임 · 레이팅 · 전적 · 레벨/경험치`) +
       `<div class="sub-body">
         <div class="glass" style="padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-          <div class="hero-portrait" style="width:72px;height:72px"><img src="${MD.PLAYER_HERO.img}" alt=""></div>
+          <div class="hero-portrait" style="width:72px;height:72px"><img src="${MD.Art.url(MD.PLAYER_HERO.img)}" alt=""></div>
           <div style="flex:1;min-width:160px">
             <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">
               <input class="input-dark" id="prof-name" value="${UI.esc(Core.me.name)}" maxlength="16" style="font-weight:800;min-height:40px">
@@ -808,8 +811,24 @@
           <div><b style="color:#ffe9b0">수집/플레이</b><br>도감 ${Core.collectionCount()}/${MD.CARDS.length} · 주문 ${st.spells || 0}회 · 레벨업 ${st.levelups || 0}회 · 팩 ${st.packs || 0}개</div>
           <div style="grid-column:1 / -1"><b style="color:#ffe9b0">서버 연결</b> ${Core.server.online ? '<span class="ok">● 연결됨</span>' : '<span class="bad">● 오프라인</span>'} · ${UI.esc(Core.me.uid).slice(0, 12)}… · 역할 <span class="chip">${UI.esc(Core.me.role)}</span></div>
         </div>
+        <div class="glass art-style-card" id="prof-artstyle" style="padding:14px">
+          <b style="font-family:var(--f-head);font-size:18px;color:#ffe9b0">🎨 카드·배경 화풍</b>
+          <div style="font-size:11.5px;color:var(--dim)">이 기기에만 적용되는 개인 설정입니다. 선택 즉시 카드·배경·초상화가 바로 바뀝니다.</div>
+          <div class="art-style-opts">
+            <button type="button" class="art-opt ${curArt === 'mabinogi' ? 'active' : ''}" data-art-style="mabinogi">
+              <span class="ao-thumb"><img src="${MD.Art.urlAs('mabinogi', 'assets/cards/g_knight.webp')}" alt=""></span>
+              <span class="ao-txt"><span class="ao-t">✨ 마비노기풍</span><span class="ao-s">밝은 2D 애니메이션 수채</span></span>
+              <span class="ao-check">✔</span>
+            </button>
+            <button type="button" class="art-opt ${curArt === 'classic' ? 'active' : ''}" data-art-style="classic">
+              <span class="ao-thumb"><img src="${MD.Art.urlAs('classic', 'assets/cards/g_knight.webp')}" alt=""></span>
+              <span class="ao-txt"><span class="ao-t">🗡️ 클래식 판타지</span><span class="ao-s">어두운 유화풍 오리지널 아트</span></span>
+              <span class="ao-check">✔</span>
+            </button>
+          </div>
+        </div>
         ${isOwner ? `<div class="glass" style="padding:14px;display:flex;flex-direction:column;gap:8px;border-color:rgba(200,140,255,.6);background:linear-gradient(180deg, rgba(52,30,80,.92), rgba(14,12,28,.95))">
-          <b style="font-family:var(--f-head);font-size:19px;color:#e0b3ff">👑 운영자(GM) 탭 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">— X-User-Role: owner 전용</span></b>
+          <b style="font-family:var(--f-head);font-size:19px;color:#e0b3ff">👑 운영자(GM) 탭 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">— 관리자 잠금 해제 전용</span></b>
           <div style="font-size:11.5px;color:var(--dim)">테스트·밸런스 확인용 도구입니다. 아래 지급은 이 계정의 로컬 지갑/보유 카드에만 적용됩니다.</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="btn sm" id="gm-gold">💰 +1,000 골드</button>
@@ -821,9 +840,17 @@
             <button class="btn sm red" id="gm-unlock">🃏 전체 카드 해금(1장씩)</button>
             <button class="btn sm ghost" id="gm-stats">📊 서버/밸런스 통계</button>
           </div>
+          ${window.IS_WEB_BUILD ? `<button class="btn sm ghost" id="gm-web-logout" style="align-self:flex-start">🚪 로그아웃 (일반 모드로 돌아가기)</button>` : ''}
         </div>` : ''}
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v6' : 'app v6'}</div>
       </div>`;
     bindBack(el);
+    el.querySelectorAll('[data-art-style]').forEach(b => {
+      b.onclick = () => {
+        const st = MD.Art.set(b.dataset.artStyle);
+        UI.toast(st === 'classic' ? '🗡️ 클래식 판타지 화풍으로 바꿨습니다' : '✨ 마비노기풍 화풍으로 바꿨습니다');
+      };
+    });
     el.querySelector('#prof-save').onclick = async () => {
       const v = el.querySelector('#prof-name').value.trim().slice(0, 16) || '모험가';
       Core.me.name = v; const ok = await Core.pushProfile(); UI.toast(ok ? '프로필을 저장했습니다' : '로컬에 저장했습니다 (서버 오프라인)'); S.renderProfile();
@@ -837,6 +864,13 @@
       g('#gm-packP', () => { const contents = Core.grantPackCards(Core.rollPack('premium')); Packs.open(contents, { pack: MD.PACK_BY_ID.premium, title: 'GM 지급 — 프리미엄 팩', onDone: () => S.renderProfile() }); });
       g('#gm-packR', () => { const contents = Core.grantPackCards(Core.rollPack('royal')); Packs.open(contents, { pack: MD.PACK_BY_ID.royal, title: 'GM 지급 — 황실 전설 확정 팩', onDone: () => S.renderProfile() }); });
       g('#gm-unlock', async () => { const ok = await UI.confirm('전체 카드 해금', '모든 카드를 1장씩 보유하게 합니다. (GM 테스트용)', '해금'); if (!ok) return; MD.CARDS.forEach(c => { if (!Core.owned[c.id]) Core.owned[c.id] = 1; }); Core.saveOwned(); UI.toast('🃏 50종 전체 해금 완료!'); S.renderProfile(); });
+      g('#gm-web-logout', async () => {
+        if (window.MDWeb && window.MDWeb.admin) window.MDWeb.admin.lock();
+        Core.me.role = 'member';
+        try { await Core.syncMe(); } catch (e) { }
+        UI.toast('일반 모드로 돌아왔습니다');
+        S.renderProfile();
+      });
       g('#gm-stats', async () => {
         let srv = {};
         try { srv = await Core.api('gm/stats', 'GET'); } catch (e) { srv = { error: e.message }; }

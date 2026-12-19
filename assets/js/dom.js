@@ -57,7 +57,7 @@
     const t = def ? null : MD.TOKENS[id];
     const name = def ? def.name : (opt.token && opt.token.name) || (t ? t.name : id);
     const attr = def ? def.attr : (opt.token && opt.token.attr) || (t ? t.attr : 'G');
-    const art = def ? def.art : (opt.token && opt.token.art) || (t ? t.art : '');
+    const art = MD.Art ? MD.Art.url(def ? def.art : (opt.token && opt.token.art) || (t ? t.art : '')) : (def ? def.art : (opt.token && opt.token.art) || (t ? t.art : ''));
     const rarity = def ? def.rarity : 'common';
     const type = def ? def.type : 'creature';
     let lv = opt.lv || 1;
@@ -144,7 +144,7 @@
     const tier = pack.tier || 'normal';
     return `<div class="pack-wrap tier-${tier} ${cls || ''}" ${rgb ? 'style="--prgb:' + rgb + '"' : ''}>
       <div class="pw-crimp"></div>
-      <div class="pw-emblem"></div>
+      <div class="pw-emblem" style="background-image:url('${MD.Art.url('assets/bg/emblem.webp')}')"></div>
       <div class="pw-label">${UI.esc(pack.name)}</div>
       <div class="pw-sub">${pack.count} CARDS</div>
       <div class="pw-crimp bot"></div>

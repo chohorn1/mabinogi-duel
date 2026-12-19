@@ -26,6 +26,22 @@
   var CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   var TOPIC_ROOT = 'mabinogi-duel/v1/';
 
+  /* ---------- 웹 관리자(GM) 잠금 해제 ----------
+     · 여기에는 패스프레이즈의 SHA-256 해시만 보관한다(평문 저장 금지).
+     · 프로필 하단 버전 표시를 5회 연속 탭 → 패스프레이즈 입력 → 해시 일치 시
+       localStorage 'mdweb_admin_unlocked' = '1' + 메모리 플래그 adminMem = true.
+     · 그때부터 api/me 의 role 이 'owner' 로 바뀌고 api/gm/* 이 열린다.
+     · 일반 방문자(role 'member')는 api/gm/* 가 계속 403 으로 차단된다. */
+  var ADMIN_FLAG = 'mdweb_admin_unlocked';
+  var ADMIN_PASS_SHA256 = '7211eeadde60a9831eef6386f2e25570a4736aafe78f5b4e08ce945d023b6e27';
+  var adminMem = false;
+  function adminUnlocked() {
+    if (adminMem) return true;
+    try { if (localStorage.getItem(ADMIN_FLAG) === '1') { adminMem = true; return true; } } catch (e) { }
+    return false;
+  }
+  function adminRole() { return adminUnlocked() ? 'owner' : 'member'; }
+
   /* 공개 WSS MQTT 브로커 5곳 — 모두 동시에 접속해 하나라도 겹치면 소통한다 */
   var BROKERS = [
     { id: 'tbmq', url: 'wss://demo.tbmq.io:443/mqtt', opts: { username: 'demo' } },
@@ -96,10 +112,10 @@
       };
       savePlayer(p);
     }
-    /* 🔒 공개 웹 빌드에는 운영자(owner)가 없다 — 예전에 저장된 role:'owner' 나
-       개발자도구로 바꾼 값도 항상 member 로 덮어쓴다. 운영자(GM) 도구는
-       피클 앱 내부의 본인 전용 미니앱(mini-apps/mabinogi-duel)에만 있다. */
-    if (p.role !== 'member') { p.role = 'member'; savePlayer(p); }
+    /* 🔒 공개 웹 빌드 기본값은 member — 관리자 잠금 해제(adminUnlocked) 상태가 아니면
+       예전에 저장된 role:'owner' 나 개발자도구로 바꾼 값도 항상 member 로 덮어쓴다.
+       (관리자 잠금 해제는 프로필 하단 버전 5탭 → SHA-256 패스프레이즈 인증으로만 가능) */
+    if (!adminUnlocked() && p.role !== 'member') { p.role = 'member'; savePlayer(p); }
     return p;
   }
   function savePlayer(p) { p.updated = now(); setJSON(LS + 'player', p); return p; }
@@ -646,7 +662,7 @@
   handlers['me'] = function (ctx) {
     ensureHub();
     var p = ensurePlayer();
-    return playerJson(p, 'member');
+    return playerJson(p, adminRole());
   };
   handlers['profile'] = function (ctx) {
     var p = ensurePlayer();
@@ -656,7 +672,7 @@
     savePlayer(p);
     ensureHub();
     setTimeout(publishMyRank, 30);
-    return playerJson(p, 'member');
+    return playerJson(p, adminRole());
   };
   handlers['rank'] = function (ctx) {
     ensureHub();
@@ -1009,16 +1025,16 @@
     return { ok: true, status: t.status, trade: clone(t) };
   };
 
-  /* ---------- 운영자(GM) 통계 — 공개 웹 빌드에서는 role 이 항상 member 라 403 ---------- */
+  /* ---------- 운영자(GM) 통계 — 관리자 잠금 해제 시에만 허용, 아니면 403 ---------- */
   handlers['gm/stats'] = function () {
     ensureHub(); ensureSeeded();
     var p = ensurePlayer();
-    if (p.role !== 'owner') fail(403, '권한 없음');
+    if (!adminUnlocked()) fail(403, '권한 없음');
     var rooms = roomsAll();
     var ranks = safeArr(getJSON(LS + 'ranks', []));
     var trades = safeArr(getJSON(LS + 'trades', []));
     return {
-      role: p.role,
+      role: 'owner',
       players: 1 + SEED_RANKS.length + ranks.length,
       rooms: Object.keys(rooms).length,
       active_listings: listingsAll().filter(function (l) { return l && l.status === 'open'; }).length,
@@ -1032,11 +1048,10 @@
     if (path === 'market') path = 'shop';
     else if (path.indexOf('market/') === 0) path = 'shop/' + path.slice(7);
     var key = path;
-    /* 🔒 운영자(GM) 전용 API 차단 — 공개 웹 빌드의 플레이어는 항상 role 'member' 이므로
-       api/gm/* 는 누가 호출해도 403 { ok:false, error:'권한 없음' } 으로 거부한다. */
+    /* 🔒 운영자(GM) 전용 API 차단 — 관리자 잠금 해제(adminUnlocked) 상태일 때만 허용.
+       일반 유저(member)는 누가 호출해도 403 { ok:false, error:'권한 없음' } 으로 거부한다. */
     if (key === 'gm' || key.indexOf('gm/') === 0) {
-      var gp = ensurePlayer();
-      if (!gp || gp.role !== 'owner') return Promise.resolve({ status: 403, data: { ok: false, error: '권한 없음' } });
+      if (!adminUnlocked()) return Promise.resolve({ status: 403, data: { ok: false, error: '권한 없음' } });
     }
     var fn = handlers[key];
     if (!fn) return Promise.resolve({ status: 404, data: { ok: false, error: 'not_found', path: path } });
@@ -1117,6 +1132,24 @@
       ['player', 'rooms', 'decks', 'listings', 'trades', 'ranks', 'seeded'].forEach(function (k) {
         try { localStorage.removeItem(LS + k); } catch (e) { }
       });
+    },
+    /* 웹 관리자(GM) 잠금 해제 — web-ui.js 가 SHA-256 hex 를 넘겨 비교한다 */
+    admin: {
+      unlocked: function () { return adminUnlocked(); },
+      unlock: function (hashHex) {
+        var ok = String(hashHex || '').toLowerCase() === ADMIN_PASS_SHA256;
+        if (ok) {
+          adminMem = true;
+          try { localStorage.setItem(ADMIN_FLAG, '1'); } catch (e) { }
+        }
+        return ok;
+      },
+      lock: function () {
+        adminMem = false;
+        try { localStorage.removeItem(ADMIN_FLAG); } catch (e) { }
+        var p = getJSON(LS + 'player', null);
+        if (p && p.role !== 'member') { p.role = 'member'; savePlayer(p); }
+      }
     }
   };
 

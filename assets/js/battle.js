@@ -180,12 +180,12 @@
     const turnLabel = s.winner != null ? '전투 종료' : (myActive ? (leftN <= 0 ? '행동 완료 — 턴 종료!' : '내 턴 — 행동 ' + leftN + '회 남음') : '상대 턴… (행동 ' + enLeftN + '/' + op.lv + ')');
 
     screen.innerHTML =
-      `<div class="battle-bg" style="background-image:url('assets/bg/bg_arena.webp')"></div>` +
+      `<div class="battle-bg" style="background-image:url('${MD.Art.url('assets/bg/bg_arena.webp')}')"></div>` +
       `<div class="battle-grid">` +
         // ---- enemy top ----
         `<div class="battle-topbar">` +
           `<div class="hp-orb side-enemy" id="hero-orb-enemy" style="--p:${Math.max(0, op.hp / op.maxHp).toFixed(3)}"><div class="hp-n">${op.hp}<small>/${op.maxHp}</small></div><div class="lv-tag">Lv.${op.lv}</div></div>` +
-          `<div class="hero-portrait"><img src="${op.heroImg}" alt=""></div>` +
+          `<div class="hero-portrait"><img src="${MD.Art.url(op.heroImg)}" alt=""></div>` +
           `<div class="hero-info">` +
             `<div class="hero-name-row"><span class="hero-name">${UI.esc(op.name)}${op.deckName && op.deckName !== op.name ? `<small>${UI.esc(op.deckName)}</small>` : ''}</span>${orderBadge(op)}${op.passive ? `<span class="passive-chip" title="${UI.esc(stage ? stage.passiveText : '')}">✦ ${UI.esc(op.passiveText || (stage && stage.passiveText) || '보스 기믹')}</span>` : ''}</div>` +
             `<div class="hero-sub-row">${actionPips(op, s.active === en)}${xpBar(op)}<span class="grave-chip" title="상대 묘지">🪦 ${op.cemetery.length}</span></div>` +
@@ -202,7 +202,7 @@
         // ---- player bottom ----
         `<div class="battle-bottom-v2">` +
           `<div class="mybar">` +
-            `<div class="hero-portrait"><img src="${me.heroImg}" alt=""></div>` +
+            `<div class="hero-portrait"><img src="${MD.Art.url(me.heroImg)}" alt=""></div>` +
             `<div class="my-ident">` +
               `<div class="my-name">${UI.esc(me.name)}<small>${UI.esc(me.deckName || '')}</small>${orderBadge(me)}</div>` +
               `<div class="res-bar">` + MD.ATTR_ORDER.map(a => `<div class="res-orb r${a} ${(!me.attrs || me.attrs.includes(a)) ? '' : 'offdeck'} ${me.res[a] === 0 ? 'zero' : ''}" id="orb-me-${a}" data-attr="${a}" title="${MD.ATTRS[a].name} 자원"><div class="gem"></div><span class="gn">${me.res[a]}</span></div>`).join('') + `</div>` +

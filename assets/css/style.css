@@ -635,14 +635,36 @@ img{display:block; -webkit-user-drag:none;}
 @keyframes toastOut{ to{transform:translateY(-8px); opacity:0;} }
 
 /* ============================================================
-   카드 상세 팝업 (Lv 비교)
+   카드 상세 팝업 — v12: Lv.1 | Lv.2 | Lv.3 탭 전환 + 큰 카드 1장 확대
    ============================================================ */
-.detail-top{display:flex; gap:14px; align-items:flex-start; flex-wrap:wrap; justify-content:center;}
-.detail-cards{display:flex; gap:8px; justify-content:center; flex-wrap:wrap;}
-.detail-cards .card{--w:118px; cursor:default;}
-.detail-cards .card.cur{outline:2px solid var(--gold); outline-offset:3px; border-radius:calc(118px * .06);}
-.detail-info{min-width:190px; flex:1;}
-.detail-name{font-family:var(--f-serif); font-weight:800; font-size:20px; color:#fff0c8;}
+#modal-root.above-pack{z-index:260;} /* 팩 개봉 결과(#pack-overlay z250) 위에 상세 모달 표시 */
+.modal.card-detail{max-width:560px; padding-top:16px;}
+.modal.card-detail h3{padding-right:44px; font-size:20px; line-height:1.25;}
+.detail-zoom{display:flex; flex-direction:column; align-items:center; gap:10px; margin:4px 0 12px;}
+.lv-tabs{display:inline-flex; align-items:center; gap:4px; padding:4px; border-radius:999px;
+  background:rgba(0,0,0,.46); border:1px solid rgba(244,201,100,.34);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 4px 12px rgba(0,0,0,.45);}
+.lv-tab{min-width:78px; min-height:36px; padding:8px 18px; border-radius:999px; border:1px solid transparent;
+  background:transparent; color:var(--dim); font-family:var(--f-num); font-weight:800; font-size:14px;
+  letter-spacing:.02em; cursor:pointer; transition:background .15s, color .15s, box-shadow .15s, transform .08s;}
+.lv-tab:hover{color:#ffe9b0;}
+.lv-tab:active{transform:translateY(1px);}
+.lv-tab.active{color:#231705; background:linear-gradient(180deg,#ffe98a,#e0a83a); border-color:#fff2c2;
+  box-shadow:0 0 14px rgba(255,200,90,.55), inset 0 1px 0 rgba(255,255,255,.6);}
+.lv-tab[data-lv="2"].active{background:linear-gradient(180deg,#fffbe0,#f0c35a);}
+.lv-tab[data-lv="3"].active{color:#241a3a; background:linear-gradient(180deg,#f3e6ff,#c7a6ff); border-color:#f3e9ff;
+  box-shadow:0 0 14px rgba(200,160,255,.6), inset 0 1px 0 rgba(255,255,255,.65);}
+.detail-stage{position:relative; width:100%; display:flex; justify-content:center; align-items:flex-start;
+  padding:16px 12px 20px; border-radius:16px; overflow:visible;
+  background:radial-gradient(ellipse at 50% 44%, rgba(255,214,110,.11), rgba(0,0,0,.28) 72%);
+  border:1px solid rgba(255,255,255,.07);}
+.detail-stage .card{--w:clamp(210px, 60vw, 270px); cursor:default;}
+.detail-stage .card.swap{animation:detailCardSwap .22s cubic-bezier(.2,.9,.3,1.15);}
+@keyframes detailCardSwap{ from{transform:scale(.92); opacity:.4;} to{transform:none; opacity:1;} }
+.detail-lv-note{font-size:11px; color:var(--dim); letter-spacing:.01em;}
+.detail-lv-note b{font-family:var(--f-num); color:#ffe9b0; font-size:12px;}
+.detail-info{min-width:0; width:100%;}
+.detail-name{font-family:var(--f-serif); font-weight:800; font-size:19px; color:#fff0c8;}
 .detail-meta{display:flex; gap:5px; flex-wrap:wrap; margin:6px 0;}
 .detail-lore{font-size:12.5px; color:#cfc6b8; line-height:1.5; font-style:italic; border-left:2px solid var(--gold-lo); padding-left:8px; margin:8px 0;}
 .lv-table{width:100%; border-collapse:collapse; margin-top:10px; font-size:12.5px;}
@@ -654,9 +676,16 @@ img{display:block; -webkit-user-drag:none;}
 .lv-table .badge-I{color:#c8d0e4; font-family:var(--f-num); font-weight:800;}
 .lv-table .badge-II{color:#ffd870; font-family:var(--f-num); font-weight:800;}
 .lv-table .badge-III{color:#e2c4ff; font-family:var(--f-num); font-weight:800;}
-.lv-table tr.cur-lv td{box-shadow:inset 0 0 0 1px rgba(244,201,100,.5);}
+.lv-table tr.lv1.cur-lv td{background:rgba(255,255,255,.12);}
+.lv-table tr.lv2.cur-lv td{background:rgba(255,215,120,.22);}
+.lv-table tr.lv3.cur-lv td{background:rgba(190,150,255,.24);}
+.lv-table tr.cur-lv td{box-shadow:inset 0 0 0 1px rgba(244,201,100,.72); color:#fff5d6; font-weight:800;}
+.lv-table tr.cur-lv td.tl{font-weight:600;}
+.lv-table tr.cur-lv td:first-child{border-radius:8px 0 0 8px;}
+.lv-table tr.cur-lv td:last-child{border-radius:0 8px 8px 0;}
 .kw-legend{display:flex; flex-wrap:wrap; gap:4px; margin-top:8px;}
 .kw-legend .kw{padding:2px 7px; border-radius:99px; font-size:10.5px; font-weight:700; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.16);}
+@media (max-width:359px){ .lv-tab{min-width:66px; padding:8px 12px; font-size:13px;} }
 
 /* ============================================================
    덱 빌더
@@ -812,7 +841,9 @@ img{display:block; -webkit-user-drag:none;}
 .bulk-sub{font-size:11.5px; color:var(--dim); line-height:1.45;}
 .bulk-grid-wrap{flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; padding:10px 8px 12px; border-radius:14px; background:rgba(0,0,0,.3); border:1px solid rgba(255,255,255,.09); box-shadow:inset 0 1px 0 rgba(255,255,255,.06);}
 .bulk-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(62px, 1fr)); gap:12px 6px; align-items:start; justify-items:center;}
-.bulk-card{position:relative; display:flex; flex-direction:column; align-items:center; animation:bulkCardIn .3s cubic-bezier(.2,.9,.3,1.2) backwards;}
+.bulk-card{position:relative; display:flex; flex-direction:column; align-items:center; cursor:pointer; animation:bulkCardIn .3s cubic-bezier(.2,.9,.3,1.2) backwards;}
+.bulk-card:active{transform:scale(.95);}
+.bulk-tap-hint{color:#ffe9b0; font-weight:700;}
 @keyframes bulkCardIn{ from{ transform:scale(.55) translateY(8px); opacity:0; } }
 .bulk-card .card{--w:64px; cursor:default;}
 .bulk-card .card .ct-txt, .bulk-card .card .kw-dots{display:none;}

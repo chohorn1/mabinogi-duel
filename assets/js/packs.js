@@ -77,7 +77,11 @@
           `<span class="new-badge">${c.isNew ? 'NEW!' : '✨×' + c.starlight}</span>`;
         w.style.animation = `rewardPop .35s ${i * 0.08}s backwards`;
         stage.appendChild(w);
-        w.onclick = () => reveal(w, c);
+        /* v12: 아직 안 뒤집힌 카드는 뒤집기, 이미 뒤집힌 카드를 다시 탭하면 확대 상세 팝업 */
+        w.onclick = () => {
+          if (!w.classList.contains('flipped')) { reveal(w, c); return; }
+          if (w.classList.contains('revealed')) { AU.card(); UI.showCardDetail(c.id, { curLv: 1 }); }
+        };
       });
       // actions
       const acts = ov.querySelector('#pack-actions');
@@ -87,7 +91,7 @@
         stage.querySelectorAll('.pack-card-flip:not(.flipped)').forEach((w, k) => setTimeout(() => reveal(w, contents[+w.dataset.idx]), k * 110));
       };
       acts.querySelector('#pack-close').onclick = close;
-      ov.querySelector('#pack-footer').textContent = `${contents.length}장의 카드가 들어 있습니다. 카드를 탭해 뒤집어 보세요!`;
+      ov.querySelector('#pack-footer').textContent = `${contents.length}장의 카드가 들어 있습니다. 카드를 탭해 뒤집고, 뒤집은 카드를 다시 탭하면 크게 볼 수 있어요!`;
     }
 
     function reveal(w, c) {
@@ -124,7 +128,7 @@
         if (closeBtn) closeBtn.style.display = '';
         const allBtn = ov.querySelector('#pack-all');
         if (allBtn) allBtn.style.display = 'none';
-        ov.querySelector('#pack-footer').innerHTML = `<b style="color:${MD.RARITY[bestRarity].color}">최고 등급: ${rarName(bestRarity)}</b>${bestRarity === 'primordial' ? ' ✦' : ''} · 중복 카드는 ✨별빛으로 자동 변환됩니다`;
+        ov.querySelector('#pack-footer').innerHTML = `<b style="color:${MD.RARITY[bestRarity].color}">최고 등급: ${rarName(bestRarity)}</b>${bestRarity === 'primordial' ? ' ✦' : ''} · 중복 카드는 ✨별빛으로 자동 변환됩니다 · 카드를 다시 탭하면 크게 보기`;
       }
     }
 
@@ -169,7 +173,7 @@
             <div class="bulk-stat new"><span class="bs-lbl">🆕 NEW!</span><b class="bs-num" id="bulk-new-count">${fmtN(newCount)}</b><span class="bs-unit">장</span></div>
             <div class="bulk-stat star"><span class="bs-lbl">✨ 변환 별빛</span><b class="bs-num" id="bulk-star-sum">+${fmtN(starSum)}</b></div>
           </div>
-          <div class="bulk-sub">총 <b>${contents.length}장</b> · ${times}팩 개봉 · 등급 높은 순 정렬${hasPrim ? ` · <b style="color:#9fefff">✦ 태초 ${primCount}장</b>` : ''} · 최고 등급 <b style="color:${MD.RARITY[bestRarity].color}">${rarName(bestRarity)}</b></div>
+          <div class="bulk-sub">총 <b>${contents.length}장</b> · ${times}팩 개봉 · 등급 높은 순 정렬${hasPrim ? ` · <b style="color:#9fefff">✦ 태초 ${primCount}장</b>` : ''} · 최고 등급 <b style="color:${MD.RARITY[bestRarity].color}">${rarName(bestRarity)}</b> · <span class="bulk-tap-hint">👆 카드를 탭하면 크게 볼 수 있어요</span></div>
         </div>
         <div class="bulk-grid-wrap" id="bulk-grid-wrap">
           <div class="bulk-grid" id="bulk-grid">
@@ -189,6 +193,14 @@
     ov.classList.remove('craft-open');
     ov.classList.toggle('primordial-open', hasPrim);
     AU.pack();
+
+    /* v12: ×10 결과 그리드의 카드를 탭하면 확대 상세 팝업 (팩 결과 오버레이는 그대로 유지) */
+    ov.querySelectorAll('.bulk-card').forEach(el => {
+      el.onclick = () => {
+        const cid = el.dataset.id;
+        if (cid && MD.CARD[cid]) { AU.card(); UI.showCardDetail(cid, { curLv: 1 }); }
+      };
+    });
 
     /* 태초 강림 배너/오로라 · 신화 배너 (기존 단일 팩 강림 연출 그대로) */
     setTimeout(() => {

@@ -21,6 +21,8 @@
     opts = opts || {};
     modalOpts = opts;
     const root = document.getElementById('modal-root');
+    /* v12: 팩 개봉 결과(#pack-overlay z250) 위에 상세 모달을 띄울 때는 한 단계 올려 준다 */
+    root.classList.toggle('above-pack', !!opts.abovePack);
     root.innerHTML = '<div class="modal ' + (opts.cls || '') + '"><button class="close-x" aria-label="닫기">✕</button>' + html + '</div>';
     root.classList.add('show');
     root.querySelector('.close-x').onclick = () => UI.closeModal();
@@ -30,7 +32,7 @@
   };
   UI.closeModal = function () {
     const root = document.getElementById('modal-root');
-    root.classList.remove('show'); root.innerHTML = '';
+    root.classList.remove('show', 'above-pack'); root.innerHTML = '';
     const cb = modalOpts.onClose; modalOpts = {};
     if (cb) cb();
   };
@@ -174,28 +176,29 @@
     </div>`;
   };
 
-  /* ---------- 카드 상세 팝업 ---------- */
+  /* ---------- 카드 상세 팝업 (v12: Lv 탭 전환 + 큰 카드 1장 확대) ---------- */
   UI.showCardDetail = function (id, opt) {
     opt = opt || {};
     const def = MD.CARD[id];
     if (!def) return;
     const Core = MD.Core;
     const own = Core.ownCount(id);
-    const curLv = opt.curLv || 1;
-    const cardsHtml = [1, 2, 3].map(lv => {
-      const tmp = UI.cardEl(id, { lv, w: '104px', cls: lv === curLv ? 'cur' : '' });
-      return tmp.outerHTML;
-    }).join('');
+    const startLv = Math.max(1, Math.min(3, opt.curLv || 1));
+    const bigW = 'clamp(210px, 60vw, 270px)';
     const lvRows = [1, 2, 3].map(lv => {
       const L = def.lv[lv - 1];
       const stat = def.type === 'creature' ? `${L.atk} / ${L.def || 0} / ${L.hp}` : '주문';
-      return `<tr class="lv${lv} ${lv === curLv ? 'cur-lv' : ''}">
+      return `<tr class="lv${lv}${lv === startLv ? ' cur-lv' : ''}" data-row-lv="${lv}">
         <td class="badge-${['I', 'II', 'III'][lv - 1]}">Lv.${lv}</td>
         <td>${L.cost}${def.attr}</td>
         <td>${stat}</td>
         <td class="tl">${UI.esc(L.text || '—')}</td>
       </tr>`;
     }).join('');
+    const lvTabs = [1, 2, 3].map(lv =>
+      `<button type="button" class="lv-tab${lv === startLv ? ' active' : ''}" data-lv="${lv}" role="tab" aria-selected="${lv === startLv}" aria-controls="detail-stage">Lv.${lv}</button>`
+    ).join('');
+    const bigCardHtml = UI.cardEl(id, { lv: startLv, w: bigW, cls: 'detail-big-card' }).outerHTML;
     // keyword legend
     const kws = [];
     def.lv.forEach(L => (L.kw || []).forEach(k => { const n = k.split(':')[0]; if (!kws.includes(n)) kws.push(n); }));
@@ -208,25 +211,50 @@
     const actions = (opt.actions || []).map((a, i) => `<button class="btn ${a.cls || ''}" data-act="${i}">${UI.esc(a.label)}</button>`).join('');
     const html =
       `<h3>${UI.esc(def.name)} <span style="font-family:var(--f-num);font-size:15px;color:${rar.color}">${def.rarity === 'primordial' ? '✦ 태초 ✦' : '★'.repeat(rar.stars) + ' ' + UI.esc(rar.name)}</span></h3>` +
-      `<div class="detail-top">` +
-        `<div class="detail-cards">${cardsHtml}</div>` +
-        `<div class="detail-info">` +
-          `<div class="detail-name">${UI.esc(def.name)} <span class="chip attr-${def.attr}">${MD.ATTRS[def.attr].name}${def.attr}</span> <span class="chip">${def.type === 'creature' ? '크리처' : '주문'}</span></div>` +
-          cats +
-          `<div class="detail-lore">${UI.esc(def.lore)}</div>` +
-          `<div class="detail-meta">` +
-            `<span class="chip gold">💰 기준가 ${Core.cardValue(id).toLocaleString()} G</span>` +
-            `<span class="chip">보유 ${own}장</span>` +
-            (def.type === 'creature' ? `<span class="chip">속성 ${MD.ATTRS[def.attr].name}</span>` : '') +
-          `</div>` +
-          (kwLegend ? `<div class="kw-legend">${kwLegend}</div>` : '') +
+      `<div class="detail-zoom">` +
+        `<div class="lv-tabs" role="tablist" aria-label="카드 레벨 선택">${lvTabs}</div>` +
+        `<div class="detail-stage" id="detail-stage" data-lv="${startLv}">${bigCardHtml}</div>` +
+        `<div class="detail-lv-note" id="detail-lv-note">지금 보는 레벨: <b>Lv.${startLv}</b></div>` +
+      `</div>` +
+      `<div class="detail-info">` +
+        `<div class="detail-name">${UI.esc(def.name)} <span class="chip attr-${def.attr}">${MD.ATTRS[def.attr].name}${def.attr}</span> <span class="chip">${def.type === 'creature' ? '크리처' : '주문'}</span></div>` +
+        cats +
+        `<div class="detail-lore">${UI.esc(def.lore)}</div>` +
+        `<div class="detail-meta">` +
+          `<span class="chip gold">💰 기준가 ${Core.cardValue(id).toLocaleString()} G</span>` +
+          `<span class="chip">보유 ${own}장</span>` +
+          (def.type === 'creature' ? `<span class="chip">속성 ${MD.ATTRS[def.attr].name}</span>` : '') +
         `</div>` +
+        (kwLegend ? `<div class="kw-legend">${kwLegend}</div>` : '') +
       `</div>` +
       `<table class="lv-table"><thead><tr><th>레벨</th><th>비용</th><th>${def.type === 'creature' ? '공격 / 방어 / 체력' : '분류'}</th><th>효과</th></tr></thead><tbody>${lvRows}</tbody></table>` +
       (def.type === 'creature' ? `<div style="font-size:11px;color:var(--dim);margin-top:6px">공격력 ⚔(중앙 사각 배지) · 방어력 🛡(좌측 방패, 모든 받는 피해 감소) · 체력 ♥(우측 빨간 구슬) · 비용은 상단 속성 코스트 아이콘. Lv.1→2→3은 영웅 레벨업으로 강화됩니다.</div>` : '') +
       `<div class="modal-actions">${actions}<button class="btn ghost" data-act="close">닫기</button></div>`;
-    UI.modal(html, { cls: 'card-detail', onMount: (m) => {
-      UI.bindTilt(m);
+    /* 팩 개봉 결과 위에서 열리면(z250) 상세 모달을 그 위(z260)로 올린다 — 닫아도 팩 결과는 그대로 유지 */
+    const packOv = document.getElementById('pack-overlay');
+    const abovePack = opt.abovePack != null ? !!opt.abovePack : !!(packOv && packOv.classList.contains('show'));
+    UI.modal(html, { cls: 'card-detail', abovePack: abovePack, onMount: (m) => {
+      m.dataset.curLv = startLv;
+      const stage = m.querySelector('#detail-stage');
+      const note = m.querySelector('#detail-lv-note');
+      const setLv = (lv) => {
+        lv = Math.max(1, Math.min(3, lv | 0));
+        const fresh = UI.cardEl(id, { lv: lv, w: bigW, cls: 'detail-big-card swap' });
+        stage.innerHTML = ''; stage.appendChild(fresh);
+        stage.dataset.lv = lv; m.dataset.curLv = lv;
+        UI.bindTilt(stage);
+        m.querySelectorAll('.lv-tab').forEach(t => {
+          const on = (+t.dataset.lv) === lv;
+          t.classList.toggle('active', on);
+          t.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        m.querySelectorAll('.lv-table tbody tr').forEach(tr => {
+          tr.classList.toggle('cur-lv', (+tr.dataset.rowLv) === lv);
+        });
+        if (note) note.innerHTML = '지금 보는 레벨: <b>Lv.' + lv + '</b>';
+      };
+      UI.bindTilt(stage);
+      m.querySelectorAll('.lv-tab').forEach(t => { t.onclick = () => setLv(+t.dataset.lv); });
       m.querySelectorAll('[data-act]').forEach(b => {
         b.onclick = () => {
           if (b.dataset.act === 'close') { UI.closeModal(); return; }

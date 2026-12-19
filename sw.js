@@ -3,7 +3,7 @@
    · 페이지 이동은 네트워크 우선(실패 시 캐시된 index.html), 정적 자산은 캐시 우선.
    · /api/* 는 페이지 안의 web-api.js(fetch 가로채기)가 처리하므로 여기까지 오지 않는다.
    · 파일을 고쳐 다시 배포할 때는 아래 CACHE 이름의 버전을 올려 주세요. */
-const CACHE = 'mabinogi-duel-v17';
+const CACHE = 'mabinogi-duel-v18';
 const CORE = [
   './',
   './index.html',
@@ -13,6 +13,7 @@ const CORE = [
   './assets/js/classic-map.js',
   './assets/js/engine.js',
   './assets/js/fx.js',
+  './assets/js/audio.js',
   './assets/js/battlefx.js',
   './assets/js/core.js',
   './assets/js/dom.js',

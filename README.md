@@ -23,6 +23,7 @@
 | 🚑 v15 스토리 진행 핫픽스 | - | 스토리 초회 클리어 승리 화면의 **🎁 보상 팩**을 다 열고 **확인**을 눌러도 다음 장으로 넘어가지 않던 버그 수정 — 빠져 있던 `S.afterStoryContinue` 핸들러 구현(다음 장 해금 토스트 + 다음 장 모달 자동 오픈, 시즌 완주 시 스토리 목록 + 완주 보너스 토스트, 12장 최종장은 스토리 목록 복귀). 시즌 완주 판정의 `STORY_SEASONS` 키 오타(`season`→`id`) 수정. 🔥 최고 난이도 첫 격파 시 보스 한정 카드가 없는 홀수 장(1·3·5·7·9·11장)도 `hardCleared` 에 기록되어 `🔥 최고 클리어` 로 표시·다음 장 해금 |
 | ⚔️ v17 전투 장면 연출 · 전략 가이드 · 스마트 채우기 | - | **① 전투 장면 컷인(BattleFX)** — 공격 시 카드 vs 카드/영웅이 중앙으로 돌진해 충돌(스파크·참격·화면 흔들림·큰 데미지 팝업·HP 실시간 감소·처치 시 산산조각). 여러 공격은 큐로 순서대로, 3회 이상이면 0.55초로 가속, **탭하면 일괄 스킵**. **슬라이드 ON/OFF 토글**(`localStorage['md_battle_scene']` = `'1'`/`'0'`, 기본 ON)을 **전투 상단 바**(`전투연출` pill)와 **프로필(⚔️ 전투 장면 연출)**에 두고 실시간 동기화. **② 스토리 공략 가이드 & 추천 덱** — 1~24장 전부에 맞춤 `guide`(추천 속성 1~3개 · 덱 스타일 · 핵심 팁 2~3개 · 짝수 장 `hardTip`) 추가, 스토리 목록 카드에 `💡 추천: 속성 · 스타일` 배지, 상세 모달에 `🧭 공략 가이드 · 추천 덱` 박스(최고 난이도 토글 시 hardTip 강조 · 내 덱 상성 `✅ 유리 / 🔥 최적 상성`) + **`⭐ 내 최강 추천 덱`** 버튼. **③ 보유 최강 카드 추천 · 스마트 채우기** — `Core.scoreCardForDeck`(등급 boss140>primordial130>신화100>전설78>영웅급58>희귀40>일반22 + Lv.1~2 스탯/효과·키워드·등장/유언 + 부족 역할(저/중/고코스트·크리처/주문·수호·회복/방어) + 추천 속성 보너스)로 보유 카드만 12장 자동 편성, 덱 빌더의 `🎲 랜덤 채우기`를 **`🧠 스마트 채우기`**로 교체(빈칸마다 부족한 점 재계산·보완 요약 토스트, HOLD·기존 카드 유지, 최대 3속성·중복 금지) · **④ 전투 종료 안전장치** — 승자 확정 뒤 `render()` 안전장치·0.5초 워치독·`finish()` 재시도로 결과 처리가 빠지면 반드시 1회 `finish()` 호출, `onFinish` 예외 `try/catch` + 안전 결과 화면, `finishStoryBattle` 전체 `try/catch` + 폴백 결과 화면, 반복 최고 난이도 보상 문구 `st.rewardCard` 오타 수정 — 어떤 경우에도 ‘전투 종료’ 화면에 갇히지 않음 |
 | 🌌 v16 연대기 24장 · 난이도 완화 · 접속자 통계 | - | **에린 연대기 시즌 3 「별빛의 성전」(13~18장) · 시즌 4 「영원의 왕좌」(19~24장) 신설 — 총 24장**(신규 보스 초상화 boss13~24 12장 + 시즌 3 완주 보너스 황실 전설팩 2개·💎250·3,000G / 시즌 4 완주 보너스 황실 전설팩 3개·💎400·5,000G). **전 시즌 난이도 완화** — 시즌 1 보스 HP 20~32(초급 1~3장→중급 4~6장), 시즌 2 34~46(중급 7~10장→마스터 11~12장), 시즌 3 42~54, 시즌 4 48~60, 패시브 중첩(regen+armor+buff) 대폭 완화 · 🔥 최고 난이도 HP 시즌1 32/36/40 · 시즌2 44/48/54 · 시즌3·4 52/55/58/60/62/66 · 👑 보스 한정 카드 6종은 그대로. **접속자 통계** — `web-stats.js` 가 통합 관리자(`UsageLogs`)로 `app=md` 행 전송(visit·battle·story·pack, `md_` 기기 ID, `lv/st/bt/rf/dev` ua) → 관리자 페이지 `🃏 마비노기 듀얼` 탭에서 총 접속자·오늘 접속·누적 전투·최고 연대기 진행장 확인 |
+| 🎵 v18 오리지널 사운드 · 캐릭터 스킬 컷인 | - | **① Web Audio 오리지널 사운드 엔진(`assets/js/audio.js`)** — 외부 음원·MP3 없이 직접 합성하는 켈틱·판타지 BGM(로비: 하프 아르페지오+플룻 16마디 · 전투: 긴장 리듬+펄스+전투 선율 16마디 · 보스/최고 난이도: 142bpm 템포·화음·드럼·브라스 강화 · 승리/패배 루프, 화면 전환에 맞춰 크로스페이드 자동 전환) + 풍성한 SFX(카드 선택·소환·컷인 whoosh→차징→속성별 임팩트·처치 수정 파쇄·속성별 주문 5종·자원 차임·레벨업·묘지 재생·팩 찢기/개봉·등급별 7종 뒤집기(✦ 태초 오로라 팡파르)·승리 팡파르·패배 멜로디·시즌 완주 축하·보스 포효). iOS Safari 정책 대응으로 첫 제스처에서만 `AudioContext` 생성·`resume()`(경고 0건). **사운드 설정**(프로필 설정 + 전투 메뉴 `⋯`): `🎵 배경음악 (BGM)` · `🔊 효과음 (SFX)` 슬라이드 ON/OFF + 볼륨 슬라이더(0~100%) · 전투 상단 바 작은 음소거 아이콘(🔊/🔇). `localStorage`: `md_audio_bgm`(`'1'`/`'0'`, 기본 ON) · `md_audio_sfx`(`'1'`/`'0'`, 기본 ON) · `md_audio_vol`(0~100, 기본 70) · `md_muted`. **② 캐릭터 스킬 컷인(BattleFX 업그레이드)** — 공격 카드·주문 시전·등장 스킬 시 카드 프레임 없이 **캐릭터 일러스트만**으로 화면을 가로지르는 **대각선 풀폭(100vw) 컷인 배너**(캐릭터 줌 1.15→1.42 패럴랙스 · 방사형 스피드라인 · 속성 컬러 오버레이) + 대형 스킬명 배너(`🔥 불꽃 강타!` · `⚡ 번개 일격!` · `✨ 성스러운 심판!` · `🌑 심연의 참격!` · `🌿 대지의 분노!`), **속성별 Canvas 임팩트**(G 골든 크로스 참격+불꽃 스파크 · M 번개 낙뢰+서리 크리스털 · L 천상의 빛 기둥+황금 깃털 · D 쌍날 클로+어둠 파편 · N 덩굴·바람 칼날+잎사귀 폭풍), 👑 보스/✦ 태초 카드는 진홍 금박·오로라 로열 배너 + 오로라 팡파르 임팩트. 히트스톱·화이트/컬러 플래시·강한 카메라 셰이크 후 방어 카드/영웅 밀려남 + 대형 데미지 + 처치 파쇄. 탭 일괄 스킵 · 연속 공격 자동 가속 · `전투연출` ON/OFF 토글 유지. **③ 버전**: `sw.js CACHE = mabinogi-duel-v18` · 프로필 `web v18`/`app v18` |
 | PWA | - | `manifest.webmanifest` + `sw.js` + 아이콘 — 휴대폰 홈 화면에 추가하면 주소창 없는 전체화면(standalone) |
 | ✦ 태초(PRIMORDIAL) | - | 신화 위 초희귀 최고 등급 **5종 완성**: 여신 모리안의 강림(L) · 흑룡왕 크롬 바스(D) · 황금의 영웅왕 누아자(G) · 별의 현자 엘라하(M) · 세계수의 여신 케리드웬(N) — 일반 확률표 제외, 별도 독립 추첨(기본 0.05% · 전 5속성 특화팩 0.08% · 프리미엄 0.15% · 황실 0.5%, 카드 1장당) |
 | 🎨 v9 반실사 아트 | - | 카드 80장(5속성 각 16장) 전부 원작풍 반실사 TCG 일러스트로 교체 + 시즌2 보스 6명 초상화. 화풍 토글(반실사 ↔ 클래식 유화풍, 클래식은 기존 53장 + 신규는 자동 폴백) |
@@ -50,14 +51,15 @@
 ```
 index.html                게임 셸 (PWA 메타태그 · 스크립트 로드 순서)
 manifest.webmanifest      PWA 매니페스트 (display: standalone)
-sw.js                     서비스 워커 (앱 셸 오프라인 캐시, 캐시명 mabinogi-duel-v17)
+sw.js                     서비스 워커 (앱 셸 오프라인 캐시, 캐시명 mabinogi-duel-v18)
 .nojekyll                 GitHub Pages Jekyll 처리 생략
 assets/
   css/style.css           게임 스타일 (원본 + 웹 빌드 버튼 줄바꿈 보정 + 로비 한 화면 맞춤 반응형: 390×844·375×667·728×560·840×720·1280×800)
   js/data.js … screens2.js  원본 게임 코드 (+ 부트는 screens2.js 끝에 통합 · 공개 웹 빌드용 GM 탭 잠금 — screens2.js 의 IS_WEB_BUILD 가드)
   js/web-api.js           ★ 웹 백엔드 어댑터 — fetch("api/...") 가로채기 + localStorage + MQTT
   js/web-ui.js            ★ 웹 UI 확장 — ?room= 자동 입장, ?gift= 선물 링크(MDG- 동적 코드·friend10k), GM 선물 생성기·수동 쿠폰 입력, 초대 링크 복사 UI, SW 등록
-  js/battlefx.js          ★ v17 전투 장면 연출(BattleFX 컷인 · md_battle_scene 토글 저장/동기화)
+  js/audio.js             ★ v18 오리지널 사운드 엔진 — WebAudio 합성 BGM·SFX · 사운드 설정 UI · md_audio_bgm/sfx/vol 저장
+  js/battlefx.js          ★ v18 캐릭터 스킬 컷인(BattleFX) — 대각선 풀폭 배너 · 속성별 Canvas 임팩트 · whoosh/차징/임팩트 SFX 동기화 · md_battle_scene 토글
   js/web-stats.js         ★ v16 이용 현황 기록 — 같은 UsageLogs 시트로 app=md|visit·battle·story·pack 전송
   icons/                  PWA 아이콘 (192/512/maskable/apple-touch/favicon)
   bg/, cards/             게임 이미지
@@ -92,8 +94,8 @@ server-optional/app.py    원래의 Flask+SQLite 백엔드 (참고용, GitHub Pa
 ### 수정 후 다시 배포할 때
 
 - 원본 `mini-apps/mabinogi-duel` 을 고쳤다면 `index.html`, `assets/`, `style.css` 를 이 저장소로 다시 복사하되 **`assets/js/web-api.js`, `assets/js/web-ui.js`, `vendor/`, `manifest.webmanifest`, `sw.js`, `.nojekyll` 는 유지**하세요.
-- `index.html` 의 스크립트 순서를 지켜 주세요: `data.js → engine.js → fx.js → battlefx.js → vendor/mqtt.min.js → web-api.js → core.js → dom.js → packs.js → battle.js → screens.js → screens2.js → web-ui.js → web-stats.js`
-- 파일을 바꿨다면 `sw.js` 의 `CACHE` 버전을 올려(현재 `mabinogi-duel-v17`) 방문자 캐시를 갱신하세요.
+- `index.html` 의 스크립트 순서를 지켜 주세요: `data.js → engine.js → fx.js → audio.js → battlefx.js → vendor/mqtt.min.js → web-api.js → core.js → dom.js → packs.js → battle.js → screens.js → screens2.js → web-ui.js → web-stats.js`
+- 파일을 바꿨다면 `sw.js` 의 `CACHE` 버전을 올려(현재 `mabinogi-duel-v18`) 방문자 캐시를 갱신하세요.
 
 ## PWA (홈 화면에 추가)
 

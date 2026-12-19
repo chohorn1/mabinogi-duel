@@ -1805,3 +1805,148 @@ img{display:block; -webkit-user-drag:none;}
 .story-guide-box .sg-syn small{font-weight:600; font-size:10.5px; color:var(--dim);}
 .story-guide-box .sg-actions{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:2px;}
 .story-guide-box .sg-rec-note{flex:1; min-width:120px; font-size:10.5px; color:var(--dim); line-height:1.35;}
+
+/* ============================================================
+   v18 — 오리지널 사운드 엔진 (BGM · SFX 컨트롤)
+   ============================================================ */
+.top-ctrls{margin-left:auto; flex:0 0 auto; display:inline-flex; align-items:center; gap:2px;}
+.top-ctrls .scene-pill{margin-left:0; padding:0 2px 0 4px; gap:2px; font-size:8px;}
+.top-ctrls .scene-pill .sw{width:20px; height:14px;}
+.top-ctrls .scene-pill.on .sw i{transform:translateX(6px);}
+.battle-topbar .hero-name-row{gap:2px;}
+.battle-topbar .order-badge{padding:1px 4px;}
+.audio-mini{position:relative; flex:0 0 auto; width:18px; height:18px; padding:0; border-radius:50%; display:grid; place-items:center;
+  font-size:9px; line-height:1; cursor:pointer; -webkit-tap-highlight-color:transparent;
+  border:1px solid rgba(255,255,255,.2); background:linear-gradient(180deg, rgba(26,28,46,.94), rgba(10,11,20,.94));
+  color:#ffe9b0; box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 2px 5px rgba(0,0,0,.45);}
+.audio-mini::after{content:''; position:absolute; inset:-11px -9px;}   /* 손가락 터치 영역 확대 */
+.audio-mini.off{color:#ff9aa6; border-color:rgba(255,120,140,.5); background:linear-gradient(180deg, rgba(46,20,28,.94), rgba(16,8,12,.94));}
+.audio-ctl{display:flex; flex-direction:column; gap:10px; min-width:0;}
+.audio-row{display:flex; align-items:center; gap:12px; min-width:0;}
+.audio-lbl{flex:1; min-width:0; display:flex; flex-direction:column; gap:2px;}
+.audio-lbl b{font-family:var(--f-head); font-size:15.5px; color:#ffe9b0; line-height:1.25;}
+.audio-lbl small{font-size:11px; color:var(--dim); line-height:1.45;}
+.audio-row .scene-switch{width:46px; height:28px;}
+.audio-row .scene-switch .knob{width:22px; height:22px;}
+.audio-row .scene-switch.on .knob{transform:translateX(18px);}
+.audio-vol{display:flex; align-items:center; gap:9px; padding:8px 10px; border-radius:12px;
+  background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); min-width:0;}
+.audio-vol .av-ico{font-size:13px; opacity:.85;}
+.audio-vol .av-num{min-width:42px; text-align:right; font-family:var(--f-num); font-variant-numeric:tabular-nums; font-weight:800; font-size:13px; color:#ffe9b0;}
+.audio-range{-webkit-appearance:none; appearance:none; flex:1; min-width:0; height:22px; margin:0; background:transparent; cursor:pointer; touch-action:pan-y;}
+.audio-range::-webkit-slider-runnable-track{height:6px; border-radius:999px;
+  background:linear-gradient(90deg, #ffe08a 0%, #e0a02a var(--fill,70%), rgba(255,255,255,.14) var(--fill,70%));
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.6);}
+.audio-range::-webkit-slider-thumb{-webkit-appearance:none; appearance:none; width:20px; height:20px; margin-top:-7px; border-radius:50%;
+  background:radial-gradient(circle at 35% 30%, #fffdf2, #fff0bd 55%, #e3c072 100%);
+  border:1px solid rgba(255,255,255,.7); box-shadow:0 2px 5px rgba(0,0,0,.55), 0 0 9px rgba(255,200,90,.45);}
+.audio-range::-moz-range-track{height:6px; border-radius:999px; background:rgba(255,255,255,.14);}
+.audio-range::-moz-range-progress{height:6px; border-radius:999px; background:linear-gradient(90deg,#ffe08a,#e0a02a);}
+.audio-range::-moz-range-thumb{width:18px; height:18px; border-radius:50%; border:1px solid rgba(255,255,255,.7);
+  background:radial-gradient(circle at 35% 30%, #fffdf2, #fff0bd 55%, #e3c072 100%); box-shadow:0 2px 5px rgba(0,0,0,.55);}
+.audio-card{overflow:hidden;}
+#modal-root .audio-ctl{padding:12px; border-radius:12px; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.09);}
+@media (max-width:360px){ .audio-lbl small{display:none;} .top-ctrls{gap:2px;} }
+
+/* ============================================================
+   v18 — 캐릭터 스킬 컷인 (BattleFX 업그레이드 · 에픽세븐/유희왕풍)
+   ============================================================ */
+.bs-root .bs-backdrop{z-index:0;}
+.bs-root .bs-rays{z-index:0;}
+.bs-root .bs-vignette{z-index:1;}
+.bs-root .bs-stage{z-index:5; opacity:0; transform:scale(1.08);}
+.bs-root.bs-lunge .bs-stage{opacity:1; transform:scale(1); transition:opacity .1s linear, transform .14s cubic-bezier(.2,.9,.3,1);}
+.bs-root.bs-impact .bs-stage{transform:scale(1);}
+.bs-root .bs-skip{z-index:9;}
+
+.sk-scene{position:absolute; inset:0; z-index:2; overflow:hidden; pointer-events:none;}
+.sk-speed{position:absolute; left:50%; top:46%; width:190vmax; height:190vmax; transform:translate(-50%,-50%);
+  background:repeating-conic-gradient(from 0deg, rgba(255,255,255,0) 0deg 1.6deg, rgba(255,255,255,.55) 1.6deg 2.1deg, rgba(255,255,255,0) 2.1deg 5.2deg);
+  -webkit-mask:radial-gradient(circle, transparent 0%, transparent 20%, #000 54%, transparent 82%); mask:radial-gradient(circle, transparent 0%, transparent 20%, #000 54%, transparent 82%);
+  opacity:.42; animation:skSpeed 1.05s cubic-bezier(.2,.8,.2,1) both;}
+.bs-root.fast .sk-speed{animation-duration:.66s;}
+@keyframes skSpeed{ from{ transform:translate(-50%,-50%) scale(.45) rotate(-24deg); opacity:0; } 28%{ opacity:.58; } to{ transform:translate(-50%,-50%) scale(1.35) rotate(8deg); opacity:.34; } }
+
+.sk-band{position:absolute; left:-12vw; width:124vw; top:45%; height:40vh; transform:translateY(-50%) rotate(-11deg);
+  overflow:hidden; background:#0b0c18; border-top:3px solid var(--sc1,#ffd35e); border-bottom:3px solid var(--sc2,#ff8a2a);
+  box-shadow:0 0 0 1px rgba(255,255,255,.28), 0 0 36px rgba(0,0,0,.85), 0 0 48px var(--sc1,#ffd35e), inset 0 0 60px rgba(0,0,0,.6);
+  animation:skBandIn .34s cubic-bezier(.16,1,.3,1) both; will-change:transform;}
+.bs-root.fast .sk-band{animation-duration:.24s;}
+@keyframes skBandIn{
+  from{ transform:translate(-6vw,-50%) rotate(-11deg) scaleY(.1); opacity:0; filter:brightness(2.4); }
+  60%{ opacity:1; }
+  to{ transform:translate(0,-50%) rotate(-11deg) scaleY(1); opacity:1; filter:brightness(1); }
+}
+.sk-art{position:absolute; inset:0; overflow:hidden;}
+.sk-char{position:absolute; left:50%; top:42%; width:100%; height:100%; object-fit:cover; object-position:center 22%;
+  transform:translate(-50%,-50%) scale(1.15); will-change:transform; user-select:none; -webkit-user-drag:none; pointer-events:none;}
+.sk-char.noart{display:grid; place-items:center; background:radial-gradient(circle at 50% 45%, #2c2a4a, #0a0b18 70%); font-size:80px;}
+.sk-char.back{filter:blur(9px) brightness(.55) saturate(1.5); transform:translate(-50%,-50%) scale(1.55) translateX(-6%); opacity:.72;}
+.sk-char.main{transition:transform .42s cubic-bezier(.2,.75,.2,1), filter .2s;}
+.bs-root.bs-lunge .sk-char.main{transform:translate(-50%,-50%) scale(1.32) translateX(1.5%);}
+.bs-root.bs-impact .sk-char.main{transform:translate(-50%,-50%) scale(1.42) translateX(-2.5%); transition-duration:.16s; filter:brightness(1.22) saturate(1.28) contrast(1.05);}
+.sk-tint{position:absolute; inset:0; background:linear-gradient(115deg, var(--sc2,#ff8a2a) -10%, transparent 45%, var(--sc1,#ffd35e) 115%); opacity:.34; mix-blend-mode:screen;}
+.sk-art::after{content:''; position:absolute; inset:0; background:linear-gradient(180deg, rgba(4,5,12,.5), transparent 28%, transparent 60%, rgba(4,5,12,.82));}
+.sk-sheen{position:absolute; top:0; bottom:0; width:34%; left:-44%; background:linear-gradient(100deg, transparent, rgba(255,255,255,.5), transparent); transform:skewX(-18deg); animation:skSheen .55s ease-out .12s both;}
+@keyframes skSheen{ from{ left:-45%; } to{ left:125%; } }
+.sk-glint{position:absolute; inset:0; background:radial-gradient(60% 90% at 50% 45%, rgba(255,255,255,.24), transparent 65%); mix-blend-mode:screen;}
+
+.bs-root.bs-impact .sk-band{ animation:skBandHit .22s cubic-bezier(.2,.9,.3,1) both; }
+@keyframes skBandHit{
+  0%{ transform:translate(0,-50%) rotate(-11deg) scale(1.02); }
+  30%{ transform:translate(-14px,-50%) rotate(-11deg) scale(1.04); filter:brightness(1.4); }
+  100%{ transform:translate(0,-50%) rotate(-11deg) scale(1.02); filter:brightness(1.1); }
+}
+
+.sk-name{position:absolute; left:max(16px, 5vw); right:12px; bottom:calc(11vh + env(safe-area-inset-bottom, 0px)); z-index:4; pointer-events:none; transform:skewX(-6deg); transform-origin:left bottom;}
+.sk-cardname{display:inline-block; font-family:var(--f-head); font-weight:800; font-size:clamp(15px, 4.6vw, 22px); color:#fff; letter-spacing:.02em;
+  padding:3px 16px 4px 10px; margin-bottom:6px; background:linear-gradient(90deg, rgba(8,10,20,.9), rgba(8,10,20,0)); border-left:4px solid var(--sc1,#ffd35e);
+  text-shadow:0 1px 2px #000, 0 0 10px rgba(0,0,0,.9); animation:skCardIn .3s cubic-bezier(.16,1,.3,1) .04s both; white-space:nowrap; max-width:88vw; overflow:hidden; text-overflow:ellipsis;}
+@keyframes skCardIn{ from{ transform:translateX(-54px); opacity:0; } to{ transform:translateX(0); opacity:1; } }
+.sk-skillname{position:relative; display:inline-flex; align-items:center; gap:8px; max-width:94vw; font-family:var(--f-head); font-weight:900; font-size:clamp(26px, 9.4vw, 46px); line-height:1.06; color:#fff; white-space:nowrap;
+  text-shadow:0 3px 0 rgba(0,0,0,.92), 0 0 16px var(--sc1,#ffd35e), 0 0 34px var(--sc2,#ff8a2a), 0 0 64px var(--sc1,#ffd35e);
+  animation:skNameIn .34s cubic-bezier(.16,1,.3,1) .06s both;}
+.sk-skillname::before{content:''; position:absolute; left:-12px; right:-16px; top:12%; bottom:6%; z-index:-1;
+  background:linear-gradient(90deg, rgba(4,5,12,.9) 0%, rgba(4,5,12,.6) 60%, rgba(4,5,12,0) 100%);
+  border-left:5px solid var(--sc1,#ffd35e); transform:skewX(-8deg); box-shadow:0 0 24px rgba(0,0,0,.7);}
+.sk-skillname .sk-ico{font-size:.74em; filter:drop-shadow(0 0 9px var(--sc1,#ffd35e));}
+.sk-skillname .sk-txt{display:inline-block;}
+@keyframes skNameIn{ from{ transform:translateX(-78px) skewX(-10deg); opacity:0; letter-spacing:-.05em; } to{ transform:translateX(0) skewX(0deg); opacity:1; letter-spacing:-.01em; } }
+.bs-root.bs-impact .sk-skillname{ animation:skNameHit .22s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes skNameHit{ 0%{ transform:scale(1); } 35%{ transform:scale(1.14) rotate(-1.6deg); } 100%{ transform:scale(1.06); } }
+
+.sk-canvas{position:absolute; left:0; top:0; z-index:4; pointer-events:none;}
+.sk-flash{position:absolute; inset:0; z-index:6; pointer-events:none; opacity:0;
+  background:radial-gradient(circle at 50% 46%, rgba(255,255,255,.95) 0%, rgba(255,255,255,.55) 34%, rgba(255,255,255,0) 72%);}
+.bs-root.bs-impact .sk-flash{animation:skFlash .24s ease-out both;}
+.bs-root.fast.bs-impact .sk-flash{animation-duration:.16s;}
+@keyframes skFlash{ 0%{ opacity:.62; } 35%{ opacity:.34; } 100%{ opacity:0; } }
+.bs-root.bs-impact .sk-scene{animation:skCam .26s cubic-bezier(.2,.9,.3,1) both;}
+.bs-root.fast.bs-impact .sk-scene{animation-duration:.18s;}
+@keyframes skCam{ 0%{ transform:translate(0,0);} 18%{ transform:translate(-9px,6px);} 36%{ transform:translate(8px,-5px);} 54%{ transform:translate(-5px,3px);} 72%{ transform:translate(3px,-2px);} 100%{ transform:translate(0,0);} }
+
+/* 보스 · 태초(오로라) 로열 컷인 */
+.sk-scene.r-boss .sk-band{ height:43vh; top:44.5%; border-color:#ff4d6d;
+  box-shadow:0 0 0 2px rgba(246,196,83,.8), 0 0 36px rgba(0,0,0,.85), 0 0 56px rgba(255,77,109,.8), inset 0 0 70px rgba(60,0,14,.65);}
+.sk-scene.r-boss .sk-tint{ background:linear-gradient(115deg, #ff4d6d -10%, transparent 42%, #f6c453 115%); opacity:.44;}
+.sk-scene.r-primordial .sk-band{ height:44vh; top:44%; border-color:#9fefff;
+  box-shadow:0 0 0 2px rgba(255,255,255,.5), 0 0 36px rgba(0,0,0,.85), 0 0 62px rgba(120,220,255,.85), inset 0 0 70px rgba(10,30,60,.55);}
+.sk-scene.r-primordial .sk-band::before{content:''; position:absolute; inset:0; z-index:3; pointer-events:none; mix-blend-mode:screen;
+  background:linear-gradient(110deg, rgba(110,255,225,.5), rgba(130,150,255,.42) 26%, rgba(255,150,240,.46) 52%, rgba(255,235,150,.44) 76%, rgba(110,255,225,.5));
+  background-size:300% 100%; animation:skAurora 1.4s linear infinite;}
+@keyframes skAurora{ to{ background-position:300% 0; } }
+.sk-scene.r-primordial .sk-tint{ background:linear-gradient(115deg, rgba(110,255,225,.6) -10%, transparent 40%, rgba(255,150,240,.6) 60%, rgba(255,235,150,.6) 115%); opacity:.4;}
+.sk-scene .sk-royal-tag{position:absolute; right:max(12px, 4vw); top:calc(13% + env(safe-area-inset-top, 0px)); z-index:5; font-family:var(--f-num); font-weight:900; font-size:10.5px; letter-spacing:.2em; color:#fff6d6;
+  padding:4px 12px; border-radius:99px; background:linear-gradient(90deg, rgba(255,77,109,.94), rgba(246,196,83,.94)); border:1px solid rgba(255,240,190,.85);
+  box-shadow:0 0 16px rgba(255,180,90,.7); transform:rotate(4deg); animation:skCardIn .3s cubic-bezier(.16,1,.3,1) .1s both; white-space:nowrap;}
+.sk-scene.r-primordial .sk-royal-tag{ background:linear-gradient(90deg, rgba(80,200,255,.94), rgba(170,130,255,.94), rgba(255,140,220,.94)); box-shadow:0 0 18px rgba(150,220,255,.85); color:#fff;}
+.sk-scene.r-boss .sk-skillname, .sk-scene.r-primordial .sk-skillname{ font-size:clamp(21px, 7.6vw, 40px); }
+.sk-scene.r-primordial .sk-skillname{ text-shadow:0 3px 0 rgba(0,0,0,.92), 0 0 16px #9fefff, 0 0 34px #ff8ae0, 0 0 66px #9fefff; }
+.sk-scene.r-primordial .sk-skillname::before{ border-left-color:#9fefff; }
+.sk-scene.r-boss .sk-skillname::before{ border-left-color:#ff4d6d; }
+
+/* 주문 시전 · 등장 스킬 변형 */
+.bs-root.bs-spell .sk-band{ height:38vh; top:45%; }
+.bs-root.bs-enter .sk-band{ height:36vh; top:45%; }
+.bs-root.bs-spell .bs-stage, .bs-root.bs-enter .bs-stage{display:none;}
+.bs-root.bs-spell .sk-name, .bs-root.bs-enter .sk-name{ bottom:calc(13vh + env(safe-area-inset-bottom, 0px)); }

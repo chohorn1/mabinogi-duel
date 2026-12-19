@@ -16,6 +16,8 @@
     const el = document.getElementById('screen-' + id);
     if (el) el.classList.add('active');
     UI.current = id;
+    /* v18: 화면 전환에 맞춰 BGM 자동 전환 (로비·상점·덱·스토리 → lobby, 전투는 Battle.start 가 battle/boss 결정) */
+    try { if (AU && AU.onScreen) AU.onScreen(id); } catch (e) { }
     if (id !== 'battle') { if (MD.Battle && MD.Battle.pvpTimer) { clearInterval(MD.Battle.pvpTimer); MD.Battle.pvpTimer = null; } }
     if (renderers[id]) renderers[id]();
     UI.closeModal();
@@ -88,7 +90,7 @@
           <button class="util-btn" data-go="market"><span class="ui">🏪</span><span class="ut">거래소·상점</span></button>
           <button class="util-btn" data-go="profile"><span class="ui">👤</span><span class="ut">프로필${Core.me.role === 'owner' ? ' · GM' : ''}</span></button>
           <button class="util-btn" id="lobby-rules"><span class="ui">📜</span><span class="ut">전투 규칙</span></button>
-          <button class="util-btn" id="lobby-sound"><span class="ui">${AU.isMuted() ? '🔇' : '🔊'}</span><span class="ut">사운드 ${AU.isMuted() ? '꺼짐' : '켜짐'}</span></button>
+          <button class="util-btn" id="lobby-sound"><span class="ui">${AU.isSilent() ? '🔇' : '🔊'}</span><span class="ut">사운드 ${AU.isSilent() ? '꺼짐' : '켜짐'}</span></button>
         </div>
       </div>`;
     el.querySelector('.show-card-wrap').appendChild(showcase);
@@ -96,7 +98,7 @@
     el.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => { AU.unlock(); AU.click(); const g = b.dataset.go; if (g === 'quick') S.openQuickModal(); else UI.show(g); }; });
     document.getElementById('lobby-profile').onclick = () => UI.show('profile');
     document.getElementById('lobby-rules').onclick = () => UI.showRules();
-    document.getElementById('lobby-sound').onclick = () => { AU.setMuted(!AU.isMuted()); renderers.lobby(); };
+    document.getElementById('lobby-sound').onclick = () => { AU.toggleMute(); AU.click(); renderers.lobby(); };
   };
 
   /* ================= 규칙 모달 ================= */
@@ -212,6 +214,7 @@
     Core.addGold(sn.bonus.gold); Core.addGems(sn.bonus.gems);
     const rewards = [{ txt: '💰 +' + fmt(sn.bonus.gold) + ' G' }, { txt: '💎 +' + sn.bonus.gems }, { txt: '👑 황실 전설 확정 팩 ×' + sn.bonus.packs, cls: 'pack' }];
     AU.reveal('legend');
+    setTimeout(() => { try { if (AU.celebrate) AU.celebrate(); } catch (e) { } }, 700);
     let left = sn.bonus.packs;
     const openNext = () => {
       if (left <= 0) { renderStorySafe(); return; }
@@ -494,7 +497,7 @@
         rewards, buttons
       });
       if (newBoss) { try { AU.reveal('hero'); } catch (e) { } }
-      if (seasonDone) setTimeout(() => UI.toast('🎉 ' + sn.name + ' 시즌 완주! 시즌 완주 보너스를 받을 수 있습니다!', 3600), 400);
+      if (seasonDone) { setTimeout(() => { try { if (AU.celebrate) AU.celebrate(); } catch (e) { } }, 700); setTimeout(() => UI.toast('🎉 ' + sn.name + ' 시즌 완주! 시즌 완주 보너스를 받을 수 있습니다!', 3600), 400); }
       else if (first && next) setTimeout(() => UI.toast('🔓 ' + next.sub + ' 「' + next.title + '」가 해금되었습니다!', 3200), 400);
       if (newBoss) setTimeout(() => UI.toast('👑 최고 난이도 보스 한정 카드 「' + bossReward.card.name + '」 획득!', 3600), 600);
     } else {

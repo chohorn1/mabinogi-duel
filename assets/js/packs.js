@@ -268,9 +268,11 @@
         FX.shake(ov, 'screen-shake');
       }
       AU.win();
+      try { if (AU.setBgm) AU.setBgm('victory'); } catch (e) { }
     } else {
       FX.burst(cx, cy, { count: 16, color: ['#9a6ad0', '#4a2a78', '#c9a8ff'], speed: 4, size: 3, life: 1.1, gravity: -.02 });
       AU.lose();
+      try { if (AU.setBgm) AU.setBgm('lose'); } catch (e) { }
     }
   };
   Packs.hideResult = function () {

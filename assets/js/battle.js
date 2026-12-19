@@ -23,6 +23,11 @@
     B.lastSeq = B.state.seq || 0; B.tauntShown = false; B.resultShown = false;
     if (config.pvp) { B.pvpVersion = config.pvp.version || 0; B.pvpCode = config.pvp.code; }
     UI.show('battle');
+    /* v18: 상황별 BGM — 일반 전투 / 최고 난이도·보스전(템포·화음 강화) */
+    try {
+      const bossBgm = B.mode === 'story' || !!(B.meta && (B.meta.hard || B.meta.aiLevel === 'master' || B.meta.difficulty === 'master'));
+      if (AU && AU.setBgm) AU.setBgm(bossBgm ? 'boss' : 'battle');
+    } catch (e) { }
     render();
     startWatchdog();
     if (B.mode === 'story' && B.meta.stage) showBossIntro();
@@ -216,7 +221,7 @@
           `<div class="hp-orb side-enemy" id="hero-orb-enemy" style="--p:${Math.max(0, op.hp / op.maxHp).toFixed(3)}"><div class="hp-n">${op.hp}<small>/${op.maxHp}</small></div><div class="lv-tag">Lv.${op.lv}</div></div>` +
           `<div class="hero-portrait"><img src="${MD.Art.url(op.heroImg)}" alt=""></div>` +
           `<div class="hero-info">` +
-            `<div class="hero-name-row"><span class="hero-name">${UI.esc(op.name)}${op.deckName && op.deckName !== op.name ? `<small>${UI.esc(op.deckName)}</small>` : ''}</span>${orderBadge(op)}${op.passive ? `<span class="passive-chip" title="${UI.esc(stage ? stage.passiveText : '')}">✦ ${UI.esc(op.passiveText || (stage && stage.passiveText) || '보스 기믹')}</span>` : ''}${MD.BattleFX ? MD.BattleFX.battlePillHTML() : ''}</div>` +
+            `<div class="hero-name-row"><span class="hero-name">${UI.esc(op.name)}${op.deckName && op.deckName !== op.name ? `<small>${UI.esc(op.deckName)}</small>` : ''}</span>${orderBadge(op)}${op.passive ? `<span class="passive-chip" title="${UI.esc(stage ? stage.passiveText : '')}">✦ ${UI.esc(op.passiveText || (stage && stage.passiveText) || '보스 기믹')}</span>` : ''}<span class="top-ctrls">${AU.muteBtnHTML ? AU.muteBtnHTML('battle-mute') : ''}${MD.BattleFX ? MD.BattleFX.battlePillHTML() : ''}</span></div>` +
             `<div class="hero-sub-row">${actionPips(op, s.active === en)}${xpBar(op)}<span class="grave-chip" title="상대 묘지">🪦 ${op.cemetery.length}</span></div>` +
             `<div style="display:flex;gap:6px;align-items:center;min-width:0;flex-wrap:nowrap;overflow:hidden"><div class="enemy-res">${resMini(op)}</div><div class="enemy-hand" title="상대 손패"><i></i><i></i><i></i><span>×${op.hand.length}</span></div></div>` +
           `</div>` +
@@ -257,6 +262,13 @@
     // bindings
     const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
     bind('battle-menu', openMenu);
+    /* v18: 전투 상단 바 작은 음소거 버튼(🔊/🔇) */
+    bind('battle-mute', (e) => {
+      if (e) { e.stopPropagation(); }
+      const on = AU.toggleMute ? AU.toggleMute() : !AU.isMuted();
+      if (AU.syncControls) AU.syncControls();
+      UI.toast(on ? '🔊 사운드 ON' : '🔇 전체 음소거');
+    });
     /* v17: 전투연출 슬라이드 토글 — 누르는 즉시 이 기기에 저장되고 다음 공격부터 반영 */
     const sceneTog = document.getElementById('battle-scene-toggle');
     if (sceneTog && MD.BattleFX) sceneTog.onclick = (e) => {
@@ -530,6 +542,7 @@
     if (BF && BF.beginBatch) BF.beginBatch();
     const batch = {
       atkCount: events.filter(e => e.t === 'attack' && (seqLimit == null || e.seq <= seqLimit)).length,
+      spellCount: events.filter(e => e.t === 'spell' && (seqLimit == null || e.seq <= seqLimit)).length,
       consumed: {}
     };
     try {
@@ -634,6 +647,16 @@
       case 'summon': {
         const c = laneCenter(ev.p, ev.lane);
         const col = attrColor(ev.attr || (MD.CARD[ev.cid] && MD.CARD[ev.cid].attr) || (MD.TOKENS[ev.cid] && MD.TOKENS[ev.cid].attr) || 'G');
+        /* v18: 등장 스킬 컷인 — 캐릭터 일러스트가 화면을 가로지르며 등장 (부활·토큰 제외) */
+        let enterPlayed = 'off';
+        if (MD.BattleFX && MD.BattleFX.enabled && MD.BattleFX.enabled() && !ev.revived && !ev.isToken) {
+          try {
+            const def = MD.CARD[ev.cid] || MD.TOKENS[ev.cid] || {};
+            const artRaw = def.art || ev.art || '';
+            const artUrl = (MD.Art && artRaw) ? MD.Art.url(artRaw) : artRaw;
+            enterPlayed = await MD.BattleFX.play({ enter: true, atkName: ev.name || def.name || '크리처', atkAttr: ev.attr || def.attr || 'G', atkArt: artUrl, atkRarity: def.rarity || 'common', fast: !!(batch && (batch.atkCount >= 3 || batch.spellCount >= 2)) });
+          } catch (e) { }
+        }
         if (!ev.revived) subtitle(`${ev.name} 소환!`);
         else subtitle(`${ev.name} 부활!`);
         popInCardAt(ev.p, ev.lane, ev.cid, ev.lv, ev.isToken, { name: ev.name, attr: (MD.CARD[ev.cid] && MD.CARD[ev.cid].attr) || (MD.TOKENS[ev.cid] && MD.TOKENS[ev.cid].attr) || 'G', art: (MD.CARD[ev.cid] && MD.CARD[ev.cid].art) || (MD.TOKENS[ev.cid] && MD.TOKENS[ev.cid].art) || '', atk: ev.atk || 0, hp: ev.hp || 0, def: 0 });
@@ -645,13 +668,23 @@
         FX.burst(c.x, c.y, { count: 8, color: [col, '#fff6c4'], speed: 3, size: 2.8, life: .55, shape: 'star', gravity: -.02 });
         FX.floatNum(c.x, c.y - 26, ev.revived ? '부활!' : '소환!', 'buff');
         FX.shakeLane(laneEl(ev.p, ev.lane));
-        AU.summon();
+        if (enterPlayed !== 'played') AU.summon();
         await sleep(ev.revived ? 330 : 270);
         break;
       }
       case 'spell': {
         const col = attrColor(ev.attr);
         subtitle(`${ev.name} 시전!`);
+        /* v18: 주문 시전 스킬 컷인 — 주문 카드 일러스트로 풀스크린 컷인 후 보드 이펙트 */
+        let spellPlayed = 'off';
+        if (MD.BattleFX && MD.BattleFX.enabled && MD.BattleFX.enabled()) {
+          try {
+            const def = MD.CARD[ev.cid] || MD.TOKENS[ev.cid] || {};
+            const artRaw = def.art || ev.art || '';
+            const artUrl = (MD.Art && artRaw) ? MD.Art.url(artRaw) : artRaw;
+            spellPlayed = await MD.BattleFX.play({ spell: true, atkName: ev.name || def.name || '주문', atkAttr: ev.attr || def.attr || 'G', atkArt: artUrl, atkRarity: def.rarity || 'common', fast: !!(batch && (batch.spellCount >= 2 || batch.atkCount >= 3)) });
+          } catch (e) { }
+        }
         const from = { x: innerWidth / 2, y: innerHeight - 120 };
         const to = ev.targetLane != null ? laneCenter(ev.targetSide === 'enemy' ? 1 - ev.p : ev.p, ev.targetLane) : { x: innerWidth / 2, y: innerHeight * 0.45 };
         /* v9 주문 시전 이펙트: 속성별 풀스크린 컬러 플래시/파동 + 빔 + 충격파 */
@@ -665,7 +698,7 @@
         if (ev.attr === 'D') FX.vignette('#7a2fd1', false);
         FX.hitstop(60);
         FX.shake(screenEl(), 'screen-shake');
-        AU.magic();
+        if (spellPlayed !== 'played') { if (AU.spell) AU.spell(ev.attr); else AU.magic(); }
         await sleep(240);
         break;
       }
@@ -720,7 +753,7 @@
           FX.shake(screenEl(), 'screen-shake');
         }
         if (aCard) { setTimeout(() => { if (aCard.isConnected) { aCard.style.transition = 'transform .16s'; aCard.style.transform = ''; aCard.style.zIndex = ''; } }, 330); }
-        AU.hit();
+        if (ev.tgtSide === 'hero') { if (AU.heroHit) AU.heroHit(); else AU.hit(); } else { if (AU.clash) AU.clash(); else AU.hit(); }
         await sleep(155);
         break;
       }
@@ -849,7 +882,7 @@
         FX.floatNum(pos.x, pos.y - 6, '파괴', 'buff big');
         FX.hitstop(50);
         FX.shake(screenEl(), 'screen-shake');
-        AU.hit(); AU.discard();
+        if (AU.shatter) AU.shatter(); else AU.discard();
         await sleep(230);
         break;
       }
@@ -881,7 +914,7 @@
         FX.floatNum(pos.x, pos.y - 14, '+1', 'buff');
         FX.ring(pos.x, pos.y, attrColor(ev.attr), 80);
         FX.burst(pos.x, pos.y, { count: 8, color: [attrColor(ev.attr), '#fff'], speed: 3, size: 2.4, life: .5 });
-        AU.card();
+        if (AU.chime) AU.chime(); else AU.card();
         await sleep(160);
         break;
       }
@@ -910,7 +943,7 @@
         if (ev.hpCost > 0) { FX.floatNum(pos.x, pos.y - 20, '-' + ev.hpCost, 'dmg'); FX.flash(pos.x, pos.y, '#ff6d5e'); }
         FX.ring(innerWidth / 2, innerHeight - 90, '#ffe27a', 220);
         FX.burst(innerWidth / 2, innerHeight - 90, { count: 14, color: ['#ffe27a', '#fff'], speed: 4, size: 3, life: .7, up: 1 });
-        AU.card();
+        if (AU.recall) AU.recall(); else AU.card();
         await sleep(320);
         break;
       }
@@ -1011,6 +1044,7 @@
   /* ---------------- boss dialogue / menu / finish ---------------- */
   function showBossIntro() {
     const stage = B.meta.stage; if (!stage) return;
+    try { if (AU.bossRoar) AU.bossRoar(); } catch (e) { }
     const bubble = document.createElement('div');
     bubble.className = 'boss-bubble';
     bubble.innerHTML = `<b>${UI.esc(stage.bossName)}</b>“${UI.esc(stage.quote)}”`;
@@ -1030,15 +1064,14 @@
   }
 
   function openMenu() {
-    const muted = AU.isMuted();
     UI.modal(`<h3>전투 메뉴</h3>
       <div style="display:flex;flex-direction:column;gap:8px">
-        <button class="btn ghost" id="m-mute">🔊 사운드: ${muted ? '꺼짐' : '켜짐'}</button>
+        ${AU.audioCardHTML ? AU.audioCardHTML('menu-audio') : ''}
         <button class="btn ghost" id="m-help">📖 전투 규칙 보기</button>
         <button class="btn red" id="m-forfeit">🏳 전투 포기</button>
         <button class="btn dark" id="m-close">계속하기</button>
       </div>`, { onMount: (m) => {
-        m.querySelector('#m-mute').onclick = () => { AU.setMuted(!AU.isMuted()); UI.closeModal(); };
+        if (AU.bindControls) AU.bindControls(m);
         m.querySelector('#m-help').onclick = () => { UI.closeModal(); MD.UI.showRules(); };
         m.querySelector('#m-close').onclick = () => UI.closeModal();
         m.querySelector('#m-forfeit').onclick = async () => {
@@ -1090,6 +1123,8 @@
     stopWatchdog();
     if (B.pvpTimer) { clearInterval(B.pvpTimer); B.pvpTimer = null; }
     const win = s.winner === B.myIdx;
+    /* v18: 전투 결과 BGM (승리 팡파르 / 패배 멜로디와 함께 승전·패전 루프로 전환) */
+    try { if (AU.setBgm) AU.setBgm(win ? 'victory' : 'lose'); } catch (e) { }
     try { render(); } catch (e) { console.error('finish render error', e); }
     if (B.config && B.config.onFinish) {
       try {

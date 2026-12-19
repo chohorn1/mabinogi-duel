@@ -1033,6 +1033,13 @@
             </button>
           </div>
         </div>
+        <div class="glass audio-card" id="prof-audio-card" style="padding:14px;display:flex;flex-direction:column;gap:10px">
+          <div>
+            <b style="font-family:var(--f-head);font-size:18px;color:#ffe9b0">🎵 사운드 설정</b>
+            <div style="font-size:11.5px;color:var(--dim);line-height:1.5;margin-top:2px">켈틱·판타지 오리지널 BGM과 효과음을 켜고 끄거나 볼륨을 조절합니다. (이 기기에 저장)</div>
+          </div>
+          ${AU.audioCardHTML ? AU.audioCardHTML('prof-audio') : ''}
+        </div>
         ${MD.BattleFX ? `<div class="glass" id="prof-scene-card" style="padding:14px;display:flex;align-items:center;gap:12px">
           <div style="flex:1;min-width:0">
             <b style="font-family:var(--f-head);font-size:18px;color:#ffe9b0">⚔️ 전투 장면 연출</b>
@@ -1099,9 +1106,11 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v17' : 'app v17'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v18' : 'app v18'}</div>
       </div>`;
     bindBack(el);
+    /* v18: 프로필 사운드 설정 (BGM/SFX 슬라이드 토글 · 볼륨 슬라이더) */
+    if (AU.bindControls) AU.bindControls(el);
     el.querySelectorAll('[data-art-style]').forEach(b => {
       b.onclick = () => {
         const st = MD.Art.set(b.dataset.artStyle);

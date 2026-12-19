@@ -653,8 +653,10 @@
   handlers['load'] = function () {
     return {
       app: '마비노기 듀얼: 에린 아레나', version: 1, web: true,
-      features: ['story', 'quick', 'arena', 'pvp', 'missions', 'market', 'trade', 'ranking'],
-      cardValues: CARD_VALUES, serverTime: null
+      features: ['story', 'quick', 'arena', 'pvp', 'missions', 'market', 'trade', 'ranking', 'pack_bulk'],
+      cardValues: CARD_VALUES,
+      packBulk: { max: 10 },
+      serverTime: null
     };
   };
 

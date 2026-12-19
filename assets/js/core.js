@@ -93,6 +93,7 @@
   Core.me = { uid: 'local', name: '에린의 모험가', rating: 1000, wins: 0, losses: 0, exp: 0, role: 'member', online: false };
   Core.wallet = { gold: MD.START_GOLD, gems: MD.START_GEMS, starlight: 0 };
   Core.owned = {};
+  Core.ownedPacks = {};   /* v11: 보유(미개봉) 팩 보관함 — ×10 개봉 지원 */
   Core.decks = { slots: [], active: 0, activeKey: 'slot0' };
   Core.story = { cleared: [] };
   Core.arena = { best: 0, run: null };
@@ -127,19 +128,20 @@
     const o = S.get('md_owned', null);
     if (o && typeof o === 'object') Core.owned = o;
     else { Core.owned = {}; MD.STARTER_OWNED.forEach(id => { Core.owned[id] = 1; }); S.set('md_owned', Core.owned); }
-    // decks
-    const d = S.get('md_decks', null);
-    if (d && d.slots && d.slots.length === 3) Core.decks = d;
-    else {
-      Core.decks = {
-        slots: [
-          { id: 'slot0', name: MD.PRESETS[0].name, cards: MD.PRESETS[0].cards.slice(), hold: [], stats: { w: 0, l: 0 } },
-          { id: 'slot1', name: MD.PRESETS[1].name, cards: MD.PRESETS[1].cards.slice(), hold: [], stats: { w: 0, l: 0 } },
-          { id: 'slot2', name: MD.PRESETS[2].name, cards: MD.PRESETS[2].cards.slice(), hold: [], stats: { w: 0, l: 0 } }
-        ], active: 0, activeKey: 'slot0'
-      };
-      S.set('md_decks', Core.decks);
+    // owned packs (v11)
+    const op = S.get('md_packs_owned', null);
+    Core.ownedPacks = {};
+    if (op && typeof op === 'object') {
+      Object.keys(op).forEach(k => {
+        const n = Math.floor(Number(op[k]) || 0);
+        if (MD.PACK_BY_ID[k] && n > 0) Core.ownedPacks[k] = n;
+      });
     }
+    // decks (v11: 5슬롯 — 예전 3슬롯 저장 데이터는 1~3번 그대로 두고 4·5번을 보충)
+    const d = S.get('md_decks', null);
+    const ensured = Core.ensureDecks(d);
+    Core.decks = ensured.decks;
+    if (ensured.changed) S.set('md_decks', Core.decks);
     // story / arena / missions / stats
     Core.story = S.get('md_story', { cleared: [] });
     if (!Array.isArray(Core.story.cleared)) Core.story.cleared = [];
@@ -239,6 +241,46 @@
   };
 
   /* ---------- decks ---------- */
+  /* v11: 덱 슬롯 3개 → 5개 확장.
+     저장된 데이터에 덱이 3개(또는 그 미만)만 있어도 1~3번 덱의 이름·카드·HOLD·전적을
+     손대지 않고 그대로 보존하며, 부족한 4·5번 슬롯을 빈 '커스텀 덱'으로 보충한다. */
+  Core.DECK_SLOTS = 5;
+  Core.DECK_PRESET_SLOTS = 3;   /* 기본 제공 추천 덱은 1~3번 슬롯만. 4·5번은 빈 '커스텀 덱'으로 시작 */
+  Core.ensureDecks = function (raw) {
+    const want = Core.DECK_SLOTS;
+    const src = (raw && Array.isArray(raw.slots)) ? raw.slots : [];
+    const out = [];
+    let changed = !(raw && Array.isArray(raw.slots));
+    const normSlot = function (s, i) {
+      let o = (s && typeof s === 'object') ? s : null;
+      if (!o) { o = {}; changed = true; }
+      if (!o.id) { o.id = 'slot' + i; changed = true; }
+      if (!Array.isArray(o.cards)) { o.cards = []; changed = true; }
+      if (!Array.isArray(o.hold)) { o.hold = []; changed = true; }
+      if (!o.stats || typeof o.stats !== 'object') { o.stats = { w: 0, l: 0 }; changed = true; }
+      if (typeof o.stats.w !== 'number') { o.stats.w = 0; changed = true; }
+      if (typeof o.stats.l !== 'number') { o.stats.l = 0; changed = true; }
+      const def = (i < Core.DECK_PRESET_SLOTS && i < MD.PRESETS.length) ? MD.PRESETS[i] : null;
+      if (!o.name) { o.name = def ? def.name : '커스텀 덱'; changed = true; }
+      return o;
+    };
+    const makeDefaultSlot = function (i) {
+      changed = true;
+      if (i < Core.DECK_PRESET_SLOTS && i < MD.PRESETS.length) {
+        const p = MD.PRESETS[i];
+        return { id: 'slot' + i, name: p.name, cards: p.cards.slice(), hold: [], stats: { w: 0, l: 0 } };
+      }
+      return { id: 'slot' + i, name: '커스텀 덱', cards: [], hold: [], stats: { w: 0, l: 0 } };
+    };
+    for (let i = 0; i < src.length; i++) out.push(normSlot(src[i], i));
+    while (out.length < want) out.push(makeDefaultSlot(out.length));
+    if (src.length !== out.length) changed = true;
+    let act = (raw && raw.active != null) ? Math.floor(Number(raw.active)) : 0;
+    if (!isFinite(act) || act < 0 || act >= out.length) { act = 0; changed = true; }
+    const activeKey = (raw && raw.activeKey) ? raw.activeKey : 'slot0';
+    if (!(raw && raw.activeKey)) changed = true;
+    return { decks: { slots: out, active: act, activeKey: activeKey }, changed: changed };
+  };
   Core.deckAttrSet = function (cards) {
     const s = new Set();
     (cards || []).forEach(id => { const c = MD.CARD[id]; if (c) s.add(c.attr); });
@@ -250,6 +292,80 @@
     if (new Set(cards).size !== (cards || []).length) errs.push('같은 카드는 1장만 넣을 수 있습니다');
     if (Core.deckAttrSet(cards).size > 3) errs.push('최대 3속성까지만 조합할 수 있습니다');
     return errs;
+  };
+  /* ---------- 🎲 랜덤 채우기 (v11) ----------
+     현재 덱에 이미 들어 있는 카드·HOLD 는 모두 그대로 두고, 남은 빈칸만
+     보유 카드(Core.hasCard) 중에서 중복 없이 · 최대 3속성 규칙을 지켜 무작위로 채운다.
+     · 3속성 이상: 그 속성 카드 중에서만 선택
+     · 1~2속성: 기존 속성 중심 + 필요하면 보유가 많은 새 속성을 3속성 한도까지 추가
+     · 빈 덱: 보유 카드가 많은 2~3속성을 가중 무작위로 골라 채움
+     반환: 실제로 추가할 카드 id 배열 (최대 count 장) */
+  Core.randomFill = function (cards, count) {
+    const cur = Array.isArray(cards) ? cards : [];
+    const room = Math.max(0, 12 - cur.length);
+    let need = (count == null) ? room : Math.min(count, room);
+    if (need <= 0) return [];
+    const used = new Set(cur);
+    const attrs = Core.deckAttrSet(cur);
+    const pool = {};
+    MD.ATTR_ORDER.forEach(a => { pool[a] = []; });
+    MD.CARDS.forEach(c => {
+      if (!c || !pool[c.attr] || used.has(c.id)) return;
+      if (!Core.hasCard(c.id)) return;
+      pool[c.attr].push(c.id);
+    });
+    const total = arr => arr.reduce((n, a) => n + pool[a].length, 0);
+    let allow;
+    if (cur.length === 0 || attrs.size === 0) {
+      /* 빈 덱: 보유 카드가 많은 2~3속성 조합을 가중 무작위로 선택 */
+      const avail = MD.ATTR_ORDER.filter(a => pool[a].length > 0);
+      if (!avail.length) return [];
+      const combos = [];
+      const build = function (start, k, acc) {
+        if (acc.length === k) { combos.push(acc.slice()); return; }
+        for (let i = start; i < avail.length; i++) { acc.push(avail[i]); build(i + 1, k, acc); acc.pop(); }
+      };
+      if (avail.length >= 2) build(0, 2, []);
+      if (avail.length >= 3) build(0, 3, []);
+      if (!combos.length) combos.push(avail.slice());
+      const fit = combos.filter(c => total(c) >= need);
+      const list = fit.length ? fit : combos;
+      const weights = list.map(c => Math.pow(total(c), 2) * (c.length === 2 ? 1.15 : 1));
+      const sum = weights.reduce((x, y) => x + y, 0) || 1;
+      let r = Math.random() * sum;
+      allow = list[list.length - 1];
+      for (let i = 0; i < list.length; i++) { r -= weights[i]; if (r <= 0) { allow = list[i]; break; } }
+    } else if (attrs.size >= 3) {
+      /* 이미 3속성: 그 3속성 카드 중에서만 랜덤 선택 */
+      allow = MD.ATTR_ORDER.filter(a => attrs.has(a));
+    } else {
+      /* 1~2속성: 기존 속성 중심, 빈칸을 채우기에 후보가 부족하면 새 속성을 3속성 한도까지 추가 */
+      allow = MD.ATTR_ORDER.filter(a => attrs.has(a));
+      while (allow.length < 3 && total(allow) < need) {
+        const rest = MD.ATTR_ORDER.filter(a => allow.indexOf(a) < 0 && pool[a].length > 0);
+        if (!rest.length) break;
+        const best = rest.map(a => ({ a: a, s: pool[a].length + Math.random() * 0.6 })).sort((x, y) => y.s - x.s)[0].a;
+        allow.push(best);
+      }
+    }
+    const cand = [];
+    allow.forEach(a => { pool[a].forEach(id => cand.push({ id: id, a: a })); });
+    for (let i = cand.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = cand[i]; cand[i] = cand[j]; cand[j] = t;
+    }
+    const take = Math.min(need, cand.length);
+    /* 균형: 기존 속성 후보가 있는데 한 장도 안 뽑혔으면 마지막 한 장을 기존 속성 카드로 교체 */
+    if (cur.length > 0 && attrs.size > 0 && attrs.size < 3 && take > 0) {
+      let hasOld = false;
+      for (let i = 0; i < take; i++) { if (attrs.has(cand[i].a)) { hasOld = true; break; } }
+      if (!hasOld) {
+        for (let i = take; i < cand.length; i++) {
+          if (attrs.has(cand[i].a)) { const t = cand[i]; cand[i] = cand[take - 1]; cand[take - 1] = t; break; }
+        }
+      }
+    }
+    return cand.slice(0, take).map(x => x.id);
   };
   Core.activeDeck = function () {
     if (Core.decks.activeKey && Core.decks.activeKey.indexOf('preset:') === 0) {
@@ -386,6 +502,33 @@
       const def = MD.CARD[r.id];
       return { id: r.id, isNew: res.isNew, starlight: res.starlight, rarity: def.rarity };
     });
+  };
+  /* ---------- v11: 보유 팩(미개봉 보관함) · ×10 뽑기/개봉 한도 ---------- */
+  Core.PACK_BULK_MAX = 10;   /* 한 번에 최대 10팩(10회)까지 한꺼번에 뽑기/개봉 */
+  Core.ownedPackCount = function (packId) { return Math.max(0, Math.floor(Number(Core.ownedPacks[packId]) || 0)); };
+  Core.ownedPackTotal = function () { return Object.keys(Core.ownedPacks).reduce((n, k) => n + Core.ownedPackCount(k), 0); };
+  Core.saveOwnedPacks = function () { S.set('md_packs_owned', Core.ownedPacks); };
+  Core.addOwnedPack = function (packId, n) {
+    if (!MD.PACK_BY_ID[packId]) return 0;
+    const add = Math.max(1, Math.floor(Number(n) || 1));
+    Core.ownedPacks[packId] = Core.ownedPackCount(packId) + add;
+    Core.saveOwnedPacks();
+    return Core.ownedPacks[packId];
+  };
+  Core.takeOwnedPack = function (packId, n) {
+    const have = Core.ownedPackCount(packId);
+    const take = Math.max(0, Math.min(have, Math.floor(Number(n) || 0)));
+    if (take <= 0) return 0;
+    if (have - take > 0) Core.ownedPacks[packId] = have - take; else delete Core.ownedPacks[packId];
+    Core.saveOwnedPacks();
+    return take;
+  };
+  /* 팩 여러 개를 한꺼번에 굴린다 (보유/구매 ×10 뽑기 공용). 최대 PACK_BULK_MAX 개 */
+  Core.rollPacks = function (packId, times) {
+    const n = Math.max(1, Math.min(Core.PACK_BULK_MAX, Math.floor(Number(times) || 1)));
+    let out = [];
+    for (let i = 0; i < n; i++) out = out.concat(Core.rollPack(packId));
+    return out;
   };
 
   /* ---------- shared card value ---------- */

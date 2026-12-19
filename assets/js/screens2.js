@@ -300,7 +300,7 @@
 
   function renderSlotView(el) {
     const slots = Core.decks.slots;
-    if (DK.editing == null || DK.editing > 2) DK.editing = 0;
+    if (DK.editing == null || DK.editing < 0 || DK.editing >= slots.length) DK.editing = 0;
     const slot = slots[DK.editing];
     const cards = slot.cards, hold = slot.hold || [];
     const errs = Core.validateDeck(cards);
@@ -318,7 +318,7 @@
       return true;
     }), DK.sort);
 
-    el.innerHTML = subHead('🃏 덱 빌더', `3슬롯 저장 · 12장 · 최대 3속성 · 카드 보호(HOLD)`) +
+    el.innerHTML = subHead('🃏 덱 빌더', `5슬롯 저장 · 12장 · 최대 3속성 · 카드 보호(HOLD)`) +
       `<div class="sub-body">
         <div class="deck-tabs">${slots.map((s, i) => `<button class="deck-tab ${i === DK.editing ? 'active' : ''}" data-tab="${i}">슬롯 ${i + 1} · ${UI.esc(s.name)}${Core.decks.activeKey === 'slot:' + s.id ? ' ⭐' : ''}</button>`).join('')}</div>
         <div class="glass deck-panel">
@@ -342,12 +342,13 @@
             </div>`;
           }).join('')}${cards.length < 12 ? Array.from({ length: 12 - cards.length }).map(() => '<div class="empty-slot">＋</div>').join('') : ''}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn ${cards.length < 12 ? '' : 'ghost'} sm" id="deck-random">🎲 랜덤 채우기</button>
             <button class="btn ghost sm" id="deck-copy">📋 덱 복사</button>
             <button class="btn ghost sm" id="deck-clear">🧹 전체 비우기</button>
             <button class="btn ghost sm" id="deck-share">📤 공유하기</button>
             <button class="btn ghost sm" id="deck-presets">✨ 추천 덱 보기</button>
           </div>
-          <div style="font-size:11px;color:var(--dim);line-height:1.5">📌 <b>HOLD</b>한 카드는 추천 덱 불러오기·전체 비우기에서도 보호됩니다. 같은 카드는 덱에 1장만 넣을 수 있고, 보유한 카드만 사용할 수 있습니다.</div>
+          <div style="font-size:11px;color:var(--dim);line-height:1.5">📌 <b>HOLD</b>한 카드는 추천 덱 불러오기·전체 비우기에서도 보호됩니다. 같은 카드는 덱에 1장만 넣을 수 있고, 보유한 카드만 사용할 수 있습니다. 🎲 <b>랜덤 채우기</b>는 지금 덱의 카드를 그대로 두고 남은 빈칸만 보유 카드로 무작위로 채웁니다.</div>
         </div>
         <div class="preset-row">${MD.PRESETS.map(p => `<button class="preset-chip" data-preset="${p.id}"><b>${UI.esc(p.name)}</b><span>${attrDots(p.cards)} ${p.cards.length}장 · 추천</span></button>`).join('')}</div>
         <div class="glass" style="padding:10px 12px;display:flex;flex-direction:column;gap:8px">
@@ -366,12 +367,20 @@
     UI.bindTilt(el);
 
     el.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => { DK.editing = +b.dataset.tab; DK.slot = DK.editing; S.renderDeck(); }; });
+    /* 5슬롯 탭이 390px 폭을 넘으면 활성 탭이 보이도록 가로 스크롤을 맞춰 준다 */
+    const tabsEl = el.querySelector('.deck-tabs');
+    const actTab = tabsEl && tabsEl.querySelector('.deck-tab.active');
+    if (tabsEl && actTab && tabsEl.scrollWidth > tabsEl.clientWidth) {
+      const tr = tabsEl.getBoundingClientRect(), ar = actTab.getBoundingClientRect();
+      if (ar.left < tr.left || ar.right > tr.right) tabsEl.scrollLeft += (ar.left - tr.left) - Math.floor((tabsEl.clientWidth - ar.width) / 2);
+    }
     const nameInp = el.querySelector('#deck-name');
     nameInp.onchange = () => { slot.name = nameInp.value.trim().slice(0, 18) || '내 덱'; Core.saveDecks(); S.renderDeck(); };
     el.querySelector('#deck-activate').onclick = () => {
       if (errs.length) { UI.toast('덱을 완성해야 사용할 수 있습니다: ' + errs[0]); return; }
       Core.decks.active = DK.editing; Core.decks.activeKey = 'slot:' + slot.id; Core.saveDecks(); UI.toast('활성 덱: ' + slot.name); S.renderDeck();
     };
+    el.querySelector('#deck-random').onclick = () => S.deckRandomFill();
     el.querySelector('#deck-copy').onclick = () => S.copyDeckToSlot(DK.editing);
     el.querySelector('#deck-clear').onclick = async () => {
       const held = cards.filter(id => hold.includes(id));
@@ -415,6 +424,23 @@
     const slot = Core.decks.slots[DK.editing];
     const i = slot.cards.indexOf(id); if (i < 0) return;
     slot.cards.splice(i, 1); slot.hold = (slot.hold || []).filter(h => h !== id); Core.saveDecks(); S.renderDeck();
+  };
+  /* 🎲 랜덤 채우기 (v11): 이미 넣은 카드·HOLD 는 그대로 두고 남은 빈칸만 보유 카드로 채운다 */
+  S.deckRandomFill = function () {
+    const slot = Core.decks.slots[DK.editing]; if (!slot) return;
+    const cards = slot.cards;
+    if (cards.length >= 12) { UI.toast('이미 12장이 모두 채워져 있어요!'); return; }
+    const before = cards.length;
+    const picked = Core.randomFill(cards, 12 - before);
+    if (!picked.length) { UI.toast('채울 수 있는 카드가 없어요 — 보유 카드를 확인해 주세요'); return; }
+    picked.forEach(id => { if (!cards.includes(id)) cards.push(id); });
+    slot.hold = (slot.hold || []).filter(id => cards.includes(id));
+    Core.saveDecks();
+    try { AU.card(); } catch (e) { }
+    S.renderDeck();
+    const added = cards.length - before;
+    if (cards.length >= 12) UI.toast('🎲 ' + added + '장을 랜덤으로 채웠어요!');
+    else UI.toast('채울 수 있는 카드 ' + added + '장만 추가했어요');
   };
   S.loadPresetIntoSlot = async function (pid) {
     const p = MD.PRESETS.find(x => x.id === pid); if (!p) return;
@@ -474,7 +500,8 @@
             const odds = p.odds.map(([r, v]) => `<span class="o" style="color:${MD.RARITY[r].color}">${MD.RARITY[r].name} ${v}%</span>`).join('') +
               (p.primordialOdds > 0 ? `<span class="o prim" style="color:${MD.RARITY.primordial.color}">✦ 태초 ${p.primordialOdds}%</span>` : '');
             const costTxt = p.cost.gold ? `💰 ${p.cost.gold} G` : `💎 ${p.cost.gems}`;
-            const altTxt = p.altCost ? `<span style="font-size:10.5px;color:var(--dim)">또는 💰 ${p.altCost.gold} G</span>` : '';
+            const cost10Txt = p.cost.gold ? `💰 ${fmt(p.cost.gold * 10)} G` : `💎 ${fmt(p.cost.gems * 10)}`;
+            const altTxt = p.altCost ? `<span style="font-size:10.5px;color:var(--dim)">또는 💰 ${p.altCost.gold} G (×10 ${fmt(p.altCost.gold * 10)} G)</span>` : '';
             return `<div class="pack-card ${p.id}">
               <div class="pack-img">${UI.packWrap(p, '')}</div>
               <div class="pack-info">
@@ -482,7 +509,8 @@
                 <div class="pk-d">${UI.esc(p.desc)}</div>
                 <div class="pack-odds">${odds}</div>
                 <div style="display:flex;align-items:center;gap:6px;margin-top:auto;flex-wrap:wrap">
-                  <button class="btn sm buy-pack" data-pack="${p.id}">${costTxt} · 뽑기!</button>${altTxt}
+                  <button class="btn sm buy-pack" data-pack="${p.id}">${costTxt} · 뽑기!</button>
+                  <button class="btn blue sm buy-pack10" data-pack10="${p.id}">×10 뽑기 · ${cost10Txt}</button>${altTxt}
                 </div>
               </div>
             </div>`;
@@ -490,13 +518,30 @@
         </div>
         <div class="glass" style="padding:12px;display:flex;flex-direction:column;gap:8px">
           <b style="font-family:var(--f-head);font-size:18px;color:#ffe9b0">🍀 속성 특화 팩 — 원하는 속성만 4장!</b>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">
-            ${MD.ATTR_PACKS.map(p => `<button class="buy-pack" data-pack="${p.id}" style="display:flex;align-items:center;gap:8px;padding:10px;border-radius:12px;background:linear-gradient(135deg, rgba(var(--glow-rgb),.16), rgba(10,12,24,.9));border:1px solid ${MD.ATTRS[p.attr].color}66;min-height:56px">
-              <span style="width:34px;height:34px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;font-family:var(--f-num);font-weight:800;font-size:16px;color:#1a1206;background:radial-gradient(circle at 34% 28%, #fff, ${MD.ATTRS[p.attr].color} 45%, ${MD.ATTRS[p.attr].c3});box-shadow:0 0 12px ${MD.ATTRS[p.attr].glow}">${p.attr}</span>
-              <span style="text-align:left"><b style="display:block;font-size:13px;color:#ffe9b0">${UI.esc(p.name)}</b><span style="font-size:11px;color:var(--dim)">4장 · 💰 ${p.cost.gold} G · ✦태초 0.08%</span></span></button>`).join('')}
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">
+            ${MD.ATTR_PACKS.map(p => `<div class="attr-pack-tile" style="display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;background:linear-gradient(135deg, rgba(var(--glow-rgb),.16), rgba(10,12,24,.9));border:1px solid ${MD.ATTRS[p.attr].color}66">
+              <button class="buy-pack attr-pack-main" data-pack="${p.id}" style="display:flex;align-items:center;gap:8px;padding:0;min-height:44px;background:none;border:0;color:inherit;text-align:left;cursor:pointer;flex:1">
+                <span style="width:34px;height:34px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;font-family:var(--f-num);font-weight:800;font-size:16px;color:#1a1206;background:radial-gradient(circle at 34% 28%, #fff, ${MD.ATTRS[p.attr].color} 45%, ${MD.ATTRS[p.attr].c3});box-shadow:0 0 12px ${MD.ATTRS[p.attr].glow}">${p.attr}</span>
+                <span style="text-align:left;word-break:keep-all"><b style="display:block;font-size:13px;color:#ffe9b0">${UI.esc(p.name)}</b><span style="font-size:11px;color:var(--dim)">4장 · 💰 ${p.cost.gold} G · ✦태초 0.08%</span></span>
+              </button>
+              <button class="btn blue sm buy-pack10" data-pack10="${p.id}" style="width:100%">×10 뽑기 · 💰 ${fmt(p.cost.gold * 10)} G</button>
+            </div>`).join('')}
           </div>
           <div style="font-size:11px;color:var(--dim)">✦ 태초 초희귀: 전 5속성 특화팩 모두 카드 1장당 <b style="color:#9fefff">0.08%</b> (골드=누아자 · 마나=엘라하 · 빛=모리안 · 어둠=크롬 바스 · 자연=케리드웬)</div>
         </div>
+        ${Core.ownedPackTotal() > 0 ? `<div class="glass" id="owned-packs-box" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+          <b style="font-family:var(--f-head);font-size:18px;color:#ffe9b0">🎒 보유 팩 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">미개봉 ${Core.ownedPackTotal()}개 · 한 번에 최대 10개까지 ×10 개봉</span></b>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            ${['normal', 'premium', 'royal'].concat(MD.ATTR_PACKS.map(p => p.id)).filter(id => Core.ownedPackCount(id) > 0).map(id => {
+              const op = MD.PACK_BY_ID[id], n = Core.ownedPackCount(id);
+              return `<div class="owned-pack-row" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.1)">
+                <b style="flex:1;min-width:120px;font-size:13px;color:#ffe9b0">📦 ${UI.esc(op.name)} <span style="color:#9fdcff">×${n}</span></b>
+                <button class="btn ghost sm" data-open-owned="${id}" data-owned-count="1">개봉</button>
+                <button class="btn sm" data-open-owned="${id}" data-owned-count="10">×10 개봉</button>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>` : ''}
         <div class="glass" style="padding:12px;display:flex;flex-direction:column;gap:8px">
           <b style="font-family:var(--f-head);font-size:18px;color:#e2c4ff">✨ 별빛 교환소 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">보유 ${fmt(w.starlight)} ✨</span></b>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -517,6 +562,8 @@
       </div>`;
     bindBack(el);
     el.querySelectorAll('[data-pack]').forEach(b => { b.onclick = () => S.buyPack(b.dataset.pack); });
+    el.querySelectorAll('[data-pack10]').forEach(b => { b.onclick = () => S.buyPack10(b.dataset.pack10); });
+    el.querySelectorAll('[data-open-owned]').forEach(b => { b.onclick = () => S.openOwnedPacks(b.dataset.openOwned, +b.dataset.ownedCount); });
     el.querySelectorAll('[data-star]').forEach(b => { b.onclick = () => S.exchangeStarlight(+b.dataset.star); });
     el.querySelectorAll('[data-craft]').forEach(b => { b.onclick = () => S.craftCard(MD.STARLIGHT.craft[+b.dataset.craft].id); });
     if (UI.current === 'shop' && el.scrollTop > 0) { /* keep */ }
@@ -540,33 +587,80 @@
     Packs.open(contents, { pack: craftPack, title: '⚗️ 카드 조합 — ' + c.label, mode: 'craft', onDone: () => { SHOP.crafting = false; S.renderShop(); } });
   };
 
-  S.buyPack = function (packId) {
+  /* 한 팩 구매 가능 여부/결제 수단 계산 (times 팩 = 단가 × times) */
+  function resolvePackCost(pack, times) {
+    const w = Core.wallet;
+    const cur = pack.cost.gold ? 'gold' : 'gems';
+    const unit = cur === 'gold' ? pack.cost.gold : pack.cost.gems;
+    const total = unit * times;
+    if (cur === 'gold') {
+      if (w.gold >= total) return { currency: 'gold', cost: total };
+      return { fail: 'gold', alt: null };
+    }
+    if (w.gems >= total) return { currency: 'gems', cost: total };
+    if (pack.altCost && w.gold >= pack.altCost.gold * times) return { currency: 'gold', cost: pack.altCost.gold * times };
+    return { fail: 'gems', alt: pack.altCost ? pack.altCost.gold * times : null };
+  }
+  /* 1회 뽑기(times=1)와 ×10 뽑기(times=10) 공용 구매·개봉 처리 */
+  function purchasePacks(packId, times) {
     if (SHOP.buying) return;
     const pack = MD.PACK_BY_ID[packId]; if (!pack) return;
-    const w = Core.wallet;
-    let currency = null;
-    if (pack.cost.gold) currency = 'gold';
-    else if (pack.cost.gems) currency = 'gems';
-    // premium: auto-fallback to gold if gems insufficient
-    if ((currency === 'gold' && w.gold < pack.cost.gold) || (currency === 'gems' && w.gems < pack.cost.gems)) {
-      if (pack.altCost && w.gold >= pack.altCost.gold) { currency = 'gold'; }
-      else {
-        UI.toast(currency === 'gold' ? '골드가 부족합니다' : '💎 보석이 부족합니다' + (pack.altCost ? ' (골드 ' + pack.altCost.gold + '도 가능)' : ''));
-        return;
-      }
+    times = Math.max(1, Math.min(Core.PACK_BULK_MAX, Math.floor(Number(times) || 1)));
+    const r = resolvePackCost(pack, times);
+    if (r.fail) {
+      const tag = times > 1 ? ' (×' + times + ')' : '';
+      if (r.fail === 'gold') UI.toast('골드가 부족합니다' + tag);
+      else UI.toast('💎 보석이 부족합니다' + tag + (r.alt != null ? ' (골드 ' + fmt(r.alt) + '도 가능)' : ''));
+      return;
     }
-    const price = currency === 'gold' ? (pack.cost.gold === (w.gold >= pack.cost.gold && pack.cost.gold ? pack.cost.gold : pack.cost.gold) && pack.cost.gold ? pack.cost.gold : pack.altCost.gold) : pack.cost.gems;
-    const cost = currency === 'gold' ? (pack.cost.gold || pack.altCost.gold) : pack.cost.gems;
-    if (currency === 'gold') { if (w.gold < cost) { UI.toast('골드가 부족합니다'); return; } Core.addGold(-cost); }
-    else { if (w.gems < cost) { UI.toast('💎 보석이 부족합니다'); return; } Core.addGems(-cost); }
+    if (r.currency === 'gold') Core.addGold(-r.cost); else Core.addGems(-r.cost);
     SHOP.buying = true;
     AU.pack();
-    const rolled = Core.rollPack(packId);
+    const rolled = Core.rollPacks(packId, times);
     const contents = Core.grantPackCards(rolled);
-    Core.stats.packs = (Core.stats.packs || 0) + 1; Core.saveStats();
-    Core.missionEvent('pack', 1);
-    Packs.open(contents, { pack, title: pack.name, onDone: () => { SHOP.buying = false; S.renderShop(); } });
+    Core.stats.packs = (Core.stats.packs || 0) + times; Core.saveStats();
+    Core.missionEvent('pack', times);
+    const done = () => { SHOP.buying = false; S.renderShop(); };
+    if (times <= 1) {
+      Packs.open(contents, { pack, title: pack.name, onDone: done });
+    } else {
+      Packs.openBulk(contents, {
+        pack, times, title: pack.name + ' ×' + times + ' 뽑기 결과',
+        onDone: done,
+        onAgain: () => { done(); S.buyPack10(packId); },
+      });
+    }
+  }
+  S.buyPack = function (packId) { return purchasePacks(packId, 1); };
+  S.buyPack10 = function (packId) { return purchasePacks(packId, Core.PACK_BULK_MAX); };
+  /* 🎒 보유 팩 개봉 — 최대 10개 한 번에, 10개 미만이면 보유분 전체 */
+  S.openOwnedPacks = function (packId, want) {
+    if (SHOP.buying) return;
+    const pack = MD.PACK_BY_ID[packId]; if (!pack) return;
+    const have = Core.ownedPackCount(packId);
+    if (have <= 0) { UI.toast('보유한 팩이 없습니다'); return; }
+    const limit = Math.max(1, Math.min(Core.PACK_BULK_MAX, Math.floor(Number(want) || 1)));
+    const take = Math.min(have, limit);
+    if (Core.takeOwnedPack(packId, take) !== take) { UI.toast('보유한 팩이 없습니다'); return; }
+    SHOP.buying = true;
+    AU.pack();
+    const rolled = Core.rollPacks(packId, take);
+    const contents = Core.grantPackCards(rolled);
+    Core.stats.packs = (Core.stats.packs || 0) + take; Core.saveStats();
+    Core.missionEvent('pack', take);
+    const done = () => { SHOP.buying = false; S.renderShop(); };
+    if (take <= 1) {
+      Packs.open(contents, { pack, title: pack.name + ' 개봉', onDone: done });
+    } else {
+      const remain = Core.ownedPackCount(packId);
+      Packs.openBulk(contents, {
+        pack, times: take, title: pack.name + ' ×' + take + ' 개봉 결과',
+        onDone: done,
+        onAgain: remain > 0 ? () => { done(); S.openOwnedPacks(packId, Core.PACK_BULK_MAX); } : null,
+      });
+    }
   };
+  S.buyPack = function (packId) { return purchasePacks(packId, 1); };
 
   S.exchangeStarlight = function (idx) {
     const x = MD.STARLIGHT.exchange[idx]; if (!x) return;
@@ -963,7 +1057,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v10' : 'app v9'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v11' : 'app v11'}</div>
       </div>`;
     bindBack(el);
     el.querySelectorAll('[data-art-style]').forEach(b => {

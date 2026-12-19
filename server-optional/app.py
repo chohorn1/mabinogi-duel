@@ -9,6 +9,9 @@
 - Card trades               : /api/trades | /api/trades/create | /api/trades/respond
 - Shared decks              : /api/decks | /api/decks/share
 - GM stats                  : /api/gm/stats
+
+Note (v11): 부스터 팩 뽑기/보유 팩 개봉은 클라이언트(Core.wallet + Core.rollPack/rollPacks)에서 처리하며,
+    ×10 뽑기(최대 10팩 = PACK_BULK_MAX) 한도는 /api/load 의 packBulk.max 로도 알려준다.
 """
 import json
 import os
@@ -175,8 +178,9 @@ def load():
     return jsonify({
         "app": "마비노기 듀얼: 에린 아레나",
         "version": 1,
-        "features": ["story", "quick", "arena", "pvp", "missions", "market", "trade", "ranking", "gm"],
+        "features": ["story", "quick", "arena", "pvp", "missions", "market", "trade", "ranking", "gm", "pack_bulk"],
         "cardValues": CARD_VALUES,
+        "packBulk": {"max": 10, "note": "×10 뽑기 — 한 번에 최대 10팩(10회) 구매·개봉, 보유 팩은 10개 미만이면 보유분 전체"},
         "serverTime": None,
     })
 

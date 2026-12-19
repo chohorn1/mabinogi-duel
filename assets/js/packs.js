@@ -134,6 +134,91 @@
     }
   };
 
+  /* ---------------- ×10 뽑기 결과 오버레이 (v11) ----------------
+     contents: [{id, isNew, starlight, rarity}], opts: {pack, title, times, onDone, onAgain}
+     · 상위 등급 우선(태초 → 신화 → 전설 → 영웅급 → 희귀 → 일반)으로 정렬한 그리드 요약
+     · 상단에 총 NEW 수 · 총 변환 ✨ 별빛 합계를 크게 표시
+     · ✦ 태초가 있으면 기존 강림 배너/오로라 연출 + 맨 위 오로라 배너 강조
+     · opts.onAgain 이 있으면 '한 번 더 ×10' 버튼 표시 */
+  Packs.openBulk = function (contents, opts) {
+    opts = opts || {};
+    contents = contents || [];
+    const pack = opts.pack || MD.PACK_BY_ID.normal;
+    const ov = document.getElementById('pack-overlay');
+    const RANK = { primordial: 0, hero: 1, legend: 2, epic: 3, rare: 4, common: 5 };
+    const rarName = r => MD.RARITY[r] ? MD.RARITY[r].name : '';
+    const list = contents.map((c, i) => ({ c: c, i: i }))
+      .sort((a, b) => ((RANK[a.c.rarity] == null ? 9 : RANK[a.c.rarity]) - (RANK[b.c.rarity] == null ? 9 : RANK[b.c.rarity]))
+        || ((b.c.isNew ? 1 : 0) - (a.c.isNew ? 1 : 0)) || (a.i - b.i))
+      .map(x => x.c);
+    const newCount = contents.filter(c => c.isNew).length;
+    const starSum = contents.reduce((n, c) => n + (Number(c.starlight) || 0), 0);
+    const primCount = contents.filter(c => c.rarity === 'primordial').length;
+    const hasPrim = primCount > 0;
+    const bestRarity = ['primordial', 'hero', 'legend', 'epic', 'rare', 'common'].find(r => contents.some(c => c.rarity === r)) || 'common';
+    const times = opts.times || Math.max(1, Math.round(contents.length / (pack.count || 5)));
+    const title = opts.title || (pack.name + ' ×' + times + ' 뽑기 결과');
+    const fmtN = n => { try { return Number(n).toLocaleString('ko-KR'); } catch (e) { return String(n); } };
+
+    ov.innerHTML = `
+      <div class="bulk-wrap" id="pack-bulk">
+        <div class="bulk-head">
+          ${hasPrim ? `<div class="bulk-prim-aurora" id="bulk-prim-banner">✦ 태초 초희귀 강림! ✦<span>PRIMORDIAL · CHASE CARD</span></div>` : ''}
+          <div class="bulk-title">🎁 ${UI.esc(title)}</div>
+          <div class="bulk-summary">
+            <div class="bulk-stat new"><span class="bs-lbl">🆕 NEW!</span><b class="bs-num" id="bulk-new-count">${fmtN(newCount)}</b><span class="bs-unit">장</span></div>
+            <div class="bulk-stat star"><span class="bs-lbl">✨ 변환 별빛</span><b class="bs-num" id="bulk-star-sum">+${fmtN(starSum)}</b></div>
+          </div>
+          <div class="bulk-sub">총 <b>${contents.length}장</b> · ${times}팩 개봉 · 등급 높은 순 정렬${hasPrim ? ` · <b style="color:#9fefff">✦ 태초 ${primCount}장</b>` : ''} · 최고 등급 <b style="color:${MD.RARITY[bestRarity].color}">${rarName(bestRarity)}</b></div>
+        </div>
+        <div class="bulk-grid-wrap" id="bulk-grid-wrap">
+          <div class="bulk-grid" id="bulk-grid">
+            ${list.map((c, k) => `<div class="bulk-card r-${c.rarity}${c.rarity === 'primordial' ? ' prim' : ''}" data-id="${c.id}" data-rarity="${c.rarity}" data-new="${c.isNew ? 1 : 0}" style="animation-delay:${Math.min(k * 12, 420)}ms">
+              ${UI.cardEl(c.id, { lv: 1, w: '64px', noText: true }).outerHTML}
+              <span class="bulk-badge ${c.isNew ? 'new' : 'dup'}">${c.isNew ? 'NEW!' : '✨+' + fmtN(c.starlight || 0)}</span>
+            </div>`).join('')}
+          </div>
+        </div>
+        <div class="bulk-actions">
+          ${opts.onAgain ? `<button class="btn lg" id="pack-bulk-again" type="button">🔁 한 번 더 ×10</button>` : ''}
+          <button class="btn ${opts.onAgain ? 'ghost ' : ''}lg" id="pack-bulk-close" type="button">확인</button>
+        </div>
+      </div>`;
+
+    ov.classList.add('show', 'bulk-open');
+    ov.classList.remove('craft-open');
+    ov.classList.toggle('primordial-open', hasPrim);
+    AU.pack();
+
+    /* 태초 강림 배너/오로라 · 신화 배너 (기존 단일 팩 강림 연출 그대로) */
+    setTimeout(() => {
+      const cx = innerWidth / 2, cy = innerHeight * 0.3;
+      if (hasPrim) {
+        FX.banner('✦ 태초 초희귀 강림!! ✦', 'PRIMORDIAL · CHASE CARD', 'aurora', 2600);
+        FX.flash(cx, cy, '#fff7d8');
+        FX.ring(cx, cy, '#9fefff', 560);
+        FX.ring(cx, cy, '#ffe9a0', 420);
+        FX.burst(cx, cy, { count: 60, color: ['#9fefff', '#fff3b0', '#ffd0f0', '#c8b3ff', '#ffffff'], speed: 10, size: 3.8, life: 1.4, shape: 'star', gravity: .02 });
+        FX.shake(ov, 'screen-shake');
+      } else if (bestRarity === 'hero') {
+        FX.banner('MYTHIC!', '신화 등급 등장!', 'prism', 1300);
+        FX.shake(ov, 'screen-shake');
+      } else if (bestRarity === 'legend') {
+        FX.burst(cx, cy, { count: 30, color: ['#ffd35e', '#fff', '#ffe27a'], speed: 7, size: 3.4, life: 1.0, shape: 'star', gravity: .03 });
+      }
+    }, 80);
+
+    function close(runDone) {
+      ov.classList.remove('show', 'primordial-open', 'craft-open', 'bulk-open');
+      ov.innerHTML = '';
+      if (runDone !== false && opts.onDone) opts.onDone();
+    }
+    const closeBtn = ov.querySelector('#pack-bulk-close');
+    if (closeBtn) closeBtn.onclick = () => close();
+    const againBtn = ov.querySelector('#pack-bulk-again');
+    if (againBtn) againBtn.onclick = () => { close(false); if (opts.onAgain) opts.onAgain(); };
+  };
+
   /* ---------------- 결과 오버레이 ---------------- */
   // opts: {win, title, sub, rewards:[{txt,cls, delay}], buttons:[{label, cls, onClick}], onMount}
   Packs.showResult = function (opts) {

@@ -107,7 +107,7 @@
           const seed = rndInt(1e9) + 1;
           const state = E.newGame({
             seed, mode: 'pvp',
-            p0: { uid: room.p0.uid, name: room.p0.name, heroImg: MD.PLAYER_HERO.img, heroName: '도전자', deck: room.p0.deck, deckName: room.p0.deckName },
+            p0: { uid: room.p0.uid, name: room.p0.name, heroImg: Core.avatarImgPath(), heroName: '도전자', deck: room.p0.deck, deckName: room.p0.deckName },
             p1: { uid: room.p1.uid, name: room.p1.name, heroImg: 'assets/bg/portraits/boss4.webp', heroName: '도전자', deck: room.p1.deck, deckName: room.p1.deckName }
           });
           AU.summon();
@@ -1001,7 +1001,10 @@
     el.innerHTML = subHead('👤 프로필' + (isOwner ? ' · 운영자(GM)' : ''), `닉네임 · 레이팅 · 전적 · 레벨/경험치`) +
       `<div class="sub-body">
         <div class="glass" style="padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-          <div class="hero-portrait" style="width:72px;height:72px"><img src="${MD.Art.url(MD.PLAYER_HERO.img)}" alt=""></div>
+          <button type="button" class="profile-avatar-btn" id="prof-avatar-btn" title="프로필 사진 변경" aria-label="프로필 사진 변경">
+            <span class="hero-portrait" style="width:72px;height:72px"><img id="prof-avatar-img" src="${Core.avatarUrl()}" data-art-path="${Core.avatarImgPath()}" data-avatar-card="${Core.avatarCardId()}" alt="프로필 사진"></span>
+            <span class="avatar-edit-badge">✏️ 사진 변경</span>
+          </button>
           <div style="flex:1;min-width:160px">
             <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">
               <input class="input-dark" id="prof-name" value="${UI.esc(Core.me.name)}" maxlength="16" style="font-weight:800;min-height:40px">
@@ -1107,9 +1110,12 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v20' : 'app v20'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v21' : 'app v21'}</div>
       </div>`;
     bindBack(el);
+    /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */
+    const profAvatarBtn = el.querySelector('#prof-avatar-btn');
+    if (profAvatarBtn) profAvatarBtn.onclick = () => { try { AU.click(); } catch (e) { } S.openAvatarPicker(); };
     /* v18: 프로필 사운드 설정 (BGM/SFX 슬라이드 토글 · 볼륨 슬라이더) */
     if (AU.bindControls) AU.bindControls(el);
     el.querySelectorAll('[data-art-style]').forEach(b => {
@@ -1172,6 +1178,96 @@
      · 입장 시 Core.me.name 저장(api/profile 동기화) + md_user_id_set='1' +
        웹 빌드는 MD.Stats.identify() 로 UsageLogs 행의 heroName·ua(id=)를 즉시 갱신한다.
      ============================================================ */
+  /* ============================================================
+     v21: 프로필 사진(아바타) 선택 — 내 보유 카드 일러스트에서 고르기
+     · 프로필 상단 원형 아바타 탭 → '🖼️ 프로필 사진 선택' 모달
+     · 기본 모험가 초상화 + 내가 보유한 카드(Core.owned) 일러스트 전부 선택 가능
+     · 보유 카드를 등급순(태초 → 👑 보스 → 신화 → 전설 → 영웅급 → 희귀 → 일반)으로 먼저 보여 주고,
+       미보유 카드는 반투명 잠금(탭 시 "아직 보유하지 않은 카드예요" 안내)으로 뒤에 표시
+     · 속성/등급 필터 지원 · 현재 선택에 금색 체크 테두리
+     · 선택 즉시 localStorage['md_avatar_card'] · Core.me.avatarCard · md_profile 저장 →
+       프로필·로비·전투 내 영웅 초상화(Core.avatarUrl())에 바로 반영
+     ============================================================ */
+  const AV = { attr: 'ALL', rarity: 'ALL' };
+  const AVATAR_RARITY = MD.RARITY_FILTER_ORDER || ['boss', 'primordial', 'hero', 'legend', 'epic', 'rare', 'common'];
+  function avatarRord(c) { const i = MD.RARITY_ORDER.indexOf(c.rarity); return i < 0 ? 99 : i; }
+  function avatarCardList() {
+    const list = MD.CARDS.filter(c => {
+      if (AV.attr !== 'ALL' && c.attr !== AV.attr) return false;
+      if (AV.rarity !== 'ALL' && c.rarity !== AV.rarity) return false;
+      return true;
+    });
+    /* 보유 카드 먼저(등급순), 그다음 미보유 잠금 카드(등급순) — 같은 등급 안에서는 도감 번호순 */
+    list.sort((a, b) => ((Core.hasCard(b.id) ? 1 : 0) - (Core.hasCard(a.id) ? 1 : 0)) || (avatarRord(a) - avatarRord(b)) || ((a.no || 0) - (b.no || 0)));
+    return list;
+  }
+  function avatarTileHTML(id, cur) {
+    if (!id) {
+      const sel = cur === '';
+      return `<button type="button" class="av-tile av-default ${sel ? 'selected' : ''}" data-avatar-card="" data-owned="1" aria-label="기본 모험가 초상화" aria-pressed="${sel ? 'true' : 'false'}">
+        <span class="av-img"><img src="${MD.Art.url(MD.PLAYER_HERO.img)}" data-art-path="${MD.PLAYER_HERO.img}" alt="기본 모험가 초상화"><span class="av-check">✔</span></span>
+        <span class="av-name">기본 모험가</span>
+      </button>`;
+    }
+    const c = MD.CARD[id]; if (!c) return '';
+    const owned = Core.hasCard(id);
+    const sel = cur === id;
+    return `<button type="button" class="av-tile ${owned ? '' : 'locked '}${sel ? 'selected' : ''}" data-avatar-card="${id}" data-owned="${owned ? '1' : '0'}" data-rarity="${c.rarity}" data-attr="${c.attr}" aria-label="${UI.esc(c.name)}${owned ? '' : ' (미보유)'}" aria-pressed="${sel ? 'true' : 'false'}">
+      <span class="av-img">
+        <img src="${MD.Art.cardUrl(id)}" data-art-path="${UI.esc(c.art || ('assets/cards/' + id + '.webp'))}" alt="${UI.esc(c.name)}" loading="lazy" decoding="async">
+        ${owned ? '' : '<span class="av-lock" aria-hidden="true">🔒</span>'}
+        <span class="av-check">✔</span>
+      </span>
+      <span class="av-name">${UI.esc(c.name)}</span>
+    </button>`;
+  }
+  function avatarPickerBodyHTML() {
+    const cur = Core.avatarCardId();
+    const list = avatarCardList();
+    const ownedN = list.filter(c => Core.hasCard(c.id)).length;
+    const ownedTotal = Core.collectionCount ? Core.collectionCount() : 0;
+    const defSel = cur === '';
+    return `<div class="av-sub">보유한 카드 <b>${ownedTotal}장</b>의 일러스트 중에서 프로필 사진을 고를 수 있어요. 잠긴 카드는 아직 보유하지 않은 카드예요.</div>
+      <div class="av-default-row">
+        ${avatarTileHTML('', cur)}
+        <div class="av-default-txt"><b>기본 모험가 초상화</b><span>에린의 모험가 기본 얼굴로 되돌립니다</span></div>
+        ${defSel ? '<span class="av-cur-chip">✔ 사용 중</span>' : ''}
+      </div>
+      <div class="av-filters">
+        <div class="filter-row">${[['ALL', '전체 속성']].concat(MD.ATTR_ORDER.map(a => [a, MD.ATTRS[a].name])).map(([k, n]) => `<button type="button" class="fchip ${AV.attr === k ? 'active' : ''}" data-avattr="${k}">${n}</button>`).join('')}</div>
+        <div class="filter-row">${[['ALL', '전체 등급']].concat(AVATAR_RARITY.map(r => [r, (r === 'boss' ? '👑 ' : '') + MD.RARITY[r].name])).map(([k, n]) => `<button type="button" class="fchip ${AV.rarity === k ? 'active' : ''} ${k === 'boss' ? 'boss-chip' : ''}" data-avrar="${k}">${n}</button>`).join('')}</div>
+      </div>
+      <div class="av-count" id="av-count">${list.length}장 표시 · 보유 ${ownedN}장 선택 가능</div>
+      <div class="av-grid" id="av-grid">${list.length ? list.map(c => avatarTileHTML(c.id, cur)).join('') : '<div class="av-empty">조건에 맞는 카드가 없습니다</div>'}</div>`;
+  }
+  S.openAvatarPicker = function () {
+    AV.attr = 'ALL'; AV.rarity = 'ALL';
+    const html = `<h3>🖼️ 프로필 사진 선택</h3><div id="av-body">${avatarPickerBodyHTML()}</div>`;
+    UI.modal(html, { cls: 'avatar-picker-modal', onMount: (m) => {
+      const bindBody = () => {
+        m.querySelectorAll('[data-avattr]').forEach(b => { b.onclick = () => { AV.attr = b.dataset.avattr; refreshBody(); }; });
+        m.querySelectorAll('[data-avrar]').forEach(b => { b.onclick = () => { AV.rarity = b.dataset.avrar; refreshBody(); }; });
+        m.querySelectorAll('[data-avatar-card]').forEach(b => { b.onclick = () => pick(b); });
+      };
+      const refreshBody = () => {
+        const body = m.querySelector('#av-body'); if (!body) return;
+        body.innerHTML = avatarPickerBodyHTML();
+        bindBody();
+      };
+      const pick = (b) => {
+        const id = b.dataset.avatarCard || '';
+        if (id && !Core.hasCard(id)) { UI.toast('아직 보유하지 않은 카드예요'); return; }
+        if (!Core.setAvatarCard(id)) { UI.toast('아직 보유하지 않은 카드예요'); return; }
+        try { AU.card(); } catch (e) { }
+        UI.closeModal();
+        UI.toast(id && MD.CARD[id] ? ('🖼️ 프로필 사진을 「' + MD.CARD[id].name + '」 일러스트로 바꿨습니다') : '🖼️ 기본 모험가 초상화로 되돌렸습니다');
+        try { S.renderProfile(); } catch (e) { }
+        if (UI.current === 'lobby' && UI.refresh) { try { UI.refresh(); } catch (e) { } }
+      };
+      bindBody();
+    } });
+  };
+
   const NICK_SET_KEY = 'md_user_id_set';
   const NICK_DEFAULTS = ['에린의 모험가', '모험가'];
   const NICK_MIN = 2, NICK_MAX = 16;

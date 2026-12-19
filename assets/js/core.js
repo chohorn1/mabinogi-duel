@@ -47,6 +47,13 @@
     },
     url: function (path) { return Art._map(Art.get(), path); },
     urlAs: function (style, path) { return Art._map(style === 'classic' ? 'classic' : 'mabinogi', path); },
+    /* v21: 카드 id → 일러스트 경로/URL (반실사·클래식 화풍 자동 반영 · 미니앱 data-URI 번들 포함) */
+    cardUrl: function (cardId, style) {
+      if (!cardId) return '';
+      const c = (typeof MD !== 'undefined' && MD.CARD) ? MD.CARD[cardId] : null;
+      const raw = (c && c.art) ? c.art : ('assets/cards/' + cardId + '.webp');
+      return style ? Art.urlAs(style, raw) : Art.url(raw);
+    },
     set: function (style) {
       style = style === 'classic' ? 'classic' : 'mabinogi';
       try { localStorage.setItem(Art.KEY, style); } catch (e) { }
@@ -90,7 +97,7 @@
   };
 
   const Core = {};
-  Core.me = { uid: 'local', name: '에린의 모험가', rating: 1000, wins: 0, losses: 0, exp: 0, role: 'member', online: false };
+  Core.me = { uid: 'local', name: '에린의 모험가', rating: 1000, wins: 0, losses: 0, exp: 0, role: 'member', online: false, avatarCard: '' };
   Core.wallet = { gold: MD.START_GOLD, gems: MD.START_GEMS, starlight: 0 };
   Core.owned = {};
   Core.ownedPacks = {};   /* v11: 보유(미개봉) 팩 보관함 — ×10 개봉 지원 */
@@ -100,6 +107,7 @@
   Core.missions = { date: '', progress: {}, claimed: {} };
   Core.stats = { wins: 0, losses: 0, winsByMode: {}, spells: 0, levelups: 0, summons: 0, packs: 0, recalls: 0, discards: 0 };
   Core.initialData = null;
+  Core.AVATAR_KEY = 'md_avatar_card';   /* v21: 프로필 사진(보유 카드 id 또는 ''=기본 초상화) */
 
   /* ---------- backend ---------- */
   Core.api = async function (path, method, body) {
@@ -128,6 +136,14 @@
     const o = S.get('md_owned', null);
     if (o && typeof o === 'object') Core.owned = o;
     else { Core.owned = {}; MD.STARTER_OWNED.forEach(id => { Core.owned[id] = 1; }); S.set('md_owned', Core.owned); }
+    /* v21: 프로필 사진(아바타) — localStorage['md_avatar_card'] 우선, 없으면 md_profile.avatarCard.
+       보유하지 않은 카드(또는 없는 카드)면 기본 모험가 초상화('')로 되돌린다. */
+    let avRaw = null;
+    try { avRaw = localStorage.getItem(Core.AVATAR_KEY); } catch (e) { }
+    if (avRaw != null) {
+      try { const j = JSON.parse(avRaw); if (typeof j === 'string') avRaw = j; } catch (e) { }
+    } else if (p && p.avatarCard != null) avRaw = String(p.avatarCard);
+    Core.me.avatarCard = (avRaw && MD.CARD[avRaw] && (Core.owned[avRaw] || 0) > 0) ? avRaw : '';
     // owned packs (v11)
     const op = S.get('md_packs_owned', null);
     Core.ownedPacks = {};
@@ -155,7 +171,35 @@
     try { MD.Art.apply(); } catch (e) { }
     Core.syncMe();
   };
-  Core.saveProfile = function () { S.set('md_profile', { name: Core.me.name, exp: Core.me.exp }); };
+  Core.saveProfile = function () { S.set('md_profile', { name: Core.me.name, exp: Core.me.exp, avatarCard: Core.me.avatarCard || '' }); };
+
+  /* ---------- v21: 프로필 사진(아바타) ----------
+     localStorage['md_avatar_card'] = 카드 id(예: 'l_morrighan') 또는 ''(기본 모험가 초상화).
+     · Core.me.avatarCard + md_profile.avatarCard 에도 함께 저장한다.
+     · 선택은 내가 보유한 카드(Core.hasCard)만 가능. 프로필·로비·전투 내 영웅 초상화가 모두 Core.avatarUrl() 을 쓴다. */
+  Core.AVATAR_KEY = 'md_avatar_card';
+  Core.avatarCardId = function () {
+    const id = (Core.me && Core.me.avatarCard) || '';
+    if (!id) return '';
+    return (MD.CARD[id] && Core.hasCard(id)) ? id : '';
+  };
+  Core.avatarImgPath = function () {
+    const id = Core.avatarCardId();
+    if (id) return MD.CARD[id].art || ('assets/cards/' + id + '.webp');
+    return (MD.PLAYER_HERO && MD.PLAYER_HERO.img) || 'assets/bg/portraits/hero_player.webp';
+  };
+  Core.avatarUrl = function (style) {
+    const path = Core.avatarImgPath();
+    return style ? MD.Art.urlAs(style, path) : MD.Art.url(path);
+  };
+  Core.setAvatarCard = function (id) {
+    id = id ? String(id) : '';
+    if (id && (!MD.CARD[id] || !Core.hasCard(id))) return false;
+    Core.me.avatarCard = id;
+    try { localStorage.setItem(Core.AVATAR_KEY, id); } catch (e) { }
+    Core.saveProfile();
+    return true;
+  };
   Core.saveWallet = function () { S.set('md_wallet', Core.wallet); };
   Core.saveOwned = function () { S.set('md_owned', Core.owned); };
   Core.saveDecks = function () { S.set('md_decks', Core.decks); };

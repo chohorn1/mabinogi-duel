@@ -219,7 +219,7 @@
         // ---- enemy top ----
         `<div class="battle-topbar">` +
           `<div class="hp-orb side-enemy" id="hero-orb-enemy" style="--p:${Math.max(0, op.hp / op.maxHp).toFixed(3)}"><div class="hp-n">${op.hp}<small>/${op.maxHp}</small></div><div class="lv-tag">Lv.${op.lv}</div></div>` +
-          `<div class="hero-portrait"><img src="${MD.Art.url(op.heroImg)}" alt=""></div>` +
+          `<div class="hero-portrait"><img src="${MD.Art.url(op.heroImg)}" data-art-path="${UI.esc(op.heroImg || '')}" alt=""></div>` +
           `<div class="hero-info">` +
             `<div class="hero-name-row"><span class="hero-name">${UI.esc(op.name)}${op.deckName && op.deckName !== op.name ? `<small>${UI.esc(op.deckName)}</small>` : ''}</span>${orderBadge(op)}${op.passive ? `<span class="passive-chip" title="${UI.esc(stage ? stage.passiveText : '')}">✦ ${UI.esc(op.passiveText || (stage && stage.passiveText) || '보스 기믹')}</span>` : ''}<span class="top-ctrls">${AU.muteBtnHTML ? AU.muteBtnHTML('battle-mute') : ''}${MD.BattleFX ? MD.BattleFX.battlePillHTML() : ''}</span></div>` +
             `<div class="hero-sub-row">${actionPips(op, s.active === en)}${xpBar(op)}<span class="grave-chip" title="상대 묘지">🪦 ${op.cemetery.length}</span></div>` +
@@ -236,7 +236,7 @@
         // ---- player bottom ----
         `<div class="battle-bottom-v2">` +
           `<div class="mybar">` +
-            `<div class="hero-portrait"><img src="${MD.Art.url(me.heroImg)}" alt=""></div>` +
+            `<div class="hero-portrait my-hero-portrait"><img src="${MD.Core && MD.Core.avatarUrl ? MD.Core.avatarUrl() : MD.Art.url(me.heroImg)}" data-art-path="${MD.Core && MD.Core.avatarImgPath ? MD.Core.avatarImgPath() : (me.heroImg || '')}" alt="내 영웅 초상화"></div>` +
             `<div class="my-ident">` +
               `<div class="my-name">${UI.esc(me.name)}<small>${UI.esc(me.deckName || '')}</small>${orderBadge(me)}</div>` +
               `<div class="res-bar">` + MD.ATTR_ORDER.map(a => `<div class="res-orb r${a} ${(!me.attrs || me.attrs.includes(a)) ? '' : 'offdeck'} ${me.res[a] === 0 ? 'zero' : ''}" id="orb-me-${a}" data-attr="${a}" title="${MD.ATTRS[a].name} 자원"><div class="gem"></div><span class="gn">${me.res[a]}</span></div>`).join('') + `</div>` +
@@ -596,7 +596,7 @@
     const fast = !!(batch && batch.atkCount >= 3);
     if (ev.tgtSide === 'hero') {
       const imgEl = document.querySelector('#screen-battle .battle-topbar .hero-portrait img');
-      const heroImg = imgEl ? imgEl.getAttribute('src') : (def.heroImg && MD.Art ? MD.Art.url(def.heroImg) : '');
+      const heroImg = imgEl ? imgEl.getAttribute('src') : ((defP === B.myIdx && MD.Core && MD.Core.avatarUrl) ? MD.Core.avatarUrl() : (def.heroImg && MD.Art ? MD.Art.url(def.heroImg) : ''));
       const heroHit = hit && hit.t === 'heroDmg' ? hit : null;
       const amount = heroHit ? heroHit.amount : Math.max(0, ev.atk || 0);
       const hpAfter = heroHit && heroHit.hp != null ? heroHit.hp : Math.max(0, def.hp || 0);

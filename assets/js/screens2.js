@@ -919,9 +919,51 @@
             <button class="btn sm" id="gm-prim">✦ 태초 5종 해금</button>
             <button class="btn sm ghost" id="gm-stats">📊 서버/밸런스 통계</button>
           </div>
+          ${window.IS_WEB_BUILD ? `<div id="gm-gift-gen" style="margin-top:4px;padding:12px;border-radius:12px;background:rgba(255,220,140,.07);border:1px solid rgba(255,220,140,.3);display:flex;flex-direction:column;gap:8px">
+            <b style="font-family:var(--f-head);font-size:16px;color:#ffe9b0">🎁 선물 코드·링크 자동 생성기</b>
+            <div style="font-size:11.5px;color:var(--dim);line-height:1.5">버튼을 누를 때마다 <b>새 고유 코드</b>가 만들어집니다. 같은 코드는 기기당 1회만 수령되고, 새로 만들면 이전에 받은 친구도 새 코드로 다시 받을 수 있어요.</div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:700;color:#ffe9b0">💰 골드
+                <input id="gm-gift-gold" class="input-dark" type="text" inputmode="numeric" autocomplete="off" value="10000" style="min-height:38px;padding:7px 8px;font-size:13px;text-align:right">
+              </label>
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:700;color:#ffe9b0">💎 다이아
+                <input id="gm-gift-gems" class="input-dark" type="text" inputmode="numeric" autocomplete="off" value="10000" style="min-height:38px;padding:7px 8px;font-size:13px;text-align:right">
+              </label>
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:700;color:#ffe9b0">✨ 별빛
+                <input id="gm-gift-star" class="input-dark" type="text" inputmode="numeric" autocomplete="off" value="0" style="min-height:38px;padding:7px 8px;font-size:13px;text-align:right">
+              </label>
+            </div>
+            <button class="btn" id="gm-gift-create" type="button" style="width:100%">🎁 새 선물 코드·링크 생성</button>
+            <div id="gm-gift-result" style="display:none;flex-direction:column;gap:6px">
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:700;color:#ffe9b0">🔗 전체 선물 링크
+                <div style="display:flex;gap:6px">
+                  <input id="gm-gift-link" class="input-dark" type="text" readonly value="" style="flex:1;min-width:0;min-height:36px;padding:7px 8px;font-size:11px;letter-spacing:0;user-select:all;-webkit-user-select:all">
+                  <button class="btn sm" id="gm-gift-copy-link" type="button" style="white-space:nowrap">📋 링크 복사</button>
+                </div>
+              </label>
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:700;color:#ffe9b0">🎟️ 짧은 쿠폰 코드
+                <div style="display:flex;gap:6px">
+                  <input id="gm-gift-code" class="input-dark" type="text" readonly value="" style="flex:1;min-width:0;min-height:36px;padding:7px 8px;font-size:11px;letter-spacing:0;user-select:all;-webkit-user-select:all">
+                  <button class="btn sm" id="gm-gift-copy-code" type="button" style="white-space:nowrap">📋 코드 복사</button>
+                </div>
+              </label>
+            </div>
+            <div id="gm-gift-history-wrap" style="display:none;flex-direction:column;gap:4px">
+              <div style="font-size:11px;font-weight:700;color:#ffe9b0">🕘 최근 생성 이력 (최대 3건)</div>
+              <div id="gm-gift-history" style="display:flex;flex-direction:column;gap:4px"></div>
+            </div>
+          </div>` : ''}
           ${window.IS_WEB_BUILD ? `<button class="btn sm ghost" id="gm-web-logout" style="align-self:flex-start">🚪 로그아웃 (일반 모드로 돌아가기)</button>` : ''}
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v9' : 'app v9'}</div>
+        ${window.IS_WEB_BUILD ? `<div class="glass" id="prof-coupon-card" style="padding:14px;display:flex;flex-direction:column;gap:8px;border-color:rgba(255,220,140,.35)">
+          <b style="font-family:var(--f-head);font-size:17px;color:#ffe9b0">🎟️ 선물 코드 받기</b>
+          <div style="font-size:11.5px;color:var(--dim);line-height:1.5">카카오톡 등으로 받은 선물 코드(<b>MDG-…</b> 또는 <b>friend10k</b>)를 붙여넣고 <b>선물 받기</b>를 누르세요.</div>
+          <div style="display:flex;gap:6px">
+            <input id="prof-coupon-input" class="input-dark" type="text" placeholder="선물 코드를 붙여넣으세요" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1;min-width:0;min-height:42px;letter-spacing:0;user-select:all;-webkit-user-select:all">
+            <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
+          </div>
+        </div>` : ''}
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v10' : 'app v9'}</div>
       </div>`;
     bindBack(el);
     el.querySelectorAll('[data-art-style]').forEach(b => {

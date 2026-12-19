@@ -370,6 +370,225 @@
     }
     return cand.slice(0, take).map(x => x.id);
   };
+  /* ---------- ⭐ v17 카드 파워 · 덱 시너지 점수 (내 최강 추천 덱 · 스마트 채우기 공용) ----------
+     · 등급 점수(boss > primordial > 신화(hero) > legend > epic > rare > common)가 가장 큰 비중
+     · Lv.1~2 스탯/효과 효율 + 키워드 + 등장/유언 효과 가산
+     · 현재 덱의 부족한 역할(저/중/고코스트 · 크리처/주문 · 수호 · 회복/방어) 보완 가산
+     · opts.preferAttrs(스토리 보스 추천 속성)와 일치하면 속성 상성 보너스 */
+  const RARITY_SCORE = { boss: 140, primordial: 130, hero: 100, legend: 78, epic: 58, rare: 40, common: 22 };
+  Core.RARITY_SCORE = RARITY_SCORE;
+  Core.rarityScore = function (r) { return RARITY_SCORE[r] || 22; };
+  Core.RARITY_LABEL = { boss: '보스', primordial: '태초', hero: '신화', legend: '전설', epic: '영웅급', rare: '희귀', common: '일반' };
+  Core.raritySummary = function (counts) {
+    const order = ['boss', 'primordial', 'hero', 'legend', 'epic', 'rare', 'common'];
+    return order.filter(r => counts && counts[r] > 0).map(r => (Core.RARITY_LABEL[r] || r) + counts[r]).join('·');
+  };
+  function cardHasKw(c, name) {
+    const kws = (c && c.lv && c.lv[0] && c.lv[0].kw) || [];
+    for (let i = 0; i < kws.length; i++) { if (String(kws[i]).split(':')[0] === name) return true; }
+    return false;
+  }
+  function cardKwVal(c, name) {
+    const kws = (c && c.lv && c.lv[0] && c.lv[0].kw) || [];
+    let v = 0;
+    kws.forEach(k => { const p = String(k).split(':'); if (p[0] === name) v = Math.max(v, p[1] != null ? +p[1] : 1); });
+    return v;
+  }
+  function cardLv1Cost(c) { const L = (c && c.lv && c.lv[0]) || {}; return Math.max(1, L.cost || 1); }
+  const OP_VALUE = {
+    dmgChosen: 3.2, dmgAllEnemy: 4.4, dmgEnemyHero: 3.8, dmgRandomEnemy: 3.0, dmgRandomEnemyFromChosenAtk: 3.0, chain: 3.0,
+    healHero: 2.0, healChosenAlly: 2.0, healAllAllyCreatures: 2.0,
+    buffChosenAlly: 3.0, buffAllAlly: 4.0, buffRandomAlly: 3.0,
+    grantKeywordChosenAlly: 4.0, grantKeywordAllAlly: 5.0,
+    addRes: 3.5, recallRandom: 3.5, recallAttr: 3.5, drainEnemyRes: 4.0, discardRandomEnemy: 3.5,
+    silenceChosenEnemy: 6.0, transformChosenEnemy: 8.0, destroyWeakRandomEnemy: 6.0, destroyStrongestEnemy: 8.0, destroyRandomEnemy: 7.0, destroyChosenAlly: 1.0,
+    poisonAllEnemy: 2.6, poisonChosenEnemy: 2.0, poisonAdjacentEnemies: 2.0,
+    summonToken: 6.0, reviveFromCemetery: 8.0, cleanseAllAlly: 2.0, purifyChosen: 2.0, mresChosen: 2.0, regenChosen: 2.0, bounceChosenAlly: 1.0
+  };
+  function opsValue(ops) {
+    let v = 0;
+    (ops || []).forEach(o => {
+      const op = o && o.op; if (!op) return;
+      const base = OP_VALUE[op] || 2;
+      let mag = 1;
+      if (o.v != null) mag = Math.min(3, 0.55 + (+o.v || 0) * 0.25);
+      if (o.n != null) mag *= Math.min(3, +o.n || 1);
+      if (op === 'buffAllAlly' || op === 'buffChosenAlly' || op === 'buffRandomAlly') mag = Math.max(0.8, ((+o.atk || 0) + (+o.hp || 0)) / 3);
+      if (op === 'summonToken') mag = 2.4;
+      if (op === 'reviveFromCemetery') mag = 2.2;
+      if (op === 'dmgAllEnemy') mag = 0.5 + (+o.v || 0) * 0.4;
+      if (op === 'dmgChosen') mag = 0.4 + (+o.v || 0) * 0.42;
+      if (op === 'healHero') mag = 0.4 + (+o.v || 0) * 0.22;
+      if (op === 'addRes') mag = 1;
+      v += base * mag;
+    });
+    return v;
+  }
+  /* 카드 한 장의 절대 파워 점수 (등급 + 스탯/효과 효율 + 키워드 + 등장/유언) */
+  Core.cardPowerScore = function (cardId) {
+    const c = MD.CARD[cardId]; if (!c) return 0;
+    const L = (c.lv && c.lv[0]) || {};
+    let s = Core.rarityScore(c.rarity);
+    if (c.type === 'creature') {
+      let eff = 0;
+      for (let i = 0; i < 2 && c.lv[i]; i++) {
+        const X = c.lv[i], cx = Math.max(1, X.cost || 1);
+        const e = ((X.atk || 0) + (X.hp || 0) + (X.def || 0) * 1.4) / cx;
+        eff += e * (i === 0 ? 0.65 : 0.35);
+      }
+      s += Math.min(36, eff * 4.2);
+      const kwScore = { guard: 5, rush: 4.5, pierce: 4.5, vamp: 4.5, reborn: 3.5 };
+      Object.keys(kwScore).forEach(k => { if (cardHasKw(c, k)) s += kwScore[k]; });
+      const mres = cardKwVal(c, 'mres'); if (mres) s += Math.min(6, 2.5 + mres * 1.2);
+      const regen = cardKwVal(c, 'regen'); if (regen) s += Math.min(7, 2 + regen * 1.6);
+      const entryDeath = opsValue(L.entry) + opsValue(L.death);
+      if (entryDeath > 0) s += Math.min(15, 2.5 + entryDeath * 1.1);
+    } else {
+      const cost = cardLv1Cost(c);
+      const eff = opsValue(L.eff);
+      s += Math.min(30, eff / cost * 2.4);
+      const cats = c.spellCats || [];
+      if (cats.indexOf('광역') >= 0) s += 4;
+      if (cats.indexOf('제거') >= 0) s += 4;
+    }
+    return Math.round(s * 10) / 10;
+  };
+  /* 현재 덱 구성 분석 — 부족한 역할을 센다 */
+  Core.analyzeDeckNeeds = function (cards) {
+    const list = (cards || []).map(id => MD.CARD[id]).filter(Boolean);
+    const need = { total: list.length, low: 0, mid: 0, high: 0, creatures: 0, spells: 0, guards: 0, heal: 0, defense: 0, power: 0 };
+    list.forEach(c => {
+      const L = (c.lv && c.lv[0]) || {};
+      const cost = Math.max(1, L.cost || 1);
+      if (cost <= 2) need.low++; else if (cost <= 4) need.mid++; else need.high++;
+      if (c.type === 'creature') need.creatures++; else need.spells++;
+      const hasGuard = cardHasKw(c, 'guard') || ((L.text || '').indexOf('수호') >= 0);
+      if (hasGuard) need.guards++;
+      const ops = (L.entry || []).concat(L.death || [], L.eff || []);
+      let heal = cardHasKw(c, 'regen') || cardKwVal(c, 'mres') > 0;
+      if (ops.some(o => o && ['healHero', 'healChosenAlly', 'healAllAllyCreatures'].indexOf(o.op) >= 0)) heal = true;
+      if ((L.text || '').indexOf('회복') >= 0) heal = true;
+      if (heal) need.heal++;
+      if (heal || hasGuard || cardKwVal(c, 'mres') > 0) need.defense++;
+      need.power += Core.cardPowerScore(c.id);
+    });
+    return need;
+  };
+  /* 부족한 역할 보완 점수 */
+  Core.cardNeedBonus = function (card, needs, opts) {
+    opts = opts || {};
+    const L = (card.lv && card.lv[0]) || {};
+    const cost = Math.max(1, L.cost || 1);
+    const isCreature = card.type === 'creature', isSpell = card.type === 'spell';
+    let b = 0;
+    /* 저코스트(1~2코) 목표 3~4장 */
+    if (needs.low < 4 && cost <= 2) b += (4 - needs.low) * 9;
+    /* 중코스트(3~4코) 목표 4~5장 */
+    if (needs.mid < 4 && cost >= 3 && cost <= 4) b += (4 - needs.mid) * 4;
+    /* 고코스트(5코+) 피니셔 목표 2~3장 */
+    if (needs.high < 2 && cost >= 5) b += (2 - needs.high) * 14;
+    /* 크리처 목표 7~9장 · 주문 목표 2~4장 — 부족한 역할은 등급 차이를 넘어설 만큼 가산해 실제로 보완되게 한다 */
+    if (needs.creatures < 7 && isCreature) b += (7 - needs.creatures) * 4.5;
+    if (needs.spells < 2 && isSpell) b += (2 - needs.spells) * 30;
+    if (needs.spells < 4 && isSpell) b += 8;
+    if (needs.creatures >= 9 && isCreature) b -= 8;
+    if (needs.spells >= 4 && isSpell) b -= 5;
+    /* 수호 0~1장이면 가산 */
+    if (needs.guards <= 1 && (cardHasKw(card, 'guard') || ((L.text || '').indexOf('수호') >= 0))) b += (needs.guards === 0 ? 16 : 10);
+    /* 회복/방어(healHero·regen·mres) 전무 시 가산 */
+    if (!needs.defense && (cardHasKw(card, 'regen') || cardKwVal(card, 'mres') > 0 || ((L.text || '').indexOf('회복') >= 0))) b += 12;
+    /* 속성 상성 보너스 */
+    const pref = opts.preferAttrs || [];
+    if (pref.length && pref.indexOf(card.attr) >= 0) b += 16;
+    return b;
+  };
+  /* 덱에 카드 한 장을 넣었을 때의 종합 점수 — 배치 불가(중복·4속성)면 -9999 */
+  Core.scoreCardForDeck = function (cardId, currentDeck, opts) {
+    opts = opts || {};
+    const card = MD.CARD[cardId]; if (!card) return -9999;
+    const deck = Array.isArray(currentDeck) ? currentDeck : [];
+    if (deck.indexOf(cardId) >= 0) return -9999;
+    if (!opts.ignoreAttrLimit && Core.deckAttrSet(deck.concat([cardId])).size > 3) return -9999;
+    const needs = Core.analyzeDeckNeeds(deck);
+    let s = Core.cardPowerScore(cardId) + Core.cardNeedBonus(card, needs, opts);
+    if (deck.length && Core.deckAttrSet(deck).has(card.attr)) s += (opts.sameAttrBonus != null ? opts.sameAttrBonus : 4);
+    return Math.round(s * 10) / 10;
+  };
+  /* 🧠 스마트 채우기 — 빈칸을 하나씩 채울 때마다 부족한 부분을 다시 계산해 보유 최강 카드를 투입 */
+  Core.smartFill = function (cards, count, opts) {
+    opts = opts || {};
+    const cur = Array.isArray(cards) ? cards.slice() : [];
+    const room = Math.max(0, 12 - cur.length);
+    const need = (count == null) ? room : Math.min(count, room);
+    const picked = [], labels = {};
+    if (need <= 0) return { picked: picked, labels: labels, added: 0 };
+    const curAttrs = Core.deckAttrSet(cur);
+    const preferAttrs = opts.preferAttrs || MD.ATTR_ORDER.filter(a => curAttrs.has(a));
+    let guard = 0;
+    while (picked.length < need && guard++ < 30) {
+      const deck = cur.concat(picked);
+      const needs0 = Core.analyzeDeckNeeds(deck);
+      let best = null, bestScore = -Infinity;
+      MD.CARDS.forEach(c => {
+        if (deck.indexOf(c.id) >= 0 || !Core.hasCard(c.id)) return;
+        const sc = Core.scoreCardForDeck(c.id, deck, { preferAttrs: preferAttrs });
+        if (sc <= -9998) return;
+        if (sc > bestScore) { bestScore = sc; best = c.id; }
+      });
+      if (!best) break;
+      const c = MD.CARD[best], L = (c.lv && c.lv[0]) || {}, cost = Math.max(1, L.cost || 1);
+      const hasGuard = cardHasKw(c, 'guard') || ((L.text || '').indexOf('수호') >= 0);
+      const hasHeal = cardHasKw(c, 'regen') || cardKwVal(c, 'mres') > 0 || ((L.text || '').indexOf('회복') >= 0);
+      let label = '전력';
+      if (hasGuard && needs0.guards <= 1) label = '수호';
+      else if (c.type === 'spell' && needs0.spells < 4) label = '주문';
+      else if (hasHeal && !needs0.defense) label = '회복';
+      else if (cost <= 2 && needs0.low < 4) label = '저코';
+      else if (cost >= 5 && needs0.high < 2) label = '고코';
+      else if (c.type === 'creature' && needs0.creatures < 7) label = '크리처';
+      else if (cost >= 3 && cost <= 4 && needs0.mid < 4) label = '중코';
+      else if (Core.rarityScore(c.rarity) >= RARITY_SCORE.epic) label = '고등급';
+      picked.push(best);
+      labels[label] = (labels[label] || 0) + 1;
+    }
+    return { picked: picked, labels: labels, added: picked.length };
+  };
+  /* ⭐ 내 보유 카드로 추천 덱 자동 편성 — 추천 속성(preferAttrs) + 보유 최강 + 최적 밸런스 12장 */
+  Core.buildRecommendedDeck = function (opts) {
+    opts = opts || {};
+    const wantCount = Math.min(12, opts.count || 12);
+    const pref = (opts.preferAttrs || []).filter(a => MD.ATTRS[a]);
+    const keep = (opts.keep || []).filter(id => MD.CARD[id] && Core.hasCard(id));
+    const cards = [];
+    keep.forEach(id => { if (cards.length < wantCount && cards.indexOf(id) < 0) cards.push(id); });
+    const allow = new Set(Core.deckAttrSet(cards));
+    pref.forEach(a => { if (allow.size < 3 || allow.has(a)) allow.add(a); });
+    const roomIn = function () {
+      let n = 0;
+      MD.CARDS.forEach(c => { if (allow.has(c.attr) && Core.hasCard(c.id) && cards.indexOf(c.id) < 0) n++; });
+      return n >= (wantCount - cards.length);
+    };
+    if (!roomIn() && allow.size < 3) {
+      const attrPower = {};
+      MD.CARDS.forEach(c => { if (Core.hasCard(c.id) && !allow.has(c.attr)) attrPower[c.attr] = (attrPower[c.attr] || 0) + Core.scoreCardForDeck(c.id, [], { ignoreAttrLimit: true }); });
+      MD.ATTR_ORDER.filter(a => !allow.has(a)).sort((a, b) => (attrPower[b] || 0) - (attrPower[a] || 0)).forEach(a => { if (!roomIn() && allow.size < 3) allow.add(a); });
+    }
+    let guard = 0;
+    while (cards.length < wantCount && guard++ < 40) {
+      let best = null, bestScore = -Infinity;
+      MD.CARDS.forEach(c => {
+        if (cards.indexOf(c.id) >= 0 || !Core.hasCard(c.id) || !allow.has(c.attr)) return;
+        const sc = Core.scoreCardForDeck(c.id, cards, { preferAttrs: pref, ignoreAttrLimit: true });
+        if (sc > bestScore) { bestScore = sc; best = c.id; }
+      });
+      if (!best) break;
+      cards.push(best);
+    }
+    const counts = {}, attrs = {};
+    cards.forEach(id => { const c = MD.CARD[id]; counts[c.rarity] = (counts[c.rarity] || 0) + 1; attrs[c.attr] = (attrs[c.attr] || 0) + 1; });
+    return { cards: cards, counts: counts, attrs: attrs, attrList: Array.from(allow), kept: keep.length, power: Math.round(cards.reduce((n, id) => n + Core.cardPowerScore(id), 0)) };
+  };
+
   Core.activeDeck = function () {
     if (Core.decks.activeKey && Core.decks.activeKey.indexOf('preset:') === 0) {
       const pid = Core.decks.activeKey.slice(7);

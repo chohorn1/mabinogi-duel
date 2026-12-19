@@ -239,6 +239,12 @@
       `</div>`;
   };
 
+  /* v17: 스토리 목록 카드의 한 줄 추천 배지 — 💡 추천: {속성 아이콘} {짧은 스타일} */
+  function storyGuideLine(st) {
+    const gd = st && st.guide; if (!gd || !gd.attrs || !gd.attrs.length) return '';
+    return `<div class="story-guide-line"><span class="sg-lbl">💡 추천:</span>${gd.attrs.map(a => `<span class="sg-gem r${a}" title="${UI.esc((MD.ATTRS[a] || {}).name || a)} 속성">${a}</span>`).join('')}<span class="sg-style">${UI.esc(gd.style || '')}</span></div>`;
+  }
+
   renderers.story = function () {
     const el = document.getElementById('screen-story');
     const cleared = Core.story.cleared.length, total = MD.STORY.length;
@@ -279,6 +285,7 @@
               <div class="st">${UI.esc(st.title)}</div>
               <div class="bn">${unlocked ? UI.esc(st.bossName) : '🔒 잠겨 있음 — ' + (st.no - 1) + '장 클리어 필요'}</div>
               <div class="ds">${UI.esc(st.desc)}</div>
+              ${storyGuideLine(st)}
               <div class="rw"><span class="chip attr-${['G', 'M', 'L', 'D', 'N'][(st.no - 1) % 5]}">✦ ${UI.esc(isHard && st.hard ? st.hard.passiveText : st.passiveText)}</span><span class="chip gold">💰 ${fmt(st.reward.gold)}</span><span class="chip">💎 ${st.reward.gems}</span><span class="chip" style="color:#e2c4ff">✨ ${st.reward.starlight || 0}</span><span class="chip">🎁 ${UI.esc((MD.PACK_BY_ID[st.reward.pack] || {}).short || '팩')}</span>${rc ? `<span class="chip boss-excl ${isHardCleared ? 'owned' : 'locked'}" data-boss-chip="${st.no}">👑 한정: ${UI.esc(rc.name)} ${isHardCleared ? '✅ 획득 완료' : '🔒 최고 난이도 격파'}</span>` : ''}</div>
             </div>
             ${isHard ? (isHardCleared ? '<span class="story-badge hard-ok">🔥 최고 클리어</span>' : (unlocked ? '<span class="story-badge hard">🔥 도전!</span>' : '<span class="story-badge no">🔒</span>')) : (isCleared ? '<span class="story-badge ok">✔ 클리어</span>' : (unlocked ? (nextTarget ? '<span class="story-badge boss">도전!</span>' : '') : '<span class="story-badge no">🔒</span>'))}
@@ -310,6 +317,21 @@
     const rc = st.rewardCard ? MD.CARD[st.rewardCard] : null;
     const pText = isHard && st.hard ? '🔥 최고 난이도 · ' + hc.passiveText : st.passiveText;
     const bossHpShown = isHard ? hc.bossHp : st.bossHp;
+    /* v17: 공략 가이드 · 추천 덱 + 현재 내 덱 상성 한 줄 체크 */
+    const gd = st.guide || { attrs: [], style: '', tips: [], hardTip: '' };
+    const recAttrs = (gd.attrs || []).filter(a => MD.ATTRS[a]);
+    const deckAttrSet = Core.deckAttrSet(deck.cards);
+    const overlap = recAttrs.filter(a => deckAttrSet.has(a)).length;
+    const synCls = overlap >= 2 ? 'best' : (overlap >= 1 ? 'good' : 'none');
+    const synHead = overlap >= 2 ? '🔥 최적 상성!' : (overlap >= 1 ? '✅ 현재 덱 상성 유리!' : '💡 추천 속성 카드가 포함된 덱으로 바꿔 보세요.');
+    const synNote = overlap >= 1 ? ` <small>추천 속성 ${overlap}개 일치</small>` : '';
+    const guideBox = `<div class="glass story-guide-box" id="story-guide-box" style="padding:10px 12px;font-size:12px;margin-bottom:8px;display:flex;flex-direction:column;gap:6px">
+        <div class="sg-head"><b>🧭 공략 가이드 · 추천 덱</b><span class="sg-style-tag">${UI.esc(gd.style || '')}</span></div>
+        <div class="sg-attrs"><span class="sg-lbl">추천 속성</span>${recAttrs.map(a => `<span class="chip attr-${a} sg-chip">${(MD.ATTRS[a] || {}).name || a} ${a}</span>`).join('')}</div>
+        <ul class="sg-tips">${(gd.tips || []).map(t => `<li>${UI.esc(t)}</li>`).join('')}${isHard && gd.hardTip ? `<li class="sg-hardtip">🔥 최고 난이도 팁: ${UI.esc(gd.hardTip)}</li>` : ''}</ul>
+        <div class="sg-syn ${synCls}" id="story-synergy"><span>${synHead}</span>${synNote}</div>
+        <div class="sg-actions"><button type="button" class="btn sm" id="st-recdeck">⭐ 내 최강 추천 덱</button><span class="sg-rec-note">보유 카드 중 최고 등급·최적 밸런스 12장으로 즉시 편성 · 아래 <b>덱 변경</b>으로 직접 조정할 수 있어요.</span></div>
+      </div>`;
     const hardNote = rc ? (isHard
       ? `<div class="glass boss-reward-box ${hardCleared ? 'done' : ''}" style="padding:8px 12px;font-size:12px;margin-bottom:8px;display:flex;flex-direction:column;gap:4px">
            <div><span class="boss-excl-badge sm">👑 보스 한정</span> <b style="color:#ffd0d8">${UI.esc(rc.name)}</b> ${hardCleared ? '<span class="chip ok">✅ 획득 완료</span>' : '<span class="chip boss-excl locked">🔒 최고 난이도 격파 시 획득</span>'}</div>
@@ -332,6 +354,7 @@
       </div>
       ${st.lore ? `<div class="detail-lore" style="margin-bottom:6px;font-size:12px">${UI.esc(st.lore)}</div>` : ''}
       <div style="font-size:12.5px;color:#d9d0c0;line-height:1.5;margin-bottom:8px">${UI.esc(st.desc)}${isHard && st.hard ? ` <b style="color:#ffb0bd">🔥 최고 난이도: ${st.hard.ai === 'master' ? '마스터' : '중급'} AI + 강화 패시브${rc ? ` + 보스 전용 카드 「${UI.esc(rc.name)}」` : ''} 사용!</b>` : ''}</div>
+      ${guideBox}
       <div class="glass" style="padding:8px 12px;font-size:12px;margin-bottom:8px;display:flex;flex-direction:column;gap:4px">
         <div><b style="color:#ffe9b0">내 덱</b> ${attrDots(deck.cards)} ${UI.esc(deck.name)} (${deck.cards.length}/12)</div>
         <div><b style="color:#ffd35e">초회 클리어 보상</b>${cleared ? ' <span style="color:var(--dim)">(수령 완료)</span>' : ''} 💰 ${fmt(rw.gold)} · 💎 ${rw.gems} · ✨ ${rw.starlight || 0} · 🃏 ${UI.esc(MD.CARD[rw.card].name)} · 🎁 ${UI.esc((MD.PACK_BY_ID[rw.pack] || {}).name || '팩')}</div>
@@ -341,10 +364,50 @@
       <div class="modal-actions"><button class="btn ghost" id="st-deck">덱 변경</button><button class="btn ghost" id="st-cancel">취소</button><button class="btn lg ${isHard ? 'boss-go' : ''}" id="st-go">${isHard ? '🔥 최고 난이도 전투 시작!' : '⚔ 전투 시작!'}</button></div>`,
       { onMount: (m) => {
         m.querySelectorAll('[data-mdiff]').forEach(b => { b.onclick = () => { AU.click(); S.setStoryDiff(b.dataset.mdiff); UI.closeModal(); S.openStoryModal(no); }; });
+        const recBtn = m.querySelector('#st-recdeck');
+        if (recBtn) recBtn.onclick = () => {
+          const res = S.applyRecommendedDeck(no);
+          if (!res) return;
+          UI.closeModal();
+          S.openStoryModal(no);   /* 내 덱 · 상성 배지 즉시 갱신 */
+          UI.toast(res.toast, 3200);
+        };
         m.querySelector('#st-deck').onclick = () => { UI.closeModal(); UI.show('deck'); };
         m.querySelector('#st-cancel').onclick = () => UI.closeModal();
         m.querySelector('#st-go').onclick = () => { UI.closeModal(); S.startStoryBattle(no, isHard); };
       } });
+  };
+
+  /* v17: 스토리 모달 '⭐ 내 최강 추천 덱' — 보유 카드 중 추천 속성 + 최고 등급 + 최적 밸런스 12장으로 즉시 편성 */
+  S.applyRecommendedDeck = function (no) {
+    const st = MD.STORY.find(x => x.no === no); if (!st) return null;
+    const gd = st.guide || {};
+    const active = Core.activeDeck();
+    let idx = -1, slot = null;
+    if (active.key && active.key.indexOf('slot:') === 0) {
+      idx = Core.decks.slots.findIndex(s => 'slot:' + s.id === active.key);
+      if (idx >= 0) slot = Core.decks.slots[idx];
+    }
+    if (!slot) {
+      idx = Core.decks.slots.findIndex(s => !s.cards.length);
+      if (idx < 0) idx = 0;
+      slot = Core.decks.slots[idx];
+    }
+    const keep = (slot.hold || []).filter(id => slot.cards.includes(id) && Core.hasCard(id));
+    const res = Core.buildRecommendedDeck({ preferAttrs: gd.attrs || [], keep: keep, count: 12 });
+    if (!res || !res.cards.length) { UI.toast('편성할 수 있는 보유 카드가 없습니다'); return null; }
+    const wasEmpty = !slot.cards.length;
+    slot.cards = res.cards.slice();
+    slot.hold = (slot.hold || []).filter(h => res.cards.includes(h));
+    if (wasEmpty || !slot.name || slot.name === '커스텀 덱') slot.name = ('추천 · ' + st.title).slice(0, 18);
+    slot.stats = slot.stats || { w: 0, l: 0 };
+    Core.decks.active = idx; Core.decks.activeKey = 'slot:' + slot.id;
+    Core.saveDecks();
+    try { AU.card(); } catch (e) { }
+    const full = res.cards.length >= 12;
+    const summary = Core.raritySummary(res.counts);
+    const toast = '⭐ ' + (full ? '추천 속성 + 보유 최강 12장 편성!' : '보유 최강 ' + res.cards.length + '장 편성!') + (summary ? ' (' + summary + ')' : '');
+    return { slot: idx, cards: res.cards, counts: res.counts, toast: toast };
   };
 
   S.startStoryBattle = function (no, hard) {
@@ -366,6 +429,8 @@
   };
 
   S.finishStoryBattle = function (no, win, s, extra) {
+    /* v17: 보상 처리 중 어떤 예외가 나도 승리/패배 결과 화면은 반드시 뜨도록 전체를 감싼다 (전투 종료 화면 멈춤 방지) */
+    try {
     const st = MD.STORY.find(x => x.no === no);
     const isHard = !!(extra && extra.hard);
     const streak = recordCommon(win, 'story', extra, win ? 45 : 15);
@@ -382,7 +447,7 @@
         if (rw.starlight) { Core.addStarlight(rw.starlight); rewards.push({ txt: '✨ +' + rw.starlight }); }
         const res = Core.addCard(rw.card);
         rewards.push({ txt: res.isNew ? '🃏 ' + MD.CARD[rw.card].name + ' (NEW!)' : '🃏 ' + MD.CARD[rw.card].name + ' → ✨+' + res.starlight });
-        if (rw.pack) rewards.push({ txt: '🎁 ' + MD.PACK_BY_ID[rw.pack].name, cls: 'pack' });
+        if (rw.pack) rewards.push({ txt: '🎁 ' + ((MD.PACK_BY_ID[rw.pack] || {}).name || '보상 팩'), cls: 'pack' });
       } else {
         Core.addGold(rep.gold); if (rep.gems) Core.addGems(rep.gems); if (rep.starlight) Core.addStarlight(rep.starlight);
         rewards.push({ txt: '💰 +' + fmt(rep.gold) + ' G (반복 클리어)' });
@@ -396,8 +461,8 @@
         if (bossReward) {
           rewards.push({ txt: '👑 최고 난이도 보스 한정 — ' + bossReward.card.name + (bossReward.isNew ? ' (NEW!)' : ' → ✨+' + bossReward.starlight), cls: 'boss-excl' });
         }
-      } else if (isHard && rw.rewardCard) {
-        rewards.push({ txt: '🔥 최고 난이도 클리어 · 👑 ' + MD.CARD[rw.rewardCard].name + ' 획득 완료', cls: 'boss-excl done' });
+      } else if (isHard && st.rewardCard && MD.CARD[st.rewardCard]) {
+        rewards.push({ txt: '🔥 최고 난이도 클리어 · 👑 ' + MD.CARD[st.rewardCard].name + ' 획득 완료', cls: 'boss-excl done' });
       }
       rewards.push({ txt: '⭐ EXP +45' });
       try { if (MD.Stats && MD.Stats.story) MD.Stats.story(no, isHard); } catch (e) { }
@@ -414,7 +479,7 @@
           const rolled = Core.rollPack(rw.pack);
           const contents = Core.grantPackCards(rolled);
           Core.missionEvent('pack', 1); Core.stats.packs = (Core.stats.packs || 0) + 1; Core.saveStats();
-          Packs.open(contents, { pack: MD.PACK_BY_ID[rw.pack], title: rw.pack === 'royal' ? '황실 전설 확정 보상 팩' : st.title + ' 보상 팩', onDone: () => S.afterStoryContinue(no, next, unlockedNext) });
+          Packs.open(contents, { pack: MD.PACK_BY_ID[rw.pack], title: rw.pack === 'royal' ? '황실 전설 확정 보상 팩' : st.title + ' 보상 팩', onDone: () => { try { if (typeof S.afterStoryContinue === 'function') S.afterStoryContinue(no, next, unlockedNext); else { UI.show('story'); } } catch (e) { console.error('afterStoryContinue', e); UI.show('story'); } } });
         } });
       }
       if (next && unlockedNext) buttons.push({ label: '▶ ' + next.sub + ' 도전', cls: seasonDone ? '' : 'lg', onClick: () => { UI.show('story'); S.openStoryModal(next.no); } });
@@ -443,6 +508,24 @@
           { label: '스토리 목록', cls: 'ghost', onClick: () => UI.show('story') }
         ]
       });
+    }
+    } catch (e) {
+      console.error('finishStoryBattle error', e);
+      try {
+        MD.Packs.showResult({
+          win: !!win, title: win ? 'VICTORY' : 'DEFEAT',
+          sub: win ? '보스를 격파했습니다! (보상 처리 중 오류가 있어 보상은 일부 누락될 수 있습니다)' : '전투에서 패배했습니다.',
+          rewards: [{ txt: '⚠ 보상 처리 오류: ' + ((e && e.message) || e) }],
+          buttons: [
+            { label: '스토리 목록', cls: 'lg', onClick: () => UI.show('story') },
+            { label: '로비', cls: 'ghost', onClick: () => UI.show('lobby') }
+          ]
+        });
+        UI.toast('⚠ 보상 처리 중 오류 — 전투는 정상 종료되었습니다', 3600);
+      } catch (e2) {
+        console.error('finishStoryBattle fallback error', e2);
+        try { UI.toast('결과 화면 오류 — 스토리 목록으로 돌아갑니다', 3600); UI.show('story'); } catch (e3) { }
+      }
     }
   };
 

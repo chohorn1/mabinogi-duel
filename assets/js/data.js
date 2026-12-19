@@ -1075,6 +1075,12 @@ window.MD = window.MD || {};
       lore: '에린 초원의 통행로를 막아선 도적단의 두목. 큰 소리와 큰 칼이 트레이드마크지만, 마을 사람들은 그를 무서워하기보다 어처구니없어한다.',
       quote: '이 초원은 내 구역이야! 통행세를 내놓고 꼬리를 내려라!', taunt: '어이, 꼬마야! 그 정도 수작으로 날 잡을 생각이야?',
       desc: '에린 초원을 어지럽히는 도적단의 두목. 첫 전투로 기본을 익혀 보자.',
+      guide: { attrs: ['G', 'N'], style: '초반 속공 · 주도권 장악',
+        tips: [
+          '보스에 특수 능력이 없어 정면 수 싸움이 통하는 첫 관문입니다.',
+          '1~2코스트 크리처로 레인을 먼저 채워 수적 우위와 주도권을 잡으세요.',
+          '속공(rush) 크리처는 소환한 턴에도 바로 공격하니, 초반부터 영웅 HP를 깎아 빠르게 끝내세요.'
+        ] },
       deck: ['g_knight', 'g_bomber', 'g_goldarmor', 'g_captain', 'g_firebomb', 'g_trade', 'n_archer', 'n_wolf', 'n_druid', 'n_poison', 'n_grace', 'n_call'],
       passive: null, passiveText: '특수 능력 없음', ai: 'beginner', bossHp: 20,
       winQuote: '크윽… 이 초원이… 너에게 빼앗기다니…. 좋아, 오늘은 내가 진 거다!', loseQuote: '흐하하! 겁도 없이 덤벼들다니, 다음엔 더 세게 짓밟아 주지!',
@@ -1085,6 +1091,13 @@ window.MD = window.MD || {};
       lore: '하늘에 떠 있는 얼음 탑의 주인. 차가운 말투와 달리, 탑 아래 마을의 아이들에게 몰래 눈사람을 만들어 주곤 한다.',
       quote: '내 얼음은 네 열정쯤은 순식간에 식혀 주지.', taunt: '아직도 덥다고 느끼니? 차갑게 식혀 주마.',
       desc: '매 턴 마나를 1씩 추가로 모으는 냉기 마법사. 초급 AI이니 빠른 속공으로 압박하라.',
+      guide: { attrs: ['N', 'G'], style: '수호·회복 버티기 · 후반 역전',
+        tips: [
+          '보스가 매 턴 마나를 1씩 추가로 얻으니, 장기전보다 저코스트 크리처로 초반부터 몰아치세요.',
+          '마나 덱은 체력이 낮은 크리처가 많아 골드(G) 광역 주문(화염 폭격·폭약 수레)으로 쉽게 정리됩니다.',
+          '자연(N)의 수호·재생 크리처로 주문 피해를 버티며 보스의 손패가 마른 뒤에 역전하세요.'
+        ],
+        hardTip: '최고 난이도는 영웅이 매 턴 1씩 회복하니, 관통·속공으로 영웅을 계속 때려 회복량을 이기세요.' },
       deck: ['m_ice_mage', 'm_ice_mage', 'm_scholar', 'm_storm', 'm_storm', 'm_frostshield', 'm_fireball', 'm_fireball', 'm_icegiant', 'm_witchlady', 'n_archer', 'n_wolf'],
       passive: { resBonus: { attr: 'M', amt: 1 } }, passiveText: '매 턴 시작 마나 +1', ai: 'beginner', bossHp: 22,
       winQuote: '내 얼음탑이… 무너지다니. 다음에 다시 만나지. 그때는 더 차갑게 준비해 두겠어.', loseQuote: '얼음처럼 차가운 절망을 맛보았지? 얼음 아래에서 다시 도전해 오렴.',
@@ -1103,6 +1116,12 @@ window.MD = window.MD || {};
       lore: '성당의 심판관. 죄를 묻는 말투는 냉정하지만, 그가 남긴 유언장에는 고아원에 전 재산을 기부하는 문장이 적혀 있었다.',
       quote: '빛 앞에서 너의 죄를 고백하라.', taunt: '심판의 빛은 자비를 베풀지 않는다.',
       desc: '매 턴 영웅이 1씩 회복되는 성기사단. 초급 AI지만 꾸준한 회복은 놓치지 마라.',
+      guide: { attrs: ['G', 'M'], style: '순간 화력 · 회복 돌파',
+        tips: [
+          '보스 영웅이 매 턴 1씩 회복하므로 소모전보다 공격을 끊지 않는 템포가 중요합니다.',
+          '빛 덱은 수호·재생 크리처로 버티니, 마법(M) 단일 주문으로 수호 크리처부터 제거하세요.',
+          '골드(G)의 속공·고공격력 크리처로 영웅을 직접 노려 회복량을 상쇄하세요.'
+        ] },
       deck: ['l_priest', 'l_acolyte', 'l_paladin', 'l_heal', 'l_judgment', 'l_blessing', 'l_angel', 'l_angel', 'l_archangel', 'g_knight', 'g_goldarmor', 'g_warlord'],
       passive: { heroRegen: 1 }, passiveText: '매 턴 시작 영웅 1 회복', ai: 'beginner', bossHp: 24,
       winQuote: '빛이… 너를 선택했군. 나의 심판은 여기서 끝내지. 더 높은 곳에서 다시 보자.', loseQuote: '불경한 자여, 심판의 빛 앞에서 무릎을 꿇어라.',
@@ -1113,6 +1132,13 @@ window.MD = window.MD || {};
       lore: '달빛이 들지 않는 골목의 주인. 정체를 아는 이는 아무도 없지만, 에린의 밤을 지키는 그림자라는 소문만은 널리 퍼져 있다.',
       quote: '그림자 속에서 죽음은 항상 뒤통수에 있지.', taunt: '허, 제법이군. 그럼 이번엔 진짜 그림자를 보여 주지.',
       desc: '모든 크리처가 공격력 +1로 등장하는 그림자 길드. 중급 AI이니 묘지와 부활을 조심하라.',
+      guide: { attrs: ['G', 'L'], style: '광역 정리 · 수호 방어',
+        tips: [
+          '모든 보스 크리처가 공격력 +1로 등장해 저체력 크리처가 쉽게 무너집니다. 수호(guard) 크리처를 앞세우세요.',
+          '체력이 낮은 어둠 크리처가 많아 골드(G) 광역 주문(폭약 수레)이 큰 효율을 냅니다.',
+          '흡혈·부활로 버티는 크리처에는 빛(L)의 광역·회복으로 맞서며 후반 화력을 쌓으세요.'
+        ],
+        hardTip: '최고 난이도는 매 턴 어둠 +1로 전개가 빨라집니다. 초반 광역 주문으로 보스 손패를 비워 주세요.' },
       deck: ['d_skeleton', 'd_ghoul', 'd_assassin', 'd_vampire', 'd_soulthief', 'd_curse', 'd_contract', 'd_reaper', 'd_lord', 'n_archer', 'n_wolf', 'n_poison'],
       passive: { boardBuff: { atk: 1, hp: 0 } }, passiveText: '내 크리처 공격력 +1', ai: 'intermediate', bossHp: 26,
       winQuote: '그림자조차 네 앞길을 막지 못하는군… 길드의 문이 닫힌다.', loseQuote: '그림자에 삼켜진 기분은 어때? 영원히 잊지 못할 거야.',
@@ -1130,6 +1156,12 @@ window.MD = window.MD || {};
       lore: '천 년 넘게 세계수의 뿌리를 지켜 온 숲의 수호자. 그는 나뭇잎 하나가 떨어지는 것도 기억한다.',
       quote: '숲은 너를 기다린 적이 없다. 그러나 숲은 모두를 기억한다.', taunt: '흙으로 돌아갈 시간이다.',
       desc: '영웅이 매 턴 1씩 회복되는 숲의 수호자. 단단한 크리처를 차근차근 돌파하라.',
+      guide: { attrs: ['G', 'M'], style: '화력 집중 · 회복 돌파',
+        tips: [
+          '보스 영웅이 매 턴 1씩 회복하니, 영웅을 계속 직접 때려 회복 이상의 피해를 누적해야 합니다.',
+          '자연 크리처는 수호·재생이 강하므로 마법(M) 주문으로 수호 크리처를 먼저 끊으세요.',
+          '골드(G)의 관통·속공 크리처는 수호를 뚫고 영웅에게 피해를 넣어 회복량을 상쇄합니다.'
+        ] },
       deck: ['n_archer', 'n_wolf', 'n_druid', 'n_trent', 'n_poison', 'n_grace', 'n_call', 'n_thorns', 'n_worldtree', 'n_avatar', 'l_angel', 'l_sanctuary'],
       passive: { heroRegen: 1 }, passiveText: '매 턴 영웅 1 회복', ai: 'intermediate', bossHp: 28,
       winQuote: '숲이 너를 인정하는군… 에린의 마지막 문이 열리려 한다. 부디 그 문 뒤의 어둠을 견뎌 내거라.', loseQuote: '숲으로 돌아가라. 대지가 너를 기억할 것이다.',
@@ -1140,6 +1172,13 @@ window.MD = window.MD || {};
       lore: '고대 에린을 불태웠던 흑룡의 여왕. 봉인이 풀리자 그녀는 에린의 왕좌를 다시 차지하려 한다. — 그녀를 잠재운 뒤, 시즌 2 「신들의 균열」이 시작된다.',
       quote: '에린의 왕좌는 나의 것이다. 어리석은 필멸자여, 불꽃에 몸을 바쳐라!', taunt: '그래, 그 눈빛! 드디어 흑룡을 깨웠구나!',
       desc: '에린 연대기 시즌 1의 최종 보스. 크리처가 +1/+1로 등장하는 흑룡의 여왕을 쓰러뜨려라!',
+      guide: { attrs: ['G', 'L'], style: '광역·수호로 맞서는 정면 승부',
+        tips: [
+          '보스 크리처가 모두 +1/+1로 등장하니, 체력 높은 수호 크리처와 회복 카드로 전선을 유지하세요.',
+          '어둠 크리처가 많아 골드(G) 광역 주문과 빛(L) 회복·부활로 교환하며 후반을 노리세요.',
+          '흑룡 여왕처럼 몸이 두꺼운 크리처는 관통(pierce)·속공으로 영웅을 직접 노려 빠르게 끝내세요.'
+        ],
+        hardTip: '최고 난이도는 영웅이 매 턴 1 회복하고 보스 전용 카드가 수호·관통·흡혈로 버티니, 침묵·변신·고화력 관통으로 돌파하세요.' },
       deck: ['d_skeleton', 'd_assassin', 'd_vampire', 'd_curse', 'd_contract', 'd_reaper', 'd_lord', 'm_witchlady', 'm_archmage', 'g_warlord', 'g_hero_kadan', 'l_sanctuary'],
       passive: { boardBuff: { atk: 1, hp: 1 } }, passiveText: '내 크리처 +1/+1', ai: 'intermediate', bossHp: 32,
       winQuote: '크아아…! 이 몸이… 꺾이다니…! 에린에 진정한 왕이 태어났구나…! …하지만 조심해라. 내가 지킨 봉인이, 이제 꺾이려 하니…', loseQuote: '어리석은 필멸자여, 내 불꽃 앞에 무릎을 꿇어라!',
@@ -1159,6 +1198,12 @@ window.MD = window.MD || {};
       lore: '흑룡을 봉인한 거대한 황금 문을 천 년째 지켜 온 파수꾼. 문틈에서 새어 나온 균열의 빛에, 그의 갑옷도 금이 가기 시작했다.',
       quote: '멈춰라, 이 문은 너의 힘으로 열 수 없다. …하지만, 어쩌면 너라면.', taunt: '문이 열리고 있다… 안에서 무언가가 깨어났다!',
       desc: '매 턴 골드 +1의 황금 수호 기사. 신규 골드 카드로 무장한 선봉이다.',
+      guide: { attrs: ['M', 'D'], style: '제거·약화로 황금 진형 무너뜨리기',
+        tips: [
+          '보스가 매 턴 골드를 추가로 모아 두꺼운 수호 크리처를 빠르게 전개합니다.',
+          '황금 크리처는 방어와 수호가 강하니 마법(M)의 파이어볼·유성 낙하로 앞라인부터 정리하세요.',
+          '어둠(D)의 변신·심연의 문으로 고비용 크리처를 무력화하면 자원 싸움에서 앞섭니다.'
+        ] },
       deck: ['g_squire', 'g_goldarmor', 'g_shieldmaiden', 'g_captain', 'g_bounty', 'g_boomcart', 'g_golem', 'g_gilded_lion', 'g_warlord', 'g_hero_kadan', 'g_oath', 'g_knight'],
       passive: { resBonus: { attr: 'G', amt: 1 } }, passiveText: '매 턴 골드 +1', ai: 'intermediate', bossHp: 34,
       winQuote: '크윽… 문이… 열렸다. 필멸자여, 부탁한다… 이 문 너머의 신들을 막아 주거라…', loseQuote: '문은 닫혀 있지 않다. 너는 아직 그 문을 열 자격이 없다.',
@@ -1169,6 +1214,13 @@ window.MD = window.MD || {};
       lore: '하늘 높이 치솟은 별의 탑. 그녀는 별들의 운명을 읽고, 깨진 별의 조각으로 태초의 현자를 다시 깨우려 한다.',
       quote: '별들이 속삭이네. 너의 운명에는 별 하나가 부족하다고.', taunt: '별이 떨어진다… 네 모든 것을 짓밟고!',
       desc: '매 턴 마나 +1, 영웅 1 회복의 별 마법사. 태초 카드 「별의 현자 엘라하」를 사용한다!',
+      guide: { attrs: ['N', 'G'], style: '수호·회복 버티기 · 후반 역전',
+        tips: [
+          '보스가 매 턴 마나를 1씩 추가로 얻어 주문을 쏟아 내니, 초반부터 수호 크리처를 세워 전선을 지키세요.',
+          '마나 크리처는 체력이 낮아 골드(G) 광역 주문으로 한 번에 정리할 수 있습니다.',
+          '자연(N)의 재생·수호 크리처와 회복 주문으로 버티며 보스 손패가 마른 뒤 역전하세요.'
+        ],
+        hardTip: '최고 난이도는 영웅이 매 턴 2씩 회복하고 보스가 마법 내성 3으로 등장하니, 주문보다 크리처 공격으로 승부하세요.' },
       deck: ['m_ice_mage', 'm_storm', 'm_mirror_mage', 'm_scholar', 'm_arcane_tome', 'm_seal', 'm_runic_golem', 'm_meteor', 'm_elatha', 'm_witchlady', 'm_archmage', 'm_icegiant'],
       passive: { resBonus: { attr: 'M', amt: 1 }, heroRegen: 1 }, passiveText: '매 턴 마나 +1 · 영웅 1 회복', ai: 'intermediate', bossHp: 36,
       winQuote: '별들이… 너를 선택했구나. 부탁이야, 엘라하를… 달래 주거라…', loseQuote: '별의 탑에 오른 것을 후회하게 해 주마. 모든 것이 별빛 아래 사라진다.',
@@ -1186,6 +1238,12 @@ window.MD = window.MD || {};
       lore: '여섯 날개로 하늘의 문을 지키는 대천사. 신들의 균열이 세상을 삼키지 않도록, 그녀는 오직 심판만을 기다려 왔다.',
       quote: '여섯 날개 앞에서 무릎을 꿇어라. 심판은 이미 시작되었다.', taunt: '빛의 심판이 너를 부른다!',
       desc: '영웅이 매 턴 2씩 회복되는 빛의 덱. 태초 「여신 모리안의 강림」까지 지녔으니 순간 화력으로 밀어붙여라!',
+      guide: { attrs: ['G', 'M'], style: '속공·고화력으로 회복 돌파',
+        tips: [
+          '보스 영웅이 매 턴 2씩 회복하니 소모전은 불리합니다. 매 턴 2 이상 피해를 넣는 템포를 유지하세요.',
+          '빛 덱의 수호·재생 크리처에는 마법(M) 주문으로 앞라인을 먼저 무너뜨리세요.',
+          '골드(G)의 관통 크리처(황금 사자 갈레온 등)는 수호를 뚫고 영웅을 직접 때립니다.'
+        ] },
       deck: ['l_priest', 'l_acolyte', 'l_cleric', 'l_paladin', 'l_valkyrie', 'l_crusader', 'l_angel', 'l_sunburst', 'l_archangel', 'l_sanctuary', 'l_morrighan', 'l_blessing'],
       passive: { heroRegen: 2 }, passiveText: '매 턴 영웅 2 회복', ai: 'intermediate', bossHp: 38,
       winQuote: '빛이여… 나를 용서하소서. 필멸자여, 타락한 심판관에게 실제로 마지막 빛이 남아 있음을 증명해 보여라.', loseQuote: '심판의 빛 앞에서 그대의 모든 죄가 드러났다.',
@@ -1196,6 +1254,13 @@ window.MD = window.MD || {};
       lore: '심연의 가장 깊은 곳에서 태초의 흑룡보다 오래 잠들어 있던 지배자. 그녀가 눈을 뜨자, 에린의 모든 그림자가 고개를 들었다.',
       quote: '어둠은 쓰러지지 않는다. 쓰러지는 건 언제나 어둠에 맞서는 자들뿐.', taunt: '심연이 너의 이름을 불렀다…!',
       desc: '매 턴 어둠 +1, 크리처 공격력 +1의 심연 지배자. 태초 「흑룡왕 크롬 바스」를 사용한다!',
+      guide: { attrs: ['G', 'L'], style: '광역 정리 · 수호 방어',
+        tips: [
+          '보스 크리처가 공격력 +1로 등장하고 어둠 자원까지 늘어나 저체력 크리처로는 버티기 어렵습니다.',
+          '체력 높은 수호 크리처와 빛(L)의 회복으로 버티며 골드(G) 광역 주문으로 어둠 크리처를 쓸어 담으세요.',
+          '흡혈·재생으로 버티는 크리처에는 침묵(저주 인형·마력 봉인)이나 변신으로 회복 효과를 지우세요.'
+        ],
+        hardTip: '최고 난이도는 「심연의 지배자 아비스」가 재생·흡혈로 버티니, 침묵·변신으로 회복 효과를 먼저 지우고 광역으로 정리하세요.' },
       deck: ['d_skeleton', 'd_assassin', 'd_wraith', 'd_ghoul', 'd_blood_priestess', 'd_hex_doll', 'd_vampire', 'd_soul_armor', 'd_abyss_gate', 'd_king_of_ghouls', 'd_lord', 'd_crom'],
       passive: { resBonus: { attr: 'D', amt: 1 }, boardBuff: { atk: 1, hp: 0 } }, passiveText: '매 턴 어둠 +1 · 크리처 공격력 +1', ai: 'intermediate', bossHp: 40,
       winQuote: '흥… 심연조차 네 앞에서 문을 닫는군. 가 봐라, 세계수의 곁으로… 거기서 모든 것이 끝난다.', loseQuote: '어둠에 삼켜진 이름이 하나 늘었군.',
@@ -1213,6 +1278,12 @@ window.MD = window.MD || {};
       lore: '세계수의 뿌리를 갉아먹은 균열의 덩어리. 한때 숲을 사랑했던 여왕의 모습으로, 에린의 생명을 스스로에게 흡수하고 있다.',
       quote: '모든 뿌리가 나의 것이 되면, 에린은 다시 태어난다. …나 하나를 위해서.', taunt: '세계수가 시들어 간다… 이제 돌아갈 숲도 없다!',
       desc: '매 턴 자연 +1, 영웅 1 회복의 재앙. 태초 「세계수의 여신 케리드웬」을 사용한다!',
+      guide: { attrs: ['G', 'M'], style: '화력 집중 · 회복 돌파',
+        tips: [
+          '보스가 매 턴 자연을 추가로 얻고 영웅이 1씩 회복하니, 빠른 템포로 영웅을 압박해야 합니다.',
+          '자연 크리처는 수호·재생이 많아 끌수록 불리합니다. 마법(M) 주문으로 수호 크리처를 먼저 제거하세요.',
+          '골드(G)의 관통·속공으로 재생이 회복할 틈을 주지 말고 영웅을 직접 노리세요.'
+        ] },
       deck: ['n_archer', 'n_wolf', 'n_spirit_wolf', 'n_druid', 'n_venom_spider', 'n_stag_knight', 'n_bloom', 'n_trent', 'n_forest_guardian', 'n_avatar', 'n_worldtree', 'n_ceridwen'],
       passive: { resBonus: { attr: 'N', amt: 1 }, heroRegen: 1 }, passiveText: '매 턴 자연 +1 · 영웅 1 회복', ai: 'master', bossHp: 42,
       winQuote: '대지가… 다시 숨을 쉬기 시작했구나. 고마워… 이제, 마지막 균열만이 남았다.', loseQuote: '숲은 너를 삼키고, 너는 흙이 되어 세계수의 양분이 될 것이다.',
@@ -1223,6 +1294,13 @@ window.MD = window.MD || {};
       lore: '모든 신화가 시작되고 끝나는 곳. 에린을 만든 태초의 힘이 스스로 형상을 얻었다. 신들의 균열을 봉인하는 마지막 전투가 시작된다.',
       quote: '나는 시작이자 끝이다. 너의 도전도, 승리도, 모두 나의 안에서 다시 잠들리라.', taunt: '태초의 힘이 눈을 뜬다!!',
       desc: '시즌 2 최종 보스. 태초 5종 전부와 신규 전설·신화 카드로 무장한 최강의 상대! 모든 수단을 동원해 신들의 균열을 봉인하라!',
+      guide: { attrs: ['M', 'G'], style: '유연한 대응 · 고화력 승부',
+        tips: [
+          '태초 5종과 전설 카드가 모두 나오는 최종 보스입니다. 보스 크리처는 +1/+1, 영웅은 매 턴 2 회복입니다.',
+          '한 속성만 파면 수호·마법 내성에 막히니, 단일 제거(마법·어둠)와 광역(골드·빛)을 섞어 대응하세요.',
+          '고체력 태초 크리처에는 침묵·변신을 아끼지 말고, 영웅은 관통·속공으로 직접 노리세요.'
+        ],
+        hardTip: '최고 난이도는 보스가 매 턴 마나까지 얻고 「태초의 균열 아르카나」가 수호·관통·마법 내성 2로 등장하니, 침묵과 고화력 관통으로 돌파하세요.' },
       deck: ['g_gilded_lion', 'g_hero_kadan', 'm_elatha', 'm_meteor', 'l_morrighan', 'l_crusader', 'd_crom', 'd_king_of_ghouls', 'n_ceridwen', 'n_forest_guardian', 'l_sunburst', 'g_nuada'],
       passive: { heroRegen: 2, boardBuff: { atk: 1, hp: 1 } }, passiveText: '매 턴 영웅 2 회복 · 크리처 +1/+1', ai: 'master', bossHp: 46,
       winQuote: '…그렇구나. 나는 너를 막으려 한 것이 아니라, 너를 기다리고 있었던 것이었구나. 에린이여, 영원히 피어나라…!', loseQuote: '모든 것은 태초로 돌아간다. 에린에 영원은 없으리라.',
@@ -1242,6 +1320,12 @@ window.MD = window.MD || {};
       lore: '별빛 성전의 첫 관문을 지키는 기사장. 은빛 갑옷에 반사된 별빛이 성문 너머를 환하게 비춘다.',
       quote: '은빛 문 앞에 선 자여, 검을 내리고 성전의 시험을 받아라.', taunt: '성문은 쉽게 열리지 않는다.',
       desc: '매 턴 골드 +1, 크리처 공격력 +1의 성문 수호 기사. 중급 AI의 황금 덱이다.',
+      guide: { attrs: ['M', 'D'], style: '제거·약화로 황금 진형 무너뜨리기',
+        tips: [
+          '보스가 골드를 추가로 얻고 모든 크리처가 공격력 +1로 등장해 압박이 셉니다.',
+          '황금 크리처는 수호·방어가 두꺼우니 마법(M) 주문과 유성 낙하로 앞라인부터 잘라 내세요.',
+          '어둠(D)의 변신·심연의 문으로 고비용 수호 크리처를 무력화하면 한결 쉬워집니다.'
+        ] },
       deck: ['g_squire', 'g_knight', 'g_goldarmor', 'g_shieldmaiden', 'g_captain', 'g_bounty', 'g_boomcart', 'g_trade', 'g_firebomb', 'g_oath', 'g_golem', 'g_gilded_lion'],
       passive: { resBonus: { attr: 'G', amt: 1 }, boardBuff: { atk: 1, hp: 0 } }, passiveText: '매 턴 골드 +1 · 크리처 공격력 +1', ai: 'intermediate', bossHp: 42,
       winQuote: '은빛 문이… 그대를 인정하네. 안으로 들어가시오. 앞의 시험은 더 혹독하리니.', loseQuote: '관문조차 지나지 못하네. 수련을 쌓고 다시 오시오.',
@@ -1252,6 +1336,13 @@ window.MD = window.MD || {};
       lore: '별의 노래로 성전을 밝히는 사제. 그녀가 성가를 올리면 대성당의 스테인드글라스가 저절로 빛난다.',
       quote: '별들의 노래를 들어 보셨나요? 치유의 빛이 그대를 감싸리라.', taunt: '별의 노래가 그대의 상처를 노래하고 있어요.',
       desc: '매 턴 영웅 2 회복 + 크리처 +1/+1의 빛의 덱. 꾸준히 회복하니 순간 화력으로 밀어붙여라.',
+      guide: { attrs: ['G', 'M'], style: '속공·관통으로 회복 돌파',
+        tips: [
+          '보스 크리처가 +1/+1, 영웅이 매 턴 2 회복이라 오래 끌수록 불리합니다. 매 턴 2 이상 영웅을 때리세요.',
+          '빛 덱의 수호·재생 크리처는 마법(M) 주문으로 앞라인부터 무너뜨리고, 골드(G) 관통·속공으로 영웅을 노리세요.',
+          '묘지에서 부활하는 크리처가 많으니, 묘지가 쌓이기 전에 영웅 피해를 마무리하는 편이 좋습니다.'
+        ],
+        hardTip: '최고 난이도는 영웅 방어 +1까지 더해져 약한 공격이 무효가 됩니다. 고공격력 크리처와 관통·마법으로 한 방 피해를 키우세요.' },
       deck: ['l_acolyte', 'l_priest', 'l_cleric', 'l_paladin', 'l_valkyrie', 'l_angel', 'l_heal', 'l_judgment', 'l_blessing', 'l_sunburst', 'l_archangel', 'l_revive'],
       passive: { heroRegen: 2, boardBuff: { atk: 1, hp: 1 } }, passiveText: '매 턴 영웅 2 회복 · 크리처 +1/+1', ai: 'intermediate', bossHp: 44,
       winQuote: '별의 노래가… 그대의 승리를 노래하네요. 성전의 다음 회랑은 그대로 이어집니다.', loseQuote: '별의 노래 앞에서 그대의 힘은 잦아들었어요. 다시 수련하러 오세요.',
@@ -1268,6 +1359,12 @@ window.MD = window.MD || {};
       lore: '혜성의 꼬리를 따라 별빛 회랑을 누비는 마도사. 그녀가 지팡이를 휘두르면 복도 전체가 별자리로 변한다.',
       quote: '혜성이 가리키는 곳에 별의 심판이 떨어져요!', taunt: '혜성의 꼬리가 그대의 그림자를 태우고 있어요.',
       desc: '매 턴 마나 +1과 동시에 영웅도 1 회복하는 혜성 마도사. 폭발적인 마나 덱이다.',
+      guide: { attrs: ['N', 'G'], style: '수호·회복 버티기 · 후반 역전',
+        tips: [
+          '보스가 매 턴 마나를 추가로 얻고 영웅이 1씩 회복하는 폭발적인 마나 덱입니다.',
+          '저체력 마나 크리처가 많아 골드(G) 광역 주문으로 정리하며, 자연(N)의 재생·수호 크리처로 버티세요.',
+          '보스의 주문은 단일 피해가 많으니 체력 높은 크리처를 여럿 전개해 화력을 나눠 받으세요.'
+        ] },
       deck: ['m_ice_mage', 'm_storm', 'm_mirror_mage', 'm_scholar', 'm_arcane_tome', 'm_frostshield', 'm_fireball', 'm_warp', 'm_seal', 'm_drain', 'm_runic_golem', 'm_icegiant'],
       passive: { resBonus: { attr: 'M', amt: 1 }, heroRegen: 1 }, passiveText: '매 턴 마나 +1 · 영웅 1 회복', ai: 'intermediate', bossHp: 46,
       winQuote: '혜성이 꺾였어요… 하지만 다음 회랑의 별자리는 훨씬 밝을 거예요.', loseQuote: '혜성의 궤도에 휩쓸렸네요. 별밤 아래로 돌아가세요.',
@@ -1278,6 +1375,13 @@ window.MD = window.MD || {};
       lore: '별빛이 닿지 않는 별자리를 쫓는 사냥꾼. 달빛이 없는 밤에도 그의 보랏빛 눈만은 또렷하게 빛난다.',
       quote: '가장 어두운 별자리에 숨는 것만이 너를 살려 줄 거라 믿었느냐?', taunt: '그림자 별자리가 너의 이름을 기록하고 있다.',
       desc: '매 턴 어둠 +1과 크리처 +1/+1을 갖춘 그림자 덱. 이제 마스터 AI가 본격적으로 등장한다.',
+      guide: { attrs: ['G', 'L'], style: '광역 정리 · 수호 방어',
+        tips: [
+          '보스 크리처가 +1/+1로 강화되고 마스터 AI가 어둠 자원을 꾸준히 불려 압박합니다.',
+          '골드(G)의 광역 주문(폭약 수레·화염 폭격)으로 저체력 어둠 크리처를 한 번에 정리하세요.',
+          '빛(L)의 수호·회복 크리처로 전선을 버티고, 흡혈 크리처는 침묵으로 회복을 끊으세요.'
+        ],
+        hardTip: '최고 난이도는 매 턴 어둠 +2로 전개 속도가 두 배입니다. 초반 광역 주문과 수호 크리처로 템포를 반드시 끊으세요.' },
       deck: ['d_skeleton', 'd_ghoul', 'd_assassin', 'd_wraith', 'd_vampire', 'd_blood_priestess', 'd_hex_doll', 'd_soulthief', 'd_contract', 'd_curse', 'd_soul_armor', 'd_king_of_ghouls'],
       passive: { resBonus: { attr: 'D', amt: 1 }, boardBuff: { atk: 1, hp: 1 } }, passiveText: '매 턴 어둠 +1 · 크리처 +1/+1', ai: 'master', bossHp: 48,
       winQuote: '내 별자리가… 끊어졌군. 별빛 성전의 속삭임에 도달했는지 확인해 봐라.', loseQuote: '그림자 별자리 속에 영원히 새겨졌군.',
@@ -1294,6 +1398,12 @@ window.MD = window.MD || {};
       lore: '세계수의 뿌리 곁에 자란 별꽃을 돌보는 요정. 밤이 되면 그녀의 뿔과 머리칼에 스며든 별꽃이 은은하게 빛난다.',
       quote: '별꽃은 밤에만 피어나요. 대지의 약속을 지키러 오셨나요?', taunt: '별꽃이 그대의 발자국을 따라 피어나고 있어요.',
       desc: '매 턴 자연 +1과 영웅 2 회복을 지닌 자연 덱. 뿌리처럼 끈질긴 수호자가 길을 막는다.',
+      guide: { attrs: ['G', 'M'], style: '화력 집중 · 회복 돌파',
+        tips: [
+          '보스가 매 턴 자연을 추가로 얻고 영웅이 2씩 회복하니, 느린 덱으로는 회복량을 이기지 못합니다.',
+          '재생·수호로 버티는 자연 크리처는 마법(M) 주문과 침묵으로 끊고, 골드(G) 관통·속공으로 영웅을 노리세요.',
+          '늑대 토큰과 회복 주문이 계속 나오니 광역 주문을 한 장 이상 챙겨 두면 전선 정리가 쉽습니다.'
+        ] },
       deck: ['n_archer', 'n_wolf', 'n_spirit_wolf', 'n_druid', 'n_venom_spider', 'n_stag_knight', 'n_grace', 'n_call', 'n_poison', 'n_bloom', 'n_thorns', 'n_trent'],
       passive: { resBonus: { attr: 'N', amt: 1 }, heroRegen: 2 }, passiveText: '매 턴 자연 +1 · 영웅 2 회복', ai: 'master', bossHp: 50,
       winQuote: '별꽃이 활짝 피었어요… 성전의 중심부로 가는 길을 열어 드릴게요.', loseQuote: '대지로 돌아가세요. 별꽃이 그대의 자리를 기억할 거예요.',
@@ -1304,6 +1414,13 @@ window.MD = window.MD || {};
       lore: '별빛 성전을 세운 대주교. 무수한 별의 노래를 한 몸에 새긴 그녀는 성전의 문이 열리는 날을 천 년째 기다려 왔다.',
       quote: '별빛이 한자리에 모였도다. 그대의 힘을 성전에 바치겠느냐?', taunt: '성전의 별들이 모두 그대를 향하고 있다!',
       desc: '시즌 3 최종 보스. 매 턴 빛 +1, 영웅 2 회복, 영웅 방어 +1, 크리처 +1/+1. 태초 「여신 모리안의 강림」까지 지닌 별빛 덱을 무너뜨려라!',
+      guide: { attrs: ['G', 'M', 'D'], style: '관통·제거로 성전 무너뜨리기',
+        tips: [
+          '시즌 3 최종 보스. 보스 크리처 +1/+1, 영웅 2 회복에 영웅 방어 +1까지 갖춰 약한 공격이 무효가 됩니다.',
+          '고공격력 크리처와 관통으로 영웅 방어를 뚫고, 마법(M)·어둠(D)의 제거 주문으로 수호 크리처를 먼저 끊으세요.',
+          '태초 크리처는 침묵·변신으로 무력화하면 승부가 쉬워집니다.'
+        ],
+        hardTip: '최고 난이도는 빛 자원 +2에 다른 속성 태초 카드까지 섞여 나옵니다. 광역과 침묵을 아끼지 말고 초반부터 템포를 잡으세요.' },
       deck: ['l_cleric', 'l_paladin', 'l_valkyrie', 'l_angel', 'l_crusader', 'l_sunburst', 'l_archangel', 'l_sanctuary', 'l_revive', 'l_blessing', 'l_judgment', 'l_morrighan'],
       passive: { resBonus: { attr: 'L', amt: 1 }, heroRegen: 2, heroArmor: 1, boardBuff: { atk: 1, hp: 1 } }, passiveText: '매 턴 빛 +1 · 영웅 2 회복 · 영웅 방어 +1 · 크리처 +1/+1', ai: 'master', bossHp: 54,
       winQuote: '별빛이 그대의 손에 들어왔구나…! 이제 성전 깊은 곳, 영원의 왕좌가 그대를 부를 것이다.', loseQuote: '별빛의 성전 앞에서 그대의 길은 끝났도다.',
@@ -1322,6 +1439,12 @@ window.MD = window.MD || {};
       lore: '영원의 왕좌로 향하는 마지막 문을 지키는 노기사. 그의 흰 수염과 검은 갑옷에는 수천 년의 먼지가 쌓여 있다.',
       quote: '이 문 너머에는 영원이 있다. 자격 없는 자는 한 발짝도 들이지 못하리라.', taunt: '문턱을 넘어서려면 나를 먼저 넘어라!',
       desc: '시즌 4의 첫 관문. 매 턴 골드 +1, 크리처 +1/+1의 중무장 골드 덱. 마스터 AI의 진검승부가 시작된다.',
+      guide: { attrs: ['M', 'D'], style: '제거·약화로 황금 진형 무너뜨리기',
+        tips: [
+          '마스터 AI가 골드를 추가로 얻고 수호 크리처가 +1/+1로 등장해 전선이 매우 단단합니다.',
+          '마법(M)의 유성 낙하·파이어볼과 어둠(D)의 변신·심연의 문으로 고비용 수호 크리처부터 제거하세요.',
+          '고공격력 크리처를 방치하면 영웅이 순식간에 녹으니 침묵·제거 주문을 아껴 두세요.'
+        ] },
       deck: ['g_squire', 'g_knight', 'g_goldarmor', 'g_shieldmaiden', 'g_captain', 'g_boomcart', 'g_bounty', 'g_oath', 'g_golem', 'g_warlord', 'g_gilded_lion', 'g_hero_kadan'],
       passive: { resBonus: { attr: 'G', amt: 1 }, boardBuff: { atk: 1, hp: 1 } }, passiveText: '매 턴 골드 +1 · 크리처 +1/+1', ai: 'master', bossHp: 48,
       winQuote: '…문이 열렸군. 부디 저 안에서 길을 잃지 말거라.', loseQuote: '문은 여전히 닫혀 있다. 너의 결심이 부족했을 뿐.',
@@ -1332,6 +1455,13 @@ window.MD = window.MD || {};
       lore: '한때 에린을 호령했으나, 시간의 모래에 묻혀 버린 왕국의 마지막 여왕. 재가 된 대궁에서 그녀는 아직도 왕좌를 지키고 있다.',
       quote: '나의 왕국을 기억하느냐? 잊혀진 자들은 모두 이곳에서 잠들었다.', taunt: '왕관은 아직 나의 것이다. 그대 따위에게 내줄 수 없다.',
       desc: '매 턴 빛 +1, 영웅 2 회복, 크리처 +1/+1의 몰락한 여왕. 빛과 어둠이 뒤섞인 왕실 덱이다.',
+      guide: { attrs: ['G', 'M'], style: '관통·속공으로 회복 돌파',
+        tips: [
+          '빛과 어둠이 섞인 왕실 덱입니다. 보스 크리처 +1/+1에 영웅 2 회복이라 딜이 부족하면 버티지 못합니다.',
+          '골드(G)의 관통·속공으로 영웅을 계속 때리고, 마법(M) 주문으로 수호·흡혈 크리처를 먼저 정리하세요.',
+          '부활·흡혈 크리처에는 침묵을, 수호 크리처에는 단일 제거를 배분하면 효율적입니다.'
+        ],
+        hardTip: '최고 난이도는 영웅 방어 +1과 빛 자원 +2가 더해집니다. 고공격력 크리처·관통·유성 낙하로 한 번의 피해를 크게 만드세요.' },
       deck: ['l_cleric', 'l_paladin', 'l_valkyrie', 'l_angel', 'l_sunburst', 'l_archangel', 'l_sanctuary', 'd_wraith', 'd_vampire', 'd_blood_priestess', 'd_soul_armor', 'd_king_of_ghouls'],
       passive: { resBonus: { attr: 'L', amt: 1 }, heroRegen: 2, boardBuff: { atk: 1, hp: 1 } }, passiveText: '매 턴 빛 +1 · 영웅 2 회복 · 크리처 +1/+1', ai: 'master', bossHp: 50,
       winQuote: '나의 왕국은… 이제 정말 잠들었구나. 부디 그대의 왕국은 잊히지 않기를.', loseQuote: '잊혀진 왕국에 또 하나의 이름이 묻혔구나.',
@@ -1348,6 +1478,12 @@ window.MD = window.MD || {};
       lore: '시간의 회랑을 떠도는 사서. 그녀가 펼치는 책장마다 지나간 왕들의 하루가 한 줄씩 적혀 있다.',
       quote: '자, 어느 쪽을 읽어 드릴까요? 그대의 과거? 아니면 아직 쓰이지 않은 미래?', taunt: '시간은 그대처럼 조급한 자를 좋아하지 않아요.',
       desc: '매 턴 마나 +2의 시간 마법사. 끊임없이 쏟아지는 주문과 태초 「별의 현자 엘라하」를 조심하라.',
+      guide: { attrs: ['N', 'G'], style: '수호·회복 버티기 · 후반 역전',
+        tips: [
+          '보스가 매 턴 마나를 2씩 추가로 얻어 주문을 쏟아 내니, 초반부터 수호 크리처를 세워 전선을 지키세요.',
+          '마나 크리처는 체력이 낮아 골드(G) 광역 주문이 잘 정리하고, 자연(N)의 재생·수호 크리처로 주문 피해를 버팁니다.',
+          '마법 내성 3인 「별의 현자 엘라하」는 주문이 통하지 않으니 크리처로 처리하거나 침묵·변신을 쓰세요.'
+        ] },
       deck: ['m_mirror_mage', 'm_scholar', 'm_arcane_tome', 'm_frostshield', 'm_fireball', 'm_warp', 'm_seal', 'm_drain', 'm_runic_golem', 'm_icegiant', 'm_witchlady', 'm_archmage'],
       passive: { resBonus: { attr: 'M', amt: 2 } }, passiveText: '매 턴 마나 +2', ai: 'master', bossHp: 52,
       winQuote: '후후, 그대의 오늘도 이제 책장 한 켤레에 기록되었네요. 다음 장을 기대할게요.', loseQuote: '시간의 책장은 그대의 오늘을 덮어 버렸습니다.',
@@ -1358,6 +1494,13 @@ window.MD = window.MD || {};
       lore: '영원의 왕좌를 지키는 불의 화신. 그녀의 날개에서 흩날리는 불씨는 천 년이 지나도 꺼지지 않는다.',
       quote: '꺼지지 않는 불꽃 앞에서, 그대의 의지는 얼마나 버틸 수 있겠는가?', taunt: '영원의 불꽃에 타 버려라!',
       desc: '매 턴 골드 +1, 크리처 공격력 +2·체력 +1의 영원불꽃 덱. 불처럼 거세게 몰아치는 화력을 버텨 내라.',
+      guide: { attrs: ['G', 'L'], style: '수호로 버티고 관통으로 돌파',
+        tips: [
+          '보스 크리처가 공격력 +2·체력 +1로 등장해 맞교환 싸움이 매우 불리합니다.',
+          '체력 높은 수호 크리처와 빛(L)의 회복으로 버티고, 골드(G)의 관통·속공으로 거세게 몰아치는 화력을 받아 내세요.',
+          '보스 영웅을 빠르게 끝내야 하므로 저코스트 크리처로 초반부터 공세를 유지하세요.'
+        ],
+        hardTip: '최고 난이도는 골드 +2에 영웅 2 회복까지 더해집니다. 고공격력 관통과 침묵·변신으로 몰아치는 크리처를 끊으세요.' },
       deck: ['g_bomber', 'g_firebomb', 'g_boomcart', 'g_captain', 'g_oath', 'g_warlord', 'g_gilded_lion', 'g_hero_kadan', 'l_sunburst', 'l_archangel', 'l_crusader', 'l_morrighan'],
       passive: { resBonus: { attr: 'G', amt: 1 }, boardBuff: { atk: 2, hp: 1 } }, passiveText: '매 턴 골드 +1 · 크리처 공격력 +2·체력 +1', ai: 'master', bossHp: 54,
       winQuote: '영원의 불꽃이 꺼지다니… 그대 안에 더 뜨거운 불이 타오르고 있군.', loseQuote: '영원의 불꽃에 모든 것이 재가 되어 사라졌다.',
@@ -1374,6 +1517,12 @@ window.MD = window.MD || {};
       lore: '영원의 왕좌를 차지하려 자신의 영혼마저 불태운 야심가. 검붉은 불꽃으로 물든 왕좌의 홀에서 그는 웃고 있다.',
       quote: '왕좌는 원래 강한 자가 차지하는 법. 그대는 그저 내 디딤돌일 뿐이다.', taunt: '흑룡과 심연도 내 앞에서는 무릎을 꿇었다!',
       desc: '매 턴 어둠 +2, 크리처 공격력 +2·체력 +1의 최상급 어둠 덱. 태초 「흑룡왕 크롬 바스」까지 지녔다.',
+      guide: { attrs: ['G', 'L'], style: '광역 정리 · 수호 방어',
+        tips: [
+          '매 턴 어둠 +2, 크리처 공격력 +2·체력 +1의 최상급 어둠 덱입니다.',
+          '골드(G) 광역 주문으로 저체력 어둠 크리처를 정리하고, 빛(L)의 수호·회복 크리처로 버티세요.',
+          '「식시귀의 왕」·「심연의 군주」처럼 흡혈·부활로 버티는 크리처가 많으니 침묵·변신·제거 주문을 아껴 두세요.'
+        ] },
       deck: ['d_skeleton', 'd_assassin', 'd_wraith', 'd_vampire', 'd_blood_priestess', 'd_hex_doll', 'd_curse', 'd_contract', 'd_soul_armor', 'd_abyss_gate', 'd_king_of_ghouls', 'd_lord'],
       passive: { resBonus: { attr: 'D', amt: 2 }, boardBuff: { atk: 2, hp: 1 } }, passiveText: '매 턴 어둠 +2 · 크리처 공격력 +2·체력 +1', ai: 'master', bossHp: 56,
       winQuote: '크윽… 내 야심이… 이렇게…! 왕좌는… 그대에게 돌아갔다…', loseQuote: '역시 왕좌는 강한 자의 것이군. 그대는 내 흑염에 삼켜졌다.',
@@ -1384,6 +1533,13 @@ window.MD = window.MD || {};
       lore: '시간이 시작되기 전부터 영원의 왕좌를 지켜 온 왕. 별이 태어나고 사라지는 것을 모두 지켜본 그는, 오직 진정한 후계자를 기다리고 있었다.',
       quote: '영원은 끝나지 않는다. 그러나 그대가 바란다면, 이 왕좌의 주인이 되어 보아라.', taunt: '모든 별이 그대를 위해 무너지리라!',
       desc: '시즌 4 최종 보스. 매 턴 빛 +2, 영웅 3 회복, 영웅 방어 +2, 크리처 +2/+2. 태초 5종 전부와 신화 카드가 모두 쏟아진다!',
+      guide: { attrs: ['G', 'L', 'M'], style: '모든 수단을 동원한 최종 결전',
+        tips: [
+          '시즌 4 최종 보스. 보스 크리처 +2/+2, 영웅 3 회복, 영웅 방어 +2, 빛 자원 +2로 모든 능력이 최상입니다.',
+          '고공격력 크리처와 관통·광역으로 보스 영웅의 회복량을 이겨 내고, 태초 크리처는 침묵·변신으로 끊으세요.',
+          '마나(M) 폭발과 골드(G) 속공, 빛(L) 회복·수호를 섞은 3속성 균형 덱이 가장 안정적입니다.'
+        ],
+        hardTip: '최고 난이도는 보스 전용 카드 3종과 태초 카드가 한 덱에 모입니다. 침묵·변신·관통을 아끼지 말고 매 턴 3 이상 영웅 피해를 유지하세요.' },
       deck: ['g_nuada', 'g_hero_kadan', 'g_gilded_lion', 'm_elatha', 'm_meteor', 'l_morrighan', 'l_crusader', 'l_sunburst', 'd_crom', 'd_king_of_ghouls', 'n_ceridwen', 'n_forest_guardian'],
       passive: { resBonus: { attr: 'L', amt: 2 }, heroRegen: 3, heroArmor: 2, boardBuff: { atk: 2, hp: 2 } }, passiveText: '매 턴 빛 +2 · 영웅 3 회복 · 영웅 방어 +2 · 크리처 +2/+2', ai: 'master', bossHp: 60,
       winQuote: '…완벽하구나. 영원의 왕좌가 마침내 진정한 주인을 맞이했도다. 에린의 연대기는 이제 그대의 것이다.', loseQuote: '영원의 왕좌는 여전히 그대를 기다리고 있다. 별들이 다시 모일 것을.',

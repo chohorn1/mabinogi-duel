@@ -276,10 +276,24 @@
         <div class="deck-status">${st.w + st.l ? `<span class="chip">전적 ${st.w}승 ${st.l}패 · 승률 ${Math.round(st.w / (st.w + st.l) * 100)}%</span>` : '<span class="chip">아직 전적 없음</span>'}</div></div>
         <div style="font-size:12px;color:var(--dim)">${UI.esc(p.desc)}</div>
         <div class="deck-cards" style="flex-wrap:wrap;overflow:visible;justify-content:center">${p.cards.map(id => { const w = document.createElement('div'); w.innerHTML = UI.cardEl(id, { lv: 1, w: '86px', noText: true }).outerHTML; return w.innerHTML; }).join('')}</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn lg" id="pre-use">✔ 이 덱으로 활성화</button><button class="btn ghost" id="pre-copy">📋 내 슬롯에 복사</button><button class="btn dark" id="pre-back">추천 덱 목록</button></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn lg" id="pre-use">✔ 이 덱으로 활성화</button><button class="btn" id="pre-smart">⭐ 내 보유 최강 덱으로 편성</button><button class="btn ghost" id="pre-copy">📋 내 슬롯에 복사</button><button class="btn dark" id="pre-back">추천 덱 목록</button></div>
       </div></div>`;
     bindBack(el);
     el.querySelector('#pre-use').onclick = () => { Core.decks.activeKey = 'preset:' + p.id; Core.saveDecks(); UI.toast('활성 덱: ' + p.name); UI.show('lobby'); };
+    el.querySelector('#pre-smart').onclick = () => {
+      const cnt = {};
+      p.cards.forEach(id => { const c = MD.CARD[id]; if (c) cnt[c.attr] = (cnt[c.attr] || 0) + 1; });
+      const pref = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 2);
+      const res = Core.buildRecommendedDeck({ preferAttrs: pref, count: 12 });
+      if (!res || !res.cards.length) { UI.toast('편성할 수 있는 보유 카드가 없습니다'); return; }
+      const slot = Core.decks.slots[DK.editing] || Core.decks.slots[0];
+      slot.cards = res.cards.slice(); slot.hold = []; slot.name = ('추천 · ' + p.name).slice(0, 18);
+      slot.stats = slot.stats || { w: 0, l: 0 };
+      Core.decks.active = DK.editing; Core.decks.activeKey = 'slot:' + slot.id; Core.saveDecks();
+      const summary = Core.raritySummary(res.counts);
+      UI.toast('⭐ 보유 최강 덱으로 편성!' + (summary ? ' (' + summary + ')' : ''), 3200);
+      DK.viewingPreset = null; S.renderDeck();
+    };
     el.querySelector('#pre-copy').onclick = () => { S.copyPresetToSlot(p); };
     el.querySelector('#pre-back').onclick = () => { DK.viewingPreset = null; S.renderDeck(); };
   }
@@ -345,13 +359,13 @@
             </div>`;
           }).join('')}${cards.length < 12 ? Array.from({ length: 12 - cards.length }).map(() => '<div class="empty-slot">＋</div>').join('') : ''}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button class="btn ${cards.length < 12 ? '' : 'ghost'} sm" id="deck-random">🎲 랜덤 채우기</button>
+            <button class="btn ${cards.length < 12 ? '' : 'ghost'} sm" id="deck-smart">🧠 스마트 채우기</button>
             <button class="btn ghost sm" id="deck-copy">📋 덱 복사</button>
             <button class="btn ghost sm" id="deck-clear">🧹 전체 비우기</button>
             <button class="btn ghost sm" id="deck-share">📤 공유하기</button>
             <button class="btn ghost sm" id="deck-presets">✨ 추천 덱 보기</button>
           </div>
-          <div style="font-size:11px;color:var(--dim);line-height:1.5">📌 <b>HOLD</b>한 카드는 추천 덱 불러오기·전체 비우기에서도 보호됩니다. 같은 카드는 덱에 1장만 넣을 수 있고, 보유한 카드만 사용할 수 있습니다. 🎲 <b>랜덤 채우기</b>는 지금 덱의 카드를 그대로 두고 남은 빈칸만 보유 카드로 무작위로 채웁니다.</div>
+          <div style="font-size:11px;color:var(--dim);line-height:1.5">📌 <b>HOLD</b>한 카드는 추천 덱 불러오기·전체 비우기에서도 보호됩니다. 같은 카드는 덱에 1장만 넣을 수 있고, 보유한 카드만 사용할 수 있습니다. 🧠 <b>스마트 채우기</b>는 지금 덱에서 부족한 부분(저/중/고코스트 · 수호 · 회복 · 주문 · 고등급)을 분석해 <b>보유한 가장 강한 카드</b>로 빈칸을 보완합니다.</div>
         </div>
         <div class="preset-row">${MD.PRESETS.map(p => `<button class="preset-chip" data-preset="${p.id}"><b>${UI.esc(p.name)}</b><span>${attrDots(p.cards)} ${p.cards.length}장 · 추천</span></button>`).join('')}</div>
         <div class="glass" style="padding:10px 12px;display:flex;flex-direction:column;gap:8px">
@@ -385,7 +399,7 @@
       if (errs.length) { UI.toast('덱을 완성해야 사용할 수 있습니다: ' + errs[0]); return; }
       Core.decks.active = DK.editing; Core.decks.activeKey = 'slot:' + slot.id; Core.saveDecks(); UI.toast('활성 덱: ' + slot.name); S.renderDeck();
     };
-    el.querySelector('#deck-random').onclick = () => S.deckRandomFill();
+    el.querySelector('#deck-smart').onclick = () => S.deckSmartFill();
     el.querySelector('#deck-copy').onclick = () => S.copyDeckToSlot(DK.editing);
     el.querySelector('#deck-clear').onclick = async () => {
       const held = cards.filter(id => hold.includes(id));
@@ -432,23 +446,29 @@
     const i = slot.cards.indexOf(id); if (i < 0) return;
     slot.cards.splice(i, 1); slot.hold = (slot.hold || []).filter(h => h !== id); Core.saveDecks(); S.renderDeck();
   };
-  /* 🎲 랜덤 채우기 (v11): 이미 넣은 카드·HOLD 는 그대로 두고 남은 빈칸만 보유 카드로 채운다 */
-  S.deckRandomFill = function () {
+  /* 🧠 스마트 채우기 (v17): 기존 덱 카드·HOLD 는 그대로 두고, 빈칸을 하나씩 채울 때마다
+     부족한 부분(저/중/고코스트 · 크리처/주문 · 수호 · 회복/방어 · 고등급)을 실시간 재계산해
+     보유 최강 카드(Core.scoreCardForDeck)를 투입한다. 최대 3속성 · 중복 금지 · 보유 카드만. */
+  S.deckSmartFill = function () {
     const slot = Core.decks.slots[DK.editing]; if (!slot) return;
     const cards = slot.cards;
     if (cards.length >= 12) { UI.toast('이미 12장이 모두 채워져 있어요!'); return; }
     const before = cards.length;
-    const picked = Core.randomFill(cards, 12 - before);
-    if (!picked.length) { UI.toast('채울 수 있는 카드가 없어요 — 보유 카드를 확인해 주세요'); return; }
-    picked.forEach(id => { if (!cards.includes(id)) cards.push(id); });
+    const res = Core.smartFill(cards, 12 - before, {});
+    if (!res.picked.length) { UI.toast('채울 수 있는 보유 카드가 없어요 — 보유 카드를 확인해 주세요'); return; }
+    res.picked.forEach(id => { if (!cards.includes(id)) cards.push(id); });
     slot.hold = (slot.hold || []).filter(id => cards.includes(id));
     Core.saveDecks();
     try { AU.card(); } catch (e) { }
     S.renderDeck();
     const added = cards.length - before;
-    if (cards.length >= 12) UI.toast('🎲 ' + added + '장을 랜덤으로 채웠어요!');
-    else UI.toast('채울 수 있는 카드 ' + added + '장만 추가했어요');
+    const parts = [];
+    ['저코', '중코', '고코', '수호', '회복', '주문', '크리처', '고등급', '전력'].forEach(k => { if (res.labels[k]) parts.push(k + ' ' + res.labels[k]); });
+    const sum = parts.length ? ' (' + parts.join(' · ') + ')' : '';
+    if (cards.length >= 12) UI.toast('🧠 빈칸 ' + added + '장 보완!' + sum, 3200);
+    else UI.toast('🧠 ' + added + '장만 보완했어요' + sum, 3200);
   };
+  S.deckRandomFill = S.deckSmartFill;   /* 이전 이름 호환 */
   S.loadPresetIntoSlot = async function (pid) {
     const p = MD.PRESETS.find(x => x.id === pid); if (!p) return;
     const slot = Core.decks.slots[DK.editing];
@@ -1013,6 +1033,13 @@
             </button>
           </div>
         </div>
+        ${MD.BattleFX ? `<div class="glass" id="prof-scene-card" style="padding:14px;display:flex;align-items:center;gap:12px">
+          <div style="flex:1;min-width:0">
+            <b style="font-family:var(--f-head);font-size:18px;color:#ffe9b0">⚔️ 전투 장면 연출</b>
+            <div style="font-size:11.5px;color:var(--dim);line-height:1.5;margin-top:2px">켜면 공격할 때 <b>카드가 충돌하는 클로즈업 컷인</b>이 재생됩니다. 끄면 컷인 없이 빠르게 진행됩니다. (이 기기에 저장 · 전투 상단 바에서도 전환)</div>
+          </div>
+          ${MD.BattleFX.profileSwitchHTML('prof-scene-toggle')}
+        </div>` : ''}
         ${isOwner ? `<div class="glass" style="padding:14px;display:flex;flex-direction:column;gap:8px;border-color:rgba(200,140,255,.6);background:linear-gradient(180deg, rgba(52,30,80,.92), rgba(14,12,28,.95))">
           <b style="font-family:var(--f-head);font-size:19px;color:#e0b3ff">👑 운영자(GM) 탭 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">— 관리자 잠금 해제 전용</span></b>
           <div style="font-size:11.5px;color:var(--dim)">테스트·밸런스 확인용 도구입니다. 아래 지급은 이 계정의 로컬 지갑/보유 카드에만 적용됩니다.</div>
@@ -1072,7 +1099,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v16' : 'app v16'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v17' : 'app v17'}</div>
       </div>`;
     bindBack(el);
     el.querySelectorAll('[data-art-style]').forEach(b => {
@@ -1081,6 +1108,13 @@
         UI.toast(st === 'classic' ? '🗡️ 클래식 판타지 화풍으로 바꿨습니다' : '✨ 반실사(원작풍) 화풍으로 바꿨습니다');
       };
     });
+    /* v17: 전투 장면 연출 슬라이드 토글 — 전투 상단 바 토글과 localStorage('md_battle_scene') 로 실시간 동기화 */
+    const profSceneSw = el.querySelector('#prof-scene-toggle');
+    if (profSceneSw && MD.BattleFX) profSceneSw.onclick = () => {
+      const on = MD.BattleFX.toggle();
+      try { AU.click(); } catch (e) { }
+      UI.toast(on ? '⚔️ 전투 장면 연출 ON' : '⏩ 전투 장면 연출 OFF — 전투가 빠르게 진행됩니다');
+    };
     el.querySelector('#prof-save').onclick = async () => {
       const v = el.querySelector('#prof-name').value.trim().slice(0, 16) || '모험가';
       Core.me.name = v; const ok = await Core.pushProfile(); UI.toast(ok ? '프로필을 저장했습니다' : '로컬에 저장했습니다 (서버 오프라인)'); S.renderProfile();

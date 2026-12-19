@@ -24,13 +24,26 @@
     if (config.pvp) { B.pvpVersion = config.pvp.version || 0; B.pvpCode = config.pvp.code; }
     UI.show('battle');
     render();
+    startWatchdog();
     if (B.mode === 'story' && B.meta.stage) showBossIntro();
     // if AI is first to act (rare), trigger
     setTimeout(() => { maybeAITurn(); if (B.mode === 'pvp') startPvpPoll(); }, 500);
   };
 
+  /* v17: 전투 종료 안전장치 — 승자가 정해졌는데 결과 처리가 빠지면(=‘전투 종료’ 화면에 멈춤) 반드시 finish() 를 1회 호출한다. */
+  function startWatchdog() {
+    if (B.watchdog) { clearInterval(B.watchdog); B.watchdog = null; }
+    B.watchdog = setInterval(() => {
+      try {
+        if (B.state && B.state.winner != null && !B.resultShown && !B.busy && B.isActive()) finish();
+      } catch (e) { }
+    }, 500);
+  }
+  function stopWatchdog() { if (B.watchdog) { clearInterval(B.watchdog); B.watchdog = null; } }
+
   B.destroy = function () {
     if (B.pvpTimer) { clearInterval(B.pvpTimer); B.pvpTimer = null; }
+    stopWatchdog();
   };
 
   /* ---------------- helpers ---------------- */
@@ -203,7 +216,7 @@
           `<div class="hp-orb side-enemy" id="hero-orb-enemy" style="--p:${Math.max(0, op.hp / op.maxHp).toFixed(3)}"><div class="hp-n">${op.hp}<small>/${op.maxHp}</small></div><div class="lv-tag">Lv.${op.lv}</div></div>` +
           `<div class="hero-portrait"><img src="${MD.Art.url(op.heroImg)}" alt=""></div>` +
           `<div class="hero-info">` +
-            `<div class="hero-name-row"><span class="hero-name">${UI.esc(op.name)}${op.deckName && op.deckName !== op.name ? `<small>${UI.esc(op.deckName)}</small>` : ''}</span>${orderBadge(op)}${op.passive ? `<span class="passive-chip" title="${UI.esc(stage ? stage.passiveText : '')}">✦ ${UI.esc(op.passiveText || (stage && stage.passiveText) || '보스 기믹')}</span>` : ''}</div>` +
+            `<div class="hero-name-row"><span class="hero-name">${UI.esc(op.name)}${op.deckName && op.deckName !== op.name ? `<small>${UI.esc(op.deckName)}</small>` : ''}</span>${orderBadge(op)}${op.passive ? `<span class="passive-chip" title="${UI.esc(stage ? stage.passiveText : '')}">✦ ${UI.esc(op.passiveText || (stage && stage.passiveText) || '보스 기믹')}</span>` : ''}${MD.BattleFX ? MD.BattleFX.battlePillHTML() : ''}</div>` +
             `<div class="hero-sub-row">${actionPips(op, s.active === en)}${xpBar(op)}<span class="grave-chip" title="상대 묘지">🪦 ${op.cemetery.length}</span></div>` +
             `<div style="display:flex;gap:6px;align-items:center;min-width:0;flex-wrap:nowrap;overflow:hidden"><div class="enemy-res">${resMini(op)}</div><div class="enemy-hand" title="상대 손패"><i></i><i></i><i></i><span>×${op.hand.length}</span></div></div>` +
           `</div>` +
@@ -244,6 +257,15 @@
     // bindings
     const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
     bind('battle-menu', openMenu);
+    /* v17: 전투연출 슬라이드 토글 — 누르는 즉시 이 기기에 저장되고 다음 공격부터 반영 */
+    const sceneTog = document.getElementById('battle-scene-toggle');
+    if (sceneTog && MD.BattleFX) sceneTog.onclick = (e) => {
+      if (e) { e.stopPropagation(); }
+      const on = MD.BattleFX.toggle();
+      AU.click();
+      UI.toast(on ? '⚔️ 전투 장면 연출 ON' : '⏩ 전투 장면 연출 OFF — 빠르게 진행');
+      try { sceneTog.blur(); } catch (err) { }
+    };
     bind('btn-gather', onGatherFab);
     bind('btn-level', onLevel);
     bind('btn-recall', onRecall);
@@ -257,6 +279,12 @@
     document.querySelectorAll('#screen-battle .hand-strip .card').forEach(c => { c.onclick = () => onHandCard(c.dataset.iid); });
     document.querySelectorAll('#screen-battle .lane').forEach(l => { l.onclick = () => onLane(l.dataset.p, +l.dataset.lane); });
     UI.bindTilt(screen);
+    /* v17: 승자가 정해진 상태로 렌더됐는데 결과 처리가 빠졌다면 잠시 뒤 finish() 재시도 */
+    if (s.winner != null && !B.resultShown && !B.busy) {
+      setTimeout(() => {
+        try { const cur = st(); if (cur && cur.winner != null && !B.resultShown && !B.busy) finish(); } catch (e) { }
+      }, 80);
+    }
   }
   B.render = render;
 
@@ -497,16 +525,111 @@
   async function playEvents(events, seqLimit) {
     if (!events || !events.length) return;
     const my = B.myIdx;
-    for (const ev of events) {
-      if (seqLimit != null && ev.seq > seqLimit) break;
-      try { await handleEvent(ev); } catch (e) { /* keep playing */ }
+    const BF = MD.BattleFX;
+    /* v17: 전투 장면 연출 큐 — 한 번의 재생 묶음(행동·턴 종료)마다 스킵 상태를 새로 연다 */
+    if (BF && BF.beginBatch) BF.beginBatch();
+    const batch = {
+      atkCount: events.filter(e => e.t === 'attack' && (seqLimit == null || e.seq <= seqLimit)).length,
+      consumed: {}
+    };
+    try {
+      for (let i = 0; i < events.length; i++) {
+        const ev = events[i];
+        if (seqLimit != null && ev.seq > seqLimit) break;
+        try { await handleEvent(ev, events, i, batch); } catch (e) { /* keep playing */ }
+      }
+    } finally {
+      if (BF && BF.endBatch) BF.endBatch();
     }
   }
   B.playEvents = playEvents;
 
-  async function handleEvent(ev) {
+  /* v17: 공격 이벤트 바로 뒤의 피해/처치 이벤트를 미리 찾아 컷인 장면 데이터를 만든다 */
+  function readCardHp(cardEl) {
+    if (!cardEl) return null;
+    const el = cardEl.querySelector('.stat-badge.hp');
+    if (!el) return null;
+    const n = parseInt(String(el.textContent || '').replace(/[^0-9]/g, ''), 10);
+    return isFinite(n) ? n : null;
+  }
+  function readLaneMaxHp(lane, curHp) {
+    if (!lane || curHp == null) return Math.max(1, curHp || 1);
+    const wrap = lane.querySelector('.unit-hp');
+    const bar = wrap ? wrap.querySelector('.hp-bar') : null;
+    if (!wrap || !bar) return Math.max(1, curHp);
+    if (wrap.style.display === 'none') return Math.max(1, curHp);   /* 풀피면 바가 숨겨져 있음 → 현재 HP = 최대 HP */
+    const pct = parseFloat(bar.style.width);
+    if (!isFinite(pct) || pct <= 0) return Math.max(1, curHp);
+    return Math.max(curHp, Math.round(curHp / (pct / 100)));
+  }
+  function buildClashScene(ev, events, idx, batch) {
+    const s = st(); if (!s) return null;
+    const defP = 1 - ev.atkP;
+    let hit = null, death = null, reborn = false;
+    for (let j = idx + 1; j < events.length && j <= idx + 8; j++) {
+      const e = events[j];
+      if (e.t === 'attack' || e.t === 'turnEnd' || e.t === 'turnStart') break;
+      if (!hit && (e.t === 'dmg' || e.t === 'heroDmg' || e.t === 'blocked')) hit = e;
+      if (hit) {
+        if (e.t === 'death' && e.p === defP && (ev.tgtSide === 'hero' || e.lane === ev.tgtLane)) { death = e; break; }
+        if (e.t === 'reborn' && e.p === defP && e.lane === ev.tgtLane) reborn = true;
+      }
+    }
+    const aEl = laneEl(ev.atkP, ev.atkLane);
+    const aCardEl = aEl ? (aEl.querySelector('.unit-wrap .card') || aEl.querySelector('.card')) : null;
+    const aAttr = aCardEl ? ((aCardEl.className.match(/attr-(\w)/) || [0, 'G'])[1]) : 'G';
+    const aName = aCardEl ? (aCardEl.dataset.name || '크리처') : '크리처';
+    const def = s.players[defP] || {};
+    const fast = !!(batch && batch.atkCount >= 3);
+    if (ev.tgtSide === 'hero') {
+      const imgEl = document.querySelector('#screen-battle .battle-topbar .hero-portrait img');
+      const heroImg = imgEl ? imgEl.getAttribute('src') : (def.heroImg && MD.Art ? MD.Art.url(def.heroImg) : '');
+      const heroHit = hit && hit.t === 'heroDmg' ? hit : null;
+      const amount = heroHit ? heroHit.amount : Math.max(0, ev.atk || 0);
+      const hpAfter = heroHit && heroHit.hp != null ? heroHit.hp : Math.max(0, def.hp || 0);
+      const maxHp = Math.max(1, def.maxHp || hpAfter || 1);
+      const hpBefore = Math.min(maxHp, hpAfter + amount);
+      const blocked = !heroHit && !!(hit && hit.t === 'blocked') || amount <= 0;
+      return {
+        atkName: aName, atkAttr: aAttr, atkCardEl: aCardEl,
+        tgtSide: 'hero', tgtName: def.name || '영웅', heroImg: heroImg || '',
+        amount: amount, blocked: blocked, defLost: 0,
+        hpBefore: hpBefore, hpAfter: hpAfter, maxHp: maxHp,
+        kill: !!(heroHit && (heroHit.hp <= 0 || s.winner === ev.atkP)),
+        fast: fast, _hitSeq: hit ? hit.seq : null
+      };
+    }
+    const tEl = laneEl(defP, ev.tgtLane);
+    const tCardEl = tEl ? (tEl.querySelector('.unit-wrap .card') || tEl.querySelector('.card')) : null;
+    const tAttr = tCardEl ? ((tCardEl.className.match(/attr-(\w)/) || [0, 'G'])[1]) : 'G';
+    const tName = tCardEl ? (tCardEl.dataset.name || (death && death.name) || '크리처') : ((death && death.name) || '크리처');
+    let amount = 0, hpAfter = null, hpBefore = null, blocked = false, defLost = 0;
+    if (hit && hit.t === 'dmg') {
+      amount = hit.amount; hpAfter = hit.hp; hpBefore = (hit.hp != null ? hit.hp : 0) + hit.amount; defLost = hit.defLost || 0;
+    } else if (hit && hit.t === 'blocked') {
+      blocked = true; defLost = hit.defLost || 0;
+      hpAfter = readCardHp(tCardEl); hpBefore = hpAfter;
+    } else {
+      amount = Math.max(0, (ev.atk || 0) - (ev.tgtDef || 0));
+      hpAfter = readCardHp(tCardEl); hpBefore = (hpAfter != null ? hpAfter + amount : null);
+    }
+    if (hpAfter == null) hpAfter = 0;
+    if (hpBefore == null) hpBefore = hpAfter;
+    const maxHp = readLaneMaxHp(tEl, hpBefore);
+    return {
+      atkName: aName, atkAttr: aAttr, atkCardEl: aCardEl,
+      tgtSide: 'creature', tgtName: tName, tgtAttr: tAttr, tgtCardEl: tCardEl,
+      amount: amount, blocked: blocked, defLost: defLost,
+      hpBefore: hpBefore, hpAfter: hpAfter, maxHp: maxHp,
+      kill: !!(death && !reborn),
+      fast: fast, _hitSeq: hit ? hit.seq : null
+    };
+  }
+
+  async function handleEvent(ev, events, idx, batch) {
     const my = B.myIdx;
     const s = st();
+    const consumed = batch && batch.consumed; 
     switch (ev.t) {
       case 'summon': {
         const c = laneCenter(ev.p, ev.lane);
@@ -557,6 +680,19 @@
         const attrName = aCard ? ((aCard.className.match(/attr-(\w)/) || [0, 'G'])[1]) : 'G';
         const col = attrColor(attrName);
         subtitle(ev.tgtSide === 'hero' ? `${aName}${josa(aName, '이', '가')} 영웅을 공격!` : `${aName}${josa(aName, '이', '가')} 적 크리처를 공격!`);
+        /* v17: 전투 장면 연출 ON — 클로즈업 충돌 컷인을 먼저 재생. 컷인이 데미지·HP 감소를 보여 준 공격은
+           보드 위 기존 공격/데미지 이펙트를 건너뛰어 중복되지 않게 하고, 스킵됐다면 기존 연출을 그대로 이어 간다. */
+        if (MD.BattleFX && MD.BattleFX.enabled()) {
+          const sc = buildClashScene(ev, events, idx, batch);
+          if (sc) {
+            const played = await MD.BattleFX.play(sc);
+            if (played === 'played') {
+              if (consumed && sc._hitSeq != null) consumed[sc._hitSeq] = 1;
+              await sleep(25);
+              break;
+            }
+          }
+        }
         /* v9 크리처 공격 임팩트: 공격자 런지(돌진) + 히트스톱 + 화면 흔들림 + 슬래시/충격파 */
         if (aCard) {
           const dx = (tgtPos.x - aPos.x) * 0.72, dy = (tgtPos.y - aPos.y) * 0.72;
@@ -589,6 +725,7 @@
         break;
       }
       case 'dmg': {
+        if (consumed && consumed[ev.seq]) { await sleep(20); break; }   /* v17: 컷인이 데미지 표시를 대신함 */
         const pos = laneCenter(ev.p, ev.lane);
         const col = ev.kind === 'magic' ? '#c9a8ff' : '#ff5d6e';
         const bigHit = ev.amount >= (ev.kind === 'magic' ? 5 : 4);
@@ -600,6 +737,7 @@
         break;
       }
       case 'blocked': {
+        if (consumed && consumed[ev.seq]) { await sleep(20); break; }   /* v17: 컷인이 '방어!' 표시를 대신함 */
         if (ev.lane != null && ev.lane >= 0) {
           const pos = laneCenter(ev.p, ev.lane);
           FX.floatNum(pos.x, pos.y - 8, '방어!', 'buff');
@@ -609,6 +747,7 @@
         break;
       }
       case 'heroDmg': {
+        if (consumed && consumed[ev.seq]) { await sleep(20); break; }   /* v17: 컷인이 영웅 피해 표시를 대신함 */
         const pos = center(orbEl(ev.p));
         const orb = orbEl(ev.p);
         if (orb) { orb.classList.remove('hit'); void orb.offsetWidth; orb.classList.add('hit'); }
@@ -917,15 +1056,63 @@
       } });
   }
 
+  /* v17: onFinish(결과 화면 처리)가 예외를 내거나 아무 화면도 띄우지 못해도 ‘전투 종료’ 화면에 갇히지 않도록
+     기본 승리/패배 결과 화면을 대신 띄우는 안전망 */
+  function showSafeResult(win, s) {
+    try {
+      UI.toast('⚠ 결과 화면 처리 중 오류 — 안전하게 전투를 마무리합니다', 3600);
+      if (MD.Packs && MD.Packs.showResult) {
+        const isStory = B.mode === 'story';
+        MD.Packs.showResult({
+          win: !!win,
+          title: win ? 'VICTORY' : 'DEFEAT',
+          sub: win ? '전투에서 승리했습니다!' : '전투에서 패배했습니다.',
+          rewards: [],
+          buttons: [
+            { label: isStory ? '스토리 목록' : '로비', cls: 'lg', onClick: () => { UI.show(isStory ? 'story' : 'lobby'); } },
+            { label: isStory ? '로비' : '덱 변경', cls: 'ghost', onClick: () => { UI.show(isStory ? 'lobby' : 'deck'); } }
+          ]
+        });
+        return;
+      }
+      UI.show(B.mode === 'story' ? 'story' : 'lobby');
+    } catch (e) {
+      console.error('showSafeResult error', e);
+      try { UI.toast('결과 화면 오류: ' + ((e && e.message) || e), 3600); } catch (e2) { }
+      try { UI.show('story'); } catch (e3) { }
+    }
+  }
+
   function finish() {
     if (B.resultShown) return;
     const s = st(); if (s.winner == null) return;
     B.resultShown = true;
+    stopWatchdog();
     if (B.pvpTimer) { clearInterval(B.pvpTimer); B.pvpTimer = null; }
     const win = s.winner === B.myIdx;
-    render();
-    if (B.config && B.config.onFinish) B.config.onFinish(win, s);
+    try { render(); } catch (e) { console.error('finish render error', e); }
+    if (B.config && B.config.onFinish) {
+      try {
+        B.config.onFinish(win, s);
+      } catch (e) {
+        console.error('onFinish error', e);
+        showSafeResult(win, s);
+        return;
+      }
+      /* onFinish 가 예외 없이 끝났는데도 결과 화면이 뜨지 않고 전투 화면에 머물러 있으면 안전 결과 화면으로 마무리 */
+      setTimeout(() => {
+        try {
+          if (B.state !== s) return;                       /* 이미 다음 전투나 다른 화면으로 넘어갔으면 건드리지 않는다 */
+          const ov = document.getElementById('result-overlay');
+          const overlayShown = !!(ov && ov.classList.contains('show'));
+          const cur = (UI.current || '');
+          if (!overlayShown && cur === 'battle' && B.isActive()) showSafeResult(win, s);
+        } catch (e) { }
+      }, 400);
+    } else {
+      showSafeResult(win, s);
+    }
   }
   B.finish = finish;
-  B.isActive = function () { return document.getElementById('screen-battle').classList.contains('active'); };
+  B.isActive = function () { return !!(document.getElementById('screen-battle') && document.getElementById('screen-battle').classList.contains('active')); };
 })(window.MD);

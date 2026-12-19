@@ -1662,3 +1662,146 @@ img{display:block; -webkit-user-drag:none;}
 .res-card-show .card{ filter:drop-shadow(0 0 24px rgba(255,90,110,.7)) drop-shadow(0 0 44px rgba(246,196,83,.45)); }
 .res-reward.boss-excl{ background:linear-gradient(90deg, rgba(255,77,109,.4), rgba(246,196,83,.28)); border-color:rgba(255,200,160,.85); color:#fff6e0; text-shadow:0 0 10px rgba(255,120,140,.65); }
 .res-reward.boss-excl.done{ background:linear-gradient(90deg, rgba(255,77,109,.22), rgba(125,240,164,.16)); }
+
+/* ============================================================
+   v17 — 전투 장면 연출(BattleFX) · 슬라이드 ON/OFF 토글 · 스토리 공략 가이드
+   ============================================================ */
+
+/* --- 전투 상단 바: 전투연출 슬라이드 pill --- */
+.battle-topbar .hero-name-row{gap:4px;}
+.battle-topbar .hero-name{font-size:12px;}
+.scene-pill{position:relative; flex:0 0 auto; margin-left:auto; display:inline-flex; align-items:center; gap:3px; height:20px; padding:0 2px 0 5px; border-radius:999px;
+  border:1px solid rgba(255,255,255,.2); background:linear-gradient(180deg, rgba(26,28,46,.94), rgba(10,11,20,.94)); color:#bdb8aa;
+  font-family:inherit; font-weight:800; font-size:8.5px; letter-spacing:0; line-height:1; white-space:nowrap; cursor:pointer;
+  -webkit-tap-highlight-color:transparent; box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 2px 5px rgba(0,0,0,.45);}
+.scene-pill::after{content:''; position:absolute; inset:-12px -5px -12px -8px;}   /* 손가락 터치 영역 확대(약 44px) */
+.scene-pill .sw{position:relative; flex:0 0 auto; width:24px; height:14px; border-radius:999px; background:linear-gradient(180deg,#1c1e30,#0b0c16); box-shadow:inset 0 1px 3px rgba(0,0,0,.8); transition:background .18s, box-shadow .18s;}
+.scene-pill .sw i{position:absolute; top:2px; left:2px; width:10px; height:10px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #ffffff, #c9cede 55%, #7c8296 100%); box-shadow:0 1px 3px rgba(0,0,0,.6); transition:transform .18s cubic-bezier(.3,1.5,.5,1), background .18s;}
+.scene-pill.on{color:#ffe9b0; border-color:rgba(244,201,100,.55); background:linear-gradient(180deg, rgba(46,34,14,.94), rgba(16,12,8,.94));}
+.scene-pill.on .sw{background:linear-gradient(180deg,#ffe08a,#e0a02a 50%,#9c6410); box-shadow:inset 0 1px 2px rgba(90,50,0,.55), 0 0 8px rgba(255,200,90,.5);}
+.scene-pill.on .sw i{transform:translateX(10px); background:radial-gradient(circle at 35% 30%, #fffef4, #fff1c2 55%, #e3c072 100%);}
+@media (max-width:360px){ .scene-pill .sp-txt{display:none;} .scene-pill{padding:0 3px;} }
+
+/* --- 프로필: iOS 스타일 슬라이드 스위치 --- */
+.scene-switch{position:relative; flex:0 0 auto; width:54px; height:32px; border-radius:999px; padding:0; border:1px solid rgba(255,255,255,.22);
+  background:linear-gradient(180deg,#23263a,#12141f); box-shadow:inset 0 2px 5px rgba(0,0,0,.65), 0 1px 0 rgba(255,255,255,.06);
+  cursor:pointer; -webkit-tap-highlight-color:transparent; transition:background .2s, border-color .2s, box-shadow .2s;}
+.scene-switch::after{content:''; position:absolute; inset:-7px -4px;}
+.scene-switch .knob{position:absolute; top:2px; left:2px; width:26px; height:26px; border-radius:50%;
+  background:radial-gradient(circle at 35% 30%, #ffffff, #d7dbe8 55%, #8d93a8 100%); box-shadow:0 2px 5px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.8);
+  transition:transform .22s cubic-bezier(.3,1.4,.5,1), background .2s;}
+.scene-switch.on{background:linear-gradient(180deg,#ffe59a,#f0b53a 45%,#b87a16); border-color:rgba(255,240,190,.85); box-shadow:inset 0 2px 4px rgba(120,70,0,.45), 0 0 16px rgba(255,196,80,.55);}
+.scene-switch.on .knob{transform:translateX(22px); background:radial-gradient(circle at 35% 30%, #fffdf2, #fff0bd 55%, #e3c072 100%);}
+
+/* --- 전투 장면 컷인 오버레이 --- */
+.bs-root{position:fixed; inset:0; z-index:265; overflow:hidden; pointer-events:auto; cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+  opacity:1; transition:opacity .12s linear;}
+.bs-root.bs-out{opacity:0; pointer-events:none;}
+.bs-backdrop{position:absolute; inset:0; background:radial-gradient(85% 60% at 50% 46%, rgba(12,12,26,.52) 0%, rgba(4,5,10,.84) 62%, rgba(2,3,8,.94) 100%); animation:bsFadeIn .12s ease-out both;}
+@keyframes bsFadeIn{ from{opacity:0;} to{opacity:1;} }
+.bs-rays{position:absolute; left:50%; top:47%; width:170vmax; height:170vmax; transform:translate(-50%,-50%); pointer-events:none; opacity:.5;
+  background:repeating-conic-gradient(from 0deg, rgba(255,220,150,.14) 0deg 4deg, transparent 4deg 18deg);
+  -webkit-mask:radial-gradient(circle, #000 0%, transparent 56%); mask:radial-gradient(circle, #000 0%, transparent 56%); animation:bsRaysSpin 5s linear infinite;}
+@keyframes bsRaysSpin{ to{ transform:translate(-50%,-50%) rotate(360deg);} }
+.bs-stage{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none;}
+.bs-banner{display:flex; align-items:center; justify-content:center; gap:clamp(4px, 2.5vw, 16px); width:100%; padding:0 6px; position:relative; margin-top:-3vh;}
+.bs-side{display:flex; flex-direction:column; align-items:center; gap:6px; width:min(33vw, 128px); min-width:0; will-change:transform, opacity;
+  transition:transform .1s cubic-bezier(.2,.9,.3,1), opacity .1s;}
+.bs-side .bs-name{max-width:100%; font-weight:800; font-size:11.5px; color:#ffe9b8; text-shadow:0 1px 2px #000, 0 0 8px rgba(0,0,0,.85); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.bs-card-frame{position:relative; width:min(30vw, 116px); aspect-ratio:100 / 146; border-radius:9px; filter:drop-shadow(0 10px 16px rgba(0,0,0,.68));}
+.bs-card-frame .bs-card-in{width:100%; height:100%;}
+.bs-card-frame .card{--w:100%; width:100%; height:100%; pointer-events:none; transition:none !important; animation:none !important; transform:none; cursor:default; filter:none;}
+.bs-card-frame .card .card-text{display:none;}
+.bs-fallback{width:100%; height:100%; display:grid; place-items:center; font-size:44px; border-radius:9px; background:radial-gradient(circle at 50% 40%, #3a2c5a, #120e22 70%); border:2px solid rgba(244,201,100,.6); color:#ffe9b0;}
+.bs-vs{flex:0 0 auto; font-family:var(--f-head); font-size:clamp(18px, 5vw, 30px); color:#fff2c4; text-shadow:0 0 12px rgba(255,180,70,.9), 0 2px 0 #000; opacity:.92; transition:opacity .08s, transform .08s;}
+
+/* 등장 → 돌진 → 반동 */
+.bs-init .bs-atk{transform:translateX(-64px) rotate(-14deg) scale(.82); opacity:0;}
+.bs-init .bs-def{transform:translateX(64px) rotate(12deg) scale(.84); opacity:0;}
+.bs-root:not(.bs-init) .bs-atk{transform:translateX(0) rotate(-5deg) scale(.95); transition-duration:.11s;}
+.bs-root:not(.bs-init) .bs-def{transform:translateX(0) rotate(5deg) scale(.97); transition-duration:.11s;}
+.bs-root.bs-lunge .bs-atk{transform:translateX(30px) rotate(8deg) scale(1.12); transition-duration:.11s; z-index:3;}
+.bs-root.bs-lunge .bs-def{transform:translateX(-8px) rotate(2deg) scale(1.0); transition-duration:.11s;}
+.bs-root.bs-lunge .bs-vs{opacity:0; transform:scale(1.6);}
+.bs-root.bs-impact .bs-atk{transform:translateX(10px) rotate(3deg) scale(1.04); transition-duration:.18s;}
+.bs-root.bs-impact .bs-def{animation:bsRecoil .32s cubic-bezier(.2,.9,.3,1) both;}
+.bs-root.fast.bs-impact .bs-def{animation-duration:.24s;}
+@keyframes bsRecoil{ 0%{transform:translateX(-8px) rotate(2deg) scale(1.0);} 22%{transform:translateX(22px) rotate(11deg) scale(.92); filter:brightness(2) saturate(1.3);} 55%{transform:translateX(12px) rotate(6deg) scale(.95); filter:brightness(1.25);} 100%{transform:translateX(4px) rotate(3deg) scale(.96); filter:brightness(1);} }
+.bs-root.bs-impact .bs-stage{animation:bsKick .22s cubic-bezier(.2,.9,.3,1);}
+@keyframes bsKick{ 0%{transform:translate(0,0);} 25%{transform:translate(-6px,3px) rotate(-.4deg);} 55%{transform:translate(5px,-3px) rotate(.35deg);} 80%{transform:translate(-2px,1px);} 100%{transform:translate(0,0);} }
+
+/* 데미지 숫자 팝업 · 처치 폭발 강조 */
+.bs-dmg{position:absolute; left:57%; top:41%; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; gap:2px; pointer-events:none; opacity:0; z-index:5;}
+.bs-root.bs-impact .bs-dmg{animation:bsDmgPop .54s cubic-bezier(.2,.9,.3,1) both;}
+.bs-root.fast.bs-impact .bs-dmg{animation-duration:.4s;}
+@keyframes bsDmgPop{ 0%{opacity:0; transform:translate(-50%,-50%) scale(.3) rotate(-6deg);} 18%{opacity:1; transform:translate(-50%,-55%) scale(1.45) rotate(3deg);} 38%{transform:translate(-50%,-55%) scale(1.0) rotate(0);} 78%{opacity:1; transform:translate(-50%,-58%) scale(1.02);} 100%{opacity:0; transform:translate(-50%,-72%) scale(1.05);} }
+.bs-dmg-n{font-family:var(--f-num); font-weight:900; font-size:clamp(46px, 15vw, 68px); line-height:1; color:#ff5d6e; text-shadow:0 3px 0 #000, 0 0 16px #ff5d6e, 0 0 34px #ffb347; white-space:nowrap;}
+.bs-dmg-n.blocked{font-size:clamp(30px, 10vw, 46px); color:#9fefff; text-shadow:0 3px 0 #000, 0 0 16px #9fefff, 0 0 30px #4a7bff;}
+.bs-dmg.is-kill .bs-dmg-n{font-size:clamp(56px, 19vw, 84px); color:#ff3b4e; text-shadow:0 4px 0 #000, 0 0 20px #ff2d3d, 0 0 46px #ffb347, 0 0 70px #ff2d3d;}
+.bs-dmg-sub{font-family:var(--f-num); font-weight:800; font-size:14px; color:#c9b2ff; text-shadow:0 1px 0 #000;}
+.bs-killstamp{position:absolute; left:50%; top:33%; transform:translate(-50%,-50%) rotate(-8deg); font-family:var(--f-head); font-size:clamp(28px, 9vw, 44px); color:#fff;
+  text-shadow:0 0 14px #ff2d3d, 0 0 30px #ff6d5e, 0 3px 0 #3a060c; letter-spacing:.04em; opacity:0; pointer-events:none; z-index:6; white-space:nowrap;}
+.bs-root.is-kill.bs-impact .bs-killstamp{animation:bsKillPop .5s cubic-bezier(.2,1.4,.4,1) both;}
+.bs-root.fast.is-kill.bs-impact .bs-killstamp{animation-duration:.4s;}
+@keyframes bsKillPop{ 0%{opacity:0; transform:translate(-50%,-50%) rotate(-16deg) scale(2);} 22%{opacity:1; transform:translate(-50%,-50%) rotate(-8deg) scale(1);} 80%{opacity:1;} 100%{opacity:0; transform:translate(-50%,-60%) rotate(-6deg) scale(1.06);} }
+
+/* 크리처 체력 게이지 · 영웅 HP 원 */
+.bs-hpbar{position:relative; width:min(30vw, 116px); height:12px; border-radius:99px; background:linear-gradient(180deg,#1a0a0e,#12060a); box-shadow:inset 0 0 0 1px rgba(255,255,255,.14), 0 1px 3px rgba(0,0,0,.7); overflow:hidden;}
+.bs-hpbar > i{position:absolute; left:0; top:0; bottom:0; width:100%; border-radius:99px; background:linear-gradient(180deg,#9df0b8 0%, #3fd27a 45%, #157a40 100%); box-shadow:0 0 8px rgba(80,220,130,.55);}
+.bs-hpbar.low > i{background:linear-gradient(180deg,#ff9aa5 0%, #ff4d5e 40%, #9c1225 100%); box-shadow:0 0 8px rgba(255,80,100,.65);}
+.bs-hpnum{position:absolute; inset:0; display:grid; place-items:center; font-family:var(--f-num); font-weight:800; font-size:9.5px; color:#fff; text-shadow:0 1px 1px #000, 0 0 4px #000;}
+.bs-hporb{position:relative; width:min(34vw, 126px); height:min(34vw, 126px); border-radius:50%; display:grid; place-items:center;
+  background:conic-gradient(#ff4d5e calc(var(--p,1) * 360deg), rgba(255,255,255,.1) 0);
+  box-shadow:0 0 0 2px #080910, 0 0 0 4px rgba(244,201,100,.65), 0 0 26px rgba(255,80,100,.45), 0 12px 24px rgba(0,0,0,.65);}
+.bs-hporb-in{position:absolute; inset:6px; border-radius:50%; overflow:hidden; background:#12060c; box-shadow:inset 0 2px 8px rgba(0,0,0,.85);}
+.bs-hporb-in img{width:100%; height:100%; object-fit:cover; object-position:center 22%; display:block;}
+.bs-hporb-n{position:absolute; left:50%; bottom:-10px; transform:translateX(-50%); font-family:var(--f-num); font-weight:800; font-size:17px; line-height:1; color:#fff; padding:2px 10px; border-radius:99px;
+  background:rgba(8,6,12,.94); border:1px solid rgba(255,120,130,.65); text-shadow:0 1px 0 #000; white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,.6); z-index:3;}
+.bs-hporb-n small{font-size:10.5px; opacity:.8; font-weight:700;}
+.bs-root.bs-impact .bs-hporb{animation:bsOrbHit .3s cubic-bezier(.2,.9,.3,1) both;}
+.bs-root.fast.bs-impact .bs-hporb{animation-duration:.24s;}
+@keyframes bsOrbHit{ 0%{transform:scale(1);} 25%{transform:scale(1.18) rotate(-4deg); filter:brightness(2);} 55%{transform:scale(.92) rotate(3deg);} 100%{transform:scale(1);} }
+
+/* 영웅 직타 붉은 비네트 */
+.bs-vignette{position:absolute; inset:0; pointer-events:none; box-shadow:inset 0 0 130px 34px #ff2d3d, inset 0 0 40px 8px rgba(255,60,70,.9); opacity:0;}
+.bs-root.bs-impact.is-hero .bs-vignette{animation:bsVig .5s ease-out both;}
+@keyframes bsVig{ 0%{opacity:0;} 18%{opacity:1;} 100%{opacity:0;} }
+
+/* 처치 시 산산조각 · 페이드 아웃 */
+.bs-root.bs-die .bs-def .bs-card-frame{animation:bsShatter .3s cubic-bezier(.3,.1,.6,1) forwards !important;}
+.bs-root.bs-die .bs-def .bs-hporb{animation:bsShatter .3s cubic-bezier(.3,.1,.6,1) forwards !important;}
+@keyframes bsShatter{ 0%{transform:scale(1) rotate(0); opacity:1; filter:brightness(1);} 30%{transform:scale(1.08) rotate(-4deg); filter:brightness(2.4) saturate(1.4);} 100%{transform:scale(.32) rotate(-20deg) translateY(16px); opacity:0; filter:brightness(2.6) grayscale(.6);} }
+
+.bs-skip{position:absolute; left:50%; bottom:calc(14px + env(safe-area-inset-bottom,0px)); transform:translateX(-50%); font-size:10.5px; font-weight:700; letter-spacing:.06em; color:rgba(255,240,210,.68);
+  padding:3px 10px; border-radius:99px; background:rgba(6,8,16,.55); border:1px solid rgba(255,255,255,.14); pointer-events:none; white-space:nowrap; animation:bsFadeIn .3s ease-out both;}
+
+/* --- 스토리 목록 카드: 추천 속성 · 스타일 한 줄 배지 --- */
+.story-guide-line{display:flex; align-items:center; gap:4px; min-width:0; margin-top:1px; font-size:11px; font-weight:800; color:#ffe9b0; line-height:1.3; white-space:nowrap;}
+.story-guide-line .sg-lbl{flex:0 0 auto; color:#ffd97a;}
+.story-guide-line .sg-gem{flex:0 0 auto; width:16px; height:16px; border-radius:50%; display:grid; place-items:center; font-family:var(--f-num); font-weight:900; font-size:9px; color:#1a1104; box-shadow:0 0 0 1px rgba(0,0,0,.65), inset 0 1px 1px rgba(255,255,255,.5);}
+.sg-gem.rG{background:radial-gradient(circle at 35% 30%, #fff3c4, #f0b53a 55%, #5c3d09);}
+.sg-gem.rM{background:radial-gradient(circle at 35% 30%, #dfe4ff, #6272e8 55%, #1a2068); color:#fff;}
+.sg-gem.rL{background:radial-gradient(circle at 35% 30%, #fff, #e6c66a 55%, #6d5320);}
+.sg-gem.rD{background:radial-gradient(circle at 35% 30%, #f0d0ff, #8a3be0 55%, #2c0f55); color:#fff;}
+.sg-gem.rN{background:radial-gradient(circle at 35% 30%, #d6ffe2, #37b96c 55%, #0f3d24);}
+.story-guide-line .sg-style{min-width:0; overflow:hidden; text-overflow:ellipsis; color:#ffd97a; font-weight:700;}
+
+/* --- 스토리 상세 모달: 공략 가이드 · 추천 덱 박스 --- */
+.story-guide-box{border-color:rgba(244,201,100,.4); background:linear-gradient(165deg, rgba(44,36,22,.92), rgba(14,14,26,.95));}
+.story-guide-box .sg-head{display:flex; align-items:center; gap:6px; flex-wrap:wrap;}
+.story-guide-box .sg-head b{font-family:var(--f-head); font-size:16px; color:#ffe9b0;}
+.story-guide-box .sg-style-tag{font-size:11px; font-weight:800; color:#221605; padding:2px 8px; border-radius:99px; background:linear-gradient(180deg,#ffe7a0,#e0a83a); box-shadow:0 1px 0 rgba(0,0,0,.4);}
+.story-guide-box .sg-attrs{display:flex; align-items:center; gap:4px; flex-wrap:wrap;}
+.story-guide-box .sg-lbl{font-size:11px; font-weight:800; color:var(--gold-hi); margin-right:2px;}
+.story-guide-box .sg-chip{font-size:11.5px; gap:.35em;}
+.story-guide-box .sg-tips{margin:0; padding:0 0 0 16px; display:flex; flex-direction:column; gap:3px; color:#e8dfcc; font-size:12px; line-height:1.45;}
+.story-guide-box .sg-tips li::marker{color:#ffd35e;}
+.story-guide-box .sg-tips li.sg-hardtip{list-style:none; margin-left:-16px; margin-top:3px; padding:5px 8px; border-radius:8px; color:#ffe0e4; font-weight:700;
+  background:linear-gradient(90deg, rgba(255,77,109,.24), rgba(246,196,83,.12)); border:1px solid rgba(255,120,140,.55); box-shadow:0 0 12px rgba(255,77,109,.18);}
+.story-guide-box .sg-syn{display:flex; align-items:center; gap:5px; padding:6px 9px; border-radius:9px; font-size:12px; font-weight:800; line-height:1.35;
+  background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.14); color:#e6e0d0;}
+.story-guide-box .sg-syn.good{color:#a9f2c0; border-color:rgba(125,240,164,.55); background:rgba(80,220,130,.1);}
+.story-guide-box .sg-syn.best{color:#fff3c4; border-color:rgba(255,220,120,.75); background:linear-gradient(90deg, rgba(255,200,90,.2), rgba(255,140,60,.1)); box-shadow:0 0 12px rgba(255,200,90,.2);}
+.story-guide-box .sg-syn small{font-weight:600; font-size:10.5px; color:var(--dim);}
+.story-guide-box .sg-actions{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:2px;}
+.story-guide-box .sg-rec-note{flex:1; min-width:120px; font-size:10.5px; color:var(--dim); line-height:1.35;}

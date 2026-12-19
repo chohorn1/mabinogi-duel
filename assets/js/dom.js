@@ -50,6 +50,18 @@
   };
 
   /* ---------- 카드 DOM ---------- */
+  // 원작 마비노기 듀얼 카드 배치:
+  //  상단 중앙 코스트 아이콘 나열 · 좌측 상단 Lv 메탈 배지 · 리본 이름 배너 · 큰 일러스트 · 우측 세로 별
+  //  좌 은색 방패(방어) · 중앙 크레스트 사각 배지 + 교차 검(공격) · 우 큰 빨간 HP 구슬 · 하단 속성별 효과 박스
+  UI.costIcons = function (attr, n) {
+    let out = '';
+    const cnt = Math.max(0, Math.min(14, n | 0));
+    for (let i = 0; i < cnt; i++) out += '<i class="ci ci-' + attr + '"></i>';
+    return out;
+  };
+  UI.costRowCls = function (n) {
+    return 'cost-row' + (n >= 5 && n <= 7 ? ' n' + n : '') + (n > 7 ? ' n7 many' : '');
+  };
   // opt: { lv, w, cls, token:{atk,hp,def,name,attr,art}, noText, showStats, cur }
   UI.cardEl = function (id, opt) {
     opt = opt || {};
@@ -57,7 +69,8 @@
     const t = def ? null : MD.TOKENS[id];
     const name = def ? def.name : (opt.token && opt.token.name) || (t ? t.name : id);
     const attr = def ? def.attr : (opt.token && opt.token.attr) || (t ? t.attr : 'G');
-    const art = MD.Art ? MD.Art.url(def ? def.art : (opt.token && opt.token.art) || (t ? t.art : '')) : (def ? def.art : (opt.token && opt.token.art) || (t ? t.art : ''));
+    const artRaw = def ? def.art : (opt.token && opt.token.art) || (t ? t.art : '');
+    const art = (MD.Art && artRaw) ? MD.Art.url(artRaw) : artRaw;
     const rarity = def ? def.rarity : 'common';
     const type = def ? def.type : 'creature';
     let lv = opt.lv || 1;
@@ -65,52 +78,61 @@
     if (def) L = def.lv[lv - 1];
     else if (opt.token) L = opt.token;
     else L = t;
+    L = L || {};
     const el = document.createElement('div');
     el.className = 'card attr-' + attr + ' r-' + rarity + ' lv-' + lv + ' ' + (opt.cls || '') +
+      (type === 'spell' ? ' is-spell' : '') +
       ((rarity === 'epic' || rarity === 'legend' || rarity === 'hero' || rarity === 'primordial') ? ' gloss' : '');
     if (opt.w != null) el.style.setProperty('--w', typeof opt.w === 'number' ? opt.w + 'px' : opt.w);
     el.dataset.id = id;
     if (opt.dataset) Object.keys(opt.dataset).forEach(k => { el.dataset[k] = opt.dataset[k]; });
 
-    const stars = MD.RARITY[rarity] ? MD.RARITY[rarity].stars : 1;
-    const pips = `<div class="card-pips"><i class="${lv === 1 ? 'on' : ''}">I</i><i class="${lv === 2 ? 'on' : ''}">II</i><i class="${lv === 3 ? 'on' : ''}">III</i></div>`;
-    const ribbon = type === 'creature' ? '크리처' : '주문';
-    const kwHtml = (def && def.type === 'creature') ? '' : '';
-    let stats = '';
+    const rar = MD.RARITY[rarity] || MD.RARITY.common;
+    const isPrim = rarity === 'primordial';
+    const stars = isPrim ? 6 : rar.stars;
+    let starsHtml = '';
+    for (let i = 0; i < stars; i++) starsHtml += '<i class="star"></i>';
+    const starsTitle = isPrim ? '✦ 태초' : (rar.name + ' ' + rar.stars + '★');
+
+    const hasCost = L.cost != null;
+    const costN = hasCost ? (L.cost | 0) : 0;
+    const costHtml = hasCost
+      ? `<span class="cost-num">${costN}</span><span class="${UI.costRowCls(costN)}">${UI.costIcons(attr, costN)}</span>`
+      : '';
+
+    let stats;
     if (type === 'creature') {
+      const defV = L.def || 0;
       stats = `<div class="card-stats">` +
         `<div class="stat-badge atk" title="공격력"><small>⚔</small>${L.atk}</div>` +
-        `<div class="stat-badge def" title="방어력 (받는 피해 감소)" style="background:linear-gradient(180deg,#d9d2b8,#8b7b4a 55%,#3c3212);color:#fff"><small>🛡</small>${L.def || 0}</div>` +
+        `<div class="stat-badge def${defV > 0 ? '' : ' zero'}" title="방어력 (받는 피해 감소)"><small>🛡</small>${defV}</div>` +
         `<div class="stat-badge hp" title="체력"><small>♥</small>${L.hp}</div>` +
         `</div>`;
     } else {
       const cats = (def && def.spellCats) || [];
-      stats = `<div class="card-stats spell-cats">` + cats.map(c => `<span class="chip" style="font-size:.72em;padding:.1em .5em">${UI.esc(c)}</span>`).join('') + `</div>`;
+      stats = `<div class="card-stats spell-cats">` + cats.map(c => `<span class="sc-chip">${UI.esc(c)}</span>`).join('') + `</div>`;
     }
-    const textScroll = opt.noText ? '' : `<div class="card-text"><div>${UI.esc(L.text || '—')}</div></div>`;
 
     // tooltip keyword dots for small cards
     let kwDots = '';
-    if (type === 'creature' && (L.kw || []).length) {
+    if (def && type === 'creature' && (L.kw || []).length) {
       kwDots = `<div class="kw-dots">` + MD.keywordList(L.kw).map(k => `<span class="kw-dot">${UI.esc(k)}</span>`).join('') + `</div>`;
     }
+    const textHtml = opt.noText ? '' : `<div class="ct-txt">${UI.esc(L.text || '—')}</div>${kwDots}`;
     el.innerHTML =
       `<div class="card-frame"><div class="card-inner">` +
-        pips +
-        `<div class="card-art"><img src="${art}" alt="${UI.esc(name)}" draggable="false"><div class="card-type-ribbon">${ribbon}</div></div>` +
-        `<div class="card-head">` +
-          `<div class="cost-gem ${opt.unaff ? 'unaff' : ''}"><span>${L.cost != null ? L.cost : ''}</span></div>` +
-          `<div class="card-head-name">${UI.esc(name)}</div>` +
-          `<div class="rarity-gem" title="${MD.RARITY[rarity].name}">${rarity === 'primordial' ? '✦✦✦' : '★'.repeat(stars)}</div>` +
-        `</div>` +
+        `<div class="card-crest"></div>` +
+        `<div class="cost-gem${hasCost ? '' : ' no-cost'}${opt.unaff ? ' unaff' : ''}">${costHtml}</div>` +
+        `<div class="lv-badge" title="Lv.${lv}"><span class="lv-s">Lv.</span><b class="lv-n">${lv}</b></div>` +
+        `<div class="name-ribbon"><i class="rb-tail l"></i><i class="rb-tail r"></i><div class="rb-band"><span class="rb-name">${UI.esc(name)}</span></div></div>` +
+        `<div class="card-art"><img src="${art}" alt="${UI.esc(name)}" draggable="false"></div>` +
+        `<div class="rarity-stars" title="${starsTitle}">${starsHtml}</div>` +
         stats +
-        (textScroll ? `<div class="card-text"><div>${UI.esc(L.text || '—')}</div>${kwDots}</div>` : '') +
-        `<div class="card-emblem">${attr}</div>` +
-        (rarity === 'primordial' ? `<div class="prim-badge">✦ 태초 ✦</div>` : '') +
+        `<div class="card-text">${textHtml}</div>` +
       `</div></div>` +
+      (isPrim ? `<div class="prim-badge">✦ 태초 ✦</div>` : '') +
       `<div class="fc tl"></div><div class="fc tr"></div><div class="fc bl"></div><div class="fc br"></div>` +
       `<div class="foil"></div>`;
-    if (opt.noText && kwDots) el.querySelector('.card-inner').insertAdjacentHTML('beforeend', kwDots);
     if (opt.cls && opt.cls.indexOf('selected') >= 0) el.classList.add('selected');
     return el;
   };
@@ -201,7 +223,7 @@
         `</div>` +
       `</div>` +
       `<table class="lv-table"><thead><tr><th>레벨</th><th>비용</th><th>${def.type === 'creature' ? '공격 / 방어 / 체력' : '분류'}</th><th>효과</th></tr></thead><tbody>${lvRows}</tbody></table>` +
-      (def.type === 'creature' ? `<div style="font-size:11px;color:var(--dim);margin-top:6px">공격력 ⚔ · 방어력 🛡(모든 받는 피해 감소) · 체력 ♥ · 비용은 상단 속성 보석. Lv.1→2→3은 영웅 레벨업으로 강화됩니다.</div>` : '') +
+      (def.type === 'creature' ? `<div style="font-size:11px;color:var(--dim);margin-top:6px">공격력 ⚔(중앙 사각 배지) · 방어력 🛡(좌측 방패, 모든 받는 피해 감소) · 체력 ♥(우측 빨간 구슬) · 비용은 상단 속성 코스트 아이콘. Lv.1→2→3은 영웅 레벨업으로 강화됩니다.</div>` : '') +
       `<div class="modal-actions">${actions}<button class="btn ghost" data-act="close">닫기</button></div>`;
     UI.modal(html, { cls: 'card-detail', onMount: (m) => {
       UI.bindTilt(m);

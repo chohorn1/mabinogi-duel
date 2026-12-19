@@ -78,6 +78,7 @@
     if (badges.length >= 3) {
       badges[0].innerHTML = '<small>⚔</small>' + c.atk;
       badges[1].innerHTML = '<small>🛡</small>' + (c.def || 0);
+      badges[1].classList.toggle('zero', !(c.def > 0));
       badges[2].innerHTML = '<small>♥</small>' + c.hp;
     }
     // hp bar
@@ -126,7 +127,9 @@
     const cls = (B.sel === h.iid ? 'selected ' : '') + (!active ? 'dim ' : '') + ((active && !affordable) ? 'cant ' : '') + (canPlayNow && B.sel !== h.iid ? 'canplay ' : '');
     const el = UI.cardEl(h.id, { lv: me.lv, cls: cls, dataset: { iid: h.iid, name: def.name } });
     if (cost !== L.cost) {
-      const cs = el.querySelector('.cost-gem span'); if (cs) cs.textContent = cost;
+      const cs = el.querySelector('.cost-gem .cost-num'); if (cs) cs.textContent = cost;
+      const row = el.querySelector('.cost-gem .cost-row');
+      if (row) { row.className = UI.costRowCls(cost); row.innerHTML = UI.costIcons(def.attr, cost); }
       const cg = el.querySelector('.cost-gem'); if (cg) { cg.classList.add('grave-up'); cg.title = '무덤 비용 +' + (h.graveCost || 0); }
     }
     if (active && !affordable) el.querySelector('.cost-gem').classList.add('unaff');

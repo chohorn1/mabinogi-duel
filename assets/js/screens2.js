@@ -166,13 +166,24 @@
       try { const res = await Core.api('pvp/result', 'POST', { code: ctx.code, winnerUid }); result = res.result; } catch (e) { }
     }
     if (result && result.ratings && result.ratings[Core.me.uid] != null) Core.me.rating = result.ratings[Core.me.uid];
-    S.recordCommon(win, 'pvp', ctx);
+    const streak = S.recordCommon(win, 'pvp', ctx, win ? 50 : 15);
     try { await Core.syncMe(); } catch (e) { }
     const delta = result ? (result.winnerUid === Core.me.uid ? '+' : '-') + result.delta : '';
+    /* v9: 친구 대전(PvP) 보상 상향 + 연승 보너스 */
+    const rewards = [];
+    if (win) {
+      Core.addGold(400); Core.addGems(15); Core.addStarlight(40);
+      rewards.push({ txt: '💰 +400 G' }, { txt: '💎 +15' }, { txt: '✨ +40' }, { txt: '⭐ EXP +50' });
+    } else {
+      Core.addGold(100); Core.addGems(5); Core.addStarlight(15);
+      rewards.push({ txt: '💰 +100 G (참여 보상)' }, { txt: '💎 +5' }, { txt: '✨ +15' }, { txt: '⭐ EXP +15' });
+    }
+    if (streak && streak.streak >= 2) rewards.push({ html: S.streakBadgeHTML(streak), cls: 'streak' });
+    rewards.push({ txt: '🏆 레이팅 ' + fmt(Core.me.rating) });
     Packs.showResult({
       win, title: win ? 'VICTORY' : 'DEFEAT',
       sub: win ? `친구 대전 승리! 레이팅 ${delta} → ${fmt(Core.me.rating)}` : `친구 대전 패배… 레이팅 ${delta} → ${fmt(Core.me.rating)}`,
-      rewards: [{ txt: '🏆 레이팅 ' + fmt(Core.me.rating) }, { txt: '⭐ EXP +' + (win ? 20 : 5) }],
+      rewards,
       buttons: [
         { label: '랭킹 보기', cls: '', onClick: () => UI.show('pvp') },
         { label: '로비', cls: 'ghost', onClick: () => UI.show('lobby') }
@@ -224,7 +235,28 @@
   /* ============================================================
      덱 빌더
      ============================================================ */
-  const DK = S.deckState = { slot: 0, viewingPreset: null, fAttr: 'ALL', fType: 'ALL', fCat: 'ALL', ownedOnly: false, editing: 0 };
+  /* ---------- v9: 카드 정렬 (기본 = 등급순) ----------
+     등급순: 태초 → 신화 → 전설 → 영웅급 → 희귀 → 일반, 같은 등급 내 코스트 오름차순 → 이름순
+     속성순: 골드 → 마나 → 빛 → 어둠 → 자연, 그 안에서 등급순
+     비용순: Lv.1 코스트 오름차순 → 등급순 */
+  const RARITY_RANK = { primordial: 0, hero: 1, legend: 2, epic: 3, rare: 4, common: 5 };
+  const ATTR_RANK = { G: 0, M: 1, L: 2, D: 3, N: 4 };
+  const SORT_MODES = [['rarity', '등급순'], ['attr', '속성순'], ['cost', '비용순']];
+  function sortCards(list, mode) {
+    const arr = list.slice();
+    const cost = c => c.lv[0].cost;
+    const nm = (a, b) => String(a.name).localeCompare(String(b.name), 'ko');
+    if (mode === 'attr') arr.sort((a, b) => (ATTR_RANK[a.attr] - ATTR_RANK[b.attr]) || (RARITY_RANK[a.rarity] - RARITY_RANK[b.rarity]) || (cost(a) - cost(b)) || nm(a, b));
+    else if (mode === 'cost') arr.sort((a, b) => (cost(a) - cost(b)) || (RARITY_RANK[a.rarity] - RARITY_RANK[b.rarity]) || nm(a, b));
+    else arr.sort((a, b) => (RARITY_RANK[a.rarity] - RARITY_RANK[b.rarity]) || (cost(a) - cost(b)) || nm(a, b));
+    return arr;
+  }
+  S.sortCards = sortCards;
+  function sortChipsHTML(dataAttr, cur) {
+    return `<div class="sort-row"><span class="sort-lbl">정렬</span>${SORT_MODES.map(([k, n]) => `<button class="fchip sort-chip ${cur === k ? 'active' : ''}" data-${dataAttr}="${k}">${n}</button>`).join('')}</div>`;
+  }
+
+  const DK = S.deckState = { slot: 0, viewingPreset: null, fAttr: 'ALL', fType: 'ALL', fCat: 'ALL', ownedOnly: false, editing: 0, sort: 'rarity' };
 
   S.renderDeck = function () {
     const el = document.getElementById('screen-deck');
@@ -277,14 +309,14 @@
     const isActive = Core.decks.activeKey === 'slot:' + slot.id;
     const activeTab = DK.editing;
 
-    // filters & grid
-    const gridCards = MD.CARDS.filter(c => {
+    // filters & grid (v9: 기본 등급순 정렬)
+    const gridCards = sortCards(MD.CARDS.filter(c => {
       if (DK.fAttr !== 'ALL' && c.attr !== DK.fAttr) return false;
       if (DK.fType !== 'ALL' && c.type !== DK.fType) return false;
       if (DK.fCat !== 'ALL' && !(c.spellCats || []).includes(DK.fCat)) return false;
       if (DK.ownedOnly && !Core.hasCard(c.id)) return false;
       return true;
-    });
+    }), DK.sort);
 
     el.innerHTML = subHead('🃏 덱 빌더', `3슬롯 저장 · 12장 · 최대 3속성 · 카드 보호(HOLD)`) +
       `<div class="sub-body">
@@ -323,6 +355,7 @@
             <b style="font-family:var(--f-head);font-size:17px;color:#ffe9b0">카드 목록 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">보유 ${Core.collectionCount()}/${MD.CARDS.length} · ${gridCards.length}장 표시</span></b>
             <label style="font-size:12px;display:flex;align-items:center;gap:4px"><input type="checkbox" id="f-owned" ${DK.ownedOnly ? 'checked' : ''}> 보유 카드만</label>
           </div>
+          ${sortChipsHTML('dksort', DK.sort)}
           <div class="filter-row">${[['ALL', '전체 속성']].concat(MD.ATTR_ORDER.map(a => [a, MD.ATTRS[a].name + ' ' + a])).map(([k, n]) => `<button class="fchip ${DK.fAttr === k ? 'active' : ''}" data-fattr="${k}">${n}</button>`).join('')}</div>
           <div class="filter-row">${[['ALL', '전체'], ['creature', '크리처'], ['spell', '주문']].map(([k, n]) => `<button class="fchip ${DK.fType === k ? 'active' : ''}" data-ftype="${k}">${n}</button>`).join('')}
             ${DK.fType === 'spell' ? MD.SPELL_CATS.map(c => `<button class="fchip ${DK.fCat === c ? 'active' : ''}" data-fcat="${c}">${c} 주문</button>`).join('') : ''}</div>
@@ -356,6 +389,7 @@
     el.querySelectorAll('[data-preset]').forEach(b => { b.onclick = () => S.loadPresetIntoSlot(b.dataset.preset); });
     el.querySelectorAll('[data-hold]').forEach(b => { b.onclick = (e) => { e.stopPropagation(); const id = b.dataset.hold; slot.hold = hold.includes(id) ? hold.filter(x => x !== id) : hold.concat([id]); Core.saveDecks(); S.renderDeck(); UI.toast(slot.hold.includes(id) ? '📌 ' + MD.CARD[id].name + ' HOLD (보호)' : 'HOLD 해제'); }; });
     el.querySelectorAll('[data-rm]').forEach(b => { b.onclick = (e) => { e.stopPropagation(); S.deckRemove(b.dataset.rm); }; });
+    el.querySelectorAll('[data-dksort]').forEach(b => { b.onclick = () => { DK.sort = b.dataset.dksort; S.renderDeck(); }; });
     el.querySelectorAll('[data-fattr]').forEach(b => { b.onclick = () => { DK.fAttr = b.dataset.fattr; DK.fCat = 'ALL'; S.renderDeck(); }; });
     el.querySelectorAll('[data-ftype]').forEach(b => { b.onclick = () => { DK.fType = b.dataset.ftype; DK.fCat = 'ALL'; S.renderDeck(); }; });
     el.querySelectorAll('[data-fcat]').forEach(b => { b.onclick = () => { DK.fCat = DK.fCat === b.dataset.fcat ? 'ALL' : b.dataset.fcat; S.renderDeck(); }; });
@@ -431,9 +465,9 @@
             <span class="pon">📦 기본 <b style="color:#9fefff">0.05%</b></span>
             <span class="pon">🌟 프리미엄 <b style="color:#9fefff">0.15%</b></span>
             <span class="pon">👑 황실 <b style="color:#9fefff">0.5%</b></span>
-            <span class="pon">🎨 속성(빛·어둠·골드) <b style="color:#9fefff">0.08%</b></span>
+            <span class="pon">🎨 속성 특화(전 5속성) <b style="color:#9fefff">0.08%</b></span>
           </div>
-          <div style="font-size:11px;color:var(--dim)">태초 초희귀: 기본 0.05% · 프리미엄 0.15% · 황실 0.5% — 일반 확정 슬롯과 무관한 별도 추첨으로만 등장합니다.</div>
+          <div style="font-size:11px;color:var(--dim)">태초 초희귀: 기본 0.05% · 프리미엄 0.15% · 황실 0.5% · 전 5속성 특화팩 0.08% — 일반 확정 슬롯과 무관한 별도 추첨으로만 등장합니다. (태초 5종: 모리안 · 크롬 바스 · 누아자 · 엘라하 · 케리드웬)</div>
         </div>
         <div class="shop-grid">
           ${MD.PACKS.map(p => {
@@ -459,9 +493,9 @@
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">
             ${MD.ATTR_PACKS.map(p => `<button class="buy-pack" data-pack="${p.id}" style="display:flex;align-items:center;gap:8px;padding:10px;border-radius:12px;background:linear-gradient(135deg, rgba(var(--glow-rgb),.16), rgba(10,12,24,.9));border:1px solid ${MD.ATTRS[p.attr].color}66;min-height:56px">
               <span style="width:34px;height:34px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;font-family:var(--f-num);font-weight:800;font-size:16px;color:#1a1206;background:radial-gradient(circle at 34% 28%, #fff, ${MD.ATTRS[p.attr].color} 45%, ${MD.ATTRS[p.attr].c3});box-shadow:0 0 12px ${MD.ATTRS[p.attr].glow}">${p.attr}</span>
-              <span style="text-align:left"><b style="display:block;font-size:13px;color:#ffe9b0">${UI.esc(p.name)}</b><span style="font-size:11px;color:var(--dim)">4장 · 💰 ${p.cost.gold} G</span></span></button>`).join('')}
+              <span style="text-align:left"><b style="display:block;font-size:13px;color:#ffe9b0">${UI.esc(p.name)}</b><span style="font-size:11px;color:var(--dim)">4장 · 💰 ${p.cost.gold} G · ✦태초 0.08%</span></span></button>`).join('')}
           </div>
-          <div style="font-size:11px;color:var(--dim)">✦ 태초 초희귀: 빛·어둠·골드 특화 팩은 카드 1장당 <b style="color:#9fefff">0.08%</b> (마나·자연 특화 팩에는 해당 속성 태초 카드가 없습니다)</div>
+          <div style="font-size:11px;color:var(--dim)">✦ 태초 초희귀: 전 5속성 특화팩 모두 카드 1장당 <b style="color:#9fefff">0.08%</b> (골드=누아자 · 마나=엘라하 · 빛=모리안 · 어둠=크롬 바스 · 자연=케리드웬)</div>
         </div>
         <div class="glass" style="padding:12px;display:flex;flex-direction:column;gap:8px">
           <b style="font-family:var(--f-head);font-size:18px;color:#e2c4ff">✨ 별빛 교환소 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">보유 ${fmt(w.starlight)} ✨</span></b>
@@ -547,11 +581,11 @@
   /* ============================================================
      카드 도감
      ============================================================ */
-  const CD = S.codexState = { fAttr: 'ALL', fRarity: 'ALL', fType: 'ALL', fCat: 'ALL', fOwn: 'ALL' };
+  const CD = S.codexState = { fAttr: 'ALL', fRarity: 'ALL', fType: 'ALL', fCat: 'ALL', fOwn: 'ALL', sort: 'rarity' };
   S.renderCollection = function () {
     const el = document.getElementById('screen-collection');
     const owned = Core.collectionCount(), total = MD.CARDS.length, pct = Math.round(owned / total * 100);
-    const list = MD.CARDS.filter(c => {
+    const list = sortCards(MD.CARDS.filter(c => {
       if (CD.fAttr !== 'ALL' && c.attr !== CD.fAttr) return false;
       if (CD.fRarity !== 'ALL' && c.rarity !== CD.fRarity) return false;
       if (CD.fType !== 'ALL' && c.type !== CD.fType) return false;
@@ -559,7 +593,7 @@
       if (CD.fOwn === 'owned' && !Core.hasCard(c.id)) return false;
       if (CD.fOwn === 'locked' && Core.hasCard(c.id)) return false;
       return true;
-    });
+    }), CD.sort);   // v9: 기본 등급순 정렬
     const byRarity = Object.keys(MD.RARITY).map(r => ({ r, n: MD.CARDS.filter(c => c.rarity === r && Core.hasCard(c.id)).length, t: MD.CARDS.filter(c => c.rarity === r).length }));
     el.innerHTML = subHead('📚 카드 도감', `수집 진행률 ${owned}/${total} (${pct}%) · 카드 가치 · 주문 8종 분류`) +
       `<div class="sub-body">
@@ -569,6 +603,7 @@
           <div style="display:flex;gap:5px;flex-wrap:wrap">${byRarity.map(x => `<span class="chip" style="color:${MD.RARITY[x.r].color}">${MD.RARITY[x.r].name} ${x.n}/${x.t}</span>`).join('')}</div>
         </div>
         <div class="glass" style="padding:10px 12px;display:flex;flex-direction:column;gap:6px">
+          ${sortChipsHTML('cdsort', CD.sort)}
           <div class="filter-row">${[['ALL', '전체 속성']].concat(MD.ATTR_ORDER.map(a => [a, MD.ATTRS[a].name])).map(([k, n]) => `<button class="fchip ${CD.fAttr === k ? 'active' : ''}" data-cattr="${k}">${n}</button>`).join('')}</div>
           <div class="filter-row">${[['ALL', '전체 등급']].concat(Object.keys(MD.RARITY).map(r => [r, MD.RARITY[r].name])).map(([k, n]) => `<button class="fchip ${CD.fRarity === k ? 'active' : ''}" data-crar="${k}">${n}</button>`).join('')}</div>
           <div class="filter-row">${[['ALL', '전체'], ['creature', '크리처'], ['spell', '주문']].map(([k, n]) => `<button class="fchip ${CD.fType === k ? 'active' : ''}" data-ctype="${k}">${n}</button>`).join('')}
@@ -578,6 +613,7 @@
         <div class="collection-grid">${list.map(c => `<div class="grid-cell" data-codex="${c.id}" style="position:relative">${UI.cardEl(c.id, { lv: 1, noText: true, cls: Core.hasCard(c.id) ? '' : 'locked' }).outerHTML}${Core.ownCount(c.id) > 1 ? `<span class="own-cnt">×${Core.ownCount(c.id)}</span>` : ''}</div>`).join('')}</div>
       </div>`;
     bindBack(el); UI.bindTilt(el);
+    el.querySelectorAll('[data-cdsort]').forEach(b => { b.onclick = () => { CD.sort = b.dataset.cdsort; S.renderCollection(); }; });
     el.querySelectorAll('[data-cattr]').forEach(b => { b.onclick = () => { CD.fAttr = b.dataset.cattr; S.renderCollection(); }; });
     el.querySelectorAll('[data-crar]').forEach(b => { b.onclick = () => { CD.fRarity = b.dataset.crar; S.renderCollection(); }; });
     el.querySelectorAll('[data-ctype]').forEach(b => { b.onclick = () => { CD.fType = b.dataset.ctype; CD.fCat = 'ALL'; S.renderCollection(); }; });
@@ -849,7 +885,7 @@
         <div class="glass" style="padding:14px;display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-size:12.5px">
           <div><b style="color:#ffe9b0">전체 전적</b><br>${st.wins}승 ${st.losses}패 ${total ? '(' + Math.round(st.wins / total * 100) + '%)' : ''}</div>
           <div><b style="color:#ffe9b0">모드별 승리</b><br>빠른 ${(st.winsByMode || {}).quick || 0} · 스토리 ${(st.winsByMode || {}).story || 0} · 아레나 ${(st.winsByMode || {}).arena || 0} · PvP ${(st.winsByMode || {}).pvp || 0}</div>
-          <div><b style="color:#ffe9b0">스토리 진행</b><br>${Core.story.cleared.length}/6장 · 아레나 최고 ${Core.arena.best || 0}승</div>
+          <div><b style="color:#ffe9b0">스토리 진행</b><br>${Core.story.cleared.length}/${MD.STORY.length}장 · 아레나 최고 ${Core.arena.best || 0}승</div>
           <div><b style="color:#ffe9b0">수집/플레이</b><br>도감 ${Core.collectionCount()}/${MD.CARDS.length} · 주문 ${st.spells || 0}회 · 레벨업 ${st.levelups || 0}회 · 팩 ${st.packs || 0}개</div>
           <div style="grid-column:1 / -1"><b style="color:#ffe9b0">서버 연결</b> ${Core.server.online ? '<span class="ok">● 연결됨</span>' : '<span class="bad">● 오프라인</span>'} · ${UI.esc(Core.me.uid).slice(0, 12)}… · 역할 <span class="chip">${UI.esc(Core.me.role)}</span></div>
         </div>
@@ -859,12 +895,12 @@
           <div class="art-style-opts">
             <button type="button" class="art-opt ${curArt === 'mabinogi' ? 'active' : ''}" data-art-style="mabinogi">
               <span class="ao-thumb"><img src="${MD.Art.urlAs('mabinogi', 'assets/cards/g_knight.webp')}" alt=""></span>
-              <span class="ao-txt"><span class="ao-t">✨ 마비노기풍</span><span class="ao-s">밝은 2D 애니메이션 수채</span></span>
+              <span class="ao-txt"><span class="ao-t">✨ 반실사 (원작풍)</span><span class="ao-s">날렵한 원작풍 반실사 TCG 일러스트</span></span>
               <span class="ao-check">✔</span>
             </button>
             <button type="button" class="art-opt ${curArt === 'classic' ? 'active' : ''}" data-art-style="classic">
               <span class="ao-thumb"><img src="${MD.Art.urlAs('classic', 'assets/cards/g_knight.webp')}" alt=""></span>
-              <span class="ao-txt"><span class="ao-t">🗡️ 클래식 판타지</span><span class="ao-s">어두운 유화풍 오리지널 아트</span></span>
+              <span class="ao-txt"><span class="ao-t">🗡️ 클래식 판타지</span><span class="ao-s">어두운 유화풍 오리지널 아트 (기존 53장)</span></span>
               <span class="ao-check">✔</span>
             </button>
           </div>
@@ -880,18 +916,18 @@
             <button class="btn sm blue" id="gm-packP">🌟 프리미엄 팩 지급</button>
             <button class="btn sm blue" id="gm-packR">👑 황실 전설 팩 지급</button>
             <button class="btn sm red" id="gm-unlock">🃏 전체 카드 해금(1장씩)</button>
-            <button class="btn sm" id="gm-prim">✦ 태초 3종 해금</button>
+            <button class="btn sm" id="gm-prim">✦ 태초 5종 해금</button>
             <button class="btn sm ghost" id="gm-stats">📊 서버/밸런스 통계</button>
           </div>
           ${window.IS_WEB_BUILD ? `<button class="btn sm ghost" id="gm-web-logout" style="align-self:flex-start">🚪 로그아웃 (일반 모드로 돌아가기)</button>` : ''}
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v6' : 'app v6'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v9' : 'app v9'}</div>
       </div>`;
     bindBack(el);
     el.querySelectorAll('[data-art-style]').forEach(b => {
       b.onclick = () => {
         const st = MD.Art.set(b.dataset.artStyle);
-        UI.toast(st === 'classic' ? '🗡️ 클래식 판타지 화풍으로 바꿨습니다' : '✨ 마비노기풍 화풍으로 바꿨습니다');
+        UI.toast(st === 'classic' ? '🗡️ 클래식 판타지 화풍으로 바꿨습니다' : '✨ 반실사(원작풍) 화풍으로 바꿨습니다');
       };
     });
     el.querySelector('#prof-save').onclick = async () => {
@@ -907,7 +943,7 @@
       g('#gm-packP', () => { const contents = Core.grantPackCards(Core.rollPack('premium')); Packs.open(contents, { pack: MD.PACK_BY_ID.premium, title: 'GM 지급 — 프리미엄 팩', onDone: () => S.renderProfile() }); });
       g('#gm-packR', () => { const contents = Core.grantPackCards(Core.rollPack('royal')); Packs.open(contents, { pack: MD.PACK_BY_ID.royal, title: 'GM 지급 — 황실 전설 확정 팩', onDone: () => S.renderProfile() }); });
       g('#gm-unlock', async () => { const ok = await UI.confirm('전체 카드 해금', '모든 카드를 1장씩 보유하게 합니다. (GM 테스트용)', '해금'); if (!ok) return; MD.CARDS.forEach(c => { if (!Core.owned[c.id]) Core.owned[c.id] = 1; }); Core.saveOwned(); UI.toast('🃏 ' + MD.CARDS.length + '종 전체 해금 완료!'); S.renderProfile(); });
-      g('#gm-prim', () => { MD.CARDS.filter(c => c.rarity === 'primordial').forEach(c => { if (!Core.owned[c.id]) Core.owned[c.id] = 1; }); Core.saveOwned(); AU.reveal('primordial'); UI.toast('✦ 태초 카드 3종을 지급했습니다'); S.renderProfile(); });
+      g('#gm-prim', () => { MD.CARDS.filter(c => c.rarity === 'primordial').forEach(c => { if (!Core.owned[c.id]) Core.owned[c.id] = 1; }); Core.saveOwned(); AU.reveal('primordial'); UI.toast('✦ 태초 카드 5종을 지급했습니다'); S.renderProfile(); });
       g('#gm-web-logout', async () => {
         if (window.MDWeb && window.MDWeb.admin) window.MDWeb.admin.lock();
         Core.me.role = 'member';

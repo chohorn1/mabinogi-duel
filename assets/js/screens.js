@@ -76,7 +76,7 @@
         </div>
         <div class="lobby-modes">
           <button class="mode-btn play" data-go="quick"><span class="mi">⚔️</span><span class="mt">PLAY</span><span class="ms">빠른 대전 — 초급 · 중급 · 마스터 AI와 즉시 결투</span></button>
-          <button class="mode-btn story" data-go="story"><span class="mi">📖</span><span class="mt">스토리</span><span class="ms">에린 연대기 6장 · ${Core.story.cleared.length}/6 클리어</span></button>
+          <button class="mode-btn story" data-go="story"><span class="mi">📖</span><span class="mt">스토리</span><span class="ms">에린 연대기 12장 · ${Core.story.cleared.length}/${MD.STORY.length} 클리어</span></button>
           <button class="mode-btn arena" data-go="arena"><span class="mi">🏆</span><span class="mt">아레나</span><span class="ms">${Core.arena.run ? '도전 중 ' + Core.arena.run.wins + '승 ' + Core.arena.run.losses + '패' : '드래프트 최고 ' + Core.arena.best + '승'}</span></button>
           <button class="mode-btn pvp" data-go="pvp"><span class="mi">👥</span><span class="mt">친구 대전</span><span class="ms">방 코드 실시간 · 랭킹 · 공유 덱</span></button>
           <button class="mode-btn deck" data-go="deck"><span class="mi">🃏</span><span class="mt">덱 빌더</span><span class="ms">${UI.esc(deck.name)} · ${deck.cards.length}/12</span></button>
@@ -167,17 +167,61 @@
     });
   };
 
-  /* ================= 스토리 (에린 연대기) ================= */
+  /* ================= 스토리 (에린 연대기 — 시즌 1 · 시즌 2 = 12장) ================= */
   function stageUnlocked(no) { return no === 1 || Core.story.cleared.includes(no - 1); }
   S.stageUnlocked = stageUnlocked;
+  function seasonCleared(sn) { return MD.STORY.filter(x => x.season === sn.id && Core.story.cleared.includes(x.no)).length; }
+  function seasonAllCleared(sn) { return MD.STORY.filter(x => x.season === sn.id).every(x => Core.story.cleared.includes(x.no)); }
+  function seasonClaimed(sn) { return !!(Core.story.seasonClaimed && Core.story.seasonClaimed[sn.id]); }
+  S.seasonCleared = seasonCleared; S.seasonAllCleared = seasonAllCleared; S.seasonClaimed = seasonClaimed;
+
+  function renderStorySafe() { if (UI.current === 'story') renderers.story(); else UI.show('story'); }
+  S.claimSeasonBonus = function (sid) {
+    const sn = (MD.STORY_SEASONS || []).find(x => x.id === sid); if (!sn) return;
+    if (!seasonAllCleared(sn)) { UI.toast('시즌의 모든 스테이지를 클리어해야 받을 수 있습니다'); return; }
+    if (seasonClaimed(sn)) { UI.toast('이미 시즌 완주 보너스를 받았습니다'); return; }
+    Core.story.seasonClaimed[sid] = true; Core.saveStory();
+    Core.addGold(sn.bonus.gold); Core.addGems(sn.bonus.gems);
+    const rewards = [{ txt: '💰 +' + fmt(sn.bonus.gold) + ' G' }, { txt: '💎 +' + sn.bonus.gems }, { txt: '👑 황실 전설 확정 팩 ×' + sn.bonus.packs, cls: 'pack' }];
+    AU.reveal('legend');
+    let left = sn.bonus.packs;
+    const openNext = () => {
+      if (left <= 0) { renderStorySafe(); return; }
+      left -= 1;
+      const rolled = Core.rollPack('royal');
+      const contents = Core.grantPackCards(rolled);
+      Core.stats.packs = (Core.stats.packs || 0) + 1; Core.missionEvent('pack', 1); Core.saveStats();
+      Packs.open(contents, { pack: MD.PACK_BY_ID.royal, title: '👑 ' + sn.sub + ' 완주 보너스 — 황실 전설 확정 팩', onDone: openNext });
+    };
+    Packs.showResult({
+      win: true, title: 'SEASON CLEAR!', sub: sn.sub + ' 완주 보너스!', rewards,
+      buttons: [
+        { label: '👑 황실 전설 팩 열기', cls: 'lg', onClick: openNext },
+        { label: '스토리 목록', cls: 'ghost', onClick: () => UI.show('story') }
+      ]
+    });
+  };
+
   renderers.story = function () {
     const el = document.getElementById('screen-story');
-    const cleared = Core.story.cleared.length;
-    el.innerHTML = subHead('📖 에린 연대기', `스토리 모드 · ${cleared}/6장 클리어 · 보스를 이겨야 다음 장이 열립니다`) +
+    const cleared = Core.story.cleared.length, total = MD.STORY.length;
+    let html = subHead('📖 에린 연대기', `스토리 모드 · ${cleared}/${total}장 클리어 · 보스를 이겨야 다음 장이 열립니다`) +
       `<div class="sub-body">
-        <div class="glass" style="padding:10px 12px;font-size:12px;color:#e2dac8;line-height:1.5">🎭 <b style="color:#ffe9b0">스토리 진행</b> — 각 장의 악당 보스를 이기면 다음 장이 해금되고, 초회 클리어 시 골드·💎·전용 카드·<b>전용 카드팩</b>을 받습니다.</div>
+        <div class="glass" style="padding:10px 12px;font-size:12px;color:#e2dac8;line-height:1.5">🎭 <b style="color:#ffe9b0">스토리 진행</b> — 각 장의 보스를 이기면 다음 장이 해금됩니다. <b style="color:#ffe9b0">초회 클리어</b> 시 골드·💎·✨별빛·전용 카드·<b>전용 카드팩</b>을 받고, 이미 깬 장도 다시 이기면 <b style="color:#ffe9b0">반복 파밍 보상</b>(골드·💎·✨)을 받습니다.</div>`;
+    (MD.STORY_SEASONS || []).forEach(sn => {
+      const list = MD.STORY.filter(x => x.season === sn.id);
+      const sc = seasonCleared(sn), all = seasonAllCleared(sn), claimed = seasonClaimed(sn);
+      html += `<div class="season-head">
+          <div class="sh-title"><b>${UI.esc(sn.sub)}</b><span class="sh-cnt">${sc}/${list.length} 클리어</span></div>
+          <div class="sh-desc">${UI.esc(sn.desc)}</div>
+          <div class="season-bonus ${all ? 'ready' : ''} ${claimed ? 'claimed' : ''}">
+            <span class="sb-ico">${claimed ? '✔' : '🎁'}</span>
+            <span class="sb-txt"><b>시즌 완주 보너스</b> · ${UI.esc(sn.bonusText)}</span>
+            ${claimed ? '<span class="sb-done">수령 완료</span>' : (all ? `<button class="btn sm sb-btn" data-season-claim="${sn.id}">보너스 받기!</button>` : `<span class="sb-prog">${sc}/${list.length}</span>`)}
+          </div>
+        </div>
         <div class="story-list">` +
-        MD.STORY.map(st => {
+        list.map(st => {
           const unlocked = stageUnlocked(st.no);
           const isCleared = Core.story.cleared.includes(st.no);
           const nextTarget = !isCleared && unlocked;
@@ -187,14 +231,20 @@
               <div class="st">${UI.esc(st.title)}</div>
               <div class="bn">${unlocked ? UI.esc(st.bossName) : '🔒 잠겨 있음 — ' + (st.no - 1) + '장 클리어 필요'}</div>
               <div class="ds">${UI.esc(st.desc)}</div>
-              <div class="rw"><span class="chip attr-${['G', 'M', 'L', 'D', 'N'][(st.no - 1) % 5]}">✦ ${UI.esc(st.passiveText)}</span><span class="chip gold">💰 ${st.reward.gold}</span><span class="chip">💎 ${st.reward.gems}</span><span class="chip">🎁 ${UI.esc((MD.PACK_BY_ID[st.reward.pack] || {}).short || '팩')}</span></div>
+              <div class="rw"><span class="chip attr-${['G', 'M', 'L', 'D', 'N'][(st.no - 1) % 5]}">✦ ${UI.esc(st.passiveText)}</span><span class="chip gold">💰 ${fmt(st.reward.gold)}</span><span class="chip">💎 ${st.reward.gems}</span><span class="chip" style="color:#e2c4ff">✨ ${st.reward.starlight || 0}</span><span class="chip">🎁 ${UI.esc((MD.PACK_BY_ID[st.reward.pack] || {}).short || '팩')}</span></div>
             </div>
             ${isCleared ? '<span class="story-badge ok">✔ 클리어</span>' : (unlocked ? (nextTarget ? '<span class="story-badge boss">도전!</span>' : '') : '<span class="story-badge no">🔒</span>')}
           </div>`;
-        }).join('') + `</div></div>`;
+        }).join('') + `</div>`;
+    });
+    html += `</div>`;
+    el.innerHTML = html;
     bindBack(el);
     el.querySelectorAll('.story-card').forEach(c => {
       c.onclick = () => { AU.click(); S.openStoryModal(+c.dataset.stage); };
+    });
+    el.querySelectorAll('[data-season-claim]').forEach(b => {
+      b.onclick = (e) => { e.stopPropagation(); AU.click(); S.claimSeasonBonus(+b.dataset.seasonClaim); };
     });
   };
 
@@ -203,6 +253,7 @@
     if (!stageUnlocked(no)) { UI.toast('이전 스테이지를 먼저 클리어해야 해금됩니다'); return; }
     const deck = Core.activeDeck();
     const cleared = Core.story.cleared.includes(no);
+    const rw = st.reward, rep = rw.repeat || { gold: Math.round(rw.gold * 0.4), gems: 0, starlight: 0 };
     UI.modal(`<h3>${UI.esc(st.sub)} — ${UI.esc(st.title)}</h3>
       <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px">
         <div class="story-portrait" style="width:96px;height:96px"><img src="${MD.Art.url(st.bossImg)}" alt=""></div>
@@ -212,10 +263,12 @@
           <div class="chip attr-${['G', 'M', 'L', 'D', 'N'][(st.no - 1) % 5]}">✦ ${UI.esc(st.passiveText)}</div>
         </div>
       </div>
+      ${st.lore ? `<div class="detail-lore" style="margin-bottom:6px;font-size:12px">${UI.esc(st.lore)}</div>` : ''}
       <div style="font-size:12.5px;color:#d9d0c0;line-height:1.5;margin-bottom:8px">${UI.esc(st.desc)}</div>
-      <div class="glass" style="padding:8px 12px;font-size:12px;margin-bottom:8px">
+      <div class="glass" style="padding:8px 12px;font-size:12px;margin-bottom:8px;display:flex;flex-direction:column;gap:4px">
         <div><b style="color:#ffe9b0">내 덱</b> ${attrDots(deck.cards)} ${UI.esc(deck.name)} (${deck.cards.length}/12)</div>
-        <div style="margin-top:4px"><b style="color:#ffe9b0">보상</b> ${cleared ? '재도전 보상 💰 40%' : `💰 ${st.reward.gold} · 💎 ${st.reward.gems} · 🃏 ${UI.esc(MD.CARD[st.reward.card].name)} · 🎁 ${UI.esc(MD.PACK_BY_ID[st.reward.pack].name)}`}</div>
+        <div><b style="color:#ffd35e">초회 클리어 보상</b>${cleared ? ' <span style="color:var(--dim)">(수령 완료)</span>' : ''} 💰 ${fmt(rw.gold)} · 💎 ${rw.gems} · ✨ ${rw.starlight || 0} · 🃏 ${UI.esc(MD.CARD[rw.card].name)} · 🎁 ${UI.esc((MD.PACK_BY_ID[rw.pack] || {}).name || '팩')}</div>
+        <div><b style="color:#9fefff">반복 클리어 보상</b> 💰 ${fmt(rep.gold)} G · 💎 ${rep.gems || 0} · ✨ ${rep.starlight || 0} <span style="color:var(--dim)">(매 승리마다)</span></div>
       </div>
       <div class="modal-actions"><button class="btn ghost" id="st-deck">덱 변경</button><button class="btn ghost" id="st-cancel">취소</button><button class="btn lg" id="st-go">⚔ 전투 시작!</button></div>`,
       { onMount: (m) => {
@@ -243,54 +296,61 @@
 
   S.finishStoryBattle = function (no, win, s, extra) {
     const st = MD.STORY.find(x => x.no === no);
-    const deckArg = extra.deckRef;
-    // common stats
-    recordCommon(win, 'story', extra);
+    const streak = recordCommon(win, 'story', extra, win ? 45 : 15);
+    const rw = st.reward, rep = rw.repeat || { gold: Math.round(rw.gold * 0.4), gems: 0, starlight: 0 };
     if (win) {
       Core.missionEvent('win_story', 1);
       const first = !Core.story.cleared.includes(no);
       const rewards = [];
       if (first) {
         Core.story.cleared.push(no); Core.saveStory();
-        Core.addGold(st.reward.gold); rewards.push({ txt: '💰 +' + fmt(st.reward.gold) + ' G' });
-        Core.addGems(st.reward.gems); rewards.push({ txt: '💎 +' + st.reward.gems });
-        const res = Core.addCard(st.reward.card);
-        rewards.push({ txt: res.isNew ? '🃏 ' + MD.CARD[st.reward.card].name + ' (NEW!)' : '🃏 ' + MD.CARD[st.reward.card].name + ' → ✨+' + res.starlight });
-        const packId = st.reward.pack;
-        if (packId) rewards.push({ txt: '🎁 ' + MD.PACK_BY_ID[packId].name, cls: 'pack' });
+        Core.addGold(rw.gold); rewards.push({ txt: '💰 +' + fmt(rw.gold) + ' G' });
+        Core.addGems(rw.gems); rewards.push({ txt: '💎 +' + rw.gems });
+        if (rw.starlight) { Core.addStarlight(rw.starlight); rewards.push({ txt: '✨ +' + rw.starlight }); }
+        const res = Core.addCard(rw.card);
+        rewards.push({ txt: res.isNew ? '🃏 ' + MD.CARD[rw.card].name + ' (NEW!)' : '🃏 ' + MD.CARD[rw.card].name + ' → ✨+' + res.starlight });
+        if (rw.pack) rewards.push({ txt: '🎁 ' + MD.PACK_BY_ID[rw.pack].name, cls: 'pack' });
       } else {
-        const g = Math.round(st.reward.gold * 0.4);
-        Core.addGold(g); rewards.push({ txt: '💰 +' + fmt(g) + ' G (재도전)' });
+        Core.addGold(rep.gold); if (rep.gems) Core.addGems(rep.gems); if (rep.starlight) Core.addStarlight(rep.starlight);
+        rewards.push({ txt: '💰 +' + fmt(rep.gold) + ' G (반복 클리어)' });
+        if (rep.gems) rewards.push({ txt: '💎 +' + rep.gems });
+        if (rep.starlight) rewards.push({ txt: '✨ +' + rep.starlight });
       }
+      rewards.push({ txt: '⭐ EXP +45' });
+      if (streak && streak.streak >= 2) rewards.push({ html: streakBadgeHTML(streak), cls: 'streak' });
       const next = MD.STORY.find(x => x.no === no + 1);
       const unlockedNext = next && stageUnlocked(next.no);
+      const sn = (MD.STORY_SEASONS || []).find(x => x.season === st.season);
+      const seasonDone = sn && seasonAllCleared(sn) && !seasonClaimed(sn);
       const buttons = [];
-      if (first && st.reward.pack) {
-        buttons.push({ label: '🎁 보상 팩 열기', cls: '', onClick: () => {
-          const rolled = Core.rollPack(st.reward.pack);
+      if (seasonDone) buttons.push({ label: '🎁 시즌 완주 보너스 받기!', cls: 'lg', onClick: () => { UI.show('story'); S.claimSeasonBonus(sn.id); } });
+      if (first && rw.pack) {
+        buttons.push({ label: '🎁 보상 팩 열기', cls: seasonDone ? '' : 'lg', onClick: () => {
+          const rolled = Core.rollPack(rw.pack);
           const contents = Core.grantPackCards(rolled);
           Core.missionEvent('pack', 1); Core.stats.packs = (Core.stats.packs || 0) + 1; Core.saveStats();
-          Packs.open(contents, { pack: MD.PACK_BY_ID[st.reward.pack], title: st.reward.pack === 'royal' ? '황실 전설 확정 보상 팩' : st.title + ' 보상 팩', onDone: () => S.afterStoryContinue(no, next, unlockedNext) });
+          Packs.open(contents, { pack: MD.PACK_BY_ID[rw.pack], title: rw.pack === 'royal' ? '황실 전설 확정 보상 팩' : st.title + ' 보상 팩', onDone: () => S.afterStoryContinue(no, next, unlockedNext) });
         } });
       }
-      if (next && unlockedNext) buttons.push({ label: '▶ ' + next.sub + ' 도전', cls: 'lg', onClick: () => { UI.show('story'); S.openStoryModal(next.no); } });
+      if (next && unlockedNext) buttons.push({ label: '▶ ' + next.sub + ' 도전', cls: seasonDone ? '' : 'lg', onClick: () => { UI.show('story'); S.openStoryModal(next.no); } });
       buttons.push({ label: '스토리 목록', cls: 'ghost', onClick: () => UI.show('story') });
       Packs.showResult({
         win: true, title: 'VICTORY', sub: `“${st.winQuote}” — ${st.bossName} 격파!` + (first && next ? ` · 🔓 ${next.sub} 「${next.title}」 해금!` : ''),
         rewards, buttons
       });
-      if (first && next) setTimeout(() => UI.toast('🔓 ' + next.sub + ' 「' + next.title + '」가 해금되었습니다!', 3200), 400);
+      if (seasonDone) setTimeout(() => UI.toast('🎉 ' + sn.name + ' 시즌 완주! 시즌 완주 보너스를 받을 수 있습니다!', 3600), 400);
+      else if (first && next) setTimeout(() => UI.toast('🔓 ' + next.sub + ' 「' + next.title + '」가 해금되었습니다!', 3200), 400);
     } else {
+      Core.addGold(20); Core.addStarlight(5);
       Packs.showResult({
         win: false, title: 'DEFEAT', sub: `“${st.loseQuote}” — ${st.bossName}에게 패배했습니다`,
-        rewards: [{ txt: '💰 +15 G (위로금)' }],
+        rewards: [{ txt: '💰 +20 G (위로금)' }, { txt: '✨ +5' }, { txt: '⭐ EXP +15' }],
         buttons: [
           { label: '다시 도전', cls: 'lg', onClick: () => { S.startStoryBattle(no); } },
           { label: '덱 변경', cls: 'ghost', onClick: () => UI.show('deck') },
           { label: '스토리 목록', cls: 'ghost', onClick: () => UI.show('story') }
         ]
       });
-      Core.addGold(15);
     }
   };
 
@@ -300,29 +360,49 @@
   };
 
   /* ================= 공통 전적/보상 처리 ================= */
-  function recordCommon(win, mode, extra) {
+  function streakBadgeHTML(st) {
+    const b = st.bonus;
+    const amt = b ? (' +' + fmt(b.gold) + 'G' + (b.gems ? ' · 💎+' + b.gems : '')) : '';
+    return '🔥 ' + st.streak + '연승 ' + (b ? '보너스!' : '달성!') + amt;
+  }
+  S.streakBadgeHTML = streakBadgeHTML;
+
+  function recordCommon(win, mode, extra, exp) {
     Core.stats.wins = (Core.stats.wins || 0) + (win ? 1 : 0);
     Core.stats.losses = (Core.stats.losses || 0) + (win ? 0 : 1);
     Core.stats.winsByMode = Core.stats.winsByMode || {};
     if (win) Core.stats.winsByMode[mode] = (Core.stats.winsByMode[mode] || 0) + 1;
     Core.saveStats();
-    Core.addExp(win ? 20 : 5);
+    Core.addExp(exp != null ? exp : (win ? 40 : 15));
     Core.recordDeckResult(extra && extra.deckRef, win);
-    Core.missionEvent('win', 1, { deckCards: extra && extra.deckCards });
-    if (mode === 'quick' && win) Core.missionEvent('win_quick', 1, { deckCards: extra && extra.deckCards });
+    if (win) {
+      Core.missionEvent('win', 1, { deckCards: extra && extra.deckCards });
+      if (mode === 'quick') Core.missionEvent('win_quick', 1, { deckCards: extra && extra.deckCards });
+    }
+    return Core.applyWinStreak(win);   // 🔥 연승 보너스 (2연승 +50G · 3연승 +100G·💎5 · 5연승+ +200G·💎15)
   }
   S.recordCommon = recordCommon;
 
   S.finishBattle = function (mode, win, s, extra) {
-    recordCommon(win, mode, extra);
+    const qm = MD.QUICK_MODES.find(x => x.id === extra.diffId) || {};
+    const dr = MD.QUICK_DEFEAT_REWARD || { gold: 80, starlight: 15, exp: 15 };
+    const expWin = qm.exp || 40, expLose = dr.exp || 15;
+    const streak = recordCommon(win, mode, extra, win ? expWin : expLose);
     if (mode === 'quick') {
-      const g = win ? extra.reward : 15;
-      Core.addGold(g);
-      const st = Core.me;
+      const rewards = [];
+      if (win) {
+        const gems = qm.gems || 0, sl = qm.starlight || 0;
+        Core.addGold(extra.reward); if (gems) Core.addGems(gems); if (sl) Core.addStarlight(sl);
+        rewards.push({ txt: '💰 +' + fmt(extra.reward) + ' G' }, { txt: '💎 +' + gems }, { txt: '✨ +' + sl }, { txt: '⭐ EXP +' + expWin });
+      } else {
+        Core.addGold(dr.gold); Core.addStarlight(dr.starlight);
+        rewards.push({ txt: '💰 +' + fmt(dr.gold) + ' G (참여 보상)' }, { txt: '✨ +' + dr.starlight }, { txt: '⭐ EXP +' + expLose });
+      }
+      if (streak && streak.streak >= 2) rewards.push({ html: streakBadgeHTML(streak), cls: 'streak' });
       Packs.showResult({
         win, title: win ? 'VICTORY' : 'DEFEAT',
-        sub: win ? `${extra.modeName} AI를 꺾었습니다! (+${g} G)` : `${extra.modeName} AI에게 패배했습니다 — 다시 도전해 보세요`,
-        rewards: [{ txt: '💰 +' + fmt(g) + ' G' }, { txt: '⭐ EXP +' + (win ? 20 : 5) }],
+        sub: win ? `${extra.modeName} AI를 꺾었습니다! (+${fmt(extra.reward)} G)` : `${extra.modeName} AI에게 패배했습니다 — 참여 보상도 챙겼으니 다시 도전해 보세요`,
+        rewards,
         buttons: [
           { label: '다시 대전', cls: 'lg', onClick: () => S.startQuickBattle(extra.diffId) },
           { label: '덱 변경', cls: 'ghost', onClick: () => UI.show('deck') },
@@ -411,7 +491,8 @@
         </div>
         <div class="glass" style="padding:12px;font-size:12px;color:#d9d0c0;line-height:1.7">
           <b style="color:#ffe9b0">보상</b><br>
-          ${MD.ARENA.rewards.map(r => `· <b>${r.label}</b> — 💰 ${r.gold} G · 💎 ${r.gems}`).join('<br>')}
+          ${MD.ARENA.rewards.map(r => `· <b>${r.label}</b> — 💰 ${r.gold} G · 💎 ${r.gems}`).join('<br>')}<br>
+          <span style="color:#ffe9b0">매치 보상</span> · 승리 💰 ${(MD.ARENA.perWin || {}).gold || 0} G · 💎 ${(MD.ARENA.perWin || {}).gems || 0} · ✨ ${(MD.ARENA.perWin || {}).starlight || 0} / 패배 참여 💰 ${(MD.ARENA.perLoss || {}).gold || 0} G · ✨ ${(MD.ARENA.perLoss || {}).starlight || 0}
         </div>`;
     }
     el.innerHTML = subHead('🏆 드래프트 아레나', '3택 드래프트로 12장 임시 덱 빌드 → 최대 7승 도전') + `<div class="sub-body">${body}</div>`;
@@ -449,23 +530,35 @@
   S.finishArenaBattle = function (win, s) {
     const run = Core.arena.run; if (!run) { UI.show('arena'); return; }
     if (win) run.wins++; else run.losses++;
-    recordCommon(win, 'arena', {});
+    const streak = recordCommon(win, 'arena', {}, win ? 50 : 15);
+    const pw = MD.ARENA.perWin || { gold: 120, gems: 8, starlight: 20 };
+    const pl = MD.ARENA.perLoss || { gold: 40, starlight: 5 };
+    const rewards = [];
+    if (win) {
+      Core.addGold(pw.gold); Core.addGems(pw.gems); Core.addStarlight(pw.starlight);
+      rewards.push({ txt: '💰 +' + fmt(pw.gold) + ' G' }, { txt: '💎 +' + pw.gems }, { txt: '✨ +' + pw.starlight }, { txt: '⭐ EXP +50' });
+    } else {
+      Core.addGold(pl.gold); Core.addStarlight(pl.starlight);
+      rewards.push({ txt: '💰 +' + fmt(pl.gold) + ' G (참여 보상)' }, { txt: '✨ +' + pl.starlight }, { txt: '⭐ EXP +15' });
+    }
+    if (streak && streak.streak >= 2) rewards.push({ html: streakBadgeHTML(streak), cls: 'streak' });
+    rewards.push({ txt: '🏆 ' + run.wins + '승 ' + run.losses + '패' });
+    Core.saveArena();
     if (run.wins >= MD.ARENA.maxWins || run.losses >= MD.ARENA.maxLosses) {
-      S.arenaEnd(win);
+      S.arenaEnd(win, rewards);
       return;
     }
-    Core.saveArena();
     const ai = arenaAiDeck(run);
     Packs.showResult({
       win, title: win ? 'VICTORY' : 'DEFEAT', sub: win ? `아레나 ${run.wins}승 ${run.losses}패 — 다음 상대가 기다립니다!` : `아레나 ${run.wins}승 ${run.losses}패 — 남은 패배 ${MD.ARENA.maxLosses - run.losses}번`,
-      rewards: [{ txt: '🏆 ' + run.wins + '승 ' + run.losses + '패' }],
+      rewards,
       buttons: [
         { label: '다음 상대와 전투', cls: 'lg', onClick: () => { UI.show('arena'); S.startArenaBattle(); } },
         { label: '아레나 화면', cls: 'ghost', onClick: () => UI.show('arena') }
       ]
     });
   };
-  S.arenaEnd = function () {
+  S.arenaEnd = function (winArg, matchRewards) {
     const run = Core.arena.run; if (!run) { UI.show('arena'); return; }
     const wins = run.wins || 0;
     const tier = MD.ARENA.rewards.find(r => wins >= r.min) || MD.ARENA.rewards[MD.ARENA.rewards.length - 1];
@@ -476,7 +569,7 @@
     Core.arena.run = null; Core.saveArena();
     Packs.showResult({
       win: wins >= 5, title: wins >= 5 ? 'ARENA CLEAR!' : 'ARENA RESULT', sub: `아레나 도전 종료 — ${record} · ${tier.label}`,
-      rewards: [{ txt: '💰 +' + fmt(tier.gold) + ' G' }, { txt: '💎 +' + tier.gems }, { txt: '🏆 최고 기록 ' + Core.arena.best + '승' }],
+      rewards: (matchRewards || []).concat([{ txt: '💰 +' + fmt(tier.gold) + ' G (아레나 보상)' }, { txt: '💎 +' + tier.gems }, { txt: '🏆 최고 기록 ' + Core.arena.best + '승' }]),
       buttons: [{ label: '다시 도전', cls: 'lg', onClick: () => { Core.arena.run = { cards: [], wins: 0, losses: 0, seed: rndInt(1e6) + 1, phase: 'draft' }; Core.saveArena(); UI.show('arena'); } }, { label: '로비', cls: 'ghost', onClick: () => UI.show('lobby') }]
     });
   };

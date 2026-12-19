@@ -14,10 +14,10 @@
   MD.Store = S;
 
   /* ---------- 아트 화풍 (개인 설정) ----------
-     localStorage 'md_art_style' 값: 'mabinogi' (기본, 밝은 2D 애니 수채풍) | 'classic' (기존 어두운 유화풍)
-     · 기본 아트 : assets/cards/*, assets/bg/*
-     · 클래식   : assets/classic/cards/*, assets/classic/bg/* (웹 빌드)
-                  미니앱은 같은 그림을 window.MD_CLASSIC_ART(단일 data-URI 번들)에서 꺼내 쓴다.
+     localStorage 'md_art_style' 값: 'mabinogi' (기본, v9 반실사 원작풍) | 'classic' (기존 어두운 유화풍)
+     · 기본 아트 : 웹 = assets/cards/*, assets/bg/*  |  미니앱 = window.MD_CARD_ART(data-URI 번들, 80장)
+     · 클래식   : window.MD_CLASSIC_ART — 웹은 classic-map.js 경로 매핑, 미니앱은 classic-art.js(data-URI)
+                  v9 신규 27장·시즌2 보스는 클래식 화풍 파일이 없으므로 기본(반실사) 아트로 폴백한다.
   ------------------------------------------------- */
   const Art = MD.Art = {
     KEY: 'md_art_style',
@@ -35,11 +35,15 @@
       const m = s.match(/^assets\/(?:classic\/)?(cards|bg)\/(.+)$/);
       if (!m) return s;
       const key = m[1] + '/' + m[2];
+      const base = function () {
+        if (typeof window !== 'undefined' && window.MD_CARD_ART && window.MD_CARD_ART[key]) return window.MD_CARD_ART[key];
+        return 'assets/' + key;
+      };
       if (style === 'classic') {
         if (typeof window !== 'undefined' && window.MD_CLASSIC_ART && window.MD_CLASSIC_ART[key]) return window.MD_CLASSIC_ART[key];
-        return 'assets/classic/' + key;
+        return base();   /* 클래식 아트가 없는 신규 카드/보스는 기본(반실사) 아트로 폴백 */
       }
-      return 'assets/' + key;
+      return base();
     },
     url: function (path) { return Art._map(Art.get(), path); },
     urlAs: function (style, path) { return Art._map(style === 'classic' ? 'classic' : 'mabinogi', path); },
@@ -139,6 +143,7 @@
     // story / arena / missions / stats
     Core.story = S.get('md_story', { cleared: [] });
     if (!Array.isArray(Core.story.cleared)) Core.story.cleared = [];
+    if (!Core.story.seasonClaimed || typeof Core.story.seasonClaimed !== 'object') Core.story.seasonClaimed = {};
     Core.arena = S.get('md_arena', { best: 0, run: null });
     Core.stats = Object.assign(Core.stats, S.get('md_stats', {}));
     Core.ensureMissions();
@@ -207,6 +212,31 @@
   Core.collectionCount = function () { return MD.CARDS.filter(c => Core.hasCard(c.id)).length; };
   Core.level = function () { return 1 + Math.floor((Core.me.exp || 0) / 100); };
   Core.addExp = function (n) { Core.me.exp = (Core.me.exp || 0) + n; Core.saveProfile(); };
+
+  /* ---------- 🔥 연승 보너스 (v9) ----------
+     localStorage 'md_win_streak' 에 현재 연승 기록.
+     2연승 +50G · 3연승 +100G·💎5 · 5연승 이상 +200G·💎15 자동 지급, 패배 시 0으로 초기화. */
+  Core.WIN_STREAK_KEY = 'md_win_streak';
+  Core.getWinStreak = function () {
+    const n = Math.floor(Number(S.get(Core.WIN_STREAK_KEY, 0)) || 0);
+    return n > 0 ? n : 0;
+  };
+  Core.setWinStreak = function (n) { S.set(Core.WIN_STREAK_KEY, Math.max(0, n | 0)); };
+  Core.streakBonusFor = function (n) {
+    if (n >= 5) return { gold: 200, gems: 15 };
+    if (n === 3) return { gold: 100, gems: 5 };
+    if (n === 2) return { gold: 50, gems: 0 };
+    return null;
+  };
+  Core.applyWinStreak = function (win) {
+    const prev = Core.getWinStreak();
+    if (!win) { Core.setWinStreak(0); return { streak: 0, prev, bonus: null }; }
+    const streak = prev + 1;
+    Core.setWinStreak(streak);
+    const bonus = Core.streakBonusFor(streak);
+    if (bonus) { if (bonus.gold) Core.addGold(bonus.gold); if (bonus.gems) Core.addGems(bonus.gems); }
+    return { streak, prev, bonus };
+  };
 
   /* ---------- decks ---------- */
   Core.deckAttrSet = function (cards) {

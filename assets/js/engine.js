@@ -86,7 +86,7 @@
       iid: 'c' + (state.iid++), cid: id, name: def.name, attr: def.attr, art: def.art || ('assets/cards/' + id + '.webp'),
       lv: lv || 1, isToken: isTok, atk: 0, hp: 0, maxHp: 0, def: 0, graveCost: opts.graveCost || 0,
       kw: { guard: false, rush: false, vamp: false, pierce: false },
-      regen: 0, mres: 0, reborn: 0, rebornUsed: false, poison: 0, silenced: false,
+      regen: 0, mres: 0, reborn: 0, rebornUsed: false, poison: 0, silenced: false, poisonImmune: false,
       summonedTurn: state.turn, fresh: true, attacked: false
     };
     if (isTok) {
@@ -522,7 +522,7 @@
             const c = P(state, en).lanes[ctx.targetLane];
             if (c) {
               c.silenced = true; c.kw = { guard: false, rush: false, vamp: false, pierce: false };
-              c.regen = 0; c.mres = 0; c.reborn = 0;
+              c.regen = 0; c.mres = 0; c.reborn = 0; c.poisonImmune = false;
               emit(state, { t: 'silence', p: en, lane: ctx.targetLane });
             }
           }
@@ -531,7 +531,7 @@
         case 'poisonChosenEnemy': {
           if (ctx.targetLane != null) {
             const c = P(state, en).lanes[ctx.targetLane];
-            if (c) { c.poison += op.v; emit(state, { t: 'poisoned', p: en, lane: ctx.targetLane, v: op.v }); }
+            if (c && !c.poisonImmune) { c.poison += op.v; emit(state, { t: 'poisoned', p: en, lane: ctx.targetLane, v: op.v }); }
           }
           break;
         }
@@ -539,13 +539,23 @@
           if (ctx.targetLane != null) {
             [ctx.targetLane - 1, ctx.targetLane + 1].forEach(l => {
               if (l < 0 || l > 4) return; const c = P(state, en).lanes[l];
-              if (c) { c.poison += op.v; emit(state, { t: 'poisoned', p: en, lane: l, v: op.v }); }
+              if (c && !c.poisonImmune) { c.poison += op.v; emit(state, { t: 'poisoned', p: en, lane: l, v: op.v }); }
             });
           }
           break;
         }
         case 'poisonAllEnemy': {
-          livingEnemies(state, actorIdx).forEach(l => { const c = P(state, en).lanes[l]; c.poison += op.v; emit(state, { t: 'poisoned', p: en, lane: l, v: op.v }); });
+          livingEnemies(state, actorIdx).forEach(l => { const c = P(state, en).lanes[l]; if (c && !c.poisonImmune) { c.poison += op.v; emit(state, { t: 'poisoned', p: en, lane: l, v: op.v }); } });
+          break;
+        }
+        /* v9: 내 모든 크리처의 독을 정화하고 독 면역 부여 (세계수의 여신 케리드웬 · 개화의 축복) */
+        case 'cleanseAllAlly': {
+          livingAllies(state, actorIdx).forEach(l => {
+            const c = P(state, me).lanes[l]; if (!c) return;
+            const had = c.poison > 0;
+            c.poison = 0; c.poisonImmune = true;
+            if (had) emit(state, { t: 'purify', p: me, lane: l, cAtk: c.atk, cHp: c.hp, cDef: c.def });
+          });
           break;
         }
         case 'addRes': {
@@ -1098,6 +1108,7 @@
           else if (o.op === 'discardRandomEnemy') val += enemy.hand.length ? 1.8 : 0;
           else if (o.op === 'bounceChosenAlly') val += tgt === 'allyCreature' && p.lanes[targetLane] ? p.lanes[targetLane].atk * 0.8 : 0;
           else if (o.op === 'purifyChosen') val += 1.2;
+          else if (o.op === 'cleanseAllAlly') val += 1.6;
           else if (o.op === 'reviveFromCemetery') val += p.cemetery.some(c => MD.CARD[c.id] && MD.CARD[c.id].type === 'creature') && livingAllies(state, pIdx).length < 5 ? 5.5 : 0;
           else if (o.op === 'grantKeywordChosenAlly') val += 0.9;
         });

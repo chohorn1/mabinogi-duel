@@ -476,12 +476,9 @@
     let wrap = el.querySelector('.unit-wrap');
     if (wrap) return;
     const tmp = UI.cardEl(cid, { lv: lv || 1, cls: 'mini', noText: true, token: isToken ? (c || { name: '토큰', attr: 'G', art: (MD.TOKENS[cid] && MD.TOKENS[cid].art) || '', atk: 0, hp: 0 }) : undefined });
-    tmp.style.transform = 'scale(.3) translateY(-20px)'; tmp.style.opacity = '0';
+    /* v9: 카드 착지 스케일 바운스 (CSS keyframes summonBounce) */
+    tmp.classList.add('summon-pop');
     el.appendChild(tmp);
-    requestAnimationFrame(() => {
-      tmp.style.transition = 'transform .22s cubic-bezier(.2,1.5,.4,1), opacity .16s';
-      tmp.style.transform = ''; tmp.style.opacity = '1';
-    });
   }
 
   async function playEvents(events, seqLimit) {
@@ -504,13 +501,16 @@
         if (!ev.revived) subtitle(`${ev.name} 소환!`);
         else subtitle(`${ev.name} 부활!`);
         popInCardAt(ev.p, ev.lane, ev.cid, ev.lv, ev.isToken, { name: ev.name, attr: (MD.CARD[ev.cid] && MD.CARD[ev.cid].attr) || (MD.TOKENS[ev.cid] && MD.TOKENS[ev.cid].attr) || 'G', art: (MD.CARD[ev.cid] && MD.CARD[ev.cid].art) || (MD.TOKENS[ev.cid] && MD.TOKENS[ev.cid].art) || '', atk: ev.atk || 0, hp: ev.hp || 0, def: 0 });
-        FX.ring(c.x, c.y, col, 140);
+        /* v9 소환 임팩트: 착지 바운스 + 속성 컬러 충격파 이중 링 + 파티클 버스트 */
+        FX.ring(c.x, c.y, col, 170, 'thick');
+        FX.ring(c.x, c.y, '#ffffff', 96);
         FX.flash(c.x, c.y, col);
-        FX.burst(c.x, c.y, { count: 14, color: [col, '#ffffff'], speed: 4.5, size: 3, life: .6, shape: 'spark' });
-        FX.floatNum(c.x, c.y - 24, ev.revived ? '부활!' : '소환!', 'buff');
-        if (ev.p === my) FX.shakeLane(laneEl(ev.p, ev.lane)); else FX.shakeLane(laneEl(ev.p, ev.lane));
+        FX.burst(c.x, c.y, { count: 20, color: [col, '#ffffff'], speed: 6.5, size: 3.4, life: .7, shape: 'spark' });
+        FX.burst(c.x, c.y, { count: 8, color: [col, '#fff6c4'], speed: 3, size: 2.8, life: .55, shape: 'star', gravity: -.02 });
+        FX.floatNum(c.x, c.y - 26, ev.revived ? '부활!' : '소환!', 'buff');
+        FX.shakeLane(laneEl(ev.p, ev.lane));
         AU.summon();
-        await sleep(ev.revived ? 320 : 260);
+        await sleep(ev.revived ? 330 : 270);
         break;
       }
       case 'spell': {
@@ -518,13 +518,19 @@
         subtitle(`${ev.name} 시전!`);
         const from = { x: innerWidth / 2, y: innerHeight - 120 };
         const to = ev.targetLane != null ? laneCenter(ev.targetSide === 'enemy' ? 1 - ev.p : ev.p, ev.targetLane) : { x: innerWidth / 2, y: innerHeight * 0.45 };
+        /* v9 주문 시전 이펙트: 속성별 풀스크린 컬러 플래시/파동 + 빔 + 충격파 */
+        FX.spellWave(ev.attr, ev.lv >= 3);
         FX.beam(from.x, from.y, to.x, to.y, col);
-        await sleep(160);
-        FX.flash(to.x, to.y, col); FX.ring(to.x, to.y, col, 160);
-        FX.burst(to.x, to.y, { count: 18, color: [col, '#ffffff'], speed: 5.5, size: 3.2, life: .7, shape: 'spark' });
+        if (ev.attr === 'M' || ev.attr === 'G') FX.bolt(from.x, from.y - 30, to.x, to.y, ev.attr === 'M' ? '#b9c4ff' : '#ffb347');
+        await sleep(170);
+        FX.flash(to.x, to.y, col); FX.ring(to.x, to.y, col, 200, 'thick'); FX.ring(to.x, to.y, '#ffffff', 110);
+        FX.burst(to.x, to.y, { count: 24, color: [col, '#ffffff'], speed: 7, size: 3.6, life: .8, shape: 'spark' });
+        if (ev.attr === 'L') FX.pillar(to.x, to.y, '#fff3b0', 240);
+        if (ev.attr === 'D') FX.vignette('#7a2fd1', false);
+        FX.hitstop(60);
         FX.shake(screenEl(), 'screen-shake');
         AU.magic();
-        await sleep(220);
+        await sleep(240);
         break;
       }
       case 'attack': {
@@ -538,34 +544,45 @@
         const attrName = aCard ? ((aCard.className.match(/attr-(\w)/) || [0, 'G'])[1]) : 'G';
         const col = attrColor(attrName);
         subtitle(ev.tgtSide === 'hero' ? `${aName}${josa(aName, '이', '가')} 영웅을 공격!` : `${aName}${josa(aName, '이', '가')} 적 크리처를 공격!`);
+        /* v9 크리처 공격 임팩트: 공격자 런지(돌진) + 히트스톱 + 화면 흔들림 + 슬래시/충격파 */
         if (aCard) {
-          const dx = (tgtPos.x - aPos.x) * 0.62, dy = (tgtPos.y - aPos.y) * 0.62;
-          aCard.style.transition = 'transform .13s cubic-bezier(.3,.9,.3,1)';
+          const dx = (tgtPos.x - aPos.x) * 0.72, dy = (tgtPos.y - aPos.y) * 0.72;
+          aCard.style.transition = 'transform .12s cubic-bezier(.3,.95,.3,1)';
           aCard.style.zIndex = '40';
-          aCard.style.transform = `translate(${dx}px, ${dy}px) scale(1.12)`;
+          aCard.style.transform = `translate(${dx}px, ${dy}px) scale(1.16) rotate(${dx >= 0 ? 6 : -6}deg)`;
         }
-        await sleep(140);
+        await sleep(130);
         if (ev.tgtSide === 'hero') {
           FX.slash(aPos.x, aPos.y, tgtPos.x, tgtPos.y, col);
+          FX.slash(aPos.x, aPos.y - 16, tgtPos.x, tgtPos.y, '#ffffff');
+          FX.ring(tgtPos.x, tgtPos.y, '#ff6d5e', 200, 'thick');
           FX.flash(tgtPos.x, tgtPos.y, '#ff6d5e');
+          FX.hitstop(70);
+          FX.shake(screenEl(), 'screen-shake strong', 420);
           const orb = orbEl(1 - atkP); if (orb) { orb.classList.remove('hit'); void orb.offsetWidth; orb.classList.add('hit'); }
         } else {
           FX.slash(aPos.x, aPos.y, tgtPos.x, tgtPos.y, col);
+          FX.slash(aPos.x + 16, aPos.y - 16, tgtPos.x, tgtPos.y, '#ffffff');
           FX.flash(tgtPos.x, tgtPos.y, col);
+          FX.ring(tgtPos.x, tgtPos.y, col, 160, 'thick');
+          FX.burst(tgtPos.x, tgtPos.y, { count: 12, color: [col, '#ffffff'], speed: 6.2, size: 3.2, life: .55, shape: 'spark' });
+          FX.hitstop(60);
           FX.shakeLane(laneEl(1 - atkP, ev.tgtLane));
+          FX.shake(screenEl(), 'screen-shake');
         }
         if (aCard) { setTimeout(() => { if (aCard.isConnected) { aCard.style.transition = 'transform .16s'; aCard.style.transform = ''; aCard.style.zIndex = ''; } }, 330); }
         AU.hit();
-        await sleep(150);
+        await sleep(155);
         break;
       }
       case 'dmg': {
         const pos = laneCenter(ev.p, ev.lane);
         const col = ev.kind === 'magic' ? '#c9a8ff' : '#ff5d6e';
-        FX.floatNum(pos.x + (Math.random() * 16 - 8), pos.y - 8, '-' + ev.amount, ev.amount >= 6 ? 'dmg big' : (ev.kind === 'magic' ? 'magic' : 'dmg'));
+        const bigHit = ev.amount >= (ev.kind === 'magic' ? 5 : 4);
+        FX.floatNum(pos.x + (Math.random() * 16 - 8), pos.y - 8, '-' + ev.amount, bigHit ? (ev.kind === 'magic' ? 'magic big' : 'dmg big') : (ev.kind === 'magic' ? 'magic' : 'dmg'));
         if (ev.defLost > 0) FX.floatNum(pos.x + 18, pos.y - 26, '🛡-' + ev.defLost, 'magic');
-        FX.shards(pos.x, pos.y, ev.kind === 'magic' ? '#c9a8ff' : '#ffb36b', ev.amount >= 5 ? 12 : 6);
-        FX.ring(pos.x, pos.y, col, 90);
+        FX.shards(pos.x, pos.y, ev.kind === 'magic' ? '#c9a8ff' : '#ffb36b', ev.amount >= 5 ? 16 : 7);
+        FX.ring(pos.x, pos.y, col, bigHit ? 130 : 90, bigHit ? 'thick' : '');
         await sleep(120);
         break;
       }
@@ -582,12 +599,16 @@
         const pos = center(orbEl(ev.p));
         const orb = orbEl(ev.p);
         if (orb) { orb.classList.remove('hit'); void orb.offsetWidth; orb.classList.add('hit'); }
+        /* v9 영웅 직타: 붉은 화면 비네트 플래시 + 강한 셰이크 + 히트스톱 */
         FX.floatNum(pos.x, pos.y - 20, '-' + ev.amount, 'dmg big');
         FX.flash(pos.x, pos.y, '#ff6d5e');
-        FX.burst(pos.x, pos.y, { count: 12, color: ['#ff5d6e', '#ffd35e'], speed: 5, size: 3, life: .6 });
-        FX.shake(screenEl(), 'screen-shake');
+        FX.ring(pos.x, pos.y, '#ff6d5e', 200, 'thick');
+        FX.vignette('#ff2d3d', true);
+        FX.burst(pos.x, pos.y, { count: 16, color: ['#ff5d6e', '#ffd35e', '#ffffff'], speed: 6, size: 3.4, life: .65, shape: 'spark' });
+        FX.hitstop(70);
+        FX.shake(screenEl(), 'screen-shake strong', 420);
         AU.hit();
-        await sleep(180);
+        await sleep(190);
         break;
       }
       case 'heroHeal': {
@@ -597,6 +618,7 @@
         FX.floatNum(pos.x, pos.y - 18, '+' + ev.amount, 'heal');
         FX.pillar(pos.x, pos.y, '#9dffc4', 120);
         FX.burst(pos.x, pos.y, { count: 8, color: ['#9dffc4', '#fff6c4'], speed: 3, size: 2.5, life: .7, up: 1.2, gravity: -0.05 });
+        FX.ring(pos.x, pos.y, '#9dffc4', 120);
         AU.heal();
         await sleep(180);
         break;
@@ -668,11 +690,15 @@
         const pos = center(el);
         if (card) { card.classList.add('unit-dying'); }
         if (el) { const w = el.querySelector('.unit-wrap'); if (w) w.classList.add('unit-dying'); }
-        FX.shards(pos.x, pos.y, attrColor(ev.attr || 'G'), 14);
-        FX.ring(pos.x, pos.y, '#ffffff', 130);
-        FX.floatNum(pos.x, pos.y, '파괴', 'buff');
-        AU.discard();
-        await sleep(220);
+        /* v9 처치 폭발 연출 강화 */
+        const dcol = attrColor(ev.attr || 'G');
+        if (FX.deathBurst) FX.deathBurst(pos.x, pos.y, dcol); else FX.shards(pos.x, pos.y, dcol, 14);
+        FX.flash(pos.x, pos.y, '#ffffff');
+        FX.floatNum(pos.x, pos.y - 6, '파괴', 'buff big');
+        FX.hitstop(50);
+        FX.shake(screenEl(), 'screen-shake');
+        AU.hit(); AU.discard();
+        await sleep(230);
         break;
       }
       case 'reborn': {

@@ -48,8 +48,10 @@
   }
   FX.burst = spawn;
 
+  let frozenUntil = 0;
   function loop() {
     if (!ctx) return;
+    if (performance.now() < frozenUntil) { requestAnimationFrame(loop); return; }   /* v9: 히트스톱 프리즈 */
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.clearRect(0, 0, W, H);
     for (let i = parts.length - 1; i >= 0; i--) {
@@ -142,12 +144,15 @@
     if (b2) el.querySelector('.b2').textContent = b2;
     addEl(el); setTimeout(() => el.remove(), dur || 1500);
   };
-  FX.shake = function (el, cls) {
+  FX.shake = function (el, cls, dur) {
     const target = el || document.getElementById('app');
     if (!target) return;
     const c = cls || 'screen-shake';
-    target.classList.remove(c); void target.offsetWidth; target.classList.add(c);
-    setTimeout(() => target.classList.remove(c), 380);
+    const cl = c.split(' ');
+    cl.forEach(function (x) { target.classList.remove(x); });
+    void target.offsetWidth;
+    cl.forEach(function (x) { target.classList.add(x); });
+    setTimeout(function () { cl.forEach(function (x) { target.classList.remove(x); }); }, dur || 380);
   };
   FX.shakeLane = function (el) {
     if (!el) return; el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
@@ -155,6 +160,93 @@
   };
   FX.shards = function (x, y, color, n) {
     spawn(x, y, { count: n || 10, color: color || '#ffe9a8', speed: 5, size: 3, life: 0.65, shape: 'spark', gravity: 0.28 });
+  };
+
+  /* ============================================================
+     v9 전투 임팩트 강화 — 히트스톱 · 속성 풀스크린 파동 · 비네트 · 번개 · 처치 폭발
+     ============================================================ */
+  FX.floatNum = FX.floatNum;   // (아래에서 참조)
+  FX.hitstop = function (ms) {
+    ms = ms || 60;
+    frozenUntil = performance.now() + ms;          /* 캔버스 파티클 프리즈 */
+    const app = document.getElementById('app');
+    if (app) {
+      app.classList.remove('hitstop'); void app.offsetWidth; app.classList.add('hitstop');
+      setTimeout(function () { app.classList.remove('hitstop'); }, ms);
+    }
+  };
+  const ATTR_FX = {
+    G: { c1: '#ffe07a', c2: '#ff7a2a' }, M: { c1: '#b9c4ff', c2: '#4a7bff' },
+    L: { c1: '#fff6c4', c2: '#ffcf4d' }, D: { c1: '#e2b6ff', c2: '#7a2fd1' }, N: { c1: '#b6f5c8', c2: '#2c9d5c' }
+  };
+  FX.attrFx = function (attr) { return ATTR_FX[attr] || ATTR_FX.G; };
+
+  /* 주문 시전: 속성별 풀스크린 컬러 플래시/파동 */
+  FX.spellWave = function (attr, strong) {
+    const f = FX.attrFx(attr);
+    const el = document.createElement('div');
+    el.className = 'fx-swave wave-' + attr + (strong ? ' strong' : '');
+    addEl(el);
+    setTimeout(function () { el.remove(); }, 760);
+    const cx = innerWidth / 2, cy = innerHeight * 0.5;
+    if (attr === 'G') {                         /* 골드 = 화염 폭발 */
+      spawn(cx, cy, { count: 34, color: [f.c1, f.c2, '#ffffff'], speed: 8.5, size: 4.2, life: .95, shape: 'spark', gravity: .04 });
+      FX.ring(cx, cy, f.c2, 440, 'thick');
+    } else if (attr === 'M') {                  /* 마나 = 푸른 번개 / 아케인 */
+      for (let i = 0; i < 3; i++) FX.bolt(innerWidth * (0.12 + Math.random() * 0.76), 0, innerWidth * (0.15 + Math.random() * 0.7), innerHeight * (0.4 + Math.random() * 0.3), f.c1);
+      const a = document.createElement('div'); a.className = 'fx-arcane'; addEl(a); setTimeout(function () { a.remove(); }, 680);
+      FX.ring(cx, cy, f.c2, 400, 'thick');
+      spawn(cx, cy, { count: 26, color: [f.c1, f.c2, '#ffffff'], speed: 6.5, size: 3.2, life: .8, shape: 'spark', gravity: 0 });
+    } else if (attr === 'L') {                  /* 빛 = 황금 신성 광선 */
+      FX.pillar(cx, innerHeight * 0.42, f.c1, Math.min(innerHeight * 0.92, 620));
+      FX.pillar(cx, innerHeight * 0.42, '#ffffff', Math.min(innerHeight * 0.7, 440));
+      spawn(cx, innerHeight * 0.25, { count: 30, color: [f.c1, '#ffffff', f.c2], speed: 4.5, size: 3.4, life: 1.05, shape: 'star', gravity: -.02 });
+    } else if (attr === 'D') {                  /* 어둠 = 보라 암흑 파동 */
+      for (let i = 0; i < 3; i++) FX.ring(cx, cy, i === 1 ? '#e2b6ff' : f.c2, 240 + i * 180, 'thick');
+      spawn(cx, innerHeight * 0.55, { count: 28, color: ['#b56bff', '#5b1f9d', '#ffffff'], speed: 5.5, size: 3.6, life: 1.0, shape: 'circle', gravity: -.05 });
+    } else if (attr === 'N') {                  /* 자연 = 녹색 치유 / 가시 파동 */
+      for (let i = 0; i < 5; i++) FX.pillar(innerWidth * (0.12 + i * 0.19), innerHeight * 0.55, i % 2 ? '#9dffc4' : f.c2, 220 + Math.random() * 140);
+      spawn(cx, innerHeight * 0.6, { count: 30, color: ['#7df0a4', '#d6ffd9', '#ffe27a'], speed: 4.6, size: 3.2, life: 1.05, shape: 'star', gravity: -.03 });
+    }
+  };
+  FX.fullFlash = function (color, cls) {
+    const el = document.createElement('div');
+    el.className = 'fx-fullflash ' + (cls || '');
+    if (color) el.style.color = color;
+    addEl(el); setTimeout(function () { el.remove(); }, 460);
+  };
+  /* 영웅 직타: 붉은 화면 비네트 플래시 */
+  FX.vignette = function (color, strong) {
+    const el = document.createElement('div');
+    el.className = 'fx-vignette' + (strong ? ' strong' : '');
+    if (color) el.style.color = color;
+    addEl(el); setTimeout(function () { el.remove(); }, 560);
+  };
+  /* 번개 줄기 (SVG 폴리라인) */
+  FX.bolt = function (x1, y1, x2, y2, color) {
+    const d = document.getElementById('fx-dom'); if (!d) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'fx-bolt-svg');
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+    const segs = 7, pts = [];
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs, j = (i === 0 || i === segs) ? 0 : (Math.random() - .5) * 38;
+      pts.push((x1 + dx * t + nx * j).toFixed(1) + ',' + (y1 + dy * t + ny * j).toFixed(1));
+    }
+    const pl = document.createElementNS(NS, 'polyline');
+    pl.setAttribute('points', pts.join(' ')); pl.setAttribute('fill', 'none');
+    pl.setAttribute('stroke', color || '#b9c4ff'); pl.setAttribute('stroke-width', '4');
+    pl.setAttribute('stroke-linejoin', 'round'); pl.setAttribute('stroke-linecap', 'round');
+    pl.style.filter = 'drop-shadow(0 0 9px ' + (color || '#b9c4ff') + ')';
+    svg.appendChild(pl); d.appendChild(svg);
+    setTimeout(function () { svg.remove(); }, 400);
+  };
+  /* 크리처 처치: 파편 폭발 강화 */
+  FX.deathBurst = function (x, y, color) {
+    FX.ring(x, y, '#ffffff', 200, 'thick');
+    FX.ring(x, y, color || '#ffb347', 140);
+    spawn(x, y, { count: 28, color: [color || '#ffb347', '#ffffff', '#ffd35e'], speed: 9, size: 3.9, life: .9, shape: 'spark', gravity: .2 });
+    spawn(x, y, { count: 14, color: [color || '#ffb347', '#3a2a1a'], speed: 5.5, size: 4.4, life: .8, shape: 'circle', gravity: .32 });
   };
 
   /* ---------- 사운드 (WebAudio, AudioContext 있을 때만) ---------- */

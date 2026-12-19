@@ -162,6 +162,7 @@
     md10k: { id: 'friend10k', name: '에린 선물', gold: 10000, gems: 10000, starlight: 0 }
   };
   var lastGift = null;
+  var lastGiftInputs = null;
 
   function loadClaimedGifts() {
     try {
@@ -409,6 +410,14 @@
     } else if (result.style.display !== 'none') {
       result.style.display = 'none';
     }
+    /* 프로필이 다시 그려져도 GM이 마지막으로 입력한 금액을 유지 */
+    if (lastGiftInputs) {
+      var pairs = [['gm-gift-gold', lastGiftInputs.gold], ['gm-gift-gems', lastGiftInputs.gems], ['gm-gift-star', lastGiftInputs.starlight]];
+      for (var i = 0; i < pairs.length; i++) {
+        var el = document.getElementById(pairs[i][0]);
+        if (el && el.value !== pairs[i][1]) el.value = pairs[i][1];
+      }
+    }
     renderGiftHistory();
   }
   function createGiftFromInputs() {
@@ -423,6 +432,7 @@
     if (gold == null) { if (UI && UI.toast) UI.toast('💰 골드는 0 ~ ' + fmtNum(GIFT_LIMITS.gold) + ' 사이 정수만 입력하세요'); return; }
     if (gems == null) { if (UI && UI.toast) UI.toast('💎 다이아는 0 ~ ' + fmtNum(GIFT_LIMITS.gems) + ' 사이 정수만 입력하세요'); return; }
     if (starlight == null) { if (UI && UI.toast) UI.toast('✨ 별빛은 0 ~ ' + fmtNum(GIFT_LIMITS.starlight) + ' 사이 정수만 입력하세요'); return; }
+    lastGiftInputs = { gold: String(gold), gems: String(gems), starlight: String(starlight) };
     var history = loadGiftHistory();
     var taken = history.map(function (h) { return h.id; });
     var id = randomGiftId(taken);

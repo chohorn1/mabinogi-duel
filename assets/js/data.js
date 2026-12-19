@@ -721,7 +721,7 @@ window.MD = window.MD || {};
   };
 
   /* ---------------- 영웅(플레이어) 기본 정보 ---------------- */
-  MD.PLAYER_HERO = { name: '에린의 모험가', img: 'assets/bg/portraits/hero_player.webp', hp: 30, lvHp: [30, 38, 46], lvRes: [5, 11] };
+  MD.PLAYER_HERO = { name: '에린의 모험가', img: 'assets/bg/portraits/hero_player.webp', hp: 25, lvXp: [6, 14], levelHpPct: 25 };
 
   /* ---------------- 효과 설명(키워드 한 줄) ---------------- */
   MD.keywordList = function (kw) {

@@ -38,14 +38,34 @@
   function side(p) { return p === B.myIdx ? 'me' : 'enemy'; }
   function P(i) { return st().players[i]; }
   function myTurn() { return st().winner == null && st().active === B.myIdx; }
-  function canAct() { const me = P(B.myIdx); return myTurn() && !B.busy && !me.actionUsed; }
+  function canAct() { const me = P(B.myIdx); return myTurn() && !B.busy && (me.actionsLeft || 0) > 0; }
   function laneEl(p, lane) { return document.getElementById('lane-' + side(p) + '-' + lane); }
   function orbEl(p) { return document.getElementById('hero-orb-' + side(p)); }
   function center(el) { if (!el) return { x: innerWidth / 2, y: innerHeight / 2 }; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
 
   /* ---------------- rendering ---------------- */
   function resMini(p) {
-    return MD.ATTR_ORDER.map(a => `<span class="res-mini r${a} ${p.res[a] === 0 ? 'zero' : ''}"><i></i>${p.res[a]}</span>`).join('');
+    const at = p.attrs || MD.ATTR_ORDER;
+    return MD.ATTR_ORDER.filter(a => at.includes(a)).map(a => `<span class="res-mini r${a} ${p.res[a] === 0 ? 'zero' : ''}"><i></i>${p.res[a]}</span>`).join('') || MD.ATTR_ORDER.map(a => `<span class="res-mini r${a} zero"><i></i>${p.res[a]}</span>`).join('');
+  }
+  // 행동 카운터(불꽃) — 원작처럼 레벨만큼 행동할 수 있고 남은 횟수를 보여 준다
+  function actionPips(p, active) {
+    const max = p.lv, left = Math.max(0, p.actionsLeft || 0);
+    let h = '';
+    for (let i = 0; i < max; i++) h += `<i class="ap ${i < left ? 'on' : ''} ${active && i < left ? 'live' : ''}">🔥</i>`;
+    return `<div class="action-pips" title="이번 턴 남은 행동 ${left}/${max}">${h}<span class="ap-n">${left}/${max}</span></div>`;
+  }
+  function orderBadge(p) {
+    const s = st(); if (s.firstActive == null) return '';
+    const first = s.firstActive === p.idx;
+    return `<span class="order-badge ${first ? 'first' : 'second'}" title="${first ? '선공 — 첫 턴은 자원 페이즈 생략' : '후공 — 경험치 +1과 많은 시작 자원'} ">${first ? '선공' : '후공'}</span>`;
+  }
+  function xpBar(p) {
+    const req = E.levelReq(p.lv);
+    if (req == null) return `<div class="xp-wrap max"><span class="xp-lbl">MAX Lv.3</span></div>`;
+    const xp = Math.max(0, Math.min(req, p.xp || 0));
+    const pct = Math.round(xp / req * 100);
+    return `<div class="xp-wrap" title="레벨 업까지 경험치 ${xp}/${req}"><span class="xp-lbl">EXP ${xp}/${req}</span><div class="xp-bar"><i style="width:${pct}%"></i></div></div>`;
   }
 
   function boardCardHTML(c) {
@@ -100,10 +120,15 @@
 
   function handCardEl(h, me, active) {
     const def = MD.CARD[h.id]; const L = def.lv[me.lv - 1];
-    const affordable = (me.res[def.attr] || 0) >= L.cost;
-    const playable = active && E.canPlay(st(), B.myIdx, h.iid);
-    const cls = (B.sel === h.iid ? 'selected ' : '') + (!active ? 'dim ' : '') + ((active && !affordable) ? 'cant ' : '');
+    const cost = E.cardCostNow(st(), B.myIdx, h); // 기본 비용 + 무덤 비용
+    const affordable = (me.res[def.attr] || 0) >= cost;
+    const canPlayNow = active && E.canPlay(st(), B.myIdx, h.iid);
+    const cls = (B.sel === h.iid ? 'selected ' : '') + (!active ? 'dim ' : '') + ((active && !affordable) ? 'cant ' : '') + (canPlayNow && B.sel !== h.iid ? 'canplay ' : '');
     const el = UI.cardEl(h.id, { lv: me.lv, cls: cls, dataset: { iid: h.iid, name: def.name } });
+    if (cost !== L.cost) {
+      const cs = el.querySelector('.cost-gem span'); if (cs) cs.textContent = cost;
+      const cg = el.querySelector('.cost-gem'); if (cg) { cg.classList.add('grave-up'); cg.title = '무덤 비용 +' + (h.graveCost || 0); }
+    }
     if (active && !affordable) el.querySelector('.cost-gem').classList.add('unaff');
     return el;
   }
@@ -117,9 +142,10 @@
     const myActive = myTurn();
     const act = canAct();
     const lvReq = E.levelReq(me.lv);
-    const total = E.totalRes(me);
+    const xpNow = Math.min(lvReq || 0, me.xp || 0);
     const canLvl = E.canLevelUp(s, my);
     const canRec = E.canRecall(s, my);
+    const recallCost = E.recallHpCost(s, my);
     const stage = B.meta.stage;
 
     const enemyLanes = [0, 1, 2, 3, 4].map(l => laneHTML(en, l, op.lanes[l])).join('');
@@ -142,14 +168,16 @@
         const tag = def.type === 'creature' ? '크리처' : '주문';
         selBar = `<div class="sel-bar"><span class="sel-name">${UI.esc(def.name)} <small>Lv.${me.lv} · ${L.cost}${def.attr} · ${tag}${def.spellCats ? ' · ' + def.spellCats.join('/') : ''}</small></span>` +
           `<button class="btn ${okPlay ? '' : 'dis'}" id="btn-use">${def.type === 'creature' ? '소환' : '시전'}</button>` +
-          `<button class="btn blue" id="btn-discard">버리기 <small>+2${def.attr}</small></button>` +
+          `<button class="btn blue" id="btn-discard">버리기 <small>+1${def.attr}</small></button>` +
           `<button class="btn ghost" id="btn-detail">상세</button>` +
           `<button class="btn ghost" id="btn-sel-cancel">✕</button></div>`;
       }
     }
 
     const pvpTag = B.mode === 'pvp' ? (B.meta.pvp && B.meta.pvp.waitingOpp ? ' · 상대 응답 대기 중…' : '') : '';
-    const turnLabel = s.winner != null ? '전투 종료' : (myActive ? (me.actionUsed ? '행동 완료 — 턴 종료!' : '내 턴 — 행동 1회를 선택하세요') : '상대 턴…');
+    const leftN = Math.max(0, me.actionsLeft || 0);
+    const enLeftN = Math.max(0, op.actionsLeft || 0);
+    const turnLabel = s.winner != null ? '전투 종료' : (myActive ? (leftN <= 0 ? '행동 완료 — 턴 종료!' : '내 턴 — 행동 ' + leftN + '회 남음') : '상대 턴… (행동 ' + enLeftN + '/' + op.lv + ')');
 
     screen.innerHTML =
       `<div class="battle-bg" style="background-image:url('assets/bg/bg_arena.webp')"></div>` +
@@ -159,7 +187,8 @@
           `<div class="hp-orb side-enemy" id="hero-orb-enemy" style="--p:${Math.max(0, op.hp / op.maxHp).toFixed(3)}"><div class="hp-n">${op.hp}<small>/${op.maxHp}</small></div><div class="lv-tag">Lv.${op.lv}</div></div>` +
           `<div class="hero-portrait"><img src="${op.heroImg}" alt=""></div>` +
           `<div class="hero-info">` +
-            `<div class="hero-name-row"><span class="hero-name">${UI.esc(op.name)}${op.deckName && op.deckName !== op.name ? `<small>${UI.esc(op.deckName)}</small>` : ''}</span>${op.passive ? `<span class="passive-chip" title="${UI.esc(stage ? stage.passiveText : '')}">✦ ${UI.esc(op.passiveText || (stage && stage.passiveText) || '보스 기믹')}</span>` : ''}</div>` +
+            `<div class="hero-name-row"><span class="hero-name">${UI.esc(op.name)}${op.deckName && op.deckName !== op.name ? `<small>${UI.esc(op.deckName)}</small>` : ''}</span>${orderBadge(op)}${op.passive ? `<span class="passive-chip" title="${UI.esc(stage ? stage.passiveText : '')}">✦ ${UI.esc(op.passiveText || (stage && stage.passiveText) || '보스 기믹')}</span>` : ''}</div>` +
+            `<div class="hero-sub-row">${actionPips(op, s.active === en)}${xpBar(op)}<span class="grave-chip" title="상대 묘지">🪦 ${op.cemetery.length}</span></div>` +
             `<div style="display:flex;gap:6px;align-items:center;min-width:0;flex-wrap:nowrap;overflow:hidden"><div class="enemy-res">${resMini(op)}</div><div class="enemy-hand" title="상대 손패"><i></i><i></i><i></i><span>×${op.hand.length}</span></div></div>` +
           `</div>` +
           `<button class="menu-fab" id="battle-menu" title="메뉴">⋯</button>` +
@@ -175,19 +204,20 @@
           `<div class="mybar">` +
             `<div class="hero-portrait"><img src="${me.heroImg}" alt=""></div>` +
             `<div class="my-ident">` +
-              `<div class="my-name">${UI.esc(me.name)}<small>${UI.esc(me.deckName || '')}</small></div>` +
-              `<div class="res-bar">` + MD.ATTR_ORDER.map(a => `<div class="res-orb r${a} ${B.gatherMode && act && !me.actionUsed ? 'gatherable' : ''}" id="orb-me-${a}" data-attr="${a}" title="${MD.ATTRS[a].name}"><div class="gem"></div><span class="gn">${me.res[a]}</span></div>`).join('') + `</div>` +
+              `<div class="my-name">${UI.esc(me.name)}<small>${UI.esc(me.deckName || '')}</small>${orderBadge(me)}</div>` +
+              `<div class="res-bar">` + MD.ATTR_ORDER.map(a => `<div class="res-orb r${a} ${(!me.attrs || me.attrs.includes(a)) ? '' : 'offdeck'} ${me.res[a] === 0 ? 'zero' : ''}" id="orb-me-${a}" data-attr="${a}" title="${MD.ATTRS[a].name} 자원"><div class="gem"></div><span class="gn">${me.res[a]}</span></div>`).join('') + `</div>` +
+              `<div class="my-sub-row">${actionPips(me, myActive)}${xpBar(me)}<span class="grave-chip" title="내 묘지">🪦 ${me.cemetery.length}</span></div>` +
             `</div>` +
             `<div class="hp-orb side-ally" id="hero-orb-me" style="--p:${Math.max(0, me.hp / me.maxHp).toFixed(3)}"><div class="hp-n">${me.hp}<small>/${me.maxHp}</small></div><div class="lv-tag">Lv.${me.lv}</div></div>` +
-            `<button class="gather-fab ${!act || me.actionUsed ? 'dis' : (B.gatherMode ? 'on' : 'ready')}" id="btn-gather"><span class="gi">✋</span>${B.gatherMode ? '속성 선택' : '자원 얻기'}</button>` +
+            `<button class="gather-fab ${!act ? 'dis' : 'ready'}" id="btn-gather" title="덱 속성 중 무작위 자원 +1 (행동 1회)"><span class="gi">✋</span>자원 얻기<small>무작위 +1</small></button>` +
           `</div>` +
           `<div class="hand-zone">` +
             selBar +
             `<div class="hand-strip" id="hand-strip">${handCards}</div>` +
             `<div class="action-strip">` +
-              `<button class="act-btn ${canLvl ? 'ready pulse' : ''}" id="btn-level" ${canLvl ? '' : 'disabled'}><span>⬆ 레벨 업</span><small>${lvReq ? '자원 ' + lvReq + ' (' + Math.min(total, lvReq) + '/' + lvReq + ')' : '최대 레벨'}</small></button>` +
-              `<button class="act-btn ${canRec ? 'ready' : ''}" id="btn-recall" ${canRec ? '' : 'disabled'}><span>🪦 묘지 재생</span><small>자원 3 · 묘지 ${me.cemetery.length}장</small><span class="cnt">${me.cemetery.length}</span></button>` +
-              `<button class="act-btn turn-end ${myActive && !B.busy ? 'ready' : ''}" id="btn-end" ${myActive && !B.busy ? '' : 'disabled'}><span>⚔ 턴 종료</span><small>${myActive ? (me.actionUsed ? '전투를 시작합니다!' : '행동을 쓰지 않고 종료') : '상대 차례'}</small></button>` +
+              `<button class="act-btn ${canLvl ? 'ready pulse' : ''}" id="btn-level" ${canLvl ? '' : 'disabled'}><span>⬆ 레벨 업</span><small>${lvReq ? '경험치 ' + xpNow + '/' + lvReq : '최대 레벨'}</small></button>` +
+              `<button class="act-btn ${canRec ? 'ready' : ''}" id="btn-recall" ${canRec ? '' : 'disabled'}><span>🪦 묘지 재생</span><small>${me.cemetery.length ? 'HP -' + recallCost + ' · 묘지 ' + me.cemetery.length + '장' : '묘지 비어 있음'}</small><span class="cnt">${me.cemetery.length}</span></button>` +
+              `<button class="act-btn turn-end ${myActive && !B.busy ? 'ready' : ''}" id="btn-end" ${myActive && !B.busy ? '' : 'disabled'}><span>⚔ 턴 종료</span><small>${myActive ? (leftN <= 0 ? '전투를 시작합니다!' : '남은 행동 ' + leftN + '회 버리고 종료') : '상대 차례'}</small></button>` +
             `</div>` +
           `</div>` +
         `</div>` +
@@ -226,9 +256,10 @@
     const s = st(), my = B.myIdx, me = P(my);
     const h = me.hand.find(x => x.iid === B.sel); if (!h) return;
     const def = MD.CARD[h.id]; const L = def.lv[me.lv - 1];
-    if (!myTurn() || me.actionUsed) { UI.toast('지금은 행동할 수 없습니다'); return; }
+    if (!myTurn() || !(me.actionsLeft > 0)) { UI.toast('남은 행동이 없습니다 — 턴을 종료하세요'); return; }
+    const costNow = E.cardCostNow(s, my, h);
     if (!E.canPlay(s, my, h.iid)) {
-      if ((me.res[def.attr] || 0) < L.cost) UI.toast(MD.ATTRS[def.attr].name + ' 자원이 부족합니다 (필요 ' + L.cost + ')');
+      if ((me.res[def.attr] || 0) < costNow) UI.toast(MD.ATTRS[def.attr].name + ' 자원이 부족합니다 (필요 ' + costNow + (h.graveCost ? ' = ' + L.cost + '+무덤 ' + h.graveCost : '') + ')');
       else if (def.type === 'creature' && !me.lanes.some(l => !l)) UI.toast('빈 레인이 없습니다');
       else UI.toast('대상이 없습니다');
       return;
@@ -241,43 +272,47 @@
   function onDiscard() {
     if (B.busy || !B.sel) return;
     const s = st(), my = B.myIdx, me = P(my);
-    if (!myTurn() || me.actionUsed) { UI.toast('지금은 행동할 수 없습니다'); return; }
+    if (!myTurn() || !(me.actionsLeft > 0)) { UI.toast('남은 행동이 없습니다 — 턴을 종료하세요'); return; }
     doAction({ type: 'discard', iid: B.sel });
   }
   function onDetailSel() {
     const me = P(B.myIdx); const h = me.hand.find(x => x.iid === B.sel); if (!h) return;
     UI.showCardDetail(h.id, { curLv: me.lv, actions: [
       { label: MD.CARD[h.id].type === 'creature' ? '소환' : '시전', cls: '', onClick: () => { UI.closeModal(); onUse(); } },
-      { label: '버리기 (+2자원)', cls: 'blue', onClick: () => { UI.closeModal(); onDiscard(); } }
+      { label: '버리기 (+1' + MD.CARD[h.id].attr + ' 자원)', cls: 'blue', onClick: () => { UI.closeModal(); onDiscard(); } }
     ] });
   }
   function onOrb(attr) {
-    if (B.busy || !B.gatherMode) return;
-    if (!canAct()) { B.gatherMode = false; render(); return; }
-    doAction({ type: 'gather', attr });
+    // 원작: 자원 얻기는 속성을 고를 수 없고 덱 속성 중 무작위 +1
+    if (B.busy) return;
+    UI.toast('자원 얻기는 덱 속성 중 무작위 +1 — 오른쪽 아래 [자원 얻기] 버튼을 누르세요');
   }
   function onGatherFab() {
     if (B.busy || !canAct()) return;
-    B.gatherMode = !B.gatherMode; B.sel = null; B.targetMode = null; AU.click(); render();
-    if (B.gatherMode) UI.toast('가져올 속성 구슬을 선택하세요');
+    B.sel = null; B.targetMode = null; AU.click();
+    doAction({ type: 'gather' });
   }
   function onLevel() {
     if (B.busy) return;
-    if (!E.canLevelUp(st(), B.myIdx)) {
-      const me = P(B.myIdx); const req = E.levelReq(me.lv);
-      UI.toast(req ? '레벨 업에는 총 자원 ' + req + '이 필요합니다 (현재 ' + E.totalRes(me) + ')' : '이미 최대 레벨입니다');
+    const s = st(); const me = P(B.myIdx);
+    if (!myTurn() || !(me.actionsLeft > 0)) { UI.toast('남은 행동이 없습니다 — 턴을 종료하세요'); return; }
+    if (!E.canLevelUp(s, B.myIdx)) {
+      const req = E.levelReq(me.lv);
+      UI.toast(req ? '레벨 업에는 경험치 ' + req + '이 필요합니다 (현재 ' + Math.min(req, me.xp || 0) + '/' + req + ')' : '이미 최대 레벨입니다');
       return;
     }
     doAction({ type: 'levelup' });
   }
   function onRecall() {
     if (B.busy) return;
-    if (!E.canRecall(st(), B.myIdx)) {
-      const me = P(B.myIdx);
-      UI.toast(me.cemetery.length === 0 ? '묘지가 비어 있습니다' : '묘지 재생에는 총 자원 3이 필요합니다');
+    const s = st(); const me = P(B.myIdx);
+    if (!myTurn() || !(me.actionsLeft > 0)) { UI.toast('남은 행동이 없습니다 — 턴을 종료하세요'); return; }
+    if (!E.canRecall(s, B.myIdx)) {
+      UI.toast(me.cemetery.length === 0 ? '묘지가 비어 있습니다' : '남은 행동이 없습니다');
       return;
     }
-    doAction({ type: 'recall' });
+    const cost = E.recallHpCost(s, B.myIdx);
+    UI.confirm('묘지 재생', '묘지의 카드 ' + me.cemetery.length + '장을 모두 손패로 되돌립니다.\n영웅 HP를 ' + cost + ' 잃고(1 미만으로 내려가지 않음), 되돌린 카드는 비용이 1씩 오릅니다.', '묘지 재생').then(ok => { if (ok) doAction({ type: 'recall' }); });
   }
   function onLane(sideStr, lane) {
     if (B.busy) return;
@@ -369,28 +404,23 @@
     B.busy = true;
     let guard = 0;
     try {
-    while (s.winner == null && s.active === aiIdx && guard++ < 60) {
-      await sleep(420);
-      const act = E.aiChoose(s, aiIdx, aiLevel());
-      if (act) {
+      // 원작: 레벨만큼 여러 번 행동한 뒤 턴 종료 (전투 페이즈)
+      while (s.winner == null && s.active === aiIdx && s.players[aiIdx].actionsLeft > 0 && guard++ < 10) {
+        await sleep(420);
+        const act = E.aiChoose(s, aiIdx, aiLevel());
+        if (!act) break;
         const res = E.applyAction(s, aiIdx, act);
-        if (res.ok) {
-          subtitle(aiActionText(act));
-          render();
-          await playEvents(res.events, s.seq);
-          render();
-          await sleep(260);
-        }
+        if (!res.ok) break;
+        subtitle(aiActionText(act));
+        render();
+        await playEvents(res.events, s.seq);
+        render();
+        await sleep(280);
       }
-      await sleep(300);
-      if (s.winner != null) break;
-      await endTurnFlow(aiIdx);
-      return;
-    }
     } catch (e) { console.error('aiTurn error', e); }
-    B.busy = false;
-    render();
-    if (s.winner != null) finish();
+    if (s.winner != null) { B.busy = false; render(); finish(); return; }
+    if (s.active === aiIdx) { await endTurnFlow(aiIdx); return; }
+    B.busy = false; render();
   }
   async function maybeAITurn() {
     const s = st();
@@ -401,7 +431,7 @@
   function aiActionText(act) {
     const s = st(); const aiIdx = s.active; const p = P(aiIdx);
     switch (act.type) {
-      case 'gather': return `${p.name}: ${MD.ATTRS[act.attr].name} 자원 수집`;
+      case 'gather': return `${p.name}: 자원 획득`;
       case 'discard': return `${p.name}: 카드를 버리고 자원을 모읍니다`;
       case 'levelup': return `${p.name}: 영웅 레벨 업!`;
       case 'recall': return `${p.name}: 묘지 재생!`;
@@ -530,9 +560,19 @@
         const pos = laneCenter(ev.p, ev.lane);
         const col = ev.kind === 'magic' ? '#c9a8ff' : '#ff5d6e';
         FX.floatNum(pos.x + (Math.random() * 16 - 8), pos.y - 8, '-' + ev.amount, ev.amount >= 6 ? 'dmg big' : (ev.kind === 'magic' ? 'magic' : 'dmg'));
+        if (ev.defLost > 0) FX.floatNum(pos.x + 18, pos.y - 26, '🛡-' + ev.defLost, 'magic');
         FX.shards(pos.x, pos.y, ev.kind === 'magic' ? '#c9a8ff' : '#ffb36b', ev.amount >= 5 ? 12 : 6);
         FX.ring(pos.x, pos.y, col, 90);
         await sleep(120);
+        break;
+      }
+      case 'blocked': {
+        if (ev.lane != null && ev.lane >= 0) {
+          const pos = laneCenter(ev.p, ev.lane);
+          FX.floatNum(pos.x, pos.y - 8, '방어!', 'buff');
+          if (ev.defLost > 0) FX.floatNum(pos.x + 18, pos.y - 26, '🛡-' + ev.defLost, 'magic');
+          await sleep(90);
+        }
         break;
       }
       case 'heroDmg': {
@@ -665,13 +705,28 @@
         break;
       }
       case 'discard': {
-        FX.floatNum(innerWidth / 2, innerHeight - 120, '+2 ' + MD.ATTRS[ev.attr].name, 'buff');
+        const orb = document.getElementById('orb-' + side(ev.p) + '-' + ev.attr);
+        const pos = orb ? center(orb) : { x: innerWidth / 2, y: innerHeight - 120 };
+        FX.floatNum(pos.x, pos.y - 14, '+1 ' + MD.ATTRS[ev.attr].name, 'buff');
+        FX.floatNum(innerWidth / 2, innerHeight - 120, MD.CARD[ev.id] ? MD.CARD[ev.id].name + ' 버리기' : '카드 버리기', 'magic');
         AU.discard();
         await sleep(150);
         break;
       }
+      case 'turnRes': {
+        const orb = document.getElementById('orb-' + side(ev.p) + '-' + ev.attr);
+        const pos = center(orb);
+        FX.floatNum(pos.x, pos.y - 12, '+1', 'buff');
+        FX.ring(pos.x, pos.y, attrColor(ev.attr), 60);
+        await sleep(70);
+        break;
+      }
+      case 'xp': { await sleep(8); break; }
+      case 'actionLeft': { await sleep(8); break; }
       case 'recall': {
-        FX.banner('묘지 재생!', ev.n + ' CARDS RECALLED', '', 900);
+        FX.banner('묘지 재생!', ev.n + '장 회수 · HP -' + (ev.hpCost || 0), '', 900);
+        const orb = orbEl(ev.p); const pos = orb ? center(orb) : { x: innerWidth / 2, y: innerHeight - 90 };
+        if (ev.hpCost > 0) { FX.floatNum(pos.x, pos.y - 20, '-' + ev.hpCost, 'dmg'); FX.flash(pos.x, pos.y, '#ff6d5e'); }
         FX.ring(innerWidth / 2, innerHeight - 90, '#ffe27a', 220);
         FX.burst(innerWidth / 2, innerHeight - 90, { count: 14, color: ['#ffe27a', '#fff'], speed: 4, size: 3, life: .7, up: 1 });
         AU.card();
@@ -680,7 +735,7 @@
       }
       case 'levelup': {
         const pos = center(orbEl(ev.p));
-        FX.banner('LEVEL UP!', 'Lv.' + ev.lv + ' — 모든 카드가 강화됩니다', '', 1300);
+        FX.banner('LEVEL UP!', 'Lv.' + ev.lv + ' — 최대 HP +' + (ev.hpGain || 0) + ' · 행동 +1 · 카드 강화', '', 1300);
         FX.ring(pos.x, pos.y, '#ffe27a', 260);
         FX.ring(pos.x, pos.y, '#ffffff', 160);
         FX.flash(pos.x, pos.y, '#fff3b0');

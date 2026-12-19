@@ -1,15 +1,25 @@
 /* ============================================================
    마비노기 듀얼: 에린 아레나 — 전투 엔진 (순수 로직)
+   원작 「마비노기 듀얼」 규칙 반영:
+     · 행동 횟수 = 영웅 레벨 (Lv.1=1 / Lv.2=2 / Lv.3=3)
+     · 경험치로 레벨 업 (Lv.1→2 = 6, Lv.2→3 = 14)
+     · 매 턴 시작 시 덱 속성마다 자원 +1 (선공 첫 턴 제외)
+     · 자원 얻기 = 덱 속성 중 무작위 +1 / 버리기 = 그 속성 +1
+     · 묘지 재생 = 묘지 장수만큼 HP 지불, 묘지 카드 전부 손패로 (+무덤 비용)
+     · 전투 = 공격측 일방 공격 (반격 없음), 피해 = 공격력 - 방어력,
+              맞은 크리처의 방어력은 1~공격력 사이 무작위로 감소
+     · 영웅 시작 HP 25, 레벨 업 시 현재 HP의 25%(올림)만큼 최대·현재 HP 증가
    ============================================================ */
 (function (MD) {
   'use strict';
   const E = {};
   const ATTRS = ['G', 'M', 'L', 'D', 'N'];
-  const LV_RES = [5, 8];       // Lv.1→2, Lv.2→3 총 자원 요건
-  const LV_HP = [30, 38, 46];
-  const RECALL_COST = 3;       // 묘지 재생 총 자원 비용
-  const LEVELUP_HEAL = 8;
-  const MAX_EVENTS = 120;
+  const START_HP = 25;
+  const LV_XP = [6, 14];        // Lv.1→2, Lv.2→3 필요 경험치
+  const LEVELUP_HP_PCT = 0.25;  // 현재 HP의 25% (올림)만큼 최대 HP 증가
+  const MAX_RES = 20;           // 속성당 최대 자원
+  const MAX_EVENTS = 200;
+  let killCtx = null;           // 처치 경험치 문맥 { killer, via: 'melee'|'spell'|'ranged' }
 
   /* ---------- RNG (deterministic, stored in state.rng) ---------- */
   function rand(state) {
@@ -41,6 +51,7 @@
     return ATTRS.filter(a => s.has(a));
   }
   E.deckAttrs = deckAttrs;
+  function playerAttrs(p) { return (p.attrs && p.attrs.length) ? p.attrs : deckAttrs(p.deck); }
 
   function emit(state, ev) {
     ev.seq = ++state.seq;
@@ -49,7 +60,7 @@
   }
   function log(state, text) {
     state.log.push({ turn: state.turn, text });
-    if (state.log.length > 40) state.log.shift();
+    if (state.log.length > 60) state.log.shift();
   }
   E.log = log;
 
@@ -61,8 +72,8 @@
   }
   E.cardLv = cardLv;
 
-  function mkHandCard(state, id) {
-    return { iid: 'h' + (state.iid++), id: id };
+  function mkHandCard(state, id, graveCost) {
+    return { iid: 'h' + (state.iid++), id: id, graveCost: graveCost || 0 };
   }
 
   function mkCreature(state, ownerIdx, id, lv, opts) {
@@ -73,10 +84,10 @@
     const def = isTok ? d : MD.CARD[id];
     const c = {
       iid: 'c' + (state.iid++), cid: id, name: def.name, attr: def.attr, art: def.art || ('assets/cards/' + id + '.webp'),
-      lv: lv || 1, isToken: isTok, atk: 0, hp: 0, maxHp: 0, def: 0,
+      lv: lv || 1, isToken: isTok, atk: 0, hp: 0, maxHp: 0, def: 0, graveCost: opts.graveCost || 0,
       kw: { guard: false, rush: false, vamp: false, pierce: false },
       regen: 0, mres: 0, reborn: 0, rebornUsed: false, poison: 0, silenced: false,
-      summonedTurn: state.turn, fresh: true
+      summonedTurn: state.turn, fresh: true, attacked: false
     };
     if (isTok) {
       c.atk = def.atk; c.hp = def.hp; c.maxHp = def.hp; c.def = def.def || 0;
@@ -110,22 +121,63 @@
   function mkPlayer(state, o, idx) {
     const hero = MD.PLAYER_HERO;
     const hand = [];
-    (o.deck || []).slice(0, 12).forEach(id => hand.push(mkHandCard(state, id)));
+    (o.deck || []).slice(0, 12).forEach((id, k) => hand.push(mkHandCard(state, id, 0)));
     return {
+      idx: idx,
       uid: o.uid || ('p' + idx), name: o.name || ('플레이어 ' + (idx + 1)), heroName: o.heroName || hero.name,
       heroImg: o.heroImg || hero.img, isAI: !!o.isAI, aiLevel: o.ai || 'master',
-      lv: 1, hp: LV_HP[0], maxHp: LV_HP[0],
+      lv: 1, xp: 0, hp: START_HP, maxHp: START_HP,
       res: { G: 0, M: 0, L: 0, D: 0, N: 0 },
+      attrs: deckAttrs(o.deck),
       lanes: [null, null, null, null, null], hand: hand, cemetery: [], deck: (o.deck || []).slice(0, 12), deckName: o.deckName || '덱',
-      passive: o.passive || null, actionUsed: false, acted: null
+      passive: o.passive || null, actionsLeft: 1, actionsMax: 1, acted: null
     };
+  }
+
+  /* ---------- 자원 지급 (원작 규칙) ---------- */
+  function addRes(p, attr, v) {
+    if (!attr || !v) return 0;
+    const before = p.res[attr] || 0;
+    p.res[attr] = Math.min(MAX_RES, Math.max(0, before + v));
+    return p.res[attr] - before;
+  }
+  // 게임 시작 시 초기 자원 (선공/후공 · 덱 속성 수)
+  // 1속성: 선공 3 / 후공 4 · 2속성: 선공 3(2+1) / 후공 5(3+2) · 3속성: 선공 2 / 후공 5(2+2+1)
+  function grantInitialResources(state, p, isFirst) {
+    const attrs = playerAttrs(p).slice();
+    const n = attrs.length;
+    if (!n) return;
+    const apply = (a, v) => { addRes(p, a, v); };
+    if (n === 1) { apply(attrs[0], isFirst ? 3 : 4); return; }
+    shuffle(state, attrs);
+    if (n === 2) {
+      if (isFirst) { apply(attrs[0], 2); apply(attrs[1], 1); }
+      else { apply(attrs[0], 3); apply(attrs[1], 2); }
+      return;
+    }
+    // 3속성
+    if (isFirst) { apply(attrs[0], 2); }
+    else { apply(attrs[0], 2); apply(attrs[1], 2); apply(attrs[2], 1); }
+  }
+  // 레벨 업 시 추가 자원: 1속성 +3 / 2속성 +2·+1 / 3속성 무작위 하나 +2
+  function grantLevelUpResources(state, p) {
+    const attrs = playerAttrs(p).slice();
+    const n = attrs.length;
+    const gained = [];
+    if (!n) return gained;
+    const give = (a, v) => { const d = addRes(p, a, v); if (d) gained.push({ attr: a, v: d }); };
+    if (n === 1) give(attrs[0], 3);
+    else if (n === 2) { shuffle(state, attrs); give(attrs[0], 2); give(attrs[1], 1); }
+    else { give(pickRand(state, attrs), 2); }
+    return gained;
   }
 
   /* ---------- game creation ---------- */
   E.newGame = function (opts) {
+    const firstActive = opts.firstActive != null ? opts.firstActive : 0;
     const state = {
-      v: 1, seed: opts.seed || 12345, rng: (opts.seed || 12345) | 0,
-      turn: 1, active: opts.firstActive != null ? opts.firstActive : 0, winner: null, seq: 0,
+      v: 2, seed: opts.seed || 12345, rng: (opts.seed || 12345) | 0,
+      turn: 1, active: firstActive, firstActive: firstActive, winner: null, seq: 0,
       iid: 1, events: [], log: [],
       mode: opts.mode || 'quick', meta: opts.meta || {},
       players: []
@@ -136,15 +188,30 @@
     ];
     if (opts.p0.bossHp) { state.players[0].hp = opts.p0.bossHp; state.players[0].maxHp = opts.p0.bossHp; }
     if (opts.p1.bossHp) { state.players[1].hp = opts.p1.bossHp; state.players[1].maxHp = opts.p1.bossHp; }
-    // turn-start passives for the first player (player 0 starts, usually no passive)
-    applyTurnStart(state, state.active);
+    // 초기 자원 + 후공 경험치 +1
+    for (let i = 0; i < 2; i++) {
+      const p = state.players[i];
+      grantInitialResources(state, p, i === firstActive);
+      if (i !== firstActive) p.xp = 1;
+    }
+    // 선공의 첫 턴은 자원 페이즈 생략
+    applyTurnStart(state, state.active, true);
     log(state, '전투 시작! ' + P(state, 0).name + ' vs ' + P(state, 1).name);
     return state;
   };
 
-  function applyTurnStart(state, idx) {
+  function applyTurnStart(state, idx, skipRes) {
     const p = P(state, idx);
-    p.actionUsed = false; p.acted = null;
+    p.actionsMax = p.lv; p.actionsLeft = p.lv; p.acted = null;
+    // 공격 표시 초기화
+    for (let pi = 0; pi < 2; pi++) P(state, pi).lanes.forEach(c => { if (c) c.attacked = false; });
+    // 턴 시작 자원: 덱 속성마다 +1 (선공 첫 턴 제외)
+    if (!skipRes) {
+      playerAttrs(p).forEach(a => {
+        const d = addRes(p, a, 1);
+        if (d) emit(state, { t: 'turnRes', p: idx, attr: a, v: d, total: p.res[a] });
+      });
+    }
     // 심판의 시간 (장기전 방지): 턴 30부터 양측 영웅에게 점점 커지는 피해
     if (state.turn >= 30 && state.winner == null) {
       const fat = Math.floor((state.turn - 28) / 2);
@@ -158,7 +225,7 @@
     }
     if (p.passive) {
       if (p.passive.resBonus && state.turn > 1) {
-        p.res[p.passive.resBonus.attr] += p.passive.resBonus.amt;
+        addRes(p, p.passive.resBonus.attr, p.passive.resBonus.amt);
         emit(state, { t: 'passiveRes', p: idx, attr: p.passive.resBonus.attr, v: p.passive.resBonus.amt });
       }
       if (p.passive.heroRegen && p.hp > 0 && p.hp < p.maxHp) {
@@ -169,18 +236,40 @@
     }
   }
 
+  /* ---------- 경험치 ---------- */
+  function gainXp(state, pIdx, amount, reason) {
+    if (!amount || pIdx == null) return;
+    const p = P(state, pIdx);
+    if (!p || p.lv >= 3) return; // 최대 레벨에서는 경험치를 더 쌓지 않음
+    p.xp += amount;
+    emit(state, { t: 'xp', p: pIdx, amount, xp: p.xp, lv: p.lv, reason: reason || '' });
+  }
+  E.gainXp = gainXp;
+
   /* ---------- damage / heal / death ---------- */
+  // 원작: 피해 = 공격력(또는 주문 수치) - 방어력. 0 미만은 0.
+  // 맞은 크리처의 방어력은 1 ~ 피해값(원래 수치) 사이의 무작위 수만큼 감소한다.
   function damageCreature(state, ownerIdx, lane, amount, opts) {
     opts = opts || {};
     const p = P(state, ownerIdx), c = p.lanes[lane];
     if (!c || state.winner != null) return 0;
-    let amt = amount;
-    if (opts.magic) { if (c.mres > 0) amt = Math.max(0, amt - c.mres); }
-    else if (!opts.raw) { if (c.def > 0) amt = Math.max(0, amt - c.def); }
-    if (amt <= 0) { emit(state, { t: 'blocked', p: ownerIdx, lane, amount: 0, kind: opts.magic ? 'magic' : 'phys' }); return 0; }
+    const raw = Math.max(0, Math.floor(amount || 0));
+    let amt = raw;
+    if (opts.magic && c.mres > 0) amt = Math.max(0, amt - c.mres);
+    if (!opts.ignoreDef && c.def > 0) amt = Math.max(0, amt - c.def);
+    let defLost = 0;
+    if (!opts.ignoreDef && c.def > 0 && raw > 0) {
+      const wear = 1 + randInt(state, raw); // 1 ~ raw
+      defLost = Math.min(c.def, wear);
+      c.def -= defLost;
+    }
+    if (amt <= 0) {
+      emit(state, { t: 'blocked', p: ownerIdx, lane, amount: 0, kind: opts.magic ? 'magic' : 'phys', defLost, def: c.def });
+      return 0;
+    }
     const before = c.hp;
     c.hp -= amt;
-    emit(state, { t: 'dmg', p: ownerIdx, lane, amount: amt, hp: c.hp, kind: opts.magic ? 'magic' : 'phys', def: (!opts.magic && !opts.raw) ? (c.def || 0) : 0 });
+    emit(state, { t: 'dmg', p: ownerIdx, lane, amount: amt, hp: c.hp, kind: opts.magic ? 'magic' : 'phys', def: c.def, defLost });
     return Math.min(amt, Math.max(0, before));
   }
 
@@ -188,12 +277,14 @@
     opts = opts || {};
     const p = P(state, ownerIdx);
     if (state.winner != null) return 0;
-    let amt = amount;
+    let amt = Math.max(0, Math.floor(amount || 0));
     const armor = (p.passive && p.passive.heroArmor) || 0;
     if (armor > 0) amt = Math.max(0, amt - armor);
     if (amt <= 0) { emit(state, { t: 'blocked', p: ownerIdx, lane: -1, amount: 0 }); return 0; }
     p.hp -= amt;
     emit(state, { t: 'heroDmg', p: ownerIdx, amount: amt, hp: p.hp });
+    // 상대 영웅이 피격당할 때마다(피해량 무관) 공격자 쪽 영웅 경험치 +1
+    if (!opts.noXp) gainXp(state, ownerIdx ^ 1, 1, 'heroHit');
     if (p.hp <= 0) {
       p.hp = 0;
       state.winner = ownerIdx ^ 1;
@@ -220,7 +311,7 @@
     c.maxHp += hp || 0;
     c.hp += hp || 0;
     if (c.maxHp < 1) c.maxHp = 1;
-    emit(state, { t: 'buff', p: pIdx, lane, atk: atk || 0, hp: hp || 0, cAtk: c.atk, cHp: c.hp });
+    emit(state, { t: 'buff', p: pIdx, lane, atk: atk || 0, hp: hp || 0, cAtk: c.atk, cHp: c.hp, cDef: c.def });
   }
 
   function destroyCreature(state, ownerIdx, lane) {
@@ -248,10 +339,14 @@
           }
           // die
           p.lanes[lane] = null;
-          if (!c.isToken) p.cemetery.push({ iid: c.iid, id: c.cid });
+          if (!c.isToken) p.cemetery.push({ iid: c.iid, id: c.cid, graveCost: (c.graveCost || 0) + 1 });
           emit(state, { t: 'death', p: pi, lane, cid: c.cid, name: c.name, isToken: c.isToken, attr: c.attr });
           died = true;
           log(state, c.name + ' 파괴 (' + p.name + ')');
+          // 처치 경험치: 근접 공격 처치 +2 / 원거리·주문 처치 +1
+          if (killCtx && killCtx.killer != null && killCtx.killer !== pi) {
+            gainXp(state, killCtx.killer, killCtx.via === 'melee' ? 2 : 1, 'kill');
+          }
           if (!c.isToken && !c.silenced) {
             const def = MD.CARD[c.cid];
             const L = def && def.lv[c.lv - 1];
@@ -292,8 +387,7 @@
       switch (op.op) {
         case 'dmgChosen': {
           if (ctx.targetLane != null) {
-            const dealt = damageCreature(state, en, ctx.targetLane, op.v, { magic: true });
-            if (ctx.chosenSnap && ctx.chosenSnap.lane === ctx.targetLane && ctx.targetSide === 'enemy') { /* keep */ }
+            damageCreature(state, en, ctx.targetLane, op.v, { magic: true });
             cleanupDeaths(state);
           }
           break;
@@ -357,23 +451,23 @@
         case 'grantKeywordChosenAlly': {
           if (ctx.targetLane != null) {
             const c = P(state, me).lanes[ctx.targetLane];
-            if (c) { c.kw[op.kw] = true; emit(state, { t: 'buff', p: me, lane: ctx.targetLane, atk: 0, hp: 0, kw: op.kw, cAtk: c.atk, cHp: c.hp }); }
+            if (c) { c.kw[op.kw] = true; emit(state, { t: 'buff', p: me, lane: ctx.targetLane, atk: 0, hp: 0, kw: op.kw, cAtk: c.atk, cHp: c.hp, cDef: c.def }); }
           }
           break;
         }
         case 'grantKeywordAllAlly': {
           livingAllies(state, actorIdx).forEach(l => {
             const c = P(state, me).lanes[l]; if (!c) return;
-            c.kw[op.kw] = true; emit(state, { t: 'buff', p: me, lane: l, atk: 0, hp: 0, kw: op.kw, cAtk: c.atk, cHp: c.hp });
+            c.kw[op.kw] = true; emit(state, { t: 'buff', p: me, lane: l, atk: 0, hp: 0, kw: op.kw, cAtk: c.atk, cHp: c.hp, cDef: c.def });
           });
           break;
         }
         case 'regenChosen': {
-          if (ctx.targetLane != null) { const c = P(state, me).lanes[ctx.targetLane]; if (c) { c.regen += op.v; emit(state, { t: 'buff', p: me, lane: ctx.targetLane, atk: 0, hp: 0, cAtk: c.atk, cHp: c.hp }); } }
+          if (ctx.targetLane != null) { const c = P(state, me).lanes[ctx.targetLane]; if (c) { c.regen += op.v; emit(state, { t: 'buff', p: me, lane: ctx.targetLane, atk: 0, hp: 0, cAtk: c.atk, cHp: c.hp, cDef: c.def }); } }
           break;
         }
         case 'mresChosen': {
-          if (ctx.targetLane != null) { const c = P(state, me).lanes[ctx.targetLane]; if (c) { c.mres = Math.max(c.mres, op.v); emit(state, { t: 'buff', p: me, lane: ctx.targetLane, atk: 0, hp: 0, cAtk: c.atk, cHp: c.hp }); } }
+          if (ctx.targetLane != null) { const c = P(state, me).lanes[ctx.targetLane]; if (c) { c.mres = Math.max(c.mres, op.v); emit(state, { t: 'buff', p: me, lane: ctx.targetLane, atk: 0, hp: 0, cAtk: c.atk, cHp: c.hp, cDef: c.def }); } }
           break;
         }
         case 'purifyChosen': {
@@ -382,7 +476,7 @@
             if (c) {
               c.poison = 0; c.atk += op.atk || 0; c.maxHp += op.hp || 0; c.hp += op.hp || 0;
               c.regen += op.regen || 0; if (op.mres) c.mres = Math.max(c.mres, op.mres);
-              emit(state, { t: 'purify', p: me, lane: ctx.targetLane, cAtk: c.atk, cHp: c.hp });
+              emit(state, { t: 'purify', p: me, lane: ctx.targetLane, cAtk: c.atk, cHp: c.hp, cDef: c.def });
             }
           }
           break;
@@ -456,7 +550,7 @@
         }
         case 'addRes': {
           const a = op.attr || selfAttr;
-          if (a) { P(state, me).res[a] += op.v; emit(state, { t: 'res', p: me, attr: a, v: op.v }); }
+          if (a) { const d = addRes(P(state, me), a, op.v); emit(state, { t: 'res', p: me, attr: a, v: d || op.v }); }
           break;
         }
         case 'drainEnemyRes': {
@@ -476,7 +570,7 @@
             if (!ep.hand.length) break;
             const k = randInt(state, ep.hand.length);
             const card = ep.hand.splice(k, 1)[0];
-            ep.cemetery.push(card);
+            ep.cemetery.push({ iid: card.iid, id: card.id, graveCost: (card.graveCost || 0) + 1 });
             emit(state, { t: 'enemyDiscard', p: en, id: card.id });
           }
           break;
@@ -487,7 +581,7 @@
             if (!mp.cemetery.length) break;
             const k = randInt(state, mp.cemetery.length);
             const card = mp.cemetery.splice(k, 1)[0];
-            mp.hand.push(mkHandCard(state, card.id));
+            mp.hand.push(mkHandCard(state, card.id, card.graveCost || 0));
             emit(state, { t: 'recalled', p: me, id: card.id });
           }
           break;
@@ -500,7 +594,7 @@
             const card = pickRand(state, cands);
             const k = mp.cemetery.findIndex(c => c.iid === card.iid);
             mp.cemetery.splice(k, 1);
-            mp.hand.push(mkHandCard(state, card.id));
+            mp.hand.push(mkHandCard(state, card.id, card.graveCost || 0));
             emit(state, { t: 'recalled', p: me, id: card.id });
           }
           break;
@@ -508,7 +602,6 @@
         case 'summonToken': {
           const order = [2, 1, 3, 0, 4];
           const mp = P(state, me);
-          let placed = 0;
           for (let i = 0; i < (op.count || 1); i++) {
             const lane = order.find(l => !mp.lanes[l]);
             if (lane == null) break;
@@ -516,7 +609,6 @@
             tok.summonedTurn = state.turn;
             mp.lanes[lane] = tok;
             emit(state, { t: 'summon', p: me, lane, iid: tok.iid, cid: tok.cid, lv: 1, name: tok.name, isToken: true, atk: tok.atk, hp: tok.hp, kw: op.kw || [] });
-            placed++;
           }
           break;
         }
@@ -526,7 +618,7 @@
             if (c) {
               ctx.chosenSnap = { atk: c.atk, hp: c.hp, name: c.name, defId: c.cid };
               mp.lanes[ctx.targetLane] = null;
-              if (!c.isToken) mp.hand.push(mkHandCard(state, c.cid));
+              if (!c.isToken) mp.hand.push(mkHandCard(state, c.cid, c.graveCost || 0));
               emit(state, { t: 'bounce', p: me, lane: ctx.targetLane, name: c.name });
             }
           }
@@ -543,7 +635,7 @@
             const order = [2, 1, 3, 0, 4];
             const lane = order.find(l => !mp.lanes[l]);
             if (lane == null) { mp.cemetery.push(pickC); break; }
-            const rc = mkCreature(state, me, pickC.id, mp.lv, { kw: op.kw || [] });
+            const rc = mkCreature(state, me, pickC.id, mp.lv, { kw: op.kw || [], graveCost: pickC.graveCost || 0 });
             rc.summonedTurn = state.turn - 1; // 부활한 크리처는 즉시 공격 가능
             rc.hp = Math.max(1, Math.ceil(rc.maxHp * (op.hpPct || 100) / 100));
             mp.lanes[lane] = rc;
@@ -558,32 +650,43 @@
   }
 
   /* ---------- play validation ---------- */
-  E.canGather = function (state, pIdx, attr) {
+  E.canAct = function (state, pIdx) {
     const p = P(state, pIdx);
-    return state.winner == null && state.active === pIdx && !p.actionUsed && ATTRS.includes(attr);
+    return state.winner == null && state.active === pIdx && p.actionsLeft > 0;
   };
+  E.canGather = function (state, pIdx) {
+    return E.canAct(state, pIdx) && playerAttrs(P(state, pIdx)).length > 0;
+  };
+  E.levelReq = function (lv) { return lv >= 3 ? null : LV_XP[lv - 1]; };
+  E.xpLeft = function (p) { const req = E.levelReq(p.lv); return req == null ? 0 : Math.max(0, req - (p.xp || 0)); };
   E.canLevelUp = function (state, pIdx) {
     const p = P(state, pIdx);
-    if (state.winner != null || state.active !== pIdx || p.actionUsed || p.lv >= 3) return false;
-    return totalRes(p) >= LV_RES[p.lv - 1];
+    if (!E.canAct(state, pIdx) || p.lv >= 3) return false;
+    return (p.xp || 0) >= LV_XP[p.lv - 1];
   };
-  E.levelReq = function (lv) { return lv >= 3 ? null : LV_RES[lv - 1]; };
-  E.recallCost = RECALL_COST;
   E.canRecall = function (state, pIdx) {
     const p = P(state, pIdx);
-    return state.winner == null && state.active === pIdx && !p.actionUsed && p.cemetery.length > 0 && totalRes(p) >= RECALL_COST;
+    return E.canAct(state, pIdx) && p.cemetery.length > 0;
   };
-  E.cardCostNow = function (state, pIdx, id) {
+  E.recallHpCost = function (state, pIdx) {
     const p = P(state, pIdx);
-    const def = MD.CARD[id];
-    return def.lv[p.lv - 1].cost;
+    return Math.min(p.cemetery.length, Math.max(0, p.hp - 1));
+  };
+  // 손패 카드의 현재 비용 = 기본 비용 + 무덤 비용 (묘지에 다녀온 횟수)
+  E.cardCostNow = function (state, pIdx, cardOrId) {
+    const p = P(state, pIdx);
+    const id = (typeof cardOrId === 'string') ? cardOrId : (cardOrId && cardOrId.id);
+    const def = MD.CARD[id]; if (!def) return 0;
+    const gc = (cardOrId && typeof cardOrId === 'object') ? (cardOrId.graveCost || 0) : 0;
+    return def.lv[p.lv - 1].cost + gc;
   };
   E.canPlay = function (state, pIdx, iid) {
     const p = P(state, pIdx);
-    if (state.winner != null || state.active !== pIdx || p.actionUsed) return false;
+    if (!E.canAct(state, pIdx)) return false;
     const h = p.hand.find(x => x.iid === iid); if (!h) return false;
-    const def = MD.CARD[h.id]; const L = def.lv[p.lv - 1];
-    if ((p.res[def.attr] || 0) < L.cost) return false;
+    const def = MD.CARD[h.id]; if (!def) return false;
+    const L = def.lv[p.lv - 1];
+    if ((p.res[def.attr] || 0) < E.cardCostNow(state, pIdx, h)) return false;
     if (def.type === 'creature' && !p.lanes.some(l => !l)) return false; // board full
     if (def.type === 'spell') {
       if (L.target === 'enemyCreature' && livingEnemies(state, pIdx).length === 0) return false;
@@ -597,59 +700,65 @@
     if (state.winner != null) return { ok: false, error: 'ended' };
     if (state.active !== pIdx) return { ok: false, error: 'not_your_turn' };
     const p = P(state, pIdx);
-    if (action.type !== 'end' && p.actionUsed) return { ok: false, error: 'action_used' };
+    if (action.type !== 'end' && p.actionsLeft <= 0) return { ok: false, error: 'no_actions' };
     const eventsBefore = state.seq;
 
     switch (action.type) {
       case 'gather': {
-        if (!E.canGather(state, pIdx, action.attr)) return { ok: false, error: 'cannot_gather' };
-        p.res[action.attr] += 1;
-        p.actionUsed = true; p.acted = { type: 'gather', attr: action.attr };
-        emit(state, { t: 'gather', p: pIdx, attr: action.attr, total: p.res[action.attr] });
-        log(state, p.name + ': ' + MD.ATTRS[action.attr].name + ' 자원 수집');
+        if (!E.canGather(state, pIdx)) return { ok: false, error: 'cannot_gather' };
+        const attrs = playerAttrs(p);
+        const attr = pickRand(state, attrs); // 덱 속성 중 무작위 +1
+        const d = addRes(p, attr, 1);
+        p.actionsLeft -= 1; p.acted = { type: 'gather', attr };
+        emit(state, { t: 'gather', p: pIdx, attr, total: p.res[attr], gain: d, left: p.actionsLeft });
+        log(state, p.name + ': ' + MD.ATTRS[attr].name + ' 자원 획득 (+' + (d || 0) + ')');
+        gainXp(state, pIdx, 2, 'action');
         break;
       }
       case 'discard': {
+        if (p.actionsLeft <= 0) return { ok: false, error: 'no_actions' };
         const k = p.hand.findIndex(x => x.iid === action.iid);
         if (k < 0) return { ok: false, error: 'no_card' };
         const card = p.hand.splice(k, 1)[0];
         const def = MD.CARD[card.id];
-        p.cemetery.push(card);
-        p.res[def.attr] += 2;
-        p.actionUsed = true; p.acted = { type: 'discard', id: card.id };
-        emit(state, { t: 'discard', p: pIdx, iid: card.iid, id: card.id, attr: def.attr, res: p.res[def.attr] });
-        log(state, p.name + ': ' + def.name + ' 버리기 → ' + MD.ATTRS[def.attr].name + ' +2');
+        p.cemetery.push({ iid: card.iid, id: card.id, graveCost: (card.graveCost || 0) + 1 });
+        const d = addRes(p, def.attr, 1); // 원작: 버린 카드의 속성 자원 +1
+        p.actionsLeft -= 1; p.acted = { type: 'discard', id: card.id };
+        emit(state, { t: 'discard', p: pIdx, iid: card.iid, id: card.id, attr: def.attr, res: p.res[def.attr], gain: d, left: p.actionsLeft });
+        log(state, p.name + ': ' + def.name + ' 버리기 → ' + MD.ATTRS[def.attr].name + ' +1');
+        gainXp(state, pIdx, 2, 'action');
         break;
       }
       case 'levelup': {
         if (!E.canLevelUp(state, pIdx)) return { ok: false, error: 'cannot_levelup' };
+        const need = LV_XP[p.lv - 1];
+        p.xp = Math.max(0, (p.xp || 0) - need);
         p.lv += 1;
-        p.maxHp = LV_HP[p.lv - 1];
-        p.hp = Math.min(p.maxHp, p.hp + LEVELUP_HEAL);
-        const attrs = new Set(deckAttrs(p.deck));
-        ATTRS.forEach(a => { if (p.res[a] > 0) attrs.add(a); });
-        attrs.forEach(a => { p.res[a] += 1; });
-        p.actionUsed = true; p.acted = { type: 'levelup', lv: p.lv };
-        emit(state, { t: 'levelup', p: pIdx, lv: p.lv, hp: p.hp, maxHp: p.maxHp });
-        log(state, p.name + ': 영웅 Lv.' + p.lv + ' 레벨 업!');
+        // 원작: 현재 HP의 25%(올림)만큼 최대 HP·현재 HP가 함께 증가
+        const hpGain = Math.ceil(p.hp * LEVELUP_HP_PCT);
+        p.maxHp += hpGain; p.hp += hpGain;
+        const resGain = grantLevelUpResources(state, p);
+        p.actionsLeft -= 1; p.acted = { type: 'levelup', lv: p.lv };
+        emit(state, { t: 'levelup', p: pIdx, lv: p.lv, hp: p.hp, maxHp: p.maxHp, hpGain, resGain, left: p.actionsLeft });
+        log(state, p.name + ': 영웅 Lv.' + p.lv + ' 레벨 업! (HP +' + hpGain + ')');
+        gainXp(state, pIdx, 2, 'action');
         break;
       }
       case 'recall': {
         if (!E.canRecall(state, pIdx)) return { ok: false, error: 'cannot_recall' };
-        // pay RECALL_COST greedily from largest pools
-        let remain = RECALL_COST;
-        while (remain > 0) {
-          let best = null, bv = 0;
-          ATTRS.forEach(a => { if (p.res[a] > bv) { bv = p.res[a]; best = a; } });
-          if (!best) break;
-          p.res[best] -= 1; remain--;
-        }
+        // 원작: 묘지의 모든 카드를 손패로. 묘지 장수만큼 HP를 지불(1 미만으로는 내려가지 않음)
         const n = p.cemetery.length;
-        p.cemetery.forEach(c => p.hand.push(mkHandCard(state, c.id)));
+        const hpCost = Math.min(n, Math.max(0, p.hp - 1));
+        p.hp -= hpCost;
+        emit(state, { t: 'recall', p: pIdx, n, hpCost, hp: p.hp });
+        if (hpCost > 0) {
+          gainXp(state, foe(pIdx), 1, 'recallHit'); // 상대 영웅 피격으로 처리 → 상대 경험치 +1
+          log(state, p.name + ': 묘지 재생 — 카드 ' + n + '장, HP -' + hpCost);
+        }
+        p.cemetery.forEach(c => p.hand.push(mkHandCard(state, c.id, c.graveCost || 0)));
         p.cemetery = [];
-        p.actionUsed = true; p.acted = { type: 'recall', n };
-        emit(state, { t: 'recall', p: pIdx, n });
-        log(state, p.name + ': 묘지 재생! 카드 ' + n + '장을 손패로');
+        p.actionsLeft -= 1; p.acted = { type: 'recall', n };
+        gainXp(state, pIdx, 2, 'action');
         break;
       }
       case 'play': {
@@ -658,18 +767,20 @@
         const card = p.hand[k];
         const def = MD.CARD[card.id];
         const L = def.lv[p.lv - 1];
-        if ((p.res[def.attr] || 0) < L.cost) return { ok: false, error: 'no_res' };
+        const cost = E.cardCostNow(state, pIdx, card);
+        if ((p.res[def.attr] || 0) < cost) return { ok: false, error: 'no_res' };
         if (def.type === 'creature') {
           if (action.lane == null || action.lane < 0 || action.lane > 4) return { ok: false, error: 'no_lane' };
           if (p.lanes[action.lane]) return { ok: false, error: 'lane_full' };
-          p.res[def.attr] -= L.cost;
+          p.res[def.attr] -= cost;
           p.hand.splice(k, 1);
-          const c = mkCreature(state, pIdx, card.id, p.lv);
+          const c = mkCreature(state, pIdx, card.id, p.lv, { graveCost: card.graveCost || 0 });
           c.summonedTurn = state.turn;
           p.lanes[action.lane] = c;
-          p.actionUsed = true; p.acted = { type: 'play', id: card.id, lane: action.lane };
-          emit(state, { t: 'summon', p: pIdx, lane: action.lane, iid: c.iid, cid: card.id, lv: p.lv, name: def.name, atk: c.atk, hp: c.hp, cost: L.cost, attr: def.attr });
+          p.actionsLeft -= 1; p.acted = { type: 'play', id: card.id, lane: action.lane };
+          emit(state, { t: 'summon', p: pIdx, lane: action.lane, iid: c.iid, cid: card.id, lv: p.lv, name: def.name, atk: c.atk, hp: c.hp, def: c.def, cost, attr: def.attr, left: p.actionsLeft });
           log(state, p.name + ': ' + def.name + ' Lv.' + p.lv + ' 소환 (' + (action.lane + 1) + '번 레인)');
+          gainXp(state, pIdx, 2, 'action');
           if (L.entry && L.entry.length) {
             applyOps(state, pIdx, L.entry, { cid: card.id, attr: def.attr, self: c }, c);
             cleanupDeaths(state);
@@ -685,14 +796,17 @@
             if (action.targetLane == null || !p.lanes[action.targetLane]) return { ok: false, error: 'bad_target' };
             targetLane = action.targetLane;
           }
-          p.res[def.attr] -= L.cost;
+          p.res[def.attr] -= cost;
           p.hand.splice(k, 1);
-          p.actionUsed = true; p.acted = { type: 'play', id: card.id };
-          emit(state, { t: 'spell', p: pIdx, cid: card.id, lv: p.lv, name: def.name, attr: def.attr, targetLane, targetSide: tgt === 'enemyCreature' ? 'enemy' : (tgt === 'allyCreature' ? 'ally' : null), cost: L.cost });
+          p.actionsLeft -= 1; p.acted = { type: 'play', id: card.id };
+          emit(state, { t: 'spell', p: pIdx, cid: card.id, lv: p.lv, name: def.name, attr: def.attr, targetLane, targetSide: tgt === 'enemyCreature' ? 'enemy' : (tgt === 'allyCreature' ? 'ally' : null), cost, left: p.actionsLeft });
           log(state, p.name + ': ' + def.name + ' Lv.' + p.lv + ' 주문');
+          gainXp(state, pIdx, 2, 'action');
+          const prevKill = killCtx; killCtx = { killer: pIdx, via: 'spell' };
           applyOps(state, pIdx, L.eff, { cid: card.id, attr: def.attr, targetLane, targetSide: tgt === 'enemyCreature' ? 'enemy' : 'ally' }, null);
           cleanupDeaths(state);
-          p.cemetery.push({ iid: card.iid, id: card.id });
+          killCtx = prevKill;
+          p.cemetery.push({ iid: card.iid, id: card.id, graveCost: (card.graveCost || 0) + 1 });
         }
         break;
       }
@@ -702,12 +816,12 @@
   };
 
   /* ---------- combat ---------- */
+  // 원작: 소환한 턴에는 공격 불가(속공 키워드 예외). 선공 첫 턴 별도 제약은 없음.
   E.canAttackNow = function (state, pIdx, c) {
     if (!c) return false;
     if (c.attacked) return false;
-    if (state.turn === 1) return false; // 선공 첫 턴 공격 제약 (속공 포함)
     if (c.summonedTurn < state.turn) return true;
-    if (c.kw.rush && state.turn > 1) return true;
+    if (c.kw.rush) return true; // 속공: 소환한 턴에도 공격
     return false;
   };
 
@@ -731,8 +845,10 @@
     const eventsBefore = state.seq;
     const atkP = pIdx, defP = foe(pIdx);
     const me = P(state, atkP), enemy = P(state, defP);
+    me.actionsLeft = 0;
 
-    // 1) attacks left -> right
+    // 1) 전투 페이즈: 내 크리처가 왼쪽부터 한 번씩 정면 공격 (공격측 일방 공격 · 반격 없음)
+    const prevKill = killCtx; killCtx = { killer: atkP, via: 'melee' };
     for (let lane = 0; lane < 5; lane++) {
       if (state.winner != null) break;
       const c = me.lanes[lane];
@@ -754,28 +870,20 @@
       } else {
         const tc = enemy.lanes[target.lane];
         if (!tc) continue;
-        emit(state, { t: 'attack', atkP, atkLane: lane, tgtSide: 'creature', tgtLane: target.lane, atk: c.atk, defAtk: tc.atk, intercepted: !!target.intercepted });
+        emit(state, { t: 'attack', atkP, atkLane: lane, tgtSide: 'creature', tgtLane: target.lane, atk: c.atk, defAtk: 0, tgtDef: tc.def, intercepted: !!target.intercepted });
         const defBefore = tc.hp;
-        // attacker hits defender
-        damageCreature(state, defP, target.lane, c.atk, { magic: false });
+        const defAtk = tc.def || 0;
+        // 공격측 일방 타격: 피해 = 공격력 - 방어력 (0 미만 0). 방어측은 반격하지 않는다.
+        const dealt = damageCreature(state, defP, target.lane, c.atk, { magic: false });
         if (c.kw.pierce) {
-          const excess = Math.max(0, c.atk - Math.max(0, defBefore));
+          const excess = Math.max(0, (c.atk - defAtk) - Math.max(0, defBefore));
           if (excess > 0) damageHero(state, defP, excess, { phys: true });
         }
-        if (c.kw.vamp) healHero(state, atkP, Math.min(c.atk, Math.max(0, defBefore)));
-        // defender counterattacks
-        if (tc.atk > 0) {
-          const atkBefore = c.hp;
-          damageCreature(state, atkP, lane, tc.atk, { magic: false });
-          if (tc.kw.pierce) {
-            const excess2 = Math.max(0, tc.atk - Math.max(0, atkBefore));
-            if (excess2 > 0) damageHero(state, atkP, excess2, { phys: true });
-          }
-          if (tc.kw.vamp) healHero(state, defP, Math.min(tc.atk, Math.max(0, atkBefore)));
-        }
+        if (c.kw.vamp) healHero(state, atkP, Math.min(dealt, Math.max(0, defBefore)));
         cleanupDeaths(state);
       }
     }
+    killCtx = prevKill;
 
     // 2) end-of-turn effects on attacker's creatures (poison, regen)
     if (state.winner == null) {
@@ -791,7 +899,9 @@
           emit(state, { t: 'regenTick', p: atkP, lane, amount: c.hp - b, hp: c.hp });
         }
       }
+      killCtx = null;
       cleanupDeaths(state);
+      killCtx = prevKill;
     }
 
     // clear fresh flags for all creatures
@@ -801,15 +911,13 @@
       emit(state, { t: 'turnEnd', p: atkP });
       state.active = defP;
       state.turn += 1;
-      applyTurnStart(state, state.active);
-      emit(state, { t: 'turnStart', p: state.active, turn: state.turn });
+      applyTurnStart(state, state.active, false);
+      emit(state, { t: 'turnStart', p: state.active, turn: state.turn, actions: P(state, state.active).actionsLeft });
     }
     return { ok: true, events: state.events.filter(e => e.seq > eventsBefore) };
   };
 
   /* ---------- AI ---------- */
-  function evalCreatureValue(c) { return c.atk * 1.15 + c.hp * 0.75 + (c.kw.guard ? 1.5 : 0) + (c.kw.rush ? 1.2 : 0) + (c.kw.vamp ? 1.2 : 0) + (c.kw.pierce ? 1.0 : 0) + c.regen * 1.2; }
-
   function findLaneFor(state, pIdx, c, smart) {
     const me = P(state, pIdx), en = P(state, foe(pIdx));
     const empties = [0, 1, 2, 3, 4].filter(l => !me.lanes[l]);
@@ -820,13 +928,13 @@
       let s = 0;
       const e = en.lanes[l];
       if (e) {
-        if (c.atk >= e.hp) s += 3; // can kill
-        if (e.atk >= c.hp) s -= 2.5; // dies to counter
-        else if (c.atk >= e.hp) s += 2; // survives & kills
-        s += (c.kw.guard ? 1 : -1) * (e.atk * 0.3);
+        // 반격 없음: 공격력 - 방어력이 적 HP 이상이면 처치
+        const dmg = Math.max(0, c.atk - (e.def || 0));
+        if (dmg >= e.hp) s += 4.5 + e.atk * 0.4;      // 처치 가능
+        else s += dmg * 0.5;                           // 방어력·HP 깎기
+        if (e.kw.guard) s += 1.0;
       } else {
-        s += 1.2 + (c.kw.rush ? 2 : 0) + (c.hp * 0.05);
-        // danger from adjacent enemy with guard...
+        s += 1.4 + (c.kw.rush ? 1.5 : 0) + (c.hp * 0.04); // 빈 레인 → 영웅 직접 타격
       }
       if (c.kw.guard) s += (2 - Math.abs(l - 2)) * 0.8;
       s += Math.random() * 0.4;
@@ -841,16 +949,16 @@
       const lanes = livingEnemies(state, pIdx);
       if (!lanes.length) return null;
       if (!smart) return lanes[Math.floor(Math.random() * lanes.length)];
-      // prefer: killable creature (highest value), else highest atk
       const en = P(state, foe(pIdx));
       let best = lanes[0], bs = -99;
       lanes.forEach(l => {
         const c = en.lanes[l];
-        const dmg = (L.eff.find(o => o.op === 'dmgChosen' || o.op === 'chain')) ? (L.eff.find(o => o.op === 'dmgChosen' || o.op === 'chain').v) : 0;
+        const dOp = L.eff.find(o => o.op === 'dmgChosen' || o.op === 'chain');
+        const dmg = dOp ? Math.max(0, dOp.v - (c.def || 0)) : 0;
         let s = 0;
-        if (dmg >= c.hp) s += 8 + c.atk * 0.5; else s += dmg * 0.6;
+        if (dmg >= c.hp) s += 8 + c.atk * 0.5 + (c.def || 0) * 0.3; else s += dmg * 0.6;
         if (c.kw.guard) s += 1;
-        s += c.atk * 0.5;
+        s += c.atk * 0.5 + (c.def || 0) * 0.2;
         if (s > bs) { bs = s; best = l; }
       });
       return best;
@@ -879,59 +987,76 @@
 
   E.aiChoose = function (state, pIdx, difficulty) {
     const p = P(state, pIdx), enemy = P(state, foe(pIdx));
-    if (state.winner != null || state.active !== pIdx || p.actionUsed) return null;
+    if (state.winner != null || state.active !== pIdx || p.actionsLeft <= 0) return null;
     const diff = difficulty || p.aiLevel || 'master';
     const lv = p.lv;
     const cands = [];
+    const attrs = playerAttrs(p);
 
-    // --- gather candidates ---
-    ATTRS.forEach(a => {
-      if (p.res[a] < 9) cands.push({ action: { type: 'gather', attr: a }, score: 2.2 + (p.res[a] === 0 ? 0.3 : 0) });
-    });
-    // gather bonus for attributes needed by near-affordable cards
-    p.hand.forEach(h => {
-      const def = MD.CARD[h.id], L = def.lv[lv - 1];
-      const need = L.cost - (p.res[def.attr] || 0);
-      if (need > 0 && need <= 3) {
-        const c = cands.find(c => c.action.type === 'gather' && c.action.attr === def.attr);
-        if (c) c.score = Math.max(c.score, 3.4 - need * 0.5 + (def.type === 'creature' ? 0.3 : 0));
-      }
-    });
+    // --- gather candidates (원작: 덱 속성 중 무작위 +1) ---
+    {
+      let sum = 0, cnt = 0;
+      attrs.forEach(a => {
+        if ((p.res[a] || 0) >= MAX_RES) return;
+        let need = 0;
+        p.hand.forEach(h => {
+          const def = MD.CARD[h.id]; if (!def || def.attr !== a) return;
+          const L = def.lv[lv - 1];
+          const n = E.cardCostNow(state, pIdx, h) - (p.res[a] || 0);
+          if (n > 0 && n <= 3) need += (4 - n) * 0.5 + (def.type === 'creature' ? 0.3 : 0);
+        });
+        sum += need; cnt++;
+      });
+      const gatherScore = 2.4 + (cnt ? sum / cnt : 0) * 0.9 + ((p.res[attrs[0]] || 0) === 0 ? 0.2 : 0);
+      cands.push({ action: { type: 'gather' }, score: gatherScore });
+    }
 
-    // --- level up (highest priority: makes every hand card stronger) ---
+    // --- level up (경험치가 모이면 최우선: 행동력·HP·자원·카드 강화) ---
     if (E.canLevelUp(state, pIdx)) {
-      cands.push({ action: { type: 'levelup' }, score: p.lv === 1 ? 12.5 : 13.0 });
+      cands.push({ action: { type: 'levelup' }, score: p.lv === 1 ? 13.0 : 13.5 });
     }
-    // gather bonus when close to the next level-up threshold
-    const nextReq = E.levelReq(p.lv);
-    if (nextReq && nextReq - totalRes(p) <= 2) {
-      cands.filter(c => c.action.type === 'gather').forEach(c => { c.score = Math.max(c.score, 5.2); });
-      cands.filter(c => c.action.type === 'discard').forEach(c => { c.score = Math.max(c.score, 4.8); });
+    // 레벨업에 가까우면(경험치 부족분 <= 2 = 행동 1회) 자원·버리기·소환을 조금 더 선호
+    const xpLeft = E.xpLeft(p);
+    if (E.levelReq(p.lv) != null && xpLeft > 0 && xpLeft <= 2) {
+      cands.filter(c => c.action.type === 'gather').forEach(c => { c.score += 0.7; });
     }
-    // --- recall (only useful when the hand is getting thin) ---
-    if (E.canRecall(state, pIdx) && p.cemetery.length >= 2) {
-      const handBonus = p.hand.length <= 5 ? 1.6 : (p.hand.length <= 7 ? 0.4 : -1.5);
-      cands.push({ action: { type: 'recall' }, score: 2.6 + Math.min(1.8, p.cemetery.length * 0.35) + handBonus + (totalRes(p) >= 6 ? 0.8 : 0) });
+
+    // --- recall (묘지 재생: 묘지 장수만큼 HP 지불, 묘지 전부 손패로) ---
+    if (E.canRecall(state, pIdx)) {
+      const n = p.cemetery.length;
+      const hpCost = E.recallHpCost(state, pIdx);
+      const handBonus = p.hand.length <= 4 ? 3.2 : (p.hand.length <= 6 ? 1.4 : (p.hand.length <= 8 ? 0.2 : -2.5));
+      let score = 1.6 + Math.min(2.0, n * 0.4) + handBonus;
+      score -= hpCost * (p.hp <= 10 ? 1.1 : 0.35);
+      if (p.hp - hpCost <= 3) score -= 4; // 저체력에서 자해 회피
+      if (handBonus > 0) cands.push({ action: { type: 'recall' }, score });
     }
-    // --- discard ---
+
+    // --- discard (손패 1장 → 묘지, 그 속성 자원 +1) ---
     if (p.hand.length >= 2) {
-      // discard the least useful affordable-ish card for +2 res
       const sorted = p.hand.slice().sort((a, b) => {
         const la = MD.CARD[a.id].lv[lv - 1], lb = MD.CARD[b.id].lv[lv - 1];
-        const va = (la.atk || 0) + (la.hp || 0) * 0.6 + la.cost * 0.8;
-        const vb = (lb.atk || 0) + (lb.hp || 0) * 0.6 + lb.cost * 0.8;
+        const va = (la.atk || 0) + (la.hp || 0) * 0.6 + (la.def || 0) * 0.4 + la.cost * 0.8 + (a.graveCost || 0) + (MD.CARD[a.id].type === 'spell' ? 1.5 : 0);
+        const vb = (lb.atk || 0) + (lb.hp || 0) * 0.6 + (lb.def || 0) * 0.4 + lb.cost * 0.8 + (b.graveCost || 0) + (MD.CARD[b.id].type === 'spell' ? 1.5 : 0);
         return va - vb;
       });
-      const needDisc = p.hand.length >= 4 ? 0.9 : 0;
-      cands.push({ action: { type: 'discard', iid: sorted[0].iid }, score: 2.0 + needDisc });
+      const lo = sorted[0];
+      const loDef = MD.CARD[lo.id], loL = loDef.lv[lv - 1];
+      const loVal = (loL.atk || 0) + (loL.hp || 0) * 0.6 + loL.cost * 0.8;
+      let dScore = 2.1 + (p.hand.length >= 6 ? 1.0 : 0) - loVal * 0.09;
+      // 버려서 얻는 속성 자원이 지금 당장 필요한 카드가 있는가
+      if ((p.res[loDef.attr] || 0) < 3) dScore += 0.4;
+      cands.push({ action: { type: 'discard', iid: lo.iid }, score: dScore });
     }
+
     // --- plays ---
     p.hand.forEach(h => {
       const def = MD.CARD[h.id], L = def.lv[lv - 1];
-      if ((p.res[def.attr] || 0) < L.cost) return;
+      const cost = E.cardCostNow(state, pIdx, h);
+      if ((p.res[def.attr] || 0) < cost) return;
       if (def.type === 'creature') {
         if (!p.lanes.some(l => !l)) return;
-        let val = L.atk * 1.15 + L.hp * 0.75 + (L.def || 0) * 0.8 - L.cost * 0.35;
+        let val = L.atk * 1.15 + L.hp * 0.75 + (L.def || 0) * 0.85 - cost * 0.35;
         (L.kw || []).forEach(k => { if (k.startsWith('guard')) val += 1.2; if (k.startsWith('rush')) val += 1.0; if (k.startsWith('vamp')) val += 1.0; if (k.startsWith('pierce')) val += 0.8; if (k.startsWith('regen')) val += 1.0; if (k.startsWith('mres')) val += 0.5; if (k.startsWith('reborn')) val += 1.0; });
         if (L.entry) val += L.entry.length * 1.1;
         if (L.death) val += L.death.length * 0.8;
@@ -949,12 +1074,16 @@
         eff.forEach(o => {
           if (o.op === 'dmgChosen' || o.op === 'chain') {
             const tc = tgt === 'enemyCreature' ? enemy.lanes[targetLane] : null;
-            if (tc) { val += (o.v >= tc.hp) ? (6 + tc.atk * 0.6 + tc.hp * 0.3) : o.v * 0.9; if (o.op === 'chain') val += 1.5; }
+            if (tc) {
+              const effDmg = Math.max(0, o.v - (tc.def || 0));
+              if (effDmg >= tc.hp) val += (6 + tc.atk * 0.6 + tc.hp * 0.3 + (tc.def || 0) * 0.4); else val += effDmg * 0.9;
+              if (o.op === 'chain') val += 1.5;
+            }
           } else if (o.op === 'dmgRandomEnemy') val += o.v * 0.8 * (livingEnemies(state, pIdx).length ? 1 : 0);
           else if (o.op === 'dmgAllEnemy') val += o.v * 0.9 * livingEnemies(state, pIdx).length;
           else if (o.op === 'dmgEnemyHero') val += o.v * (enemy.hp <= o.v ? 3 : 1.0);
           else if (o.op === 'healHero') val += (p.maxHp - p.hp > 0 ? Math.min(o.v, p.maxHp - p.hp) * 0.45 : 0.2);
-          else if (o.op === 'buffChosenAlly') val += (o.atk * 1.1 + o.hp * 0.7) + (tgt === 'allyCreature' ? 0 : 0);
+          else if (o.op === 'buffChosenAlly') val += (o.atk * 1.1 + o.hp * 0.7);
           else if (o.op === 'buffAllAlly') val += (o.atk * 1.0 + o.hp * 0.6) * Math.max(1, livingAllies(state, pIdx).length);
           else if (o.op === 'healChosenAlly') val += 1.0;
           else if (o.op === 'destroyChosenAlly') val -= 2.2;
@@ -972,45 +1101,30 @@
           else if (o.op === 'reviveFromCemetery') val += p.cemetery.some(c => MD.CARD[c.id] && MD.CARD[c.id].type === 'creature') && livingAllies(state, pIdx).length < 5 ? 5.5 : 0;
           else if (o.op === 'grantKeywordChosenAlly') val += 0.9;
         });
-        val -= L.cost * 0.3;
+        val -= cost * 0.3;
         cands.push({ action: { type: 'play', iid: h.iid, targetLane }, score: val });
       }
     });
 
-    // --- saving toward the next level-up: hold resources instead of spending them ---
-    {
-      const req = E.levelReq(p.lv);
-      const dist = req ? req - totalRes(p) : 99;
-      if (dist > 0 && dist <= 3) {
-        cands.forEach(c => {
-          if (c.action.type === 'gather') c.score = Math.max(c.score, dist === 1 ? 7.2 : dist === 2 ? 6.4 : 5.7);
-          else if (c.action.type === 'discard') c.score = Math.max(c.score, dist === 1 ? 6.8 : 6.0);
-          else if (c.action.type === 'play') c.score -= 2.4;
-          else if (c.action.type === 'recall') c.score -= 3;
-        });
-      }
-    }
-
-    // --- lethal check: if we can deal lethal with current board, end turn now unless a play helps ---
+    // --- lethal check: 이번 전투 페이즈에 영웅을 잡을 수 있으면 바로 턴 종료 ---
     let boardDmg = 0;
     for (let l = 0; l < 5; l++) {
       const c = p.lanes[l];
-      if (c && E.canAttackNow(state, pIdx, c)) {
-        if (enemy.lanes[l]) {
-          if (c.atk >= enemy.lanes[l].hp + (enemy.lanes[l].kw.guard ? 0 : 0)) boardDmg += 0; // blocked by creature (no pierce)
-          if (c.kw.pierce) boardDmg += Math.max(0, c.atk - enemy.lanes[l].hp);
+      if (c && E.canAttackNow(state, pIdx, c) && c.atk > 0) {
+        const e = enemy.lanes[l];
+        if (e) {
+          if (c.kw.pierce) boardDmg += Math.max(0, (c.atk - (e.def || 0)) - e.hp);
         } else {
-          // guard intercept risk
           const gi = guardIntercept(state, foe(pIdx), l);
           if (gi == null) boardDmg += c.atk;
+          else { const g = enemy.lanes[gi]; if (g && c.kw.pierce) boardDmg += Math.max(0, (c.atk - (g.def || 0)) - g.hp); }
         }
       }
     }
-    // direct burn lethal
     let burn = 0;
     p.hand.forEach(h => {
       const def = MD.CARD[h.id], L = def.lv[lv - 1];
-      if (def.type === 'spell' && (p.res[def.attr] || 0) >= L.cost) {
+      if (def.type === 'spell' && (p.res[def.attr] || 0) >= E.cardCostNow(state, pIdx, h)) {
         (L.eff || []).forEach(o => { if (o.op === 'dmgEnemyHero') burn += o.v; });
       }
     });
@@ -1023,7 +1137,7 @@
         const others = cands.filter(c => c.action.type === 'discard');
         const pool = [].concat(plays, plays, gathers, others);
         if (pool.length) return pool[Math.floor(Math.random() * pool.length)].action;
-        return { type: 'gather', attr: 'G' in p.res ? 'G' : ATTRS[0] };
+        return { type: 'gather' };
       }
       cands.forEach(c => { c.score += Math.random() * 2.5 - 1.2; });
     } else if (diff === 'intermediate') {
@@ -1032,15 +1146,16 @@
 
     // If board lethal is enough, prefer ending turn (score baseline)
     let endScore = 1.2;
-    if (boardDmg + burn >= enemy.hp && enemy.hp > 0) endScore = boardDmg >= enemy.hp ? 99 : endScore;
+    if (boardDmg >= enemy.hp && enemy.hp > 0) endScore = 99;
+    else if (boardDmg + burn >= enemy.hp && enemy.hp > 0 && p.actionsLeft <= 1) endScore = 50;
     cands.push({ action: null, score: endScore });
 
     cands.sort((a, b) => b.score - a.score);
     let best = cands[0];
     // beginner never recalls
     if (diff === 'beginner' && best.action && best.action.type === 'recall') {
-      cands = cands.filter(c => !c.action || c.action.type !== 'recall');
-      best = cands.sort((a, b) => b.score - a.score)[0];
+      const rest = cands.filter(c => !c.action || c.action.type !== 'recall');
+      best = rest.sort((a, b) => b.score - a.score)[0];
     }
     return best.action;
   };
@@ -1048,7 +1163,7 @@
   /* ---------- misc ---------- */
   E.describeAction = function (state, pIdx, action) {
     if (!action) return '턴 종료';
-    if (action.type === 'gather') return MD.ATTRS[action.attr].name + ' 자원 수집';
+    if (action.type === 'gather') return '자원 얻기';
     if (action.type === 'discard') return '카드 버리기';
     if (action.type === 'levelup') return '레벨 업';
     if (action.type === 'recall') return '묘지 재생';
@@ -1057,6 +1172,8 @@
   };
 
   E.hpClass = function (p) { return p.hp / p.maxHp; };
+
+  E.RULES = { START_HP, LV_XP, LEVELUP_HP_PCT, MAX_RES };
 
   MD.Engine = E;
 })(window.MD);

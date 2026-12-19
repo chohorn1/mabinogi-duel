@@ -785,7 +785,9 @@
     const lvl = Core.level(), expPct = (Core.me.exp || 0) % 100;
     const st = Core.stats;
     const total = st.wins + st.losses;
-    const isOwner = Core.me.role === 'owner';
+    /* 🔒 공개 웹 빌드(window.IS_WEB_BUILD)에서는 운영자(GM) 탭을 완전히 잠근다.
+       피클 앱 내부 본인 전용 미니앱에서만 role === 'owner' 일 때 보인다. */
+    const isOwner = !window.IS_WEB_BUILD && Core.me.role === 'owner';
     el.innerHTML = subHead('👤 프로필' + (isOwner ? ' · 운영자(GM)' : ''), `닉네임 · 레이팅 · 전적 · 레벨/경험치`) +
       `<div class="sub-body">
         <div class="glass" style="padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">

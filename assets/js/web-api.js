@@ -92,11 +92,14 @@
     if (!p || !p.uid) {
       p = {
         uid: myUid(), name: '에린의 모험가', rating: START_RATING, wins: 0, losses: 0,
-        exp: 0, role: 'owner', updated: now()
+        exp: 0, role: 'member', updated: now()
       };
       savePlayer(p);
     }
-    p.role = p.role || 'owner';
+    /* 🔒 공개 웹 빌드에는 운영자(owner)가 없다 — 예전에 저장된 role:'owner' 나
+       개발자도구로 바꾼 값도 항상 member 로 덮어쓴다. 운영자(GM) 도구는
+       피클 앱 내부의 본인 전용 미니앱(mini-apps/mabinogi-duel)에만 있다. */
+    if (p.role !== 'member') { p.role = 'member'; savePlayer(p); }
     return p;
   }
   function savePlayer(p) { p.updated = now(); setJSON(LS + 'player', p); return p; }
@@ -634,7 +637,7 @@
   handlers['load'] = function () {
     return {
       app: '마비노기 듀얼: 에린 아레나', version: 1, web: true,
-      features: ['story', 'quick', 'arena', 'pvp', 'missions', 'market', 'trade', 'ranking', 'gm'],
+      features: ['story', 'quick', 'arena', 'pvp', 'missions', 'market', 'trade', 'ranking'],
       cardValues: CARD_VALUES, serverTime: null
     };
   };
@@ -643,7 +646,7 @@
   handlers['me'] = function (ctx) {
     ensureHub();
     var p = ensurePlayer();
-    return playerJson(p, p.role || 'owner');
+    return playerJson(p, 'member');
   };
   handlers['profile'] = function (ctx) {
     var p = ensurePlayer();
@@ -653,7 +656,7 @@
     savePlayer(p);
     ensureHub();
     setTimeout(publishMyRank, 30);
-    return playerJson(p, p.role || 'owner');
+    return playerJson(p, 'member');
   };
   handlers['rank'] = function (ctx) {
     ensureHub();
@@ -1006,15 +1009,16 @@
     return { ok: true, status: t.status, trade: clone(t) };
   };
 
-  /* ---------- 운영자(GM) 통계 ---------- */
+  /* ---------- 운영자(GM) 통계 — 공개 웹 빌드에서는 role 이 항상 member 라 403 ---------- */
   handlers['gm/stats'] = function () {
     ensureHub(); ensureSeeded();
     var p = ensurePlayer();
+    if (p.role !== 'owner') fail(403, '권한 없음');
     var rooms = roomsAll();
     var ranks = safeArr(getJSON(LS + 'ranks', []));
     var trades = safeArr(getJSON(LS + 'trades', []));
     return {
-      role: p.role || 'owner',
+      role: p.role,
       players: 1 + SEED_RANKS.length + ranks.length,
       rooms: Object.keys(rooms).length,
       active_listings: listingsAll().filter(function (l) { return l && l.status === 'open'; }).length,
@@ -1028,6 +1032,12 @@
     if (path === 'market') path = 'shop';
     else if (path.indexOf('market/') === 0) path = 'shop/' + path.slice(7);
     var key = path;
+    /* 🔒 운영자(GM) 전용 API 차단 — 공개 웹 빌드의 플레이어는 항상 role 'member' 이므로
+       api/gm/* 는 누가 호출해도 403 { ok:false, error:'권한 없음' } 으로 거부한다. */
+    if (key === 'gm' || key.indexOf('gm/') === 0) {
+      var gp = ensurePlayer();
+      if (!gp || gp.role !== 'owner') return Promise.resolve({ status: 403, data: { ok: false, error: '권한 없음' } });
+    }
     var fn = handlers[key];
     if (!fn) return Promise.resolve({ status: 404, data: { ok: false, error: 'not_found', path: path } });
     var ctx = { method: method, query: query || new URLSearchParams(''), body: body || {} };

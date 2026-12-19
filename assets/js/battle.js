@@ -119,13 +119,15 @@
     return `<div class="${cls}" id="lane-${s}-${lane}" data-p="${s}" data-lane="${lane}">${inner}</div>`;
   }
 
-  function handCardEl(h, me, active) {
+  function handCardEl(h, me, active, handIdx) {
     const def = MD.CARD[h.id]; const L = def.lv[me.lv - 1];
     const cost = E.cardCostNow(st(), B.myIdx, h); // 기본 비용 + 무덤 비용
     const affordable = (me.res[def.attr] || 0) >= cost;
     const canPlayNow = active && E.canPlay(st(), B.myIdx, h.iid);
     const cls = (B.sel === h.iid ? 'selected ' : '') + (!active ? 'dim ' : '') + ((active && !affordable) ? 'cant ' : '') + (canPlayNow && B.sel !== h.iid ? 'canplay ' : '');
-    const el = UI.cardEl(h.id, { lv: me.lv, cls: cls, dataset: { iid: h.iid, name: def.name } });
+    /* v14: data-playable(지금 낼 수 있는지)·data-hand-idx(원본 hand 인덱스) — 표시 순서와 원본 인덱스를 분리해 둔다.
+       클릭·소환·버리기·상세 핸들러는 종전대로 dataset.iid → 원본 hand의 iid 조회만 사용한다. */
+    const el = UI.cardEl(h.id, { lv: me.lv, cls: cls, dataset: { iid: h.iid, name: def.name, playable: canPlayNow ? '1' : '0', handIdx: String(handIdx == null ? -1 : handIdx) } });
     if (cost !== L.cost) {
       const cs = el.querySelector('.cost-gem .cost-num'); if (cs) cs.textContent = cost;
       const row = el.querySelector('.cost-gem .cost-row');
@@ -137,6 +139,16 @@
   }
 
   function handStripWidthClass() { return 'hstrip-hand'; }
+
+  /* v14: 전투 손패 '표시 순서'만 안정 정렬 — 지금 낼 수 있는 카드(canPlay) → 맨 앞(왼쪽), 못 내는 카드 → 뒤(오른쪽).
+     · 원본 me.hand 배열과 인덱스는 절대 변경하지 않는다(PvP 동기화·소환·버리기·AI 모두 원본 hand/iid 기준).
+     · 같은 그룹 안에서는 원래 상대 순서(원본 인덱스)를 그대로 유지해 시선이 덜 흔들리게 한다. */
+  function handDisplayOrder(me, active) {
+    const s = st();
+    const rows = me.hand.map((h, idx) => ({ h: h, idx: idx, playable: (active && E.canPlay(s, B.myIdx, h.iid)) ? 0 : 1 }));
+    rows.sort((a, b) => (a.playable - b.playable) || (a.idx - b.idx));
+    return rows;
+  }
 
   function render() {
     const s = st(); const my = B.myIdx, en = 1 - my;
@@ -154,8 +166,9 @@
     const enemyLanes = [0, 1, 2, 3, 4].map(l => laneHTML(en, l, op.lanes[l])).join('');
     const myLanes = [0, 1, 2, 3, 4].map(l => laneHTML(my, l, me.lanes[l])).join('');
 
-    // hand
-    const handCards = me.hand.map(h => handCardEl(h, me, act).outerHTML).join('') || '<div class="hand-empty">손패가 비었습니다</div>';
+    // hand — v14: 표시 순서만 정렬(낼 수 있는 카드가 맨 앞). 원본 me.hand는 그대로 둔다.
+    const handOrder = handDisplayOrder(me, act);
+    const handCards = handOrder.map(r => handCardEl(r.h, me, act, r.idx).outerHTML).join('') || '<div class="hand-empty">손패가 비었습니다</div>';
 
     // selected bar
     let selBar = '';

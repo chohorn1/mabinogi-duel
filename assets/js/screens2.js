@@ -1072,7 +1072,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v13' : 'app v13'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v14' : 'app v14'}</div>
       </div>`;
     bindBack(el);
     el.querySelectorAll('[data-art-style]').forEach(b => {

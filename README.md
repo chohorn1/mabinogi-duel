@@ -25,6 +25,7 @@
 | 🌌 v16 연대기 24장 · 난이도 완화 · 접속자 통계 | - | **에린 연대기 시즌 3 「별빛의 성전」(13~18장) · 시즌 4 「영원의 왕좌」(19~24장) 신설 — 총 24장**(신규 보스 초상화 boss13~24 12장 + 시즌 3 완주 보너스 황실 전설팩 2개·💎250·3,000G / 시즌 4 완주 보너스 황실 전설팩 3개·💎400·5,000G). **전 시즌 난이도 완화** — 시즌 1 보스 HP 20~32(초급 1~3장→중급 4~6장), 시즌 2 34~46(중급 7~10장→마스터 11~12장), 시즌 3 42~54, 시즌 4 48~60, 패시브 중첩(regen+armor+buff) 대폭 완화 · 🔥 최고 난이도 HP 시즌1 32/36/40 · 시즌2 44/48/54 · 시즌3·4 52/55/58/60/62/66 · 👑 보스 한정 카드 6종은 그대로. **접속자 통계** — `web-stats.js` 가 통합 관리자(`UsageLogs`)로 `app=md` 행 전송(visit·battle·story·pack, `md_` 기기 ID, `lv/st/bt/rf/dev` ua) → 관리자 페이지 `🃏 마비노기 듀얼` 탭에서 총 접속자·오늘 접속·누적 전투·최고 연대기 진행장 확인 |
 | 🎵 v18 오리지널 사운드 · 캐릭터 스킬 컷인 | - | **① Web Audio 오리지널 사운드 엔진(`assets/js/audio.js`)** — 외부 음원·MP3 없이 직접 합성하는 켈틱·판타지 BGM(로비: 하프 아르페지오+플룻 16마디 · 전투: 긴장 리듬+펄스+전투 선율 16마디 · 보스/최고 난이도: 142bpm 템포·화음·드럼·브라스 강화 · 승리/패배 루프, 화면 전환에 맞춰 크로스페이드 자동 전환) + 풍성한 SFX(카드 선택·소환·컷인 whoosh→차징→속성별 임팩트·처치 수정 파쇄·속성별 주문 5종·자원 차임·레벨업·묘지 재생·팩 찢기/개봉·등급별 7종 뒤집기(✦ 태초 오로라 팡파르)·승리 팡파르·패배 멜로디·시즌 완주 축하·보스 포효). iOS Safari 정책 대응으로 첫 제스처에서만 `AudioContext` 생성·`resume()`(경고 0건). **사운드 설정**(프로필 설정 + 전투 메뉴 `⋯`): `🎵 배경음악 (BGM)` · `🔊 효과음 (SFX)` 슬라이드 ON/OFF + 볼륨 슬라이더(0~100%) · 전투 상단 바 작은 음소거 아이콘(🔊/🔇). `localStorage`: `md_audio_bgm`(`'1'`/`'0'`, 기본 ON) · `md_audio_sfx`(`'1'`/`'0'`, 기본 ON) · `md_audio_vol`(0~100, 기본 70) · `md_muted`. **② 캐릭터 스킬 컷인(BattleFX 업그레이드)** — 공격 카드·주문 시전·등장 스킬 시 카드 프레임 없이 **캐릭터 일러스트만**으로 화면을 가로지르는 **대각선 풀폭(100vw) 컷인 배너**(캐릭터 줌 1.15→1.42 패럴랙스 · 방사형 스피드라인 · 속성 컬러 오버레이) + 대형 스킬명 배너(`🔥 불꽃 강타!` · `⚡ 번개 일격!` · `✨ 성스러운 심판!` · `🌑 심연의 참격!` · `🌿 대지의 분노!`), **속성별 Canvas 임팩트**(G 골든 크로스 참격+불꽃 스파크 · M 번개 낙뢰+서리 크리스털 · L 천상의 빛 기둥+황금 깃털 · D 쌍날 클로+어둠 파편 · N 덩굴·바람 칼날+잎사귀 폭풍), 👑 보스/✦ 태초 카드는 진홍 금박·오로라 로열 배너 + 오로라 팡파르 임팩트. 히트스톱·화이트/컬러 플래시·강한 카메라 셰이크 후 방어 카드/영웅 밀려남 + 대형 데미지 + 처치 파쇄. 탭 일괄 스킵 · 연속 공격 자동 가속 · `전투연출` ON/OFF 토글 유지. **③ 버전**: `sw.js CACHE = mabinogi-duel-v18` · 프로필 `web v18`/`app v18` |
 | 👑 v19 시즌 3·4 보스 한정 카드 6종 | - | **총 카드 86 → 92장 · 👑 보스 한정 6종 → 12종**. 스토리 시즌 3·4 짝수 장(**14·16·18·20·22·24장**) 최고 난이도 보스 격파로만 얻는 **`👑 보스` 등급 카드 6종 신설** — 별노래 사제 리아(14장·빛) · 별그림자 사냥꾼 베가(16장·어둠) · 별빛의 대주교 루시엔(18장·빛) · 몰락한 왕국의 여왕 아델하이트(20장·빛) · 영원불꽃의 화신 이그니스(22장·골드) · 영원의 왕 아를렌(24장·빛). 모두 `rarity:'boss'` · `storyOnly:true` · `bossStage` · `rewardCard` 연결 — **팩(기본·프리미엄·황실·속성)·×10 뽑기·카드 조합소·아레나 드래프트·거래소 등장 0%**, 해당 장 🔥 최고 난이도 첫 격파 시 1회 지급(`hardCleared`) + 승리 화면 `👑 BOSS EXCLUSIVE!` 배너·큰 카드 미리보기. Lv.1~3 비용 4~7의 에이스 성능(등장 효과·키워드·부활·수호 부여·묘지 부활·전원 속공 등)으로 같은 코스트의 일반/전설/신화/태초 카드를 웃돌며, 각 장 `hard.deck`에 보스 전용 카드로 편성되어 보스가 직접 사용. `MD.BOSS_STORY_NOS`가 `[2,4,6,8,10,12,14,16,18,20,22,24]`로 동적 확장되어 스토리 목록·상세 모달·도감(`👑 보스 N/12`)·프로필(`👑 보스 한정 N/12`)·`MD.BattleFX` 스킬 컷인(`👑 BOSS EXCLUSIVE SKILL`)·추천 덱/스마트 채우기(`boss` 최고 가중치)·GM 해금 버튼·아트 번들까지 자동 연동. 신규 일러스트 6장(480×320 WebP)을 웹 빌드 `assets/cards/`와 미니앱 `cards-art-b.js` data-URI 번들에 추가(클래식 화풍은 기본 아트로 자동 폴백). **버전**: `sw.js CACHE = mabinogi-duel-v19` · 프로필 `web v19`/`app v19` |
+| 👤 v20 첫 접속 닉네임(아이디) 입력 · 접속자 구분 | - | **첫 접속 간편 아이디/닉네임 입력 모달** — `localStorage['md_user_id_set'] !== '1'` 이거나 이름이 비어 있거나 기본값(`'에린의 모험가'`)이면 앱 진입 시 **깔끔한 반실사 판타지 스타일 환영 모달**(`✨ 에린 아레나 입장` · 금빛 엠블럼 · 닉네임/아이디 입력 2~16자 · `입장하기`)을 1회 표시. 취소 버튼·배경 닫기·닫기 X 없이 반드시 이름을 받으며(빈값·1자·기본값 `'에린의 모험가'`는 친절한 안내 + 흔들림), 이미 직접 이름을 바꾼 기존 유저는 **모달 없이 자동 통과 + `md_user_id_set='1'` 마킹**. 입장 시 `Core.me.name` 저장(`api/profile`/localStorage 동기화) + `md_user_id_set='1'` + 웹 빌드는 `MD.Stats.identify()`로 **UsageLogs 행을 즉시 갱신**(`heroName: '민수'`, `ua: app=md\|id=민수\|lv=…\|st=…\|bt=…\|rf=…\|dev=iPhone · Safari`) — 기본 이름으로 이미 찍힌 기기도 같은 `playerId` 행이 바로 닉네임으로 바뀐다. 프로필에서 언제든 닉네임 변경 가능(변경 시도 즉시 UsageLogs 갱신). 통합 관리자 페이지 2종(`town-merge-atelier`, `ai-chat-novel`)의 `🃏 마비노기 듀얼` 탭은 **닉네임을 가장 크고 굵게**, 그 아래 작은 글씨로 기기명(`iPhone · Safari`)을 표시하고, 닉네임이 없는 옛 행은 기존처럼 기기명 + 짧은 ID 로 표시한다. **버전**: `sw.js CACHE = mabinogi-duel-v20` · 프로필 `web v20`/`app v20` |
 | PWA | - | `manifest.webmanifest` + `sw.js` + 아이콘 — 휴대폰 홈 화면에 추가하면 주소창 없는 전체화면(standalone) |
 | ✦ 태초(PRIMORDIAL) | - | 신화 위 초희귀 최고 등급 **5종 완성**: 여신 모리안의 강림(L) · 흑룡왕 크롬 바스(D) · 황금의 영웅왕 누아자(G) · 별의 현자 엘라하(M) · 세계수의 여신 케리드웬(N) — 일반 확률표 제외, 별도 독립 추첨(기본 0.05% · 전 5속성 특화팩 0.08% · 프리미엄 0.15% · 황실 0.5%, 카드 1장당) |
 | 🎨 v9 반실사 아트 | - | 카드 80장(5속성 각 16장) 전부 원작풍 반실사 TCG 일러스트로 교체 + 시즌2 보스 6명 초상화. 화풍 토글(반실사 ↔ 클래식 유화풍, 클래식은 기존 53장 + 신규는 자동 폴백) |
@@ -52,7 +53,7 @@
 ```
 index.html                게임 셸 (PWA 메타태그 · 스크립트 로드 순서)
 manifest.webmanifest      PWA 매니페스트 (display: standalone)
-sw.js                     서비스 워커 (앱 셸 오프라인 캐시, 캐시명 mabinogi-duel-v19)
+sw.js                     서비스 워커 (앱 셸 오프라인 캐시, 캐시명 mabinogi-duel-v20)
 .nojekyll                 GitHub Pages Jekyll 처리 생략
 assets/
   css/style.css           게임 스타일 (원본 + 웹 빌드 버튼 줄바꿈 보정 + 로비 한 화면 맞춤 반응형: 390×844·375×667·728×560·840×720·1280×800)
@@ -61,7 +62,7 @@ assets/
   js/web-ui.js            ★ 웹 UI 확장 — ?room= 자동 입장, ?gift= 선물 링크(MDG- 동적 코드·friend10k), GM 선물 생성기·수동 쿠폰 입력, 초대 링크 복사 UI, SW 등록
   js/audio.js             ★ v18 오리지널 사운드 엔진 — WebAudio 합성 BGM·SFX · 사운드 설정 UI · md_audio_bgm/sfx/vol 저장
   js/battlefx.js          ★ v18 캐릭터 스킬 컷인(BattleFX) — 대각선 풀폭 배너 · 속성별 Canvas 임팩트 · whoosh/차징/임팩트 SFX 동기화 · md_battle_scene 토글
-  js/web-stats.js         ★ v16 이용 현황 기록 — 같은 UsageLogs 시트로 app=md|visit·battle·story·pack 전송
+  js/web-stats.js         ★ v16 이용 현황 기록(+v20 ua `id=닉네임`·`identify()`) — 같은 UsageLogs 시트로 app=md|visit·battle·story·pack 전송
   icons/                  PWA 아이콘 (192/512/maskable/apple-touch/favicon)
   bg/, cards/             게임 이미지
 vendor/mqtt.min.js        MQTT.js (WebSocket) — 타운 머지 아틀리에에서 검증된 라이브러리
@@ -96,7 +97,7 @@ server-optional/app.py    원래의 Flask+SQLite 백엔드 (참고용, GitHub Pa
 
 - 원본 `mini-apps/mabinogi-duel` 을 고쳤다면 `index.html`, `assets/`, `style.css` 를 이 저장소로 다시 복사하되 **`assets/js/web-api.js`, `assets/js/web-ui.js`, `vendor/`, `manifest.webmanifest`, `sw.js`, `.nojekyll` 는 유지**하세요.
 - `index.html` 의 스크립트 순서를 지켜 주세요: `data.js → engine.js → fx.js → audio.js → battlefx.js → vendor/mqtt.min.js → web-api.js → core.js → dom.js → packs.js → battle.js → screens.js → screens2.js → web-ui.js → web-stats.js`
-- 파일을 바꿨다면 `sw.js` 의 `CACHE` 버전을 올려(현재 `mabinogi-duel-v19`) 방문자 캐시를 갱신하세요.
+- 파일을 바꿨다면 `sw.js` 의 `CACHE` 버전을 올려(현재 `mabinogi-duel-v20`) 방문자 캐시를 갱신하세요.
 
 ## PWA (홈 화면에 추가)
 

@@ -1950,3 +1950,39 @@ img{display:block; -webkit-user-drag:none;}
 .bs-root.bs-enter .sk-band{ height:36vh; top:45%; }
 .bs-root.bs-spell .bs-stage, .bs-root.bs-enter .bs-stage{display:none;}
 .bs-root.bs-spell .sk-name, .bs-root.bs-enter .sk-name{ bottom:calc(13vh + env(safe-area-inset-bottom, 0px)); }
+
+/* ============================================================
+   v20: 첫 접속 닉네임(아이디) 입력 모달 — ✨ 에린 아레나 입장
+   반실사 판타지 톤: 금빛 문장(엠블럼) + 금박 그라데이션 제목 + 어두운 유리 패널
+   ============================================================ */
+.modal.nick-gate-modal{max-width:430px; padding:24px 18px calc(18px + var(--safe-b, 0px)); text-align:center;
+  background:
+    radial-gradient(120% 78% at 50% 0%, rgba(244,201,100,.20), transparent 62%),
+    linear-gradient(180deg, rgba(36,42,78,.985), rgba(10,12,24,.992));
+  border:1px solid rgba(244,201,100,.66);
+  box-shadow:0 24px 70px rgba(0,0,0,.86), 0 0 56px rgba(255,190,80,.22), inset 0 1px 0 rgba(255,255,255,.2);}
+.nick-gate-emblem{position:relative; width:216px; height:122px; margin:0 auto 10px; border-radius:16px; overflow:hidden;
+  background:center/cover no-repeat; border:1px solid rgba(244,201,100,.5);
+  box-shadow:0 12px 28px rgba(0,0,0,.55), 0 0 24px rgba(255,200,100,.22), inset 0 0 26px rgba(8,10,22,.5);}
+.nick-gate-emblem::after{content:''; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+  background:linear-gradient(180deg, rgba(26,30,58,0) 58%, rgba(20,23,46,.72) 100%);}
+@keyframes ngFloat{ 0%,100%{transform:translateY(0);} 50%{transform:translateY(-4px);} }
+.modal.nick-gate-modal h3.nick-gate-title{margin:2px 0 8px; padding:0; font-family:var(--f-head); font-size:26px; line-height:1.2; letter-spacing:.01em;
+  color:#fff0c8; text-shadow:0 2px 0 #000, 0 0 18px rgba(255,190,70,.38);}
+.modal.nick-gate-modal h3.nick-gate-title .ng-spark{font-size:23px; vertical-align:2px;}
+.modal.nick-gate-modal h3.nick-gate-title .ng-grad{
+  background:linear-gradient(180deg,#fff7d6 0%,#ffd76e 34%,#e2a234 64%,#ffe6a0 100%);
+  -webkit-background-clip:text; background-clip:text; color:transparent;}
+.nick-gate-desc{margin:0 auto 15px; max-width:330px; font-size:13px; line-height:1.6; color:#e8dfca; word-break:keep-all;}
+.nick-gate-label{display:block; margin:0 2px 6px; text-align:left; font-size:12px; font-weight:800; letter-spacing:.04em; color:#ffe9b0;}
+.input-dark.nick-gate-input{min-height:52px; font-size:17.5px; font-weight:800; text-align:center; letter-spacing:.01em;
+  border:1px solid rgba(244,201,100,.58); background:rgba(0,0,0,.48); border-radius:12px;}
+.input-dark.nick-gate-input::placeholder{font-weight:600; font-size:14px;}
+.input-dark.nick-gate-input:focus{outline:none; border-color:#ffd76e; box-shadow:0 0 0 3px rgba(244,201,100,.24), 0 0 20px rgba(255,200,90,.26);}
+.nick-gate-err{min-height:20px; margin:7px 2px 0; text-align:left; font-size:12px; font-weight:700; line-height:1.45; color:#ff9fae;}
+.nick-gate-err:empty{min-height:10px; margin-top:0;}
+.nick-gate-ok{width:100%; margin-top:8px; min-height:52px; font-size:17px; border-radius:.8em;}
+.nick-gate-foot{margin-top:11px; font-size:11.5px; line-height:1.5; color:#a9a48f;}
+.nick-gate-foot b{color:#ffe1a0; font-weight:800;}
+.modal.nick-gate-modal.shake{animation:nickShake .34s;}
+@keyframes nickShake{ 0%,100%{transform:translateX(0);} 22%{transform:translateX(-7px);} 44%{transform:translateX(7px);} 66%{transform:translateX(-4px);} 88%{transform:translateX(4px);} }

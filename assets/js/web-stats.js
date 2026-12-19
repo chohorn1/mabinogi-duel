@@ -107,7 +107,11 @@
   }
 
   function uaStr(snap) {
-    var parts = ['app=md', 'lv=' + snap.lv, 'st=' + snap.maxStage, 'bt=' + snap.battles];
+    /* v20: ua = app=md|id=닉네임|lv=..|st=..|bt=..|rf=..|dev=.. (닉네임이 있을 때 id= 포함) */
+    var parts = ['app=md'];
+    var id = String(snap.nick || '').replace(/[|=]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 16);
+    if (id) parts.push('id=' + id);
+    parts.push('lv=' + snap.lv, 'st=' + snap.maxStage, 'bt=' + snap.battles);
     var r = ref();
     if (r) parts.push('rf=' + r);
     parts.push('dev=' + snap.device);
@@ -174,15 +178,27 @@
   }
 
   var Stats = {
-    /* 앱 첫 진입 — 같은 탭 세션·같은 날에는 한 번만 */
-    visit: function () {
+    /* 앱 첫 진입 — 같은 탭 세션·같은 날에는 한 번만.
+       visit(true) 는 세션·일자 중복 게이트를 건너뛰고 지금 상태로 즉시 다시 보낸다(v20 닉네임 입력·변경 직후). */
+    visit: function (force) {
       try {
-        if (rd(window.sessionStorage, K.sess) === '1') return;
-        wr(window.sessionStorage, K.sess, '1');
-        if (rd(window.localStorage, K.day) === dayKey()) return;
-        wr(window.localStorage, K.day, dayKey());
+        if (!force) {
+          if (rd(window.sessionStorage, K.sess) === '1') return;
+          wr(window.sessionStorage, K.sess, '1');
+          if (rd(window.localStorage, K.day) === dayKey()) return;
+          wr(window.localStorage, K.day, dayKey());
+        } else {
+          wr(window.sessionStorage, K.sess, '1');
+          wr(window.localStorage, K.day, dayKey());
+        }
+        lastSent.visit = Date.now();
         send('visit');
       } catch (e) { }
+    },
+    /* v20: 닉네임(아이디) 입력·변경 즉시 — 같은 playerId 행의 heroName·ua(id=)를 바로 갱신 */
+    identify: function () {
+      lastSent.visit = 0;
+      Stats.visit(true);
     },
     battle: function () { schedule('battle'); },
     story: function () { schedule('story'); },

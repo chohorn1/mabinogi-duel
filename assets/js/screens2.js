@@ -1107,7 +1107,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v19' : 'app v19'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v20' : 'app v20'}</div>
       </div>`;
     bindBack(el);
     /* v18: 프로필 사운드 설정 (BGM/SFX 슬라이드 토글 · 볼륨 슬라이더) */
@@ -1127,7 +1127,11 @@
     };
     el.querySelector('#prof-save').onclick = async () => {
       const v = el.querySelector('#prof-name').value.trim().slice(0, 16) || '모험가';
-      Core.me.name = v; const ok = await Core.pushProfile(); UI.toast(ok ? '프로필을 저장했습니다' : '로컬에 저장했습니다 (서버 오프라인)'); S.renderProfile();
+      Core.me.name = v;
+      try { localStorage.setItem(NICK_SET_KEY, '1'); } catch (e) { }
+      /* v20: 프로필에서 닉네임을 바꾸면 웹 빌드 UsageLogs 행도 바로 갱신 */
+      try { if (MD.Stats && MD.Stats.identify) MD.Stats.identify(); } catch (e) { }
+      const ok = await Core.pushProfile(); UI.toast(ok ? '프로필을 저장했습니다' : '로컬에 저장했습니다 (서버 오프라인)'); S.renderProfile();
     };
     if (isOwner) {
       const g = (id, fn) => { const b = el.querySelector(id); if (b) b.onclick = fn; };
@@ -1159,6 +1163,81 @@
       });
     }
   };
+
+  /* ============================================================
+     v20: 첫 접속 닉네임(아이디) 입력 모달 — 에린 아레나 입장
+     · localStorage['md_user_id_set'] !== '1' 이거나 이름이 비어 있거나 기본값('에린의 모험가')이면
+       앱 진입 시 1회 표시한다. 취소 버튼은 두지 않아(배경 탭·닫기 X·다른 모달로 덮임 모두 차단)
+       반드시 이름을 받는다. 이미 직접 이름을 바꾼 기존 유저는 모달 없이 자동 통과 + '1' 마킹.
+     · 입장 시 Core.me.name 저장(api/profile 동기화) + md_user_id_set='1' +
+       웹 빌드는 MD.Stats.identify() 로 UsageLogs 행의 heroName·ua(id=)를 즉시 갱신한다.
+     ============================================================ */
+  const NICK_SET_KEY = 'md_user_id_set';
+  const NICK_DEFAULTS = ['에린의 모험가', '모험가'];
+  const NICK_MIN = 2, NICK_MAX = 16;
+  function cleanNick(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, NICK_MAX); }
+  function isDefaultNick(v) { const s = cleanNick(v); return !s || NICK_DEFAULTS.indexOf(s) >= 0; }
+  S.isDefaultNick = isDefaultNick;
+  S.maybeAskNickname = function () {
+    let flag = '';
+    try { flag = localStorage.getItem(NICK_SET_KEY) || ''; } catch (e) { }
+    const cur = cleanNick(Core.me.name);
+    if (flag === '1' && !isDefaultNick(cur)) return false;
+    /* 이미 직접 이름을 바꾼 기존 유저는 모달 없이 자동 통과 */
+    if (!isDefaultNick(cur)) {
+      try { localStorage.setItem(NICK_SET_KEY, '1'); } catch (e) { }
+      return false;
+    }
+    if (UI.modalLock) return true;   /* 이미 열려 있음 */
+    const html = `
+      <div class="nick-gate-emblem" style="background-image:url('${MD.Art.url('assets/bg/emblem.webp')}')" aria-hidden="true"></div>
+      <h3 class="nick-gate-title"><span class="ng-spark">✨</span> <span class="ng-grad">에린 아레나 입장</span></h3>
+      <p class="nick-gate-desc">친구 대전 · 랭킹 · 기록 저장에 사용할 닉네임(아이디)을 입력해 주세요.</p>
+      <label class="nick-gate-label" for="nick-gate-input">닉네임 / 아이디</label>
+      <input id="nick-gate-input" class="input-dark nick-gate-input" type="text" maxlength="${NICK_MAX}" placeholder="예: 민수, 김철수, 성민" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+      <div id="nick-gate-err" class="nick-gate-err" role="alert" aria-live="polite"></div>
+      <button id="nick-gate-ok" class="btn lg nick-gate-ok" type="button">입장하기</button>
+      <div class="nick-gate-foot">입장하면 이 기기의 이름이 저장되고, <b>프로필</b>에서 언제든 바꿀 수 있어요.</div>`;
+    UI.modalLock = true;
+    let submitted = false;
+    UI.modal(html, {
+      force: true, cls: 'nick-gate-modal', backdropClose: false, noClose: true,
+      onMount: (m) => {
+        const inp = m.querySelector('#nick-gate-input');
+        const err = m.querySelector('#nick-gate-err');
+        const okBtn = m.querySelector('#nick-gate-ok');
+        const fail = (msg) => {
+          err.textContent = msg;
+          m.classList.remove('shake'); void m.offsetWidth; m.classList.add('shake');
+          try { inp.focus(); } catch (e) { }
+        };
+        const submit = async () => {
+          if (submitted) return;
+          const v = cleanNick(inp.value);
+          if (!v) { fail('닉네임(아이디)을 입력해 주세요.'); return; }
+          if (v.length < NICK_MIN) { fail('닉네임은 ' + NICK_MIN + '자 이상 입력해 주세요.'); return; }
+          if (isDefaultNick(v)) { fail("기본 이름 '에린의 모험가'는 사용할 수 없어요. 나만의 닉네임을 입력해 주세요."); return; }
+          submitted = true;
+          err.textContent = '';
+          okBtn.disabled = true;
+          Core.me.name = v;
+          try { localStorage.setItem(NICK_SET_KEY, '1'); } catch (e) { }
+          /* 웹 빌드: 닉네임 입력 즉시 UsageLogs에 heroName·ua(id=)를 반영(기본 이름으로 이미 찍힌 행도 같은 playerId로 갱신) */
+          try { if (MD.Stats && MD.Stats.identify) MD.Stats.identify(); } catch (e) { }
+          try { await Core.pushProfile(); } catch (e) { }
+          UI.modalLock = false;
+          try { UI.closeModal(); } catch (e) { }
+          UI.toast('✨ ' + v + ' 님, 에린 아레나에 오신 것을 환영합니다!');
+          try { if (UI.current === 'lobby') UI.refresh(); else UI.show('lobby'); } catch (e) { }
+        };
+        okBtn.onclick = submit;
+        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+        inp.addEventListener('input', () => { if (err.textContent) err.textContent = ''; });
+        setTimeout(() => { try { inp.focus(); } catch (e) { } }, 120);
+      }
+    });
+    return true;
+  };
 })(window.MD);
 
 
@@ -1180,6 +1259,8 @@
     UI.renderers.market = () => S.renderMarket();
     UI.renderers.profile = () => S.renderProfile();
     UI.show('lobby');
+    /* v20: 첫 접속 닉네임(아이디) 입력 모달 — 이름을 정하기 전까지 다른 모달·닫기를 막는다 */
+    try { S.maybeAskNickname(); } catch (e) { }
     // server sync may change role (owner) / rating → refresh lobby if visible
     setTimeout(() => { if (Core.server.online && UI.current === 'lobby') UI.refresh(); }, 900);
 

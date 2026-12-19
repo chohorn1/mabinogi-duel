@@ -17,24 +17,33 @@
   };
 
   let modalOpts = {};
+  /* v20: 첫 접속 닉네임(아이디) 입력 모달이 열려 있는 동안에는 다른 모달·닫기를 막는다 */
+  UI.modalLock = false;
+  UI._pendingModal = null;
   UI.modal = function (html, opts) {
     opts = opts || {};
+    if (UI.modalLock && !opts.force) { UI._pendingModal = { html: html, opts: opts }; return null; }
     modalOpts = opts;
     const root = document.getElementById('modal-root');
     /* v12: 팩 개봉 결과(#pack-overlay z250) 위에 상세 모달을 띄울 때는 한 단계 올려 준다 */
     root.classList.toggle('above-pack', !!opts.abovePack);
     root.innerHTML = '<div class="modal ' + (opts.cls || '') + '"><button class="close-x" aria-label="닫기">✕</button>' + html + '</div>';
     root.classList.add('show');
-    root.querySelector('.close-x').onclick = () => UI.closeModal();
+    const closeBtn = root.querySelector('.close-x');
+    if (opts.noClose) { if (closeBtn) closeBtn.remove(); }
+    else if (closeBtn) closeBtn.onclick = () => UI.closeModal();
     root.onclick = (e) => { if (e.target === root && opts.backdropClose !== false) UI.closeModal(); };
     if (opts.onMount) opts.onMount(root.querySelector('.modal'));
     return root.querySelector('.modal');
   };
   UI.closeModal = function () {
+    if (UI.modalLock) return;
     const root = document.getElementById('modal-root');
     root.classList.remove('show', 'above-pack'); root.innerHTML = '';
     const cb = modalOpts.onClose; modalOpts = {};
     if (cb) cb();
+    const pm = UI._pendingModal; UI._pendingModal = null;
+    if (pm) { setTimeout(() => { try { UI.modal(pm.html, pm.opts); } catch (e) { } }, 0); }
   };
   UI.modalOpen = function () { return document.getElementById('modal-root').classList.contains('show'); };
 

@@ -1,0 +1,850 @@
+/* ============================================================
+   마비노기 듀얼: 에린 아레나 — PvP · 덱 빌더 · 상점/도감 · 미션 · 거래소 · 프로필/GM
+   ============================================================ */
+(function (MD) {
+  'use strict';
+  const UI = MD.UI, Core = MD.Core, E = MD.Engine, Packs = MD.Packs, AU = MD.Audio, S = MD.Screens;
+  const $ = UI.$, $$ = UI.$$;
+  const fmt = (n) => (n || 0).toLocaleString();
+  const rndInt = (n) => Math.floor(Math.random() * n);
+
+  function subHead(title, sub, right) {
+    return `<div class="sub-head"><button class="back-btn" data-back>◀</button><div style="flex:1;min-width:0"><div class="sub-title">${UI.esc(title)}</div><div class="sub-sub">${UI.esc(sub || '')}</div></div>${right || ''}</div>`;
+  }
+  function bindBack(el) { el.querySelectorAll('[data-back]').forEach(b => { b.onclick = () => { AU.click(); UI.show('lobby'); }; }); }
+  function attrDots(cards) { return S.attrDots(cards); }
+
+  /* ============================================================
+     PvP — 방 코드 실시간 대전 · 랭킹 · 공유 덱
+     ============================================================ */
+  const PV = S.pvp = { room: null, pollTimer: null, view: 'main', joinerRoom: null, error: '' };
+
+  S.renderPvp = renderers_pvp();
+  function renderers_pvp() {
+    return async function () {
+      const el = document.getElementById('screen-pvp');
+      const online = Core.server.online;
+      const deck = Core.activeDeck();
+      el.innerHTML = subHead('👥 친구 대전', '방 코드 실시간 턴 동기화 · 랭킹 보드 · 공유 덱') +
+        `<div class="sub-body" id="pvp-body">
+          <div class="glass" style="padding:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <div style="flex:1;min-width:140px"><div style="font-weight:800;font-size:14px;color:#ffe9b0">🏆 레이팅 ${fmt(Core.me.rating)}</div>
+            <div style="font-size:11.5px;color:var(--dim)">전적 ${Core.me.wins}승 ${Core.me.losses}패 · ${online ? '<span class="ok">● 서버 연결됨</span>' : '<span class="bad">● 오프라인</span>'}</div></div>
+            <div style="font-size:12px">${attrDots(deck.cards)} ${UI.esc(deck.name)}</div>
+            <button class="btn ghost sm" id="pvp-deck">덱 변경</button>
+          </div>
+          ${online ? '' : '<div class="glass" style="padding:12px;font-size:12.5px;color:#ffcf8a">서버에 연결되지 않았습니다. Pickle 앱 안에서 열면 친구 대전·랭킹·거래소를 사용할 수 있습니다.</div>'}
+          <div class="pvp-grid">
+            <div class="pvp-panel glass">
+              <h4>🏠 방 만들기 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">— 내가 선공(호스트)</span></h4>
+              <div id="pvp-host-area"></div>
+            </div>
+            <div class="pvp-panel glass">
+              <h4>🎟 코드로 참여</h4>
+              <div style="display:flex;gap:6px"><input class="input-dark" id="pvp-code-input" placeholder="4자리 방 코드" maxlength="6" autocomplete="off" style="text-transform:uppercase;letter-spacing:.2em;font-family:var(--f-num);font-size:20px;text-align:center"><button class="btn" id="pvp-join">참여</button></div>
+              <div id="pvp-join-area" style="font-size:12px;color:var(--dim)"></div>
+            </div>
+            <div class="pvp-panel glass">
+              <h4>🏅 랭킹 보드</h4>
+              <div id="pvp-rank" style="font-size:12px;color:var(--dim)">불러오는 중…</div>
+            </div>
+            <div class="pvp-panel glass">
+              <h4>📤 공유 덱 <button class="btn ghost sm" id="pvp-share-deck">내 덱 공유</button></h4>
+              <div id="pvp-decks" style="font-size:12px;color:var(--dim)">불러오는 중…</div>
+            </div>
+          </div>
+        </div>`;
+      bindBack(el);
+      el.querySelector('#pvp-deck').onclick = () => UI.show('deck');
+      el.querySelector('#pvp-share-deck').onclick = async () => {
+        try { await Core.api('decks/share', 'POST', { name: deck.name, cards: deck.cards }); UI.toast('공유 덱에 등록했습니다!'); loadPvpDecks(); }
+        catch (e) { UI.toast('공유 실패: ' + e.message); }
+      };
+      el.querySelector('#pvp-join').onclick = () => joinByCode(el.querySelector('#pvp-code-input').value);
+      el.querySelector('#pvp-code-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinByCode(e.target.value); });
+      if (!online) { el.querySelector('#pvp-host-area').innerHTML = '<div style="font-size:12px;color:var(--dim)">서버 연결이 필요합니다.</div>'; return; }
+      renderHostArea();
+      loadPvpRank(); loadPvpDecks();
+    };
+  }
+
+  function renderHostArea() {
+    const el = document.getElementById('pvp-host-area'); if (!el) return;
+    const deck = Core.activeDeck();
+    if (PV.room) {
+      el.innerHTML = `<div style="font-size:12px;color:var(--dim);margin-bottom:4px">이 코드를 친구에게 알려 주세요</div>` +
+        `<div class="room-code" id="pvp-room-code">${UI.esc(PV.room.code)}</div>` +
+        `<div style="font-size:11.5px;color:var(--dim);margin-top:6px;text-align:center">코드를 길게 눌러 복사한 뒤 친구에게 알려 주세요</div>` +
+        `<div style="display:flex;gap:6px;margin-top:8px"><button class="btn red sm" id="pvp-cancel-room">방 닫기</button></div>` +
+        `<div style="font-size:12px;color:#ffe9b0;margin-top:8px" id="pvp-wait">⏳ 친구의 입장을 기다리는 중…</div>`;
+      el.querySelector('#pvp-cancel-room').onclick = async () => { try { await Core.api('pvp/leave', 'POST', { code: PV.room.code }); } catch (e) { } stopRoomPoll(); PV.room = null; renderHostArea(); };
+    } else {
+      el.innerHTML = `<div style="font-size:12px;color:var(--dim);margin-bottom:8px">${attrDots(deck.cards)} ${UI.esc(deck.name)} (${deck.cards.length}/12)로 방을 엽니다.</div><button class="btn lg" id="pvp-create">🏠 방 코드 생성</button>`;
+      el.querySelector('#pvp-create').onclick = async () => {
+        const deck2 = Core.activeDeck(); const errs = Core.validateDeck(deck2.cards); if (errs.length) { UI.toast(errs[0]); return; }
+        try {
+          const res = await Core.api('pvp/create', 'POST', { deck: deck2.cards, deckName: deck2.name });
+          PV.room = res.room; PV.room.deck = deck2.cards.slice(); PV.room.deckName = deck2.name; PV.room.hostDeckRef = deck2.key;
+          PV.view = 'host'; PV.error = '';
+          renderHostArea(); startRoomPoll();
+        } catch (e) { UI.toast('방 생성 실패: ' + e.message); }
+      };
+    }
+  }
+  function stopRoomPoll() { if (PV.pollTimer) { clearInterval(PV.pollTimer); PV.pollTimer = null; } }
+
+  function startRoomPoll() {
+    stopRoomPoll();
+    const code = PV.room.code;
+    PV.pollTimer = setInterval(async () => {
+      try {
+        const res = await Core.api('pvp/state?code=' + encodeURIComponent(code), 'GET');
+        if (!res.ok) { stopRoomPoll(); PV.room = null; renderHostArea(); UI.toast('방이 종료되었습니다'); return; }
+        const room = res.room;
+        if (room.p1 && room.status === 'waiting') {
+          // opponent joined — host creates the game state and pushes it
+          stopRoomPoll();
+          const seed = rndInt(1e9) + 1;
+          const state = E.newGame({
+            seed, mode: 'pvp',
+            p0: { uid: room.p0.uid, name: room.p0.name, heroImg: MD.PLAYER_HERO.img, heroName: '도전자', deck: room.p0.deck, deckName: room.p0.deckName },
+            p1: { uid: room.p1.uid, name: room.p1.name, heroImg: 'assets/bg/portraits/boss4.webp', heroName: '도전자', deck: room.p1.deck, deckName: room.p1.deckName }
+          });
+          AU.summon();
+          const hostDeckRef = PV.room.hostDeckRef;
+          MD.Battle.start({
+            state, myIdx: 0, mode: 'pvp', meta: { pvp: { code: room.code }, deckRef: hostDeckRef, deckCards: room.p0.deck.slice() },
+            pvp: { code: room.code, version: 0 },
+            onFinish: (win, s) => finishPvp(win, s, { code: room.code, deckRef: hostDeckRef, deckCards: room.p0.deck.slice() })
+          });
+          PV.room = null;
+        }
+      } catch (e) { }
+    }, 1300);
+  }
+
+  async function joinByCode(raw) {
+    const code = String(raw || '').trim().toUpperCase();
+    if (!code) { UI.toast('방 코드를 입력하세요'); return; }
+    const deck = Core.activeDeck(); const errs = Core.validateDeck(deck.cards); if (errs.length) { UI.toast(errs[0]); return; }
+    const ja = document.getElementById('pvp-join-area');
+    try {
+      const res = await Core.api('pvp/join', 'POST', { code, deck: deck.cards, deckName: deck.name });
+      if (!res.ok) { UI.toast(res.error === 'no_room' ? '존재하지 않는 방 코드입니다' : res.error === 'room_full' ? '이미 인원이 찬 방입니다' : '참여할 수 없습니다 (' + res.error + ')'); return; }
+      PV.joinerRoom = { code, deckRef: deck.key, deckCards: deck.cards.slice() };
+      if (ja) ja.innerHTML = '<div style="color:#ffe9b0;margin-top:8px">✅ 입장 완료! 호스트가 전투를 시작하길 기다리는 중…</div>';
+      startJoinPoll(code);
+    } catch (e) { UI.toast('참여 실패: ' + e.message); }
+  }
+  function startJoinPoll(code) {
+    stopRoomPoll();
+    const ja = document.getElementById('pvp-join-area');
+    PV.pollTimer = setInterval(async () => {
+      try {
+        const res = await Core.api('pvp/state?code=' + encodeURIComponent(code), 'GET');
+        if (!res.ok) { stopRoomPoll(); if (ja) ja.innerHTML = ''; UI.toast('방이 사라졌습니다'); return; }
+        const room = res.room;
+        if (room.state) {
+          stopRoomPoll();
+          const ctxInfo = PV.joinerRoom || { code, deckRef: null, deckCards: (room.p1 && room.p1.deck) || [] };
+          MD.Battle.start({
+            state: room.state, myIdx: 1, mode: 'pvp', meta: { pvp: { code }, deckRef: ctxInfo.deckRef, deckCards: ctxInfo.deckCards },
+            pvp: { code, version: room.version },
+            onFinish: (win, s) => finishPvp(win, s, { code, deckRef: ctxInfo.deckRef, deckCards: ctxInfo.deckCards, isJoiner: true })
+          });
+          PV.joinerRoom = null;
+        }
+      } catch (e) { }
+    }, 1200);
+  }
+
+  let lastPvpResult = null;
+  async function finishPvp(win, s, ctx) {
+    const winnerUid = s.players[s.winner].uid;
+    let result = lastPvpResult; lastPvpResult = null;
+    if (!result) {
+      try { const res = await Core.api('pvp/result', 'POST', { code: ctx.code, winnerUid }); result = res.result; } catch (e) { }
+    }
+    if (result && result.ratings && result.ratings[Core.me.uid] != null) Core.me.rating = result.ratings[Core.me.uid];
+    S.recordCommon(win, 'pvp', ctx);
+    try { await Core.syncMe(); } catch (e) { }
+    const delta = result ? (result.winnerUid === Core.me.uid ? '+' : '-') + result.delta : '';
+    Packs.showResult({
+      win, title: win ? 'VICTORY' : 'DEFEAT',
+      sub: win ? `친구 대전 승리! 레이팅 ${delta} → ${fmt(Core.me.rating)}` : `친구 대전 패배… 레이팅 ${delta} → ${fmt(Core.me.rating)}`,
+      rewards: [{ txt: '🏆 레이팅 ' + fmt(Core.me.rating) }, { txt: '⭐ EXP +' + (win ? 20 : 5) }],
+      buttons: [
+        { label: '랭킹 보기', cls: '', onClick: () => UI.show('pvp') },
+        { label: '로비', cls: 'ghost', onClick: () => UI.show('lobby') }
+      ]
+    });
+  }
+
+  async function loadPvpRank() {
+    const box = document.getElementById('pvp-rank'); if (!box) return;
+    try {
+      const res = await Core.api('rank', 'GET');
+      Core.me.rating = res.me.rating; Core.me.wins = res.me.wins; Core.me.losses = res.me.losses;
+      box.innerHTML = `<div style="font-size:11.5px;color:var(--dim);margin-bottom:6px">내 순위 <b style="color:#ffe9b0">${res.myRank}위</b> · 참가자 ${Math.max(res.myRank, res.list.length)}명</div>` +
+        res.list.map((p, i) => `<div class="rank-row ${p.uid === Core.me.uid ? 'me' : ''}"><span class="rk">${i === 0 ? '👑' : i + 1}</span><span class="rn">${UI.esc(p.name)}</span><span class="rwl">${p.wins}W ${p.losses}L</span><span class="rr">${fmt(p.rating)}</span></div>`).join('');
+    } catch (e) { box.innerHTML = '<div style="color:var(--dim)">랭킹을 불러오지 못했습니다</div>'; }
+  }
+  async function loadPvpDecks() {
+    const box = document.getElementById('pvp-decks'); if (!box) return;
+    try {
+      const res = await Core.api('decks', 'GET');
+      if (!res.decks || !res.decks.length) { box.innerHTML = '<div style="color:var(--dim)">아직 공유된 덱이 없습니다. 내 덱을 공유해 보세요!</div>'; return; }
+      box.innerHTML = res.decks.map(d => `<div class="share-deck-row"><div class="sd-info"><b>${UI.esc(d.name)}</b><span>${UI.esc(d.author)} · ${attrDots(d.cards)}</span></div><button class="btn ghost sm" data-copy-deck="${d.id}">가져오기</button><button class="btn sm" data-view-deck="${d.id}">보기</button></div>`).join('');
+      box.querySelectorAll('[data-view-deck]').forEach(b => { b.onclick = () => { const d = res.decks.find(x => String(x.id) === b.dataset.viewDeck); S.viewSharedDeck(d); }; });
+      box.querySelectorAll('[data-copy-deck]').forEach(b => { b.onclick = () => { const d = res.decks.find(x => String(x.id) === b.dataset.copyDeck); S.copySharedDeck(d); }; });
+    } catch (e) { box.innerHTML = '<div style="color:var(--dim)">공유 덱을 불러오지 못했습니다</div>'; }
+  }
+  S.viewSharedDeck = function (d) {
+    if (!d) return;
+    UI.modal(`<h3>📤 ${UI.esc(d.name)} <span style="font-size:12px;color:var(--dim);font-family:var(--f-body)">by ${UI.esc(d.author)}</span></h3>
+      <div class="deck-cards" style="flex-wrap:wrap;overflow:visible;justify-content:center">${d.cards.map(id => { const w = document.createElement('div'); w.innerHTML = UI.cardEl(id, { lv: 1, w: '82px', noText: true }).outerHTML; return w.innerHTML; }).join('')}</div>
+      <div class="modal-actions"><button class="btn ghost" id="sd-close">닫기</button><button class="btn" id="sd-copy">📋 내 덱으로 가져오기</button></div>`,
+      { onMount: (m) => { m.querySelector('#sd-close').onclick = () => UI.closeModal(); m.querySelector('#sd-copy').onclick = () => { UI.closeModal(); S.copySharedDeck(d); }; } });
+  };
+  S.copySharedDeck = function (d) {
+    if (!d) return;
+    UI.modal(`<h3>어느 덱 슬롯에 저장할까요?</h3><div style="display:flex;flex-direction:column;gap:6px">` +
+      Core.decks.slots.map((s, i) => `<button class="btn ghost" data-slot="${i}" style="justify-content:space-between"><span>슬롯 ${i + 1} · ${UI.esc(s.name)}</span><span style="font-size:11px;color:var(--dim)">${s.cards.length}/12</span></button>`).join('') +
+      `</div><div class="modal-actions"><button class="btn dark" id="cp-cancel">취소</button></div>`,
+      { onMount: (m) => {
+        m.querySelector('#cp-cancel').onclick = () => UI.closeModal();
+        m.querySelectorAll('[data-slot]').forEach(b => { b.onclick = () => {
+          const i = +b.dataset.slot; const s = Core.decks.slots[i];
+          s.name = d.name.slice(0, 18); s.cards = d.cards.slice(0, 12); s.hold = []; s.stats = { w: 0, l: 0 };
+          Core.saveDecks(); UI.closeModal(); UI.toast('슬롯 ' + (i + 1) + '에 「' + s.name + '」 덱을 저장했습니다'); UI.show('deck');
+        } });
+      } });
+  };
+
+  /* ============================================================
+     덱 빌더
+     ============================================================ */
+  const DK = S.deckState = { slot: 0, viewingPreset: null, fAttr: 'ALL', fType: 'ALL', fCat: 'ALL', ownedOnly: false, editing: 0 };
+
+  S.renderDeck = function () {
+    const el = document.getElementById('screen-deck');
+    if (DK.viewingPreset) renderPresetView(el);
+    else renderSlotView(el);
+  };
+
+  function deckCardCounts(cards) { const m = {}; cards.forEach(id => { m[id] = (m[id] || 0) + 1; }); return m; }
+
+  function renderPresetView(el) {
+    const p = MD.PRESETS.find(x => x.id === DK.viewingPreset) || MD.PRESETS[0];
+    const st = Core.getPresetStats(p.id);
+    el.innerHTML = subHead('🃏 추천 덱 미리보기', p.name + ' · ' + p.desc) + `<div class="sub-body">
+      <div class="glass deck-panel">
+        <div class="deck-head"><div style="font-family:var(--f-serif);font-weight:800;font-size:18px;color:#ffe9b0">${UI.esc(p.name)} ${attrDots(p.cards)}</div>
+        <div class="deck-status">${st.w + st.l ? `<span class="chip">전적 ${st.w}승 ${st.l}패 · 승률 ${Math.round(st.w / (st.w + st.l) * 100)}%</span>` : '<span class="chip">아직 전적 없음</span>'}</div></div>
+        <div style="font-size:12px;color:var(--dim)">${UI.esc(p.desc)}</div>
+        <div class="deck-cards" style="flex-wrap:wrap;overflow:visible;justify-content:center">${p.cards.map(id => { const w = document.createElement('div'); w.innerHTML = UI.cardEl(id, { lv: 1, w: '86px', noText: true }).outerHTML; return w.innerHTML; }).join('')}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn lg" id="pre-use">✔ 이 덱으로 활성화</button><button class="btn ghost" id="pre-copy">📋 내 슬롯에 복사</button><button class="btn dark" id="pre-back">추천 덱 목록</button></div>
+      </div></div>`;
+    bindBack(el);
+    el.querySelector('#pre-use').onclick = () => { Core.decks.activeKey = 'preset:' + p.id; Core.saveDecks(); UI.toast('활성 덱: ' + p.name); UI.show('lobby'); };
+    el.querySelector('#pre-copy').onclick = () => { S.copyPresetToSlot(p); };
+    el.querySelector('#pre-back').onclick = () => { DK.viewingPreset = null; S.renderDeck(); };
+  }
+
+  S.copyPresetToSlot = function (p) {
+    UI.modal(`<h3>어느 슬롯에 「${UI.esc(p.name)}」을 복사할까요?</h3><div style="display:flex;flex-direction:column;gap:6px">` +
+      Core.decks.slots.map((s, i) => `<button class="btn ghost" data-slot="${i}" style="justify-content:space-between"><span>슬롯 ${i + 1} · ${UI.esc(s.name)}</span><span style="font-size:11px;color:var(--dim)">${s.cards.length}/12</span></button>`).join('') +
+      `</div><div class="modal-actions"><button class="btn dark" id="cp2-cancel">취소</button></div>`,
+      { onMount: (m) => {
+        m.querySelector('#cp2-cancel').onclick = () => UI.closeModal();
+        m.querySelectorAll('[data-slot]').forEach(b => { b.onclick = () => {
+          const i = +b.dataset.slot; const s = Core.decks.slots[i];
+          s.name = p.name; s.cards = p.cards.slice(); s.hold = []; s.stats = { w: 0, l: 0 };
+          Core.saveDecks(); DK.viewingPreset = null; DK.slot = i; DK.editing = i; Core.decks.active = i; Core.decks.activeKey = 'slot:' + s.id; Core.saveDecks();
+          UI.closeModal(); UI.toast('슬롯 ' + (i + 1) + '에 복사하고 활성 덱으로 지정했습니다'); UI.show('deck');
+        } });
+      } });
+  };
+
+  function renderSlotView(el) {
+    const slots = Core.decks.slots;
+    if (DK.editing == null || DK.editing > 2) DK.editing = 0;
+    const slot = slots[DK.editing];
+    const cards = slot.cards, hold = slot.hold || [];
+    const errs = Core.validateDeck(cards);
+    const st = slot.stats || { w: 0, l: 0 };
+    const attrCount = Core.deckAttrSet(cards).size;
+    const isActive = Core.decks.activeKey === 'slot:' + slot.id;
+    const activeTab = DK.editing;
+
+    // filters & grid
+    const gridCards = MD.CARDS.filter(c => {
+      if (DK.fAttr !== 'ALL' && c.attr !== DK.fAttr) return false;
+      if (DK.fType !== 'ALL' && c.type !== DK.fType) return false;
+      if (DK.fCat !== 'ALL' && !(c.spellCats || []).includes(DK.fCat)) return false;
+      if (DK.ownedOnly && !Core.hasCard(c.id)) return false;
+      return true;
+    });
+
+    el.innerHTML = subHead('🃏 덱 빌더', `3슬롯 저장 · 12장 · 최대 3속성 · 카드 보호(HOLD)`) +
+      `<div class="sub-body">
+        <div class="deck-tabs">${slots.map((s, i) => `<button class="deck-tab ${i === DK.editing ? 'active' : ''}" data-tab="${i}">슬롯 ${i + 1} · ${UI.esc(s.name)}${Core.decks.activeKey === 'slot:' + s.id ? ' ⭐' : ''}</button>`).join('')}</div>
+        <div class="glass deck-panel">
+          <div class="deck-head">
+            <input class="deck-name-input" id="deck-name" value="${UI.esc(slot.name)}" maxlength="18" placeholder="덱 이름">
+            <button class="btn sm ${isActive ? 'ghost' : ''}" id="deck-activate">${isActive ? '✔ 활성 덱' : '이 덱 사용'}</button>
+          </div>
+          <div class="deck-status">
+            <span class="chip ${cards.length === 12 ? 'gold' : ''}"><span class="count">${cards.length}</span>/12장</span>
+            <span class="chip">속성 ${attrCount}/3 ${attrDots(cards)}</span>
+            <span class="chip">전적 ${st.w}승 ${st.l}패${st.w + st.l ? ' · 승률 ' + Math.round(st.w / (st.w + st.l) * 100) + '%' : ''}</span>
+            ${errs.length ? `<span class="chip bad" style="border-color:#ff8a95">⚠ ${UI.esc(errs[0])}</span>` : '<span class="chip ok">✔ 덱 완성!</span>'}
+          </div>
+          <div class="deck-cards" id="deck-cards">${cards.map(id => {
+            const isHold = hold.includes(id);
+            return `<div class="dslot" data-id="${id}" style="position:relative;flex:0 0 auto">
+              ${UI.cardEl(id, { lv: 1, w: '84px', noText: true, cls: isHold ? 'held' : '' }).outerHTML}
+              <button class="hold-btn" data-hold="${id}" title="${isHold ? 'HOLD 해제' : 'HOLD — 프리셋 불러오기·비우기에도 보호'}" style="position:absolute;left:2px;top:2px;z-index:30;width:24px;height:24px;border-radius:50%;font-size:11px;display:grid;place-items:center;background:${isHold ? 'linear-gradient(180deg,#ffe7a0,#d9a538)' : 'rgba(8,10,20,.85)'};border:1px solid ${isHold ? '#fff2c2' : 'rgba(255,255,255,.35)'};box-shadow:0 2px 4px rgba(0,0,0,.6)">${isHold ? '📌' : '📍'}</button>
+              <button class="rm-btn" data-rm="${id}" style="position:absolute;right:2px;top:2px;z-index:30;width:24px;height:24px;border-radius:50%;font-size:11px;display:grid;place-items:center;background:rgba(120,20,30,.9);border:1px solid #ff8a95;color:#fff;box-shadow:0 2px 4px rgba(0,0,0,.6)">✕</button>
+              ${isHold ? '<div style="position:absolute;left:50%;bottom:-2px;transform:translateX(-50%);font-size:9px;font-weight:800;padding:1px 6px;border-radius:99px;background:linear-gradient(180deg,#ffe7a0,#d9a538);color:#221605;z-index:30">HOLD</div>' : ''}
+            </div>`;
+          }).join('')}${cards.length < 12 ? Array.from({ length: 12 - cards.length }).map(() => '<div class="empty-slot">＋</div>').join('') : ''}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn ghost sm" id="deck-copy">📋 덱 복사</button>
+            <button class="btn ghost sm" id="deck-clear">🧹 전체 비우기</button>
+            <button class="btn ghost sm" id="deck-share">📤 공유하기</button>
+            <button class="btn ghost sm" id="deck-presets">✨ 추천 덱 보기</button>
+          </div>
+          <div style="font-size:11px;color:var(--dim);line-height:1.5">📌 <b>HOLD</b>한 카드는 추천 덱 불러오기·전체 비우기에서도 보호됩니다. 같은 카드는 덱에 1장만 넣을 수 있고, 보유한 카드만 사용할 수 있습니다.</div>
+        </div>
+        <div class="preset-row">${MD.PRESETS.map(p => `<button class="preset-chip" data-preset="${p.id}"><b>${UI.esc(p.name)}</b><span>${attrDots(p.cards)} ${p.cards.length}장 · 추천</span></button>`).join('')}</div>
+        <div class="glass" style="padding:10px 12px;display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">
+            <b style="font-family:var(--f-head);font-size:17px;color:#ffe9b0">카드 목록 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">보유 ${Core.collectionCount()}/${MD.CARDS.length} · ${gridCards.length}장 표시</span></b>
+            <label style="font-size:12px;display:flex;align-items:center;gap:4px"><input type="checkbox" id="f-owned" ${DK.ownedOnly ? 'checked' : ''}> 보유 카드만</label>
+          </div>
+          <div class="filter-row">${[['ALL', '전체 속성']].concat(MD.ATTR_ORDER.map(a => [a, MD.ATTRS[a].name + ' ' + a])).map(([k, n]) => `<button class="fchip ${DK.fAttr === k ? 'active' : ''}" data-fattr="${k}">${n}</button>`).join('')}</div>
+          <div class="filter-row">${[['ALL', '전체'], ['creature', '크리처'], ['spell', '주문']].map(([k, n]) => `<button class="fchip ${DK.fType === k ? 'active' : ''}" data-ftype="${k}">${n}</button>`).join('')}
+            ${DK.fType === 'spell' ? MD.SPELL_CATS.map(c => `<button class="fchip ${DK.fCat === c ? 'active' : ''}" data-fcat="${c}">${c} 주문</button>`).join('') : ''}</div>
+          <div class="collection-grid" id="deck-grid">${gridCards.map(c => `<div class="grid-cell" data-add="${c.id}" style="position:relative">${UI.cardEl(c.id, { lv: 1, noText: true, cls: (Core.hasCard(c.id) ? '' : 'locked') + (cards.includes(c.id) ? ' in-deck' : '') }).outerHTML}${Core.ownCount(c.id) > 1 ? `<span class="own-cnt">×${Core.ownCount(c.id)}</span>` : ''}</div>`).join('')}</div>
+        </div>
+      </div>`;
+    bindBack(el);
+    UI.bindTilt(el);
+
+    el.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => { DK.editing = +b.dataset.tab; DK.slot = DK.editing; S.renderDeck(); }; });
+    const nameInp = el.querySelector('#deck-name');
+    nameInp.onchange = () => { slot.name = nameInp.value.trim().slice(0, 18) || '내 덱'; Core.saveDecks(); S.renderDeck(); };
+    el.querySelector('#deck-activate').onclick = () => {
+      if (errs.length) { UI.toast('덱을 완성해야 사용할 수 있습니다: ' + errs[0]); return; }
+      Core.decks.active = DK.editing; Core.decks.activeKey = 'slot:' + slot.id; Core.saveDecks(); UI.toast('활성 덱: ' + slot.name); S.renderDeck();
+    };
+    el.querySelector('#deck-copy').onclick = () => S.copyDeckToSlot(DK.editing);
+    el.querySelector('#deck-clear').onclick = async () => {
+      const held = cards.filter(id => hold.includes(id));
+      if (!cards.length) return;
+      const ok = await UI.confirm('전체 비우기', held.length ? `HOLD한 ${held.length}장은 남기고 나머지를 제거합니다.` : '덱의 모든 카드를 제거할까요?', '비우기');
+      if (!ok) return;
+      slot.cards = held; slots[DK.editing].cards = held; Core.saveDecks(); S.renderDeck();
+    };
+    el.querySelector('#deck-share').onclick = async () => {
+      if (errs.length) { UI.toast('완성된 덱만 공유할 수 있습니다'); return; }
+      try { await Core.api('decks/share', 'POST', { name: slot.name, cards }); UI.toast('📤 공유 덱에 등록했습니다!'); }
+      catch (e) { UI.toast('공유 실패: ' + e.message); }
+    };
+    el.querySelector('#deck-presets').onclick = () => { DK.viewingPreset = MD.PRESETS[0].id; S.renderDeck(); };
+    el.querySelectorAll('[data-preset]').forEach(b => { b.onclick = () => S.loadPresetIntoSlot(b.dataset.preset); });
+    el.querySelectorAll('[data-hold]').forEach(b => { b.onclick = (e) => { e.stopPropagation(); const id = b.dataset.hold; slot.hold = hold.includes(id) ? hold.filter(x => x !== id) : hold.concat([id]); Core.saveDecks(); S.renderDeck(); UI.toast(slot.hold.includes(id) ? '📌 ' + MD.CARD[id].name + ' HOLD (보호)' : 'HOLD 해제'); }; });
+    el.querySelectorAll('[data-rm]').forEach(b => { b.onclick = (e) => { e.stopPropagation(); S.deckRemove(b.dataset.rm); }; });
+    el.querySelectorAll('[data-fattr]').forEach(b => { b.onclick = () => { DK.fAttr = b.dataset.fattr; DK.fCat = 'ALL'; S.renderDeck(); }; });
+    el.querySelectorAll('[data-ftype]').forEach(b => { b.onclick = () => { DK.fType = b.dataset.ftype; DK.fCat = 'ALL'; S.renderDeck(); }; });
+    el.querySelectorAll('[data-fcat]').forEach(b => { b.onclick = () => { DK.fCat = DK.fCat === b.dataset.fcat ? 'ALL' : b.dataset.fcat; S.renderDeck(); }; });
+    el.querySelector('#f-owned').onchange = (e) => { DK.ownedOnly = e.target.checked; S.renderDeck(); };
+    el.querySelectorAll('[data-add]').forEach(c => {
+      c.onclick = () => {
+        const id = c.dataset.add; const def = MD.CARD[id];
+        UI.showCardDetail(id, { curLv: 1, actions: Core.hasCard(id) ? [{ label: cards.includes(id) ? '덱에서 제거' : '➕ 덱에 추가', cls: cards.includes(id) ? 'red' : '', onClick: () => { UI.closeModal(); cards.includes(id) ? S.deckRemove(id) : S.deckAdd(id); } }] : [] });
+      };
+    });
+  }
+
+  S.deckAdd = function (id) {
+    const slot = Core.decks.slots[DK.editing]; const cards = slot.cards;
+    if (!Core.hasCard(id)) { UI.toast('아직 보유하지 않은 카드입니다 — 카드팩에서 획득하세요!'); return; }
+    if (cards.includes(id)) { UI.toast('이미 덱에 들어 있는 카드입니다'); return; }
+    if (cards.length >= 12) { UI.toast('덱은 12장까지만 넣을 수 있습니다'); return; }
+    const attrs = Core.deckAttrSet(cards.concat([id]));
+    if (attrs.size > 3) { UI.toast('최대 3속성까지만 조합할 수 있습니다'); return; }
+    cards.push(id); Core.saveDecks(); AU.card(); S.renderDeck();
+  };
+  S.deckRemove = function (id) {
+    const slot = Core.decks.slots[DK.editing];
+    const i = slot.cards.indexOf(id); if (i < 0) return;
+    slot.cards.splice(i, 1); slot.hold = (slot.hold || []).filter(h => h !== id); Core.saveDecks(); S.renderDeck();
+  };
+  S.loadPresetIntoSlot = async function (pid) {
+    const p = MD.PRESETS.find(x => x.id === pid); if (!p) return;
+    const slot = Core.decks.slots[DK.editing];
+    const held = (slot.hold || []).filter(id => slot.cards.includes(id));
+    const ok = await UI.confirm('추천 덱 불러오기', `「${p.name}」을 슬롯 ${DK.editing + 1}에 불러올까요?` + (held.length ? ` (HOLD한 ${held.length}장은 유지)` : ''), '불러오기');
+    if (!ok) return;
+    const merged = held.slice(); p.cards.forEach(id => { if (merged.length < 12 && !merged.includes(id)) merged.push(id); });
+    if (Core.deckAttrSet(merged).size > 3) { slot.cards = p.cards.slice(); slot.hold = []; }
+    else slot.cards = merged;
+    slot.name = p.name; slot.stats = slot.stats || { w: 0, l: 0 };
+    Core.saveDecks(); S.renderDeck(); UI.toast('✨ 「' + p.name + '」을 불러왔습니다');
+  };
+  S.copyDeckToSlot = function (fromIdx) {
+    const src = Core.decks.slots[fromIdx];
+    UI.modal(`<h3>📋 「${UI.esc(src.name)}」 덱을 어느 슬롯에 복사할까요?</h3><div style="display:flex;flex-direction:column;gap:6px">` +
+      Core.decks.slots.map((s, i) => `<button class="btn ghost" data-slot="${i}" ${i === fromIdx ? 'disabled' : ''} style="justify-content:space-between"><span>슬롯 ${i + 1} · ${UI.esc(s.name)}${i === fromIdx ? ' (현재)' : ''}</span><span style="font-size:11px;color:var(--dim)">${s.cards.length}/12</span></button>`).join('') +
+      `</div><div class="modal-actions"><button class="btn dark" id="cp3-cancel">취소</button></div>`,
+      { onMount: (m) => {
+        m.querySelector('#cp3-cancel').onclick = () => UI.closeModal();
+        m.querySelectorAll('[data-slot]').forEach(b => { b.onclick = () => {
+          const i = +b.dataset.slot; if (i === fromIdx) return;
+          const s = Core.decks.slots[i];
+          s.name = (src.name + ' 복사').slice(0, 18); s.cards = src.cards.slice(); s.hold = (src.hold || []).slice(); s.stats = { w: 0, l: 0 };
+          Core.saveDecks(); DK.editing = i; UI.closeModal(); UI.toast('슬롯 ' + (i + 1) + '에 복사했습니다'); S.renderDeck();
+        } });
+      } });
+  };
+
+  /* ============================================================
+     상점 (부스터 팩 3종 + 속성 특화 팩 5종 + 별빛 교환)
+     ============================================================ */
+  const SHOP = S.shopState = { buying: false };
+
+  S.renderShop = function () {
+    const el = document.getElementById('screen-shop');
+    const w = Core.wallet;
+    el.innerHTML = subHead('🎁 상점 · 카드 뽑기', '기본 · 프리미엄 · 황실 전설 확정 · 속성 특화 팩') +
+      `<div class="sub-body">
+        <div class="glass" style="padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <b style="font-family:var(--f-head);font-size:18px;color:#ffe9b0">보유 재화</b>
+          <span class="chip gold">💰 ${fmt(w.gold)} G</span><span class="chip" style="color:#9fdcff">💎 ${fmt(w.gems)}</span><span class="chip" style="color:#e2c4ff">✨ 별빛 ${fmt(w.starlight)}</span>
+          <span style="font-size:11px;color:var(--dim);margin-left:auto">중복 카드는 자동으로 ✨별빛으로 변환됩니다</span>
+        </div>
+        <div class="shop-grid">
+          ${MD.PACKS.map(p => {
+            const odds = p.odds.map(([r, v]) => `<span class="o" style="color:${MD.RARITY[r].color}">${MD.RARITY[r].name} ${v}%</span>`).join('');
+            const costTxt = p.cost.gold ? `💰 ${p.cost.gold} G` : `💎 ${p.cost.gems}`;
+            const altTxt = p.altCost ? `<span style="font-size:10.5px;color:var(--dim)">또는 💰 ${p.altCost.gold} G</span>` : '';
+            return `<div class="pack-card ${p.id}">
+              <div class="pack-img">${UI.packWrap(p, '')}</div>
+              <div class="pack-info">
+                <div class="pk-n">${p.id === 'royal' ? '👑 ' : p.id === 'premium' ? '🌟 ' : '📦 '}${UI.esc(p.name)}</div>
+                <div class="pk-d">${UI.esc(p.desc)}</div>
+                <div class="pack-odds">${odds}</div>
+                <div style="display:flex;align-items:center;gap:6px;margin-top:auto;flex-wrap:wrap">
+                  <button class="btn sm buy-pack" data-pack="${p.id}">${costTxt} · 뽑기!</button>${altTxt}
+                </div>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+        <div class="glass" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+          <b style="font-family:var(--f-head);font-size:18px;color:#ffe9b0">🍀 속성 특화 팩 — 원하는 속성만 4장!</b>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">
+            ${MD.ATTR_PACKS.map(p => `<button class="buy-pack" data-pack="${p.id}" style="display:flex;align-items:center;gap:8px;padding:10px;border-radius:12px;background:linear-gradient(135deg, rgba(var(--glow-rgb),.16), rgba(10,12,24,.9));border:1px solid ${MD.ATTRS[p.attr].color}66;min-height:56px">
+              <span style="width:34px;height:34px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;font-family:var(--f-num);font-weight:800;font-size:16px;color:#1a1206;background:radial-gradient(circle at 34% 28%, #fff, ${MD.ATTRS[p.attr].color} 45%, ${MD.ATTRS[p.attr].c3});box-shadow:0 0 12px ${MD.ATTRS[p.attr].glow}">${p.attr}</span>
+              <span style="text-align:left"><b style="display:block;font-size:13px;color:#ffe9b0">${UI.esc(p.name)}</b><span style="font-size:11px;color:var(--dim)">4장 · 💰 ${p.cost.gold} G</span></span></button>`).join('')}
+          </div>
+        </div>
+        <div class="glass" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+          <b style="font-family:var(--f-head);font-size:18px;color:#e2c4ff">✨ 별빛 교환소 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">보유 ${fmt(w.starlight)} ✨</span></b>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${MD.STARLIGHT.exchange.map((x, i) => `<button class="btn ghost sm" data-star="${i}" ${w.starlight < x.need ? 'disabled' : ''}>✨ ${x.need} → ${UI.esc(MD.PACK_BY_ID[x.pack].short)}</button>`).join('')}
+          </div>
+        </div>
+      </div>`;
+    bindBack(el);
+    el.querySelectorAll('[data-pack]').forEach(b => { b.onclick = () => S.buyPack(b.dataset.pack); });
+    el.querySelectorAll('[data-star]').forEach(b => { b.onclick = () => S.exchangeStarlight(+b.dataset.star); });
+    if (UI.current === 'shop' && el.scrollTop > 0) { /* keep */ }
+  };
+
+  S.buyPack = function (packId) {
+    if (SHOP.buying) return;
+    const pack = MD.PACK_BY_ID[packId]; if (!pack) return;
+    const w = Core.wallet;
+    let currency = null;
+    if (pack.cost.gold) currency = 'gold';
+    else if (pack.cost.gems) currency = 'gems';
+    // premium: auto-fallback to gold if gems insufficient
+    if ((currency === 'gold' && w.gold < pack.cost.gold) || (currency === 'gems' && w.gems < pack.cost.gems)) {
+      if (pack.altCost && w.gold >= pack.altCost.gold) { currency = 'gold'; }
+      else {
+        UI.toast(currency === 'gold' ? '골드가 부족합니다' : '💎 보석이 부족합니다' + (pack.altCost ? ' (골드 ' + pack.altCost.gold + '도 가능)' : ''));
+        return;
+      }
+    }
+    const price = currency === 'gold' ? (pack.cost.gold === (w.gold >= pack.cost.gold && pack.cost.gold ? pack.cost.gold : pack.cost.gold) && pack.cost.gold ? pack.cost.gold : pack.altCost.gold) : pack.cost.gems;
+    const cost = currency === 'gold' ? (pack.cost.gold || pack.altCost.gold) : pack.cost.gems;
+    if (currency === 'gold') { if (w.gold < cost) { UI.toast('골드가 부족합니다'); return; } Core.addGold(-cost); }
+    else { if (w.gems < cost) { UI.toast('💎 보석이 부족합니다'); return; } Core.addGems(-cost); }
+    SHOP.buying = true;
+    AU.pack();
+    const rolled = Core.rollPack(packId);
+    const contents = Core.grantPackCards(rolled);
+    Core.stats.packs = (Core.stats.packs || 0) + 1; Core.saveStats();
+    Core.missionEvent('pack', 1);
+    Packs.open(contents, { pack, title: pack.name, onDone: () => { SHOP.buying = false; S.renderShop(); } });
+  };
+
+  S.exchangeStarlight = function (idx) {
+    const x = MD.STARLIGHT.exchange[idx]; if (!x) return;
+    if (Core.wallet.starlight < x.need) { UI.toast('별빛이 부족합니다'); return; }
+    Core.addStarlight(-x.need);
+    const rolled = Core.rollPack(x.pack);
+    const contents = Core.grantPackCards(rolled);
+    Core.stats.packs = (Core.stats.packs || 0) + 1; Core.saveStats(); Core.missionEvent('pack', 1);
+    Packs.open(contents, { pack: MD.PACK_BY_ID[x.pack], title: '✨ 별빛 교환 — ' + MD.PACK_BY_ID[x.pack].name, onDone: () => S.renderShop() });
+  };
+
+  /* ============================================================
+     카드 도감
+     ============================================================ */
+  const CD = S.codexState = { fAttr: 'ALL', fRarity: 'ALL', fType: 'ALL', fCat: 'ALL', fOwn: 'ALL' };
+  S.renderCollection = function () {
+    const el = document.getElementById('screen-collection');
+    const owned = Core.collectionCount(), total = MD.CARDS.length, pct = Math.round(owned / total * 100);
+    const list = MD.CARDS.filter(c => {
+      if (CD.fAttr !== 'ALL' && c.attr !== CD.fAttr) return false;
+      if (CD.fRarity !== 'ALL' && c.rarity !== CD.fRarity) return false;
+      if (CD.fType !== 'ALL' && c.type !== CD.fType) return false;
+      if (CD.fCat !== 'ALL' && !(c.spellCats || []).includes(CD.fCat)) return false;
+      if (CD.fOwn === 'owned' && !Core.hasCard(c.id)) return false;
+      if (CD.fOwn === 'locked' && Core.hasCard(c.id)) return false;
+      return true;
+    });
+    const byRarity = Object.keys(MD.RARITY).map(r => ({ r, n: MD.CARDS.filter(c => c.rarity === r && Core.hasCard(c.id)).length, t: MD.CARDS.filter(c => c.rarity === r).length }));
+    el.innerHTML = subHead('📚 카드 도감', `수집 진행률 ${owned}/${total} (${pct}%) · 카드 가치 · 주문 8종 분류`) +
+      `<div class="sub-body">
+        <div class="glass" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;align-items:center;gap:10px"><b style="font-family:var(--f-head);font-size:20px;color:#ffe9b0">${pct}%</b>
+            <div class="hp-bar-wrap" style="flex:1;height:12px"><div class="hp-bar" style="width:${pct}%;background:linear-gradient(90deg,#ffe27a,#ffb347)"></div></div></div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">${byRarity.map(x => `<span class="chip" style="color:${MD.RARITY[x.r].color}">${MD.RARITY[x.r].name} ${x.n}/${x.t}</span>`).join('')}</div>
+        </div>
+        <div class="glass" style="padding:10px 12px;display:flex;flex-direction:column;gap:6px">
+          <div class="filter-row">${[['ALL', '전체 속성']].concat(MD.ATTR_ORDER.map(a => [a, MD.ATTRS[a].name])).map(([k, n]) => `<button class="fchip ${CD.fAttr === k ? 'active' : ''}" data-cattr="${k}">${n}</button>`).join('')}</div>
+          <div class="filter-row">${[['ALL', '전체 등급']].concat(Object.keys(MD.RARITY).map(r => [r, MD.RARITY[r].name])).map(([k, n]) => `<button class="fchip ${CD.fRarity === k ? 'active' : ''}" data-crar="${k}">${n}</button>`).join('')}</div>
+          <div class="filter-row">${[['ALL', '전체'], ['creature', '크리처'], ['spell', '주문']].map(([k, n]) => `<button class="fchip ${CD.fType === k ? 'active' : ''}" data-ctype="${k}">${n}</button>`).join('')}
+            ${[['ALL', '보유 전체'], ['owned', '보유'], ['locked', '미보유']].map(([k, n]) => `<button class="fchip ${CD.fOwn === k ? 'active' : ''}" data-cown="${k}">${n}</button>`).join('')}</div>
+          ${CD.fType === 'spell' || CD.fType === 'ALL' ? `<div class="filter-row"><span style="font-size:11px;color:var(--dim);align-self:center">주문 분류</span>${[['ALL', '전체']].concat(MD.SPELL_CATS.map(c => [c, c])).map(([k, n]) => `<button class="fchip ${CD.fCat === k ? 'active' : ''}" data-ccat="${k}">${n}</button>`).join('')}</div>` : ''}
+        </div>
+        <div class="collection-grid">${list.map(c => `<div class="grid-cell" data-codex="${c.id}" style="position:relative">${UI.cardEl(c.id, { lv: 1, noText: true, cls: Core.hasCard(c.id) ? '' : 'locked' }).outerHTML}${Core.ownCount(c.id) > 1 ? `<span class="own-cnt">×${Core.ownCount(c.id)}</span>` : ''}</div>`).join('')}</div>
+      </div>`;
+    bindBack(el); UI.bindTilt(el);
+    el.querySelectorAll('[data-cattr]').forEach(b => { b.onclick = () => { CD.fAttr = b.dataset.cattr; S.renderCollection(); }; });
+    el.querySelectorAll('[data-crar]').forEach(b => { b.onclick = () => { CD.fRarity = b.dataset.crar; S.renderCollection(); }; });
+    el.querySelectorAll('[data-ctype]').forEach(b => { b.onclick = () => { CD.fType = b.dataset.ctype; CD.fCat = 'ALL'; S.renderCollection(); }; });
+    el.querySelectorAll('[data-cown]').forEach(b => { b.onclick = () => { CD.fOwn = b.dataset.cown; S.renderCollection(); }; });
+    el.querySelectorAll('[data-ccat]').forEach(b => { b.onclick = () => { CD.fCat = CD.fCat === b.dataset.ccat ? 'ALL' : b.dataset.ccat; S.renderCollection(); }; });
+    el.querySelectorAll('[data-codex]').forEach(c => { c.onclick = () => UI.showCardDetail(c.dataset.codex, { curLv: 1 }); });
+  };
+
+  /* ============================================================
+     일일 미션
+     ============================================================ */
+  S.renderMissions = function () {
+    const el = document.getElementById('screen-missions');
+    const list = Core.missionList();
+    const done = list.filter(m => m.claimed).length;
+    el.innerHTML = subHead('📅 일일 미션', `${Core.missions.date} · 매일 자정 새로운 도전이 열립니다 (${done}/${list.length} 완료)`) +
+      `<div class="sub-body">
+        <div class="glass" style="padding:12px;font-size:12.5px;color:#e2dac8">🎯 매일 새로운 4개의 미션이 주어집니다. 달성하면 골드·💎를 받고, 진행도는 어떤 전투에서든 쌓입니다.</div>
+        ${list.map(m => {
+          const pct = Math.round(m.progress / m.goal * 100);
+          const can = !m.claimed && m.progress >= m.goal;
+          return `<div class="glass" style="padding:12px;display:flex;flex-direction:column;gap:6px">
+            <div style="display:flex;align-items:center;gap:8px"><span style="font-size:22px">${m.icon}</span><b style="flex:1;font-size:14px;color:#ffe9b0">${UI.esc(m.title)}</b>
+              <span style="font-family:var(--f-num);font-weight:800;font-size:15px;color:${can ? '#7df0a4' : 'var(--dim)'}">${m.progress}/${m.goal}</span></div>
+            <div class="hp-bar-wrap" style="height:10px"><div class="hp-bar" style="width:${pct}%;background:${m.claimed ? 'linear-gradient(90deg,#7df0a4,#2f9d5c)' : 'linear-gradient(90deg,#ffe27a,#ff9d3c)'}"></div></div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <span class="chip gold">💰 ${m.reward.gold}</span><span class="chip" style="color:#9fdcff">💎 ${m.reward.gems}</span>
+              <span style="flex:1"></span>
+              ${m.claimed ? '<span class="chip ok">✔ 수령 완료</span>' : `<button class="btn sm ${can ? '' : 'dis'}" data-claim="${m.id}">${can ? '보상 받기!' : '진행 중'}</button>`}
+            </div>
+          </div>`;
+        }).join('')}
+      </div>`;
+    bindBack(el);
+    el.querySelectorAll('[data-claim]').forEach(b => { b.onclick = () => {
+      if (Core.claimMission(b.dataset.claim)) { AU.reveal('rare'); const m = Core.missionList().find(x => x.id === b.dataset.claim); UI.toast('🎉 미션 완료! 💰' + m.reward.gold + ' · 💎' + m.reward.gems); S.renderMissions(); }
+    } });
+  };
+
+  /* ============================================================
+     거래소 — 개인 상점 & 카드 교환 (SQLite 백엔드)
+     ============================================================ */
+  const MK = S.marketState = { tab: 'shop', attr: '', rarity: '', q: '', listings: null, mine: null, trades: null, loading: false };
+  const CLAIMS_KEY = 'md_claims';
+
+  S.renderMarket = async function () {
+    const el = document.getElementById('screen-market');
+    el.innerHTML = subHead('🏪 거래소 · 개인 상점', '유저 간 카드 구매/판매 · 카드 교환 제안 · 거래 기준가') +
+      `<div class="sub-body">
+        <div class="glass" style="padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <span class="chip gold">💰 ${fmt(Core.wallet.gold)} G</span><span class="chip" style="color:#9fdcff">💎 ${fmt(Core.wallet.gems)}</span><span class="chip" style="color:#e2c4ff">✨ ${fmt(Core.wallet.starlight)}</span>
+          <span style="font-size:11px;color:var(--dim);margin-left:auto">${Core.server.online ? '<span class="ok">● 거래소 연결됨</span>' : '<span class="bad">● 오프라인</span>'}</span>
+        </div>
+        <div class="deck-tabs">
+          <button class="deck-tab ${MK.tab === 'shop' ? 'active' : ''}" data-mtab="shop">🏪 개인 상점</button>
+          <button class="deck-tab ${MK.tab === 'trades' ? 'active' : ''}" data-mtab="trades">🔄 카드 교환</button>
+          <button class="deck-tab ${MK.tab === 'mine' ? 'active' : ''}" data-mtab="mine">📤 내 판매/등록</button>
+        </div>
+        <div id="market-body"><div style="padding:20px;text-align:center;color:var(--dim)">불러오는 중…</div></div>
+      </div>`;
+    bindBack(el);
+    el.querySelectorAll('[data-mtab]').forEach(b => { b.onclick = () => { MK.tab = b.dataset.mtab; S.renderMarket(); }; });
+    if (!Core.server.online) {
+      el.querySelector('#market-body').innerHTML = `<div class="glass" style="padding:14px;font-size:12.5px;color:#ffcf8a">거래소는 서버(SQLite) 연결이 필요합니다. Pickle 앱에서 이 미니앱을 열면 사용할 수 있습니다.<br><br>💡 카드 가치: 일반 ${MD.CARD_VALUE.common}G · 희귀 ${MD.CARD_VALUE.rare}G · 영웅급 ${MD.CARD_VALUE.epic}G · 전설 ${MD.CARD_VALUE.legend}G · 신화 ${MD.CARD_VALUE.hero}G</div>`;
+      return;
+    }
+    await loadMarketData();
+    renderMarketBody();
+  };
+
+  async function loadMarketData() {
+    if (MK.loading) return; MK.loading = true;
+    try {
+      if (MK.tab === 'shop') {
+        const qs = `?attr=${encodeURIComponent(MK.attr)}&rarity=${encodeURIComponent(MK.rarity)}&q=${encodeURIComponent(MK.q)}`;
+        const res = await Core.api('shop' + qs, 'GET'); MK.listings = res.listings || [];
+      } else if (MK.tab === 'mine') {
+        const res = await Core.api('shop/mine', 'GET'); MK.mine = res.listings || [];
+      } else {
+        const res = await Core.api('trades', 'GET'); MK.trades = res;
+      }
+    } catch (e) { UI.toast('불러오기 실패: ' + e.message); MK.listings = MK.listings || []; }
+    MK.loading = false;
+  }
+
+  function renderMarketBody() {
+    const box = document.getElementById('market-body'); if (!box) return;
+    if (MK.tab === 'shop') {
+      const rows = MK.listings || [];
+      box.innerHTML = `
+        <div class="glass" style="padding:10px 12px;display:flex;flex-direction:column;gap:6px">
+          <div class="filter-row">${[['', '전체 속성']].concat(MD.ATTR_ORDER.map(a => [a, MD.ATTRS[a].name])).map(([k, n]) => `<button class="fchip ${MK.attr === k ? 'active' : ''}" data-mattr="${k}">${n}</button>`).join('')}</div>
+          <div class="filter-row">${[['', '전체 등급']].concat(Object.keys(MD.RARITY).map(r => [r, MD.RARITY[r].name])).map(([k, n]) => `<button class="fchip ${MK.rarity === k ? 'active' : ''}" data-mrar="${k}">${n}</button>`).join('')}</div>
+          <div style="display:flex;gap:6px"><input class="input-dark" id="m-q" placeholder="카드 이름 검색" value="${UI.esc(MK.q)}" style="min-height:40px"><button class="btn sm" id="m-search">🔍 검색</button></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          ${rows.length ? rows.map(l => {
+            const def = MD.CARD[l.card_id]; const val = MD.cardValue(l.card_id);
+            return `<div class="share-deck-row" style="padding:8px 10px">
+              <div style="width:46px;height:62px;border-radius:6px;overflow:hidden;flex:0 0 auto;box-shadow:0 0 0 1px ${MD.RARITY[l.rarity] ? MD.RARITY[l.rarity].color : '#888'}"><img src="${def ? def.art : ''}" style="width:100%;height:100%;object-fit:cover"></div>
+              <div class="sd-info"><b>${UI.esc(l.card_name)} <span style="color:${MD.RARITY[l.rarity] ? MD.RARITY[l.rarity].color : '#aaa'};font-size:11px">${MD.RARITY[l.rarity] ? MD.RARITY[l.rarity].name : ''}</span> ${def ? attrDots([l.card_id]) : ''}</b>
+                <span>판매자 ${UI.esc(l.seller_name)} · 기준가 ${fmt(val)} G</span></div>
+              <div style="text-align:right"><div style="font-family:var(--f-num);font-weight:800;font-size:17px;color:#ffe9b0">${fmt(l.price)} G</div>
+                <button class="btn sm ${l.uid === Core.me.uid ? 'dis' : ''}" data-buy="${l.id}" style="margin-top:3px">${l.uid === Core.me.uid ? '내 상품' : '구매'}</button></div>
+            </div>`;
+          }).join('') : '<div class="glass" style="padding:18px;text-align:center;color:var(--dim);font-size:12.5px">조건에 맞는 판매 상품이 없습니다. 내 중복 카드를 팔아 보세요!</div>'}
+        </div>`;
+      box.querySelectorAll('[data-mattr]').forEach(b => { b.onclick = async () => { MK.attr = b.dataset.mattr; await loadMarketData(); renderMarketBody(); }; });
+      box.querySelectorAll('[data-mrar]').forEach(b => { b.onclick = async () => { MK.rarity = b.dataset.mrar; await loadMarketData(); renderMarketBody(); }; });
+      box.querySelector('#m-search').onclick = async () => { MK.q = box.querySelector('#m-q').value.trim(); await loadMarketData(); renderMarketBody(); };
+      box.querySelector('#m-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') box.querySelector('#m-search').click(); });
+      box.querySelectorAll('[data-buy]').forEach(b => { b.onclick = () => S.buyListing(+b.dataset.buy); });
+    } else if (MK.tab === 'mine') {
+      const rows = MK.mine || [];
+      const sellable = MD.CARDS.filter(c => Core.ownCount(c.id) > 0).sort((a, b) => Core.ownCount(b.id) - Core.ownCount(a.id));
+      box.innerHTML = `
+        <div class="glass" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+          <b style="font-family:var(--f-head);font-size:18px;color:#ffe9b0">📤 중복 카드 팔기 — 개인 상점 등록</b>
+          <div style="font-size:11.5px;color:var(--dim)">보유 카드(중복 우선)를 골라 원하는 가격에 등록하세요. 거래 기준가가 참고용으로 표시됩니다.</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+            <select class="input-dark" id="sell-card" style="flex:1;min-width:160px;min-height:42px">${sellable.map(c => `<option value="${c.id}">${UI.esc(c.name)} (${MD.RARITY[c.rarity].name}) · 보유 ${Core.ownCount(c.id)}장 · 기준가 ${fmt(MD.cardValue(c.id))}G</option>`).join('')}</select>
+            <input class="input-dark" id="sell-price" type="number" min="10" max="99999" placeholder="가격 (G)" style="width:120px;min-height:42px">
+            <button class="btn sm" id="sell-submit">등록</button>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          ${rows.length ? rows.map(l => {
+            const def = MD.CARD[l.card_id];
+            const badge = l.status === 'open' ? '<span class="chip gold">판매 중</span>' : l.status === 'sold' ? `<span class="chip ok">판매 완료 → ${UI.esc(l.buyer_name || '구매자')}</span>` : '<span class="chip">취소됨</span>';
+            return `<div class="share-deck-row" style="padding:8px 10px">
+              <div style="width:40px;height:54px;border-radius:5px;overflow:hidden;flex:0 0 auto"><img src="${def ? def.art : ''}" style="width:100%;height:100%;object-fit:cover"></div>
+              <div class="sd-info"><b>${UI.esc(l.card_name)}</b><span>${badge} · ${fmt(l.price)} G</span></div>
+              ${l.status === 'open' ? `<button class="btn red sm" data-cancel-listing="${l.id}">취소</button>` : ''}
+            </div>`;
+          }).join('') : '<div class="glass" style="padding:16px;text-align:center;color:var(--dim);font-size:12.5px">아직 등록한 상품이 없습니다.</div>'}
+        </div>`;
+      box.querySelector('#sell-card').onchange = (e) => { const inp = box.querySelector('#sell-price'); inp.value = Math.round(MD.cardValue(e.target.value) * 1.0); inp.placeholder = '기준가 ' + fmt(MD.cardValue(e.target.value)); };
+      const sel = box.querySelector('#sell-card'); if (sel && sel.value) box.querySelector('#sell-price').placeholder = '기준가 ' + fmt(MD.cardValue(sel.value));
+      box.querySelector('#sell-submit').onclick = async () => {
+        const cid = box.querySelector('#sell-card').value; const price = parseInt(box.querySelector('#sell-price').value, 10);
+        if (!cid) { UI.toast('카드를 선택하세요'); return; }
+        if (!price || price < 10) { UI.toast('가격은 10G 이상이어야 합니다'); return; }
+        const def = MD.CARD[cid];
+        const cnt = Core.ownCount(cid);
+        const go = async () => {
+          try { const res = await Core.api('shop/list', 'POST', { card: cid, name: def.name, attr: def.attr, rarity: def.rarity, price }); if (res.ok) { Core.removeCard(cid); UI.toast('🏪 「' + def.name + '」을 ' + fmt(price) + 'G에 등록했습니다'); await loadMarketData(); renderMarketBody(); } else UI.toast('등록 실패: ' + res.error); }
+          catch (e) { UI.toast('등록 실패: ' + e.message); }
+        };
+        if (cnt <= 1) { const ok = await UI.confirm('마지막 1장입니다', '보유한 마지막 1장을 판매하면 덱에서 사용할 수 없게 됩니다. 계속할까요?', '판매 등록'); if (!ok) return; }
+        go();
+      };
+      box.querySelectorAll('[data-cancel-listing]').forEach(b => { b.onclick = async () => {
+        try { const res = await Core.api('shop/cancel', 'POST', { id: +b.dataset.cancelListing }); if (res.ok) { const l = (MK.mine || []).find(x => x.id === +b.dataset.cancelListing); if (l) Core.addCard(l.card_id); UI.toast('판매 취소 — 카드를 돌려받았습니다'); await loadMarketData(); renderMarketBody(); } }
+        catch (e) { UI.toast(e.message); }
+      } });
+    } else {
+      const tr = MK.trades || { incoming: [], outgoing: [], name: Core.me.name };
+      const claims = MD.Store.get(CLAIMS_KEY, {});
+      box.innerHTML = `
+        <div class="glass" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+          <b style="font-family:var(--f-head);font-size:18px;color:#ffe9b0">🔄 카드 교환 제안</b>
+          <div style="font-size:11.5px;color:var(--dim)">내 닉네임 <b style="color:#ffe9b0">${UI.esc(tr.name || Core.me.name)}</b> — 상대가 이 닉네임으로 제안을 보내면 아래에 표시됩니다.</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+            <input class="input-dark" id="tr-to" placeholder="받는 사람 닉네임" maxlength="16" style="min-height:42px">
+            <input class="input-dark" id="tr-msg" placeholder="메시지 (선택)" maxlength="40" style="min-height:42px">
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <select class="input-dark" id="tr-offer" style="flex:1;min-width:120px;min-height:42px"><option value="">🎁 내가 줄 카드 선택</option>${MD.CARDS.filter(c => Core.ownCount(c.id) > 0).map(c => `<option value="${c.id}">${UI.esc(c.name)} (보유 ${Core.ownCount(c.id)})</option>`).join('')}</select>
+            <select class="input-dark" id="tr-want" style="flex:1;min-width:120px;min-height:42px"><option value="">🎯 받고 싶은 카드 선택</option>${MD.CARDS.map(c => `<option value="${c.id}">${UI.esc(c.name)} (${MD.RARITY[c.rarity].name})</option>`).join('')}</select>
+          </div>
+          <button class="btn sm" id="tr-send">✉ 교환 제안 보내기</button>
+        </div>
+        <div class="glass" style="padding:12px"><b style="font-family:var(--f-head);font-size:17px;color:#ffe9b0">📥 받은 제안 (${(tr.incoming || []).length})</b>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
+            ${(tr.incoming || []).length ? tr.incoming.map(t => {
+              const stChip = t.status === 'pending' ? '<span class="chip gold">대기 중</span>' : t.status === 'accepted' ? '<span class="chip ok">수락됨</span>' : t.status === 'declined' ? '<span class="chip">거절됨</span>' : '<span class="chip">취소됨</span>';
+              return `<div class="share-deck-row"><div class="sd-info"><b>${UI.esc(t.from_name)} → ${UI.esc(t.offer_name)} ↔ 내 ${UI.esc(t.want_name)}</b><span>${stChip} ${t.message ? '· “' + UI.esc(t.message) + '”' : ''}</span></div>
+                ${t.status === 'pending' ? `<button class="btn sm" data-tacc="${t.id}">수락</button><button class="btn ghost sm" data-tdec="${t.id}">거절</button>` : ''}</div>`;
+            }).join('') : '<div style="font-size:12px;color:var(--dim)">받은 제안이 없습니다.</div>'}
+          </div>
+        </div>
+        <div class="glass" style="padding:12px"><b style="font-family:var(--f-head);font-size:17px;color:#ffe9b0">📤 보낸 제안 (${(tr.outgoing || []).length})</b>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
+            ${(tr.outgoing || []).length ? tr.outgoing.map(t => {
+              const claimed = !!claims[t.id];
+              const stChip = t.status === 'pending' ? '<span class="chip gold">답변 대기</span>' : t.status === 'accepted' ? (claimed ? '<span class="chip ok">교환 완료</span>' : '<span class="chip ok">수락됨 — 카드 받기!</span>') : t.status === 'declined' ? '<span class="chip">거절됨</span>' : '<span class="chip">취소됨</span>';
+              let act = '';
+              if (t.status === 'pending') act = `<button class="btn ghost sm" data-tcan="${t.id}">취소</button>`;
+              if (t.status === 'accepted' && !claimed) act = `<button class="btn sm" data-tclaim="${t.id}">🎁 교환 완료하기</button>`;
+              return `<div class="share-deck-row"><div class="sd-info"><b>${UI.esc(t.to_name)}에게 → 내 ${UI.esc(t.offer_name)} ↔ ${UI.esc(t.want_name)}</b><span>${stChip}</span></div>${act}</div>`;
+            }).join('') : '<div style="font-size:12px;color:var(--dim)">보낸 제안이 없습니다.</div>'}
+          </div>
+        </div>`;
+      box.querySelector('#tr-send').onclick = async () => {
+        const toName = box.querySelector('#tr-to').value.trim(); const offer = box.querySelector('#tr-offer').value; const want = box.querySelector('#tr-want').value; const msg = box.querySelector('#tr-msg').value.trim();
+        if (!toName || !offer || !want) { UI.toast('받는 사람·줄 카드·받을 카드를 모두 입력하세요'); return; }
+        try {
+          const res = await Core.api('trades/create', 'POST', { toName, offerCard: offer, offerName: MD.CARD[offer].name, wantCard: want, wantName: MD.CARD[want].name, message: msg });
+          if (res.ok) { UI.toast('✉ 교환 제안을 보냈습니다!'); MK.trades = await Core.api('trades', 'GET'); renderMarketBody(); }
+          else UI.toast(res.error === 'self_trade' ? '자기 자신과는 교환할 수 없습니다' : '제안 실패: ' + res.error);
+        } catch (e) { UI.toast('제안 실패: ' + e.message); }
+      };
+      box.querySelectorAll('[data-tacc]').forEach(b => { b.onclick = async () => {
+        const t = (MK.trades.incoming || []).find(x => x.id === +b.dataset.tacc); if (!t) return;
+        if (!Core.hasCard(t.want_card)) { UI.toast('상대가 원하는 「' + t.want_name + '」을 보유하고 있지 않습니다'); return; }
+        const ok = await UI.confirm('교환 수락', `내 「${t.want_name}」을 주고 「${t.offer_name}」을 받습니다. 수락할까요?`, '수락');
+        if (!ok) return;
+        try {
+          const res = await Core.api('trades/respond', 'POST', { id: t.id, action: 'accept' });
+          if (res.ok) { Core.removeCard(t.want_card); const r = Core.addCard(t.offer_card); AU.reveal('epic'); UI.toast('🔄 교환 성공! 「' + t.offer_name + '」을 받았습니다' + (r.isNew ? ' (NEW!)' : '')); MK.trades = await Core.api('trades', 'GET'); renderMarketBody(); }
+          else UI.toast('수락 실패: ' + res.error);
+        } catch (e) { UI.toast(e.message); }
+      }; });
+      box.querySelectorAll('[data-tdec]').forEach(b => { b.onclick = async () => { try { await Core.api('trades/respond', 'POST', { id: +b.dataset.tdec, action: 'decline' }); UI.toast('제안을 거절했습니다'); MK.trades = await Core.api('trades', 'GET'); renderMarketBody(); } catch (e) { UI.toast(e.message); } }; });
+      box.querySelectorAll('[data-tcan]').forEach(b => { b.onclick = async () => { try { await Core.api('trades/respond', 'POST', { id: +b.dataset.tcan, action: 'cancel' }); MK.trades = await Core.api('trades', 'GET'); renderMarketBody(); } catch (e) { UI.toast(e.message); } }; });
+      box.querySelectorAll('[data-tclaim]').forEach(b => { b.onclick = async () => {
+        const t = (MK.trades.outgoing || []).find(x => x.id === +b.dataset.tclaim); if (!t) return;
+        if (Core.ownCount(t.offer_card) < 1) { UI.toast('줄 카드가 부족합니다'); return; }
+        Core.removeCard(t.offer_card); const r = Core.addCard(t.want_card);
+        const claims2 = MD.Store.get(CLAIMS_KEY, {}); claims2[t.id] = 1; MD.Store.set(CLAIMS_KEY, claims2);
+        AU.reveal('epic'); UI.toast('🎁 교환 완료! 「' + t.want_name + '」을 받았습니다' + (r.isNew ? ' (NEW!)' : ''));
+        renderMarketBody();
+      }; });
+    }
+  }
+
+  S.buyListing = async function (id) {
+    const l = (MK.listings || []).find(x => x.id === id); if (!l) return;
+    if (Core.wallet.gold < l.price) { UI.toast('골드가 부족합니다'); return; }
+    const ok = await UI.confirm('카드 구매', `「${l.card_name}」을 ${fmt(l.price)} G에 구매할까요? (판매자: ${l.seller_name})`, '구매');
+    if (!ok) return;
+    try {
+      const res = await Core.api('shop/buy', 'POST', { id });
+      if (res.ok) {
+        Core.addGold(-l.price); const r = Core.addCard(l.card_id);
+        AU.reveal(l.rarity); UI.toast('🏪 「' + l.card_name + '」 구매 완료!' + (r.isNew ? ' (NEW!)' : ' (중복 → ✨+' + r.starlight + ')'));
+        await loadMarketData(); renderMarketBody();
+      } else UI.toast(res.error === 'own_listing' ? '내 상품은 살 수 없습니다' : '이미 판매된 상품입니다');
+    } catch (e) { UI.toast(e.message); }
+  };
+
+  /* ============================================================
+     프로필 · 운영자(GM) 탭
+     ============================================================ */
+  S.renderProfile = function () {
+    const el = document.getElementById('screen-profile');
+    const lvl = Core.level(), expPct = (Core.me.exp || 0) % 100;
+    const st = Core.stats;
+    const total = st.wins + st.losses;
+    const isOwner = Core.me.role === 'owner';
+    el.innerHTML = subHead('👤 프로필' + (isOwner ? ' · 운영자(GM)' : ''), `닉네임 · 레이팅 · 전적 · 레벨/경험치`) +
+      `<div class="sub-body">
+        <div class="glass" style="padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+          <div class="hero-portrait" style="width:72px;height:72px"><img src="${MD.PLAYER_HERO.img}" alt=""></div>
+          <div style="flex:1;min-width:160px">
+            <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">
+              <input class="input-dark" id="prof-name" value="${UI.esc(Core.me.name)}" maxlength="16" style="font-weight:800;min-height:40px">
+              <button class="btn sm" id="prof-save">저장</button>
+            </div>
+            <div style="font-size:12px;color:var(--dim)">Lv.${lvl} · EXP ${Core.me.exp || 0} · 🏆 레이팅 ${fmt(Core.me.rating)} · ${Core.me.wins}승 ${Core.me.losses}패</div>
+            <div class="hp-bar-wrap" style="height:9px;margin-top:5px"><div class="hp-bar" style="width:${expPct}%;background:linear-gradient(90deg,#9fdcff,#5b8cff)"></div></div>
+          </div>
+        </div>
+        <div class="glass" style="padding:14px;display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-size:12.5px">
+          <div><b style="color:#ffe9b0">전체 전적</b><br>${st.wins}승 ${st.losses}패 ${total ? '(' + Math.round(st.wins / total * 100) + '%)' : ''}</div>
+          <div><b style="color:#ffe9b0">모드별 승리</b><br>빠른 ${(st.winsByMode || {}).quick || 0} · 스토리 ${(st.winsByMode || {}).story || 0} · 아레나 ${(st.winsByMode || {}).arena || 0} · PvP ${(st.winsByMode || {}).pvp || 0}</div>
+          <div><b style="color:#ffe9b0">스토리 진행</b><br>${Core.story.cleared.length}/6장 · 아레나 최고 ${Core.arena.best || 0}승</div>
+          <div><b style="color:#ffe9b0">수집/플레이</b><br>도감 ${Core.collectionCount()}/${MD.CARDS.length} · 주문 ${st.spells || 0}회 · 레벨업 ${st.levelups || 0}회 · 팩 ${st.packs || 0}개</div>
+          <div style="grid-column:1 / -1"><b style="color:#ffe9b0">서버 연결</b> ${Core.server.online ? '<span class="ok">● 연결됨</span>' : '<span class="bad">● 오프라인</span>'} · ${UI.esc(Core.me.uid).slice(0, 12)}… · 역할 <span class="chip">${UI.esc(Core.me.role)}</span></div>
+        </div>
+        ${isOwner ? `<div class="glass" style="padding:14px;display:flex;flex-direction:column;gap:8px;border-color:rgba(200,140,255,.6);background:linear-gradient(180deg, rgba(52,30,80,.92), rgba(14,12,28,.95))">
+          <b style="font-family:var(--f-head);font-size:19px;color:#e0b3ff">👑 운영자(GM) 탭 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">— X-User-Role: owner 전용</span></b>
+          <div style="font-size:11.5px;color:var(--dim)">테스트·밸런스 확인용 도구입니다. 아래 지급은 이 계정의 로컬 지갑/보유 카드에만 적용됩니다.</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn sm" id="gm-gold">💰 +1,000 골드</button>
+            <button class="btn sm" id="gm-gems">💎 +100 보석</button>
+            <button class="btn sm" id="gm-star">✨ +500 별빛</button>
+            <button class="btn sm blue" id="gm-packN">📦 기본 팩 지급</button>
+            <button class="btn sm blue" id="gm-packP">🌟 프리미엄 팩 지급</button>
+            <button class="btn sm blue" id="gm-packR">👑 황실 전설 팩 지급</button>
+            <button class="btn sm red" id="gm-unlock">🃏 전체 카드 해금(1장씩)</button>
+            <button class="btn sm ghost" id="gm-stats">📊 서버/밸런스 통계</button>
+          </div>
+        </div>` : ''}
+      </div>`;
+    bindBack(el);
+    el.querySelector('#prof-save').onclick = async () => {
+      const v = el.querySelector('#prof-name').value.trim().slice(0, 16) || '모험가';
+      Core.me.name = v; const ok = await Core.pushProfile(); UI.toast(ok ? '프로필을 저장했습니다' : '로컬에 저장했습니다 (서버 오프라인)'); S.renderProfile();
+    };
+    if (isOwner) {
+      const g = (id, fn) => { const b = el.querySelector(id); if (b) b.onclick = fn; };
+      g('#gm-gold', () => { Core.addGold(1000); UI.toast('💰 +1,000 골드 지급'); });
+      g('#gm-gems', () => { Core.addGems(100); UI.toast('💎 +100 지급'); S.renderProfile(); });
+      g('#gm-star', () => { Core.addStarlight(500); UI.toast('✨ +500 별빛 지급'); S.renderProfile(); });
+      g('#gm-packN', () => { const contents = Core.grantPackCards(Core.rollPack('normal')); Packs.open(contents, { pack: MD.PACK_BY_ID.normal, title: 'GM 지급 — 기본 부스터 팩', onDone: () => S.renderProfile() }); });
+      g('#gm-packP', () => { const contents = Core.grantPackCards(Core.rollPack('premium')); Packs.open(contents, { pack: MD.PACK_BY_ID.premium, title: 'GM 지급 — 프리미엄 팩', onDone: () => S.renderProfile() }); });
+      g('#gm-packR', () => { const contents = Core.grantPackCards(Core.rollPack('royal')); Packs.open(contents, { pack: MD.PACK_BY_ID.royal, title: 'GM 지급 — 황실 전설 확정 팩', onDone: () => S.renderProfile() }); });
+      g('#gm-unlock', async () => { const ok = await UI.confirm('전체 카드 해금', '모든 카드를 1장씩 보유하게 합니다. (GM 테스트용)', '해금'); if (!ok) return; MD.CARDS.forEach(c => { if (!Core.owned[c.id]) Core.owned[c.id] = 1; }); Core.saveOwned(); UI.toast('🃏 50종 전체 해금 완료!'); S.renderProfile(); });
+      g('#gm-stats', async () => {
+        let srv = {};
+        try { srv = await Core.api('gm/stats', 'GET'); } catch (e) { srv = { error: e.message }; }
+        const byRar = Object.keys(MD.RARITY).map(r => { const arr = MD.CARDS.filter(c => c.rarity === r); const avgC = (arr.reduce((s, c) => s + c.lv[0].cost, 0) / arr.length).toFixed(1); const avgA = (arr.filter(c => c.type === 'creature').reduce((s, c) => s + c.lv[0].atk, 0) / Math.max(1, arr.filter(c => c.type === 'creature').length)).toFixed(1); return `<tr><td style="color:${MD.RARITY[r].color}">${MD.RARITY[r].name}</td><td>${arr.length}장</td><td>평균 비용(Lv1) ${avgC}</td><td>평균 공격력(Lv1) ${avgA}</td></tr>`; }).join('');
+        UI.modal(`<h3>📊 서버 · 밸런스 통계</h3>
+          <div style="font-size:12.5px;color:#e2dac8;line-height:1.7">플레이어 ${srv.players != null ? srv.players : '-'}명 · 진행 중 방 ${srv.rooms != null ? srv.rooms : '-'}개 · 판매 상품 ${srv.active_listings != null ? srv.active_listings : '-'}개 · 대기 교환 ${srv.pending_trades != null ? srv.pending_trades : '-'}건</div>
+          <table class="lv-table"><thead><tr><th>등급</th><th>카드 수</th><th>밸런스</th><th></th></tr></thead><tbody>${byRar}</tbody></table>
+          <div style="font-size:11.5px;color:var(--dim);margin-top:8px">속성별 카드 수: ${MD.ATTR_ORDER.map(a => MD.ATTRS[a].name + ' ' + MD.CARDS.filter(c => c.attr === a).length + '장').join(' · ')} · 주문 ${MD.CARDS.filter(c => c.type === 'spell').length}장 / 크리처 ${MD.CARDS.filter(c => c.type === 'creature').length}장</div>
+          <div class="modal-actions"><button class="btn" id="gm-st-close">닫기</button></div>`, { onMount: (m) => { m.querySelector('#gm-st-close').onclick = () => UI.closeModal(); } });
+      });
+    }
+  };
+})(window.MD);

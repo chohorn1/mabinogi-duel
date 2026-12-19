@@ -1,0 +1,157 @@
+/* ============================================================
+   마비노기 듀얼: 에린 아레나 — 팩 개봉 · 결과 오버레이
+   ============================================================ */
+(function (MD) {
+  'use strict';
+  const UI = MD.UI, FX = MD.FX, AU = MD.Audio;
+  const Packs = MD.Packs = {};
+
+  /* ---------------- 팩 개봉 ---------------- */
+  // contents: [{id, isNew, starlight, rarity}], opts: {pack, title, sub, onDone}
+  Packs.open = function (contents, opts) {
+    opts = opts || {};
+    const pack = opts.pack || MD.PACK_BY_ID.normal;
+    const ov = document.getElementById('pack-overlay');
+    const rarName = r => MD.RARITY[r] ? MD.RARITY[r].name : '';
+    const bestRarity = ['hero', 'legend', 'epic', 'rare', 'common'].find(r => contents.some(c => c.rarity === r));
+    const title = opts.title || pack.name;
+    let revealed = 0, opened = false;
+
+    ov.innerHTML = `
+      <div class="pack-stage" id="pack-stage">
+        <div id="pack-sealed" style="display:flex;flex-direction:column;align-items:center;gap:14px;cursor:pointer">
+          <div style="font-family:var(--f-num);letter-spacing:.3em;font-size:12px;color:#ffd97a">TAP TO OPEN</div>
+          <div id="pack-envelope" style="position:relative;filter:drop-shadow(0 0 34px rgba(255,190,80,.6));transition:transform .12s">
+            ${UI.packWrap(pack, 'big')}
+            <div style="position:absolute;left:0;right:0;top:0;height:42%;background:linear-gradient(180deg,rgba(255,255,255,.16),transparent);clip-path:polygon(0 0,100% 0,50% 100%);pointer-events:none"></div>
+          </div>
+          <div class="pack-title">${UI.esc(title)}</div>
+          <div class="pack-sub">탭하여 봉투를 찢고 개봉하세요!</div>
+        </div>
+        <div id="pack-revealed" class="pack-stage" style="display:none;min-height:0"></div>
+      </div>
+      <div id="pack-actions" style="display:none;gap:8px;justify-content:center"></div>
+      <div id="pack-footer" style="font-size:12px;color:var(--dim)"></div>`;
+
+    ov.classList.add('show');
+    const sealed = ov.querySelector('#pack-sealed');
+    const env = ov.querySelector('#pack-envelope');
+
+    sealed.onclick = async () => {
+      if (opened) return; opened = true;
+      AU.pack();
+      // tear animation: shake + split + flash
+      env.animate([
+        { transform: 'rotate(0deg) scale(1)' },
+        { transform: 'rotate(-4deg) scale(1.06)' },
+        { transform: 'rotate(4deg) scale(1.08)' },
+        { transform: 'rotate(0deg) scale(1.16)' },
+        { transform: 'scale(1.4) rotate(8deg)', opacity: 0.2 }
+      ], { duration: 620, easing: 'ease-in-out' });
+      sealed.animate([{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }], { duration: 700, fill: 'forwards' });
+      const rc = sealed.getBoundingClientRect();
+      FX.burst(rc.left + rc.width / 2, rc.top + rc.height * 0.42, { count: 26, color: ['#ffe07a', '#fff', '#ffb347'], speed: 8, size: 3.5, life: .8, shape: 'spark' });
+      FX.ring(rc.left + rc.width / 2, rc.top + rc.height * 0.42, '#ffe07a', 260);
+      FX.flash(rc.left + rc.width / 2, rc.top + rc.height * 0.42, '#fff6c4');
+      FX.shake(document.getElementById('pack-overlay'), 'screen-shake');
+      await new Promise(r => setTimeout(r, 560));
+      sealed.style.display = 'none';
+      showCards();
+    };
+
+    function showCards() {
+      const stage = ov.querySelector('#pack-revealed');
+      stage.style.display = 'flex';
+      const flipCls = { rare: 'rare-glow', epic: 'epic-glow', legend: 'legend-glow', hero: 'hero-glow' };
+      contents.forEach((c, i) => {
+        const w = document.createElement('div');
+        w.className = 'pack-card-flip ' + (flipCls[c.rarity] || '');
+        w.dataset.idx = i;
+        const cardHtml = UI.cardEl(c.id, { lv: 1, cls: '' }).outerHTML;
+        w.innerHTML = `<div class="flip-inner"><div class="flip-face flip-back"></div><div class="flip-face flip-front">${cardHtml}</div></div>` +
+          `<span class="new-badge">${c.isNew ? 'NEW!' : '✨×' + c.starlight}</span>`;
+        w.style.animation = `rewardPop .35s ${i * 0.08}s backwards`;
+        stage.appendChild(w);
+        w.onclick = () => reveal(w, c);
+      });
+      // actions
+      const acts = ov.querySelector('#pack-actions');
+      acts.style.display = 'flex';
+      acts.innerHTML = `<button class="btn lg" id="pack-all">모두 뒤집기</button><button class="btn ghost" id="pack-close" style="display:none">확인</button>`;
+      acts.querySelector('#pack-all').onclick = () => {
+        stage.querySelectorAll('.pack-card-flip:not(.flipped)').forEach((w, k) => setTimeout(() => reveal(w, contents[+w.dataset.idx]), k * 110));
+      };
+      acts.querySelector('#pack-close').onclick = close;
+      ov.querySelector('#pack-footer').textContent = `${contents.length}장의 카드가 들어 있습니다. 카드를 탭해 뒤집어 보세요!`;
+    }
+
+    function reveal(w, c) {
+      if (w.classList.contains('flipped')) return;
+      w.classList.add('flipped');
+      AU.reveal(c.rarity);
+      setTimeout(() => {
+        w.classList.add('revealed');
+        const r = w.getBoundingClientRect();
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        const col = MD.RARITY[c.rarity].color;
+        if (c.rarity !== 'common') {
+          FX.ring(cx, cy, col, c.rarity === 'hero' ? 340 : c.rarity === 'legend' ? 300 : 220);
+          FX.burst(cx, cy, { count: c.rarity === 'hero' ? 30 : 18, color: [col, '#fff', '#ffe27a'], speed: 6, size: 3.2, life: .8, shape: 'star', gravity: .03 });
+          FX.floatNum(cx, cy - 30, rarName(c.rarity).toUpperCase(), c.rarity === 'hero' || c.rarity === 'legend' ? 'buff big' : 'buff');
+          if (c.rarity === 'legend') FX.shake(document.getElementById('pack-overlay'), 'screen-shake');
+          if (c.rarity === 'hero') { FX.banner('MYTHIC!', '신화 등급 등장!', 'prism', 1200); FX.shake(document.getElementById('pack-overlay'), 'screen-shake'); }
+        } else {
+          FX.burst(cx, cy, { count: 6, color: ['#ffffff'], speed: 3, size: 2.2, life: .5 });
+        }
+      }, 280);
+      revealed++;
+      if (revealed >= contents.length) {
+        const closeBtn = ov.querySelector('#pack-close');
+        if (closeBtn) closeBtn.style.display = '';
+        const allBtn = ov.querySelector('#pack-all');
+        if (allBtn) allBtn.style.display = 'none';
+        ov.querySelector('#pack-footer').innerHTML = `<b style="color:${MD.RARITY[bestRarity].color}">최고 등급: ${rarName(bestRarity)}</b> · 중복 카드는 ✨별빛으로 자동 변환됩니다`;
+      }
+    }
+
+    function close() {
+      ov.classList.remove('show'); ov.innerHTML = '';
+      if (opts.onDone) opts.onDone();
+    }
+  };
+
+  /* ---------------- 결과 오버레이 ---------------- */
+  // opts: {win, title, sub, rewards:[{txt,cls, delay}], buttons:[{label, cls, onClick}], onMount}
+  Packs.showResult = function (opts) {
+    const ov = document.getElementById('result-overlay');
+    ov.className = 'show ' + (opts.win ? 'win' : 'lose');
+    const rewardsHtml = (opts.rewards || []).map((r, i) => `<div class="res-reward ${r.cls || ''}" style="animation-delay:${.25 + i * 0.12}s">${r.html || UI.esc(r.txt)}</div>`).join('');
+    const buttonsHtml = (opts.buttons || []).map((b, i) => `<button class="btn ${b.cls || ''} lg" data-i="${i}">${UI.esc(b.label)}</button>`).join('');
+    ov.innerHTML = `
+      <div class="res-rays"></div>
+      <div class="res-emblem" style="background-image:url('assets/bg/emblem.webp')"></div>
+      <h2 class="res-title">${UI.esc(opts.title || (opts.win ? 'VICTORY' : 'DEFEAT'))}</h2>
+      <div class="res-sub">${UI.esc(opts.sub || '')}</div>
+      <div class="res-rewards">${rewardsHtml}</div>
+      <div class="res-actions">${buttonsHtml}</div>`;
+    ov.querySelectorAll('.res-actions button').forEach(b => {
+      b.onclick = () => { AU.click(); const o = opts.buttons[+b.dataset.i]; Packs.hideResult(); if (o && o.onClick) o.onClick(); };
+    });
+    if (opts.onMount) opts.onMount(ov);
+    // celebration particles
+    const cx = innerWidth / 2, cy = innerHeight * 0.4;
+    if (opts.win) {
+      FX.burst(cx, cy, { count: 34, color: ['#ffe27a', '#fff6c4', '#ffb347', '#ff8a5c'], speed: 9, size: 3.6, life: 1.3, shape: 'star', gravity: .06 });
+      FX.ring(cx, cy, '#ffe27a', 420);
+      AU.win();
+    } else {
+      FX.burst(cx, cy, { count: 16, color: ['#9a6ad0', '#4a2a78', '#c9a8ff'], speed: 4, size: 3, life: 1.1, gravity: -.02 });
+      AU.lose();
+    }
+  };
+  Packs.hideResult = function () {
+    const ov = document.getElementById('result-overlay');
+    ov.className = ''; ov.innerHTML = '';
+  };
+  Packs.resultOpen = function () { return document.getElementById('result-overlay').classList.contains('show'); };
+})(window.MD);

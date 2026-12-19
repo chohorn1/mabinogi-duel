@@ -1,0 +1,85 @@
+# 🌐 마비노기 듀얼: 에린 아레나 — GitHub Pages 웹 배포판
+
+**배포 주소:** https://chohorn1.github.io/mabinogi-duel/
+
+`mini-apps/mabinogi-duel`(Pickle 앱 안에서 Flask 백엔드와 함께 돌던 게임)을 **GitHub Pages 정적 호스팅에서 단독으로** 실행할 수 있게 만든 웹 빌드입니다.
+서버(Python/Flask)가 없어도 프로필·전적·랭킹·공유 덱·거래소·친구 대전이 모두 동작합니다.
+
+## 무엇이 다른가요?
+
+| 기능 | Pickle 앱 내 실행(원본) | 이 GitHub Pages 빌드 |
+|---|---|---|
+| 프로필 · 전적 · 레이팅 | Flask + SQLite | 브라우저 `localStorage` 영구 저장 (+ AI/로컬 전적 통합) |
+| 랭킹 보드 | 서버 DB | NPC 8명 시드 + 내 기록 + 공개 MQTT 허브에 올라온 다른 모험가 기록 |
+| 친구 대전 (`?room=XXXX`) | 서버 폴링 | **공개 WSS MQTT 브로커 5곳 동시 접속**으로 방 코드·턴 상태·승패·레이팅 실시간 동기화 |
+| 공유 덱 · 거래소 · 카드 교환 | 서버 DB | `localStorage` + 시드 데이터 + 공개 MQTT 허브 브로드캐스트 |
+| 초대 | - | 방 생성 시 **초대 링크 복사**(`https://chohorn1.github.io/mabinogi-duel/?room=XXXX`) — 친구가 링크를 열면 자동 입장 |
+| PWA | - | `manifest.webmanifest` + `sw.js` + 아이콘 — 휴대폰 홈 화면에 추가하면 주소창 없는 전체화면(standalone) |
+| GM 탭 | `X-User-Role: owner` | 이 기기의 로컬 플레이어가 `owner` — 지급 도구는 내 브라우저 지갑/보유 카드에만 적용 |
+
+> 데이터는 **기기(브라우저)별**로 저장됩니다. 브라우저 데이터를 지우면 프로필·보유 카드·덱도 초기화됩니다.
+> 랭킹·공유 덱·거래소·교환은 공개 MQTT 브로커의 공개 토픽(`mabinogi-duel/v1/...`)을 통해 서로 오갑니다. 민감한 개인정보는 올리지 마세요.
+
+## 친구 대전 방법
+
+1. 로비 → **👥 친구 대전** → **🏠 방 코드 생성** → 4자리 코드와 **초대 링크**가 표시됩니다.
+2. **📋 초대 링크 복사**를 눌러 친구에게 보내면, 친구는 링크를 열기만 하면 자동으로 그 방에 입장합니다. (코드를 직접 입력해도 됩니다.)
+3. 호스트가 전투를 시작하면 두 사람의 화면에서 같은 판이 턴마다 동기화됩니다.
+4. 승패가 나면 레이팅(Elo, K=24)과 전적이 양쪽에 반영됩니다.
+
+- 사용하는 공개 브로커: `demo.tbmq.io`, `mqtt.iotbhai.io`, `public.cloud.shiftr.io`, `mqtt.eclipseprojects.io`, `broker.emqx.io:8084`
+- 5곳에 동시에 붙기 때문에 한두 곳이 막혀도 나머지로 연결됩니다. 네트워크가 전혀 없어도 게임 자체(AI 대전·덱·팩·도감)는 로컬 모드로 동작합니다.
+- 일부 사내망/방화벽에서 WebSocket(WSS)이 차단되면 친구 대전만 연결되지 않을 수 있습니다.
+
+## 파일 구성
+
+```
+index.html                게임 셸 (PWA 메타태그 · 스크립트 로드 순서)
+manifest.webmanifest      PWA 매니페스트 (display: standalone)
+sw.js                     서비스 워커 (앱 셸 오프라인 캐시, 캐시명 mabinogi-duel-v1)
+.nojekyll                 GitHub Pages Jekyll 처리 생략
+assets/
+  css/style.css           게임 스타일 (원본 + 웹 빌드 버튼 줄바꿈 보정 3줄)
+  js/data.js … main.js    원본 게임 코드 (수정 없음)
+  js/web-api.js           ★ 웹 백엔드 어댑터 — fetch("api/...") 가로채기 + localStorage + MQTT
+  js/web-ui.js            ★ 웹 UI 확장 — ?room= 자동 입장, 초대 링크 복사 UI, SW 등록
+  icons/                  PWA 아이콘 (192/512/maskable/apple-touch/favicon)
+  bg/, cards/             게임 이미지
+vendor/mqtt.min.js        MQTT.js (WebSocket) — 타운 머지 아틀리에에서 검증된 라이브러리
+server-optional/app.py    원래의 Flask+SQLite 백엔드 (참고용, GitHub Pages에서는 실행되지 않음)
+```
+
+### `api/...` 매핑 (web-api.js)
+
+| 호출 경로 | 웹 빌드 처리 |
+|---|---|
+| `GET api/me`, `POST api/profile`, `GET api/rank` | `localStorage` 플레이어/랭킹 |
+| `POST api/pvp/create` · `join` · `update` · `result` · `leave`, `GET api/pvp/state` | MQTT 방 토픽 `mabinogi-duel/v1/room/{CODE}/meta|state|result|evt` |
+| `GET api/decks`, `POST api/decks/share` | 로컬 + MQTT `hub/decks/{id}` (retained) |
+| `GET api/shop`, `api/shop/mine`, `POST api/shop/list|buy|cancel` | 로컬 + NPC 시드 + MQTT `hub/market/{id}` (retained) |
+| `GET api/trades`, `POST api/trades/create|respond` | 로컬 + MQTT `hub/trade/{id}` (retained) |
+| `GET api/gm/stats`, `api/load` | 로컬 집계 |
+
+브라우저 콘솔에서 `window.MDWeb` 로 어댑터 상태(허브 연결, 방 상태)를 확인할 수 있습니다.
+
+## GitHub Pages 배포
+
+1. 이 폴더를 저장소 `chohorn1/mabinogi-duel` 의 `main` 브랜치 루트에 푸시
+   ```bash
+   git remote add origin https://github.com/chohorn1/mabinogi-duel.git   # 새 저장소를 만든 뒤
+   git push -u origin main
+   ```
+2. GitHub 저장소 → **Settings → Pages → Build and deployment**: Source `Deploy from a branch`, Branch `main` / `/ (root)` 저장
+3. 1~2분 뒤 https://chohorn1.github.io/mabinogi-duel/ 접속 확인
+
+### 수정 후 다시 배포할 때
+
+- 원본 `mini-apps/mabinogi-duel` 을 고쳤다면 `index.html`, `assets/`, `style.css` 를 이 저장소로 다시 복사하되 **`assets/js/web-api.js`, `assets/js/web-ui.js`, `vendor/`, `manifest.webmanifest`, `sw.js`, `.nojekyll` 는 유지**하세요.
+- `index.html` 의 스크립트 순서를 지켜 주세요: `data.js → engine.js → fx.js → vendor/mqtt.min.js → web-api.js → core.js → dom.js → packs.js → battle.js → screens.js → screens2.js → main.js → web-ui.js`
+- 파일을 바꿨다면 `sw.js` 의 `CACHE = 'mabinogi-duel-v1'` 버전을 올려(예: `v2`) 방문자 캐시를 갱신하세요.
+
+## PWA (홈 화면에 추가)
+
+- **갤럭시 폴드8 / 안드로이드 Chrome**: 주소창 메뉴 → "앱 설치" 또는 "홈 화면에 추가"
+- **iPhone Safari**: 공유 → "홈 화면에 추가"
+- 추가하면 주소창 없이 전체화면(standalone)으로 열리고, 한 번 열어 둔 뒤에는 오프라인에서도 앱 셸이 뜹니다.

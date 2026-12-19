@@ -1,0 +1,834 @@
+/* ============================================================
+   마비노기 듀얼: 에린 아레나 — 전투 화면 컨트롤러 (연출 · AI · PvP 동기화)
+   ============================================================ */
+(function (MD) {
+  'use strict';
+  const E = MD.Engine, UI = MD.UI, FX = MD.FX, AU = MD.Audio;
+  const B = MD.Battle = {};
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  B.sleep = sleep;
+
+  B.state = null; B.myIdx = 0; B.busy = false; B.mode = 'quick'; B.meta = {};
+  B.config = null;
+  B.sel = null; B.targetMode = null; B.gatherMode = false;
+  B.pvpTimer = null; B.pvpVersion = 0; B.lastSeq = 0; B.tauntShown = false; B.resultShown = false;
+
+  B.start = function (config) {
+    B.config = config;
+    B.state = config.state;
+    B.myIdx = config.myIdx || 0;
+    B.mode = config.mode || 'quick';
+    B.meta = config.meta || {};
+    B.sel = null; B.targetMode = null; B.gatherMode = false; B.busy = false;
+    B.lastSeq = B.state.seq || 0; B.tauntShown = false; B.resultShown = false;
+    if (config.pvp) { B.pvpVersion = config.pvp.version || 0; B.pvpCode = config.pvp.code; }
+    UI.show('battle');
+    render();
+    if (B.mode === 'story' && B.meta.stage) showBossIntro();
+    // if AI is first to act (rare), trigger
+    setTimeout(() => { maybeAITurn(); if (B.mode === 'pvp') startPvpPoll(); }, 500);
+  };
+
+  B.destroy = function () {
+    if (B.pvpTimer) { clearInterval(B.pvpTimer); B.pvpTimer = null; }
+  };
+
+  /* ---------------- helpers ---------------- */
+  function st() { return B.state; }
+  function side(p) { return p === B.myIdx ? 'me' : 'enemy'; }
+  function P(i) { return st().players[i]; }
+  function myTurn() { return st().winner == null && st().active === B.myIdx; }
+  function canAct() { const me = P(B.myIdx); return myTurn() && !B.busy && !me.actionUsed; }
+  function laneEl(p, lane) { return document.getElementById('lane-' + side(p) + '-' + lane); }
+  function orbEl(p) { return document.getElementById('hero-orb-' + side(p)); }
+  function center(el) { if (!el) return { x: innerWidth / 2, y: innerHeight / 2 }; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
+
+  /* ---------------- rendering ---------------- */
+  function resMini(p) {
+    return MD.ATTR_ORDER.map(a => `<span class="res-mini r${a} ${p.res[a] === 0 ? 'zero' : ''}"><i></i>${p.res[a]}</span>`).join('');
+  }
+
+  function boardCardHTML(c) {
+    // creature on board — compact card with live stats
+    const id = c.cid;
+    const tmp = UI.cardEl(id, { lv: c.lv, cls: 'mini', noText: true, dataset: { name: c.name, iid: c.iid }, token: c.isToken ? { name: c.name, attr: c.attr, art: c.art, atk: c.atk, hp: c.hp, def: c.def } : undefined });
+    const el = tmp;
+    // override stats badges with live values
+    const badges = el.querySelectorAll('.stat-badge');
+    if (badges.length >= 3) {
+      badges[0].innerHTML = '<small>⚔</small>' + c.atk;
+      badges[1].innerHTML = '<small>🛡</small>' + (c.def || 0);
+      badges[2].innerHTML = '<small>♥</small>' + c.hp;
+    }
+    // hp bar
+    const hpPct = Math.max(0, Math.min(100, Math.round(c.hp / Math.max(1, c.maxHp) * 100)));
+    const wrap = document.createElement('div');
+    wrap.className = 'unit-wrap';
+    wrap.dataset.p = ''; // set later
+    wrap.innerHTML = `<div class="hp-bar-wrap unit-hp" style="position:absolute;left:6%;right:6%;bottom:15%;height:7px;z-index:11;display:${c.hp < c.maxHp ? 'block' : 'none'}"><div class="hp-bar small" style="width:${hpPct}%"></div></div>`;
+    wrap.appendChild(el);
+    // keywords
+    const kws = [];
+    if (c.kw.guard) kws.push('수호'); if (c.kw.rush) kws.push('속공'); if (c.kw.vamp) kws.push('흡혈'); if (c.kw.pierce) kws.push('관통');
+    if (c.regen) kws.push('재생' + c.regen); if (c.mres) kws.push('내성' + c.mres); if (c.reborn && !c.rebornUsed) kws.push('부활' + c.reborn);
+    if (kws.length) wrap.insertAdjacentHTML('beforeend', `<div class="unit-kws">${kws.map(k => `<span class="k">${k}</span>`).join('')}</div>`);
+    if (c.poison > 0) wrap.insertAdjacentHTML('beforeend', `<div class="unit-poison">☠${c.poison}</div>`);
+    if (c.silenced) wrap.insertAdjacentHTML('beforeend', `<div class="unit-poison" style="background:linear-gradient(180deg,#ddd,#888);color:#111;left:auto;right:-2px">침묵</div>`);
+    if (E.canAttackNow(st(), B.myIdx === st().active ? B.myIdx : st().active, c) && c.attacked === false && side(st().active) === (wrap.dataset.s || '')) { /* handled per owner below */ }
+    return wrap;
+  }
+
+  function laneHTML(p, lane, c, opts) {
+    const s = side(p);
+    const me = st().players[p];
+    let cls = 'lane';
+    let inner = '';
+    if (c) {
+      const wEl = boardCardHTML(c);
+      wEl.dataset.p = s; // owner side
+      if (st().active === p && E.canAttackNow(st(), p, c) && c.atk > 0) wEl.insertAdjacentHTML('beforeend', '<div class="unit-ready"></div>');
+      inner = wEl.outerHTML;
+    }
+    const tm = B.targetMode;
+    if (tm) {
+      if (tm.type === 'lane' && p === B.myIdx && !c) cls += ' pickable';
+      if (tm.type === 'enemyCreature' && p !== B.myIdx && c) cls += ' targetable';
+      if (tm.type === 'allyCreature' && p === B.myIdx && c) cls += ' targetable ally-target';
+    }
+    return `<div class="${cls}" id="lane-${s}-${lane}" data-p="${s}" data-lane="${lane}">${inner}</div>`;
+  }
+
+  function handCardEl(h, me, active) {
+    const def = MD.CARD[h.id]; const L = def.lv[me.lv - 1];
+    const affordable = (me.res[def.attr] || 0) >= L.cost;
+    const playable = active && E.canPlay(st(), B.myIdx, h.iid);
+    const cls = (B.sel === h.iid ? 'selected ' : '') + (!active ? 'dim ' : '') + ((active && !affordable) ? 'cant ' : '');
+    const el = UI.cardEl(h.id, { lv: me.lv, cls: cls, dataset: { iid: h.iid, name: def.name } });
+    if (active && !affordable) el.querySelector('.cost-gem').classList.add('unaff');
+    return el;
+  }
+
+  function handStripWidthClass() { return 'hstrip-hand'; }
+
+  function render() {
+    const s = st(); const my = B.myIdx, en = 1 - my;
+    const me = P(my), op = P(en);
+    const screen = document.getElementById('screen-battle');
+    const myActive = myTurn();
+    const act = canAct();
+    const lvReq = E.levelReq(me.lv);
+    const total = E.totalRes(me);
+    const canLvl = E.canLevelUp(s, my);
+    const canRec = E.canRecall(s, my);
+    const stage = B.meta.stage;
+
+    const enemyLanes = [0, 1, 2, 3, 4].map(l => laneHTML(en, l, op.lanes[l])).join('');
+    const myLanes = [0, 1, 2, 3, 4].map(l => laneHTML(my, l, me.lanes[l])).join('');
+
+    // hand
+    const handCards = me.hand.map(h => handCardEl(h, me, act).outerHTML).join('') || '<div class="hand-empty">손패가 비었습니다</div>';
+
+    // selected bar
+    let selBar = '';
+    if (B.targetMode) {
+      const def = MD.CARD[me.hand.find(h => h.iid === B.targetMode.iid)?.id || ''] || null;
+      const hint = B.targetMode.type === 'lane' ? '소환할 빈 아군 레인을 선택하세요' : (B.targetMode.type === 'enemyCreature' ? '적 크리처를 선택하세요' : '아군 크리처를 선택하세요');
+      selBar = `<div class="sel-bar"><span class="hint">🎯 ${hint}</span><button class="btn ghost" id="btn-cancel-target">취소</button></div>`;
+    } else if (B.sel) {
+      const h = me.hand.find(x => x.iid === B.sel);
+      if (h) {
+        const def = MD.CARD[h.id]; const L = def.lv[me.lv - 1];
+        const okPlay = act && E.canPlay(s, my, h.iid);
+        const tag = def.type === 'creature' ? '크리처' : '주문';
+        selBar = `<div class="sel-bar"><span class="sel-name">${UI.esc(def.name)} <small>Lv.${me.lv} · ${L.cost}${def.attr} · ${tag}${def.spellCats ? ' · ' + def.spellCats.join('/') : ''}</small></span>` +
+          `<button class="btn ${okPlay ? '' : 'dis'}" id="btn-use">${def.type === 'creature' ? '소환' : '시전'}</button>` +
+          `<button class="btn blue" id="btn-discard">버리기 <small>+2${def.attr}</small></button>` +
+          `<button class="btn ghost" id="btn-detail">상세</button>` +
+          `<button class="btn ghost" id="btn-sel-cancel">✕</button></div>`;
+      }
+    }
+
+    const pvpTag = B.mode === 'pvp' ? (B.meta.pvp && B.meta.pvp.waitingOpp ? ' · 상대 응답 대기 중…' : '') : '';
+    const turnLabel = s.winner != null ? '전투 종료' : (myActive ? (me.actionUsed ? '행동 완료 — 턴 종료!' : '내 턴 — 행동 1회를 선택하세요') : '상대 턴…');
+
+    screen.innerHTML =
+      `<div class="battle-bg" style="background-image:url('assets/bg/bg_arena.webp')"></div>` +
+      `<div class="battle-grid">` +
+        // ---- enemy top ----
+        `<div class="battle-topbar">` +
+          `<div class="hp-orb side-enemy" id="hero-orb-enemy" style="--p:${Math.max(0, op.hp / op.maxHp).toFixed(3)}"><div class="hp-n">${op.hp}<small>/${op.maxHp}</small></div><div class="lv-tag">Lv.${op.lv}</div></div>` +
+          `<div class="hero-portrait"><img src="${op.heroImg}" alt=""></div>` +
+          `<div class="hero-info">` +
+            `<div class="hero-name-row"><span class="hero-name">${UI.esc(op.name)}${op.deckName && op.deckName !== op.name ? `<small>${UI.esc(op.deckName)}</small>` : ''}</span>${op.passive ? `<span class="passive-chip" title="${UI.esc(stage ? stage.passiveText : '')}">✦ ${UI.esc(op.passiveText || (stage && stage.passiveText) || '보스 기믹')}</span>` : ''}</div>` +
+            `<div style="display:flex;gap:6px;align-items:center;min-width:0;flex-wrap:nowrap;overflow:hidden"><div class="enemy-res">${resMini(op)}</div><div class="enemy-hand" title="상대 손패"><i></i><i></i><i></i><span>×${op.hand.length}</span></div></div>` +
+          `</div>` +
+          `<button class="menu-fab" id="battle-menu" title="메뉴">⋯</button>` +
+        `</div>` +
+        // ---- board ----
+        `<div class="battle-board">` +
+          `<div class="lanes-row enemy-row">${enemyLanes}</div>` +
+          `<div class="board-center-line"><div class="rune">⚔</div></div>` +
+          `<div class="lanes-row player-row">${myLanes}</div>` +
+        `</div>` +
+        // ---- player bottom ----
+        `<div class="battle-bottom-v2">` +
+          `<div class="mybar">` +
+            `<div class="hero-portrait"><img src="${me.heroImg}" alt=""></div>` +
+            `<div class="my-ident">` +
+              `<div class="my-name">${UI.esc(me.name)}<small>${UI.esc(me.deckName || '')}</small></div>` +
+              `<div class="res-bar">` + MD.ATTR_ORDER.map(a => `<div class="res-orb r${a} ${B.gatherMode && act && !me.actionUsed ? 'gatherable' : ''}" id="orb-me-${a}" data-attr="${a}" title="${MD.ATTRS[a].name}"><div class="gem"></div><span class="gn">${me.res[a]}</span></div>`).join('') + `</div>` +
+            `</div>` +
+            `<div class="hp-orb side-ally" id="hero-orb-me" style="--p:${Math.max(0, me.hp / me.maxHp).toFixed(3)}"><div class="hp-n">${me.hp}<small>/${me.maxHp}</small></div><div class="lv-tag">Lv.${me.lv}</div></div>` +
+            `<button class="gather-fab ${!act || me.actionUsed ? 'dis' : (B.gatherMode ? 'on' : 'ready')}" id="btn-gather"><span class="gi">✋</span>${B.gatherMode ? '속성 선택' : '자원 얻기'}</button>` +
+          `</div>` +
+          `<div class="hand-zone">` +
+            selBar +
+            `<div class="hand-strip" id="hand-strip">${handCards}</div>` +
+            `<div class="action-strip">` +
+              `<button class="act-btn ${canLvl ? 'ready pulse' : ''}" id="btn-level" ${canLvl ? '' : 'disabled'}><span>⬆ 레벨 업</span><small>${lvReq ? '자원 ' + lvReq + ' (' + Math.min(total, lvReq) + '/' + lvReq + ')' : '최대 레벨'}</small></button>` +
+              `<button class="act-btn ${canRec ? 'ready' : ''}" id="btn-recall" ${canRec ? '' : 'disabled'}><span>🪦 묘지 재생</span><small>자원 3 · 묘지 ${me.cemetery.length}장</small><span class="cnt">${me.cemetery.length}</span></button>` +
+              `<button class="act-btn turn-end ${myActive && !B.busy ? 'ready' : ''}" id="btn-end" ${myActive && !B.busy ? '' : 'disabled'}><span>⚔ 턴 종료</span><small>${myActive ? (me.actionUsed ? '전투를 시작합니다!' : '행동을 쓰지 않고 종료') : '상대 차례'}</small></button>` +
+            `</div>` +
+          `</div>` +
+        `</div>` +
+      `</div>` +
+      `<div class="battle-subtitle" id="battle-subtitle"></div>` +
+      `<div class="turn-chip" style="top:calc(env(safe-area-inset-top,0px) + 66px)">${UI.esc(turnLabel)}${pvpTag}</div>`;
+
+    // bindings
+    const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+    bind('battle-menu', openMenu);
+    bind('btn-gather', onGatherFab);
+    bind('btn-level', onLevel);
+    bind('btn-recall', onRecall);
+    bind('btn-end', onEnd);
+    bind('btn-use', onUse);
+    bind('btn-discard', onDiscard);
+    bind('btn-detail', onDetailSel);
+    bind('btn-sel-cancel', () => { B.sel = null; B.targetMode = null; render(); });
+    bind('btn-cancel-target', () => { B.targetMode = null; render(); });
+    document.querySelectorAll('#screen-battle .res-orb').forEach(o => { o.onclick = () => onOrb(o.dataset.attr); });
+    document.querySelectorAll('#screen-battle .hand-strip .card').forEach(c => { c.onclick = () => onHandCard(c.dataset.iid); });
+    document.querySelectorAll('#screen-battle .lane').forEach(l => { l.onclick = () => onLane(l.dataset.p, +l.dataset.lane); });
+    UI.bindTilt(screen);
+  }
+  B.render = render;
+
+  /* ---------------- interactions ---------------- */
+  function onHandCard(iid) {
+    if (B.busy) return;
+    if (B.targetMode) { if (B.targetMode.iid === iid) { B.targetMode = null; render(); return; } }
+    B.sel = (B.sel === iid) ? null : iid; B.targetMode = null; B.gatherMode = false;
+    AU.click(); render();
+  }
+  function onUse() {
+    if (B.busy || !B.sel) return;
+    const s = st(), my = B.myIdx, me = P(my);
+    const h = me.hand.find(x => x.iid === B.sel); if (!h) return;
+    const def = MD.CARD[h.id]; const L = def.lv[me.lv - 1];
+    if (!myTurn() || me.actionUsed) { UI.toast('지금은 행동할 수 없습니다'); return; }
+    if (!E.canPlay(s, my, h.iid)) {
+      if ((me.res[def.attr] || 0) < L.cost) UI.toast(MD.ATTRS[def.attr].name + ' 자원이 부족합니다 (필요 ' + L.cost + ')');
+      else if (def.type === 'creature' && !me.lanes.some(l => !l)) UI.toast('빈 레인이 없습니다');
+      else UI.toast('대상이 없습니다');
+      return;
+    }
+    if (def.type === 'creature') { B.targetMode = { iid: h.iid, type: 'lane' }; AU.click(); render(); return; }
+    const tgt = L.target || 'none';
+    if (tgt === 'none') { doAction({ type: 'play', iid: h.iid, targetLane: null }); }
+    else { B.targetMode = { iid: h.iid, type: tgt === 'enemyCreature' ? 'enemyCreature' : 'allyCreature' }; AU.click(); render(); }
+  }
+  function onDiscard() {
+    if (B.busy || !B.sel) return;
+    const s = st(), my = B.myIdx, me = P(my);
+    if (!myTurn() || me.actionUsed) { UI.toast('지금은 행동할 수 없습니다'); return; }
+    doAction({ type: 'discard', iid: B.sel });
+  }
+  function onDetailSel() {
+    const me = P(B.myIdx); const h = me.hand.find(x => x.iid === B.sel); if (!h) return;
+    UI.showCardDetail(h.id, { curLv: me.lv, actions: [
+      { label: MD.CARD[h.id].type === 'creature' ? '소환' : '시전', cls: '', onClick: () => { UI.closeModal(); onUse(); } },
+      { label: '버리기 (+2자원)', cls: 'blue', onClick: () => { UI.closeModal(); onDiscard(); } }
+    ] });
+  }
+  function onOrb(attr) {
+    if (B.busy || !B.gatherMode) return;
+    if (!canAct()) { B.gatherMode = false; render(); return; }
+    doAction({ type: 'gather', attr });
+  }
+  function onGatherFab() {
+    if (B.busy || !canAct()) return;
+    B.gatherMode = !B.gatherMode; B.sel = null; B.targetMode = null; AU.click(); render();
+    if (B.gatherMode) UI.toast('가져올 속성 구슬을 선택하세요');
+  }
+  function onLevel() {
+    if (B.busy) return;
+    if (!E.canLevelUp(st(), B.myIdx)) {
+      const me = P(B.myIdx); const req = E.levelReq(me.lv);
+      UI.toast(req ? '레벨 업에는 총 자원 ' + req + '이 필요합니다 (현재 ' + E.totalRes(me) + ')' : '이미 최대 레벨입니다');
+      return;
+    }
+    doAction({ type: 'levelup' });
+  }
+  function onRecall() {
+    if (B.busy) return;
+    if (!E.canRecall(st(), B.myIdx)) {
+      const me = P(B.myIdx);
+      UI.toast(me.cemetery.length === 0 ? '묘지가 비어 있습니다' : '묘지 재생에는 총 자원 3이 필요합니다');
+      return;
+    }
+    doAction({ type: 'recall' });
+  }
+  function onLane(sideStr, lane) {
+    if (B.busy) return;
+    const nowSide = sideStr === 'me' ? B.myIdx : 1 - B.myIdx;
+    const c = P(nowSide).lanes[lane];
+    const tm = B.targetMode;
+    if (tm) {
+      if (tm.type === 'lane' && nowSide === B.myIdx && !c) { doAction({ type: 'play', iid: tm.iid, lane }); return; }
+      if (tm.type === 'enemyCreature' && nowSide !== B.myIdx && c) { doAction({ type: 'play', iid: tm.iid, targetLane: lane }); return; }
+      if (tm.type === 'allyCreature' && nowSide === B.myIdx && c) { doAction({ type: 'play', iid: tm.iid, targetLane: lane }); return; }
+      UI.toast('선택할 수 없는 대상입니다'); return;
+    }
+    if (c) {
+      // detail view of board creature
+      UI.showCardDetail(c.cid, { curLv: c.lv, actions: [] });
+      const info = { atk: c.atk, def: c.def, hp: c.hp, maxHp: c.maxHp };
+      UI.toast(c.name + ' — 현재 공격력 ' + c.atk + ' / 방어력 ' + c.def + ' / 체력 ' + c.hp + '/' + c.maxHp + (c.poison ? ' · 독 ' + c.poison : ''));
+    }
+  }
+
+  function trackMission(action) {
+    const C = MD.Core;
+    if (action.type === 'play') {
+      const me = P(B.myIdx); // card already moved; use action id? look at events
+    }
+    const s = st();
+    const evs = s.events;
+    // based on recent events since B.lastSeq (will be advanced after playback)
+    evs.filter(e => e.seq > B.lastSeq).forEach(e => {
+      if (e.t === 'spell' && e.p === B.myIdx) { C.stats.spells = (C.stats.spells || 0) + 1; C.missionEvent('spell', 1); }
+      if (e.t === 'summon' && e.p === B.myIdx) { C.stats.summons = (C.stats.summons || 0) + 1; C.missionEvent('summon', 1); }
+      if (e.t === 'levelup' && e.p === B.myIdx) { C.stats.levelups = (C.stats.levelups || 0) + 1; C.missionEvent('levelup', 1); }
+    });
+    if (action.type === 'recall') C.missionEvent('recall', 1);
+    if (action.type === 'discard') C.missionEvent('discard', 1);
+    C.saveStats();
+  }
+
+  async function doAction(action) {
+    if (B.busy) return;
+    const s = st();
+    if (s.winner != null) return;
+    B.busy = true; B.sel = null; B.targetMode = null; B.gatherMode = false;
+    const res = E.applyAction(s, B.myIdx, action);
+    if (!res.ok) { B.busy = false; UI.toast('할 수 없는 행동입니다 (' + res.error + ')'); render(); return; }
+    trackMission(action);
+    render(); // reflect immediately, then animate events
+    await playEvents(res.events, s.seq);
+    B.lastSeq = s.seq;
+    B.busy = false;
+    render();
+    if (B.mode === 'pvp') pushPvp();
+    checkBossTaunt();
+    if (s.winner != null) finish();
+  }
+
+  async function onEnd() {
+    if (B.busy || !myTurn()) return;
+    await endTurnFlow(B.myIdx);
+  }
+  B.endTurn = onEnd;
+
+  async function endTurnFlow(actor) {
+    B.busy = true; B.sel = null; B.targetMode = null; B.gatherMode = false;
+    const s = st();
+    const res = E.endTurn(s, actor);
+    if (res.ok) await playEvents(res.events, s.seq);
+    B.lastSeq = s.seq;
+    B.busy = false;
+    render();
+    checkBossTaunt();
+    if (s.winner != null) { finish(); return; }
+    if (B.mode === 'pvp') { if (actor === B.myIdx) pushPvp(); return; }
+    if (s.active !== B.myIdx) { await aiTurn(); }
+  }
+  B.endTurnFlow = endTurnFlow;
+
+  function aiLevel() {
+    const s = st(); const ai = P(1 - B.myIdx);
+    if (B.meta.aiLevel) return B.meta.aiLevel;
+    if (ai.aiLevel) return ai.aiLevel;
+    return 'master';
+  }
+
+  async function aiTurn() {
+    const s = st();
+    const aiIdx = s.active;
+    if (s.winner != null || aiIdx === B.myIdx) return;
+    B.busy = true;
+    let guard = 0;
+    try {
+    while (s.winner == null && s.active === aiIdx && guard++ < 60) {
+      await sleep(420);
+      const act = E.aiChoose(s, aiIdx, aiLevel());
+      if (act) {
+        const res = E.applyAction(s, aiIdx, act);
+        if (res.ok) {
+          subtitle(aiActionText(act));
+          render();
+          await playEvents(res.events, s.seq);
+          render();
+          await sleep(260);
+        }
+      }
+      await sleep(300);
+      if (s.winner != null) break;
+      await endTurnFlow(aiIdx);
+      return;
+    }
+    } catch (e) { console.error('aiTurn error', e); }
+    B.busy = false;
+    render();
+    if (s.winner != null) finish();
+  }
+  async function maybeAITurn() {
+    const s = st();
+    if (B.mode === 'pvp') return;
+    if (s.winner == null && s.active !== B.myIdx && !B.busy) { await aiTurn(); }
+  }
+
+  function aiActionText(act) {
+    const s = st(); const aiIdx = s.active; const p = P(aiIdx);
+    switch (act.type) {
+      case 'gather': return `${p.name}: ${MD.ATTRS[act.attr].name} 자원 수집`;
+      case 'discard': return `${p.name}: 카드를 버리고 자원을 모읍니다`;
+      case 'levelup': return `${p.name}: 영웅 레벨 업!`;
+      case 'recall': return `${p.name}: 묘지 재생!`;
+      case 'play': {
+        const card = p.hand.find(h => h.iid === act.iid);
+        if (!card) return `${p.name}의 행동`;
+        const def = MD.CARD[card.id];
+        return `${p.name}: ${def.name} ${def.type === 'creature' ? '소환' : '시전'}!`;
+      }
+      default: return `${p.name}의 행동`;
+    }
+  }
+
+  function josa(word, withFinal, withoutFinal) {
+    const w = String(word || '').trim();
+    if (!w) return withoutFinal;
+    const code = w.charCodeAt(w.length - 1);
+    if (code < 0xAC00 || code > 0xD7A3) return withoutFinal;
+    return ((code - 0xAC00) % 28) > 0 ? withFinal : withoutFinal;
+  }
+
+  /* ---------------- event playback ---------------- */
+  function subtitle(text) {
+    const el = document.getElementById('battle-subtitle');
+    if (!el) return;
+    el.textContent = text; el.classList.add('show');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove('show'), 900);
+  }
+
+  function laneCenter(p, lane) {
+    const el = laneEl(p, lane);
+    return center(el);
+  }
+  function attrColor(attr) { return (MD.ATTRS[attr] || MD.ATTRS.G).color; }
+
+  function popInCardAt(p, lane, cid, lv, isToken, c) {
+    const el = laneEl(p, lane); if (!el) return;
+    let wrap = el.querySelector('.unit-wrap');
+    if (wrap) return;
+    const tmp = UI.cardEl(cid, { lv: lv || 1, cls: 'mini', noText: true, token: isToken ? (c || { name: '토큰', attr: 'G', art: (MD.TOKENS[cid] && MD.TOKENS[cid].art) || '', atk: 0, hp: 0 }) : undefined });
+    tmp.style.transform = 'scale(.3) translateY(-20px)'; tmp.style.opacity = '0';
+    el.appendChild(tmp);
+    requestAnimationFrame(() => {
+      tmp.style.transition = 'transform .22s cubic-bezier(.2,1.5,.4,1), opacity .16s';
+      tmp.style.transform = ''; tmp.style.opacity = '1';
+    });
+  }
+
+  async function playEvents(events, seqLimit) {
+    if (!events || !events.length) return;
+    const my = B.myIdx;
+    for (const ev of events) {
+      if (seqLimit != null && ev.seq > seqLimit) break;
+      try { await handleEvent(ev); } catch (e) { /* keep playing */ }
+    }
+  }
+  B.playEvents = playEvents;
+
+  async function handleEvent(ev) {
+    const my = B.myIdx;
+    const s = st();
+    switch (ev.t) {
+      case 'summon': {
+        const c = laneCenter(ev.p, ev.lane);
+        const col = attrColor(ev.attr || (MD.CARD[ev.cid] && MD.CARD[ev.cid].attr) || (MD.TOKENS[ev.cid] && MD.TOKENS[ev.cid].attr) || 'G');
+        if (!ev.revived) subtitle(`${ev.name} 소환!`);
+        else subtitle(`${ev.name} 부활!`);
+        popInCardAt(ev.p, ev.lane, ev.cid, ev.lv, ev.isToken, { name: ev.name, attr: (MD.CARD[ev.cid] && MD.CARD[ev.cid].attr) || (MD.TOKENS[ev.cid] && MD.TOKENS[ev.cid].attr) || 'G', art: (MD.CARD[ev.cid] && MD.CARD[ev.cid].art) || (MD.TOKENS[ev.cid] && MD.TOKENS[ev.cid].art) || '', atk: ev.atk || 0, hp: ev.hp || 0, def: 0 });
+        FX.ring(c.x, c.y, col, 140);
+        FX.flash(c.x, c.y, col);
+        FX.burst(c.x, c.y, { count: 14, color: [col, '#ffffff'], speed: 4.5, size: 3, life: .6, shape: 'spark' });
+        FX.floatNum(c.x, c.y - 24, ev.revived ? '부활!' : '소환!', 'buff');
+        if (ev.p === my) FX.shakeLane(laneEl(ev.p, ev.lane)); else FX.shakeLane(laneEl(ev.p, ev.lane));
+        AU.summon();
+        await sleep(ev.revived ? 320 : 260);
+        break;
+      }
+      case 'spell': {
+        const col = attrColor(ev.attr);
+        subtitle(`${ev.name} 시전!`);
+        const from = { x: innerWidth / 2, y: innerHeight - 120 };
+        const to = ev.targetLane != null ? laneCenter(ev.targetSide === 'enemy' ? 1 - ev.p : ev.p, ev.targetLane) : { x: innerWidth / 2, y: innerHeight * 0.45 };
+        FX.beam(from.x, from.y, to.x, to.y, col);
+        await sleep(160);
+        FX.flash(to.x, to.y, col); FX.ring(to.x, to.y, col, 160);
+        FX.burst(to.x, to.y, { count: 18, color: [col, '#ffffff'], speed: 5.5, size: 3.2, life: .7, shape: 'spark' });
+        FX.shake(screenEl(), 'screen-shake');
+        AU.magic();
+        await sleep(220);
+        break;
+      }
+      case 'attack': {
+        const atkP = ev.atkP;
+        const aEl = laneEl(atkP, ev.atkLane);
+        const aCard = aEl ? (aEl.querySelector('.unit-wrap .card') || aEl.querySelector('.card')) : null;
+        const aName = aCard ? (aCard.dataset.name || '크리처') : '크리처';
+        const tgtPos = ev.tgtSide === 'hero' ? center(orbEl(1 - atkP)) : laneCenter(1 - atkP, ev.tgtLane);
+        const aPos = center(aEl);
+        const tColor = ev.tgtSide === 'hero' ? '#ff8a5c' : attrColor(aCard ? (aCard.className.match(/attr-(\w)/) || [0, 'G'])[1] : 'G');
+        const attrName = aCard ? ((aCard.className.match(/attr-(\w)/) || [0, 'G'])[1]) : 'G';
+        const col = attrColor(attrName);
+        subtitle(ev.tgtSide === 'hero' ? `${aName}${josa(aName, '이', '가')} 영웅을 공격!` : `${aName}${josa(aName, '이', '가')} 적 크리처를 공격!`);
+        if (aCard) {
+          const dx = (tgtPos.x - aPos.x) * 0.62, dy = (tgtPos.y - aPos.y) * 0.62;
+          aCard.style.transition = 'transform .13s cubic-bezier(.3,.9,.3,1)';
+          aCard.style.zIndex = '40';
+          aCard.style.transform = `translate(${dx}px, ${dy}px) scale(1.12)`;
+        }
+        await sleep(140);
+        if (ev.tgtSide === 'hero') {
+          FX.slash(aPos.x, aPos.y, tgtPos.x, tgtPos.y, col);
+          FX.flash(tgtPos.x, tgtPos.y, '#ff6d5e');
+          const orb = orbEl(1 - atkP); if (orb) { orb.classList.remove('hit'); void orb.offsetWidth; orb.classList.add('hit'); }
+        } else {
+          FX.slash(aPos.x, aPos.y, tgtPos.x, tgtPos.y, col);
+          FX.flash(tgtPos.x, tgtPos.y, col);
+          FX.shakeLane(laneEl(1 - atkP, ev.tgtLane));
+        }
+        if (aCard) { setTimeout(() => { if (aCard.isConnected) { aCard.style.transition = 'transform .16s'; aCard.style.transform = ''; aCard.style.zIndex = ''; } }, 330); }
+        AU.hit();
+        await sleep(150);
+        break;
+      }
+      case 'dmg': {
+        const pos = laneCenter(ev.p, ev.lane);
+        const col = ev.kind === 'magic' ? '#c9a8ff' : '#ff5d6e';
+        FX.floatNum(pos.x + (Math.random() * 16 - 8), pos.y - 8, '-' + ev.amount, ev.amount >= 6 ? 'dmg big' : (ev.kind === 'magic' ? 'magic' : 'dmg'));
+        FX.shards(pos.x, pos.y, ev.kind === 'magic' ? '#c9a8ff' : '#ffb36b', ev.amount >= 5 ? 12 : 6);
+        FX.ring(pos.x, pos.y, col, 90);
+        await sleep(120);
+        break;
+      }
+      case 'heroDmg': {
+        const pos = center(orbEl(ev.p));
+        const orb = orbEl(ev.p);
+        if (orb) { orb.classList.remove('hit'); void orb.offsetWidth; orb.classList.add('hit'); }
+        FX.floatNum(pos.x, pos.y - 20, '-' + ev.amount, 'dmg big');
+        FX.flash(pos.x, pos.y, '#ff6d5e');
+        FX.burst(pos.x, pos.y, { count: 12, color: ['#ff5d6e', '#ffd35e'], speed: 5, size: 3, life: .6 });
+        FX.shake(screenEl(), 'screen-shake');
+        AU.hit();
+        await sleep(180);
+        break;
+      }
+      case 'heroHeal': {
+        const pos = center(orbEl(ev.p));
+        const orb = orbEl(ev.p);
+        if (orb) { orb.classList.remove('heal'); void orb.offsetWidth; orb.classList.add('heal'); }
+        FX.floatNum(pos.x, pos.y - 18, '+' + ev.amount, 'heal');
+        FX.pillar(pos.x, pos.y, '#9dffc4', 120);
+        FX.burst(pos.x, pos.y, { count: 8, color: ['#9dffc4', '#fff6c4'], speed: 3, size: 2.5, life: .7, up: 1.2, gravity: -0.05 });
+        AU.heal();
+        await sleep(180);
+        break;
+      }
+      case 'heal': {
+        const pos = laneCenter(ev.p, ev.lane);
+        FX.floatNum(pos.x, pos.y - 10, '+' + ev.amount, 'heal');
+        FX.pillar(pos.x, pos.y, '#9dffc4', 110);
+        AU.heal();
+        await sleep(130);
+        break;
+      }
+      case 'buff': {
+        const pos = laneCenter(ev.p, ev.lane);
+        const txt = (ev.kw ? ({ guard: '수호', rush: '속공', vamp: '흡혈', pierce: '관통' }[ev.kw] || ev.kw) : '') +
+          (ev.atk ? (ev.atk > 0 ? '+' : '') + ev.atk + '⚔' : '') + (ev.hp ? (ev.hp > 0 ? '+' : '') + ev.hp + '♥' : '') || '강화';
+        FX.floatNum(pos.x, pos.y - 16, txt, 'buff');
+        FX.burst(pos.x, pos.y, { count: 8, color: ['#ffe27a', '#fff'], speed: 3, size: 2.5, life: .5, up: 1 });
+        await sleep(110);
+        break;
+      }
+      case 'purify': {
+        const pos = laneCenter(ev.p, ev.lane);
+        FX.pillar(pos.x, pos.y, '#fff2b0', 150);
+        FX.floatNum(pos.x, pos.y - 16, '정화', 'heal');
+        AU.heal();
+        await sleep(170);
+        break;
+      }
+      case 'transform': {
+        const pos = laneCenter(ev.p, ev.lane);
+        FX.ring(pos.x, pos.y, '#b56bff', 150);
+        FX.burst(pos.x, pos.y, { count: 14, color: ['#b56bff', '#c9a8ff', '#fff'], speed: 4.5, size: 3, life: .6, shape: 'star' });
+        FX.floatNum(pos.x, pos.y - 16, '변신!', 'magic');
+        AU.magic();
+        await sleep(220);
+        break;
+      }
+      case 'silence': {
+        const pos = laneCenter(ev.p, ev.lane);
+        FX.floatNum(pos.x, pos.y - 12, '침묵', 'magic');
+        FX.ring(pos.x, pos.y, '#b56bff', 120);
+        await sleep(150);
+        break;
+      }
+      case 'poisoned': {
+        const pos = laneCenter(ev.p, ev.lane);
+        FX.floatNum(pos.x, pos.y - 12, '독 +' + ev.v, 'magic');
+        FX.burst(pos.x, pos.y, { count: 8, color: ['#8dff6b', '#4a9d2f'], speed: 3, size: 2.5, life: .6 });
+        await sleep(110);
+        break;
+      }
+      case 'poisonTick': {
+        const pos = laneCenter(ev.p, ev.lane);
+        FX.floatNum(pos.x, pos.y - 8, '-' + ev.amount, 'magic');
+        FX.burst(pos.x, pos.y, { count: 8, color: ['#8dff6b', '#2f6b1f'], speed: 3, size: 2.5, life: .55 });
+        await sleep(130);
+        break;
+      }
+      case 'regenTick': {
+        const pos = laneCenter(ev.p, ev.lane);
+        FX.floatNum(pos.x, pos.y - 8, '+' + ev.amount, 'heal');
+        await sleep(100);
+        break;
+      }
+      case 'death': {
+        const el = laneEl(ev.p, ev.lane);
+        const card = el ? el.querySelector('.card') : null;
+        const pos = center(el);
+        if (card) { card.classList.add('unit-dying'); }
+        if (el) { const w = el.querySelector('.unit-wrap'); if (w) w.classList.add('unit-dying'); }
+        FX.shards(pos.x, pos.y, attrColor(ev.attr || 'G'), 14);
+        FX.ring(pos.x, pos.y, '#ffffff', 130);
+        FX.floatNum(pos.x, pos.y, '파괴', 'buff');
+        AU.discard();
+        await sleep(220);
+        break;
+      }
+      case 'reborn': {
+        const pos = laneCenter(ev.p, ev.lane);
+        FX.ring(pos.x, pos.y, '#b56bff', 150);
+        FX.burst(pos.x, pos.y, { count: 12, color: ['#b56bff', '#fff'], speed: 4, size: 3, life: .6 });
+        FX.floatNum(pos.x, pos.y - 16, '부활!', 'magic');
+        await sleep(200);
+        break;
+      }
+      case 'destroy': {
+        const pos = laneCenter(ev.p, ev.lane);
+        FX.ring(pos.x, pos.y, '#ff4d5e', 140);
+        FX.floatNum(pos.x, pos.y - 10, '파괴!', 'dmg');
+        await sleep(120);
+        break;
+      }
+      case 'bounce': {
+        const pos = laneCenter(ev.p, ev.lane);
+        FX.ring(pos.x, pos.y, '#9db6ff', 130);
+        FX.floatNum(pos.x, pos.y - 10, '귀환', 'magic');
+        await sleep(120);
+        break;
+      }
+      case 'gather': {
+        const orb = document.getElementById('orb-' + side(ev.p) + '-' + ev.attr);
+        const pos = center(orb);
+        FX.floatNum(pos.x, pos.y - 14, '+1', 'buff');
+        FX.ring(pos.x, pos.y, attrColor(ev.attr), 80);
+        FX.burst(pos.x, pos.y, { count: 8, color: [attrColor(ev.attr), '#fff'], speed: 3, size: 2.4, life: .5 });
+        AU.card();
+        await sleep(160);
+        break;
+      }
+      case 'discard': {
+        FX.floatNum(innerWidth / 2, innerHeight - 120, '+2 ' + MD.ATTRS[ev.attr].name, 'buff');
+        AU.discard();
+        await sleep(150);
+        break;
+      }
+      case 'recall': {
+        FX.banner('묘지 재생!', ev.n + ' CARDS RECALLED', '', 900);
+        FX.ring(innerWidth / 2, innerHeight - 90, '#ffe27a', 220);
+        FX.burst(innerWidth / 2, innerHeight - 90, { count: 14, color: ['#ffe27a', '#fff'], speed: 4, size: 3, life: .7, up: 1 });
+        AU.card();
+        await sleep(320);
+        break;
+      }
+      case 'levelup': {
+        const pos = center(orbEl(ev.p));
+        FX.banner('LEVEL UP!', 'Lv.' + ev.lv + ' — 모든 카드가 강화됩니다', '', 1300);
+        FX.ring(pos.x, pos.y, '#ffe27a', 260);
+        FX.ring(pos.x, pos.y, '#ffffff', 160);
+        FX.flash(pos.x, pos.y, '#fff3b0');
+        FX.burst(pos.x, pos.y, { count: 26, color: ['#ffe27a', '#fff6c4', '#ffb347'], speed: 6.5, size: 3.2, life: .9, shape: 'star', gravity: .02 });
+        FX.pillar(pos.x, pos.y, '#ffe27a', 240);
+        FX.shake(screenEl(), 'screen-shake');
+        AU.levelup();
+        await sleep(520);
+        break;
+      }
+      case 'res': { if (ev.p === B.myIdx) { const orb = document.getElementById('orb-me-' + ev.attr); const pos = center(orb); FX.floatNum(pos.x, pos.y - 14, (ev.v > 0 ? '+' : '') + ev.v, ev.v > 0 ? 'buff' : 'dmg'); } await sleep(30); break; }
+      case 'enemyDiscard': { if (ev.p !== B.myIdx) subtitle('상대가 손패 1장을 버렸습니다'); await sleep(90); break; }
+      case 'recalled': { if (ev.p === B.myIdx) { const p = center(document.getElementById('btn-recall') || document.body); FX.floatNum(p.x, p.y - 20, '+1장', 'heal'); } await sleep(60); break; }
+      case 'turnStart': {
+        if (ev.turn > 1) {
+          const mine = ev.p === B.myIdx;
+          const el = document.getElementById('battle-subtitle');
+          FX.banner(mine ? '내 턴' : '상대 턴', 'TURN ' + ev.turn, mine ? '' : 'prism', 800);
+          AU.click();
+          await sleep(300);
+        }
+        break;
+      }
+      default: await sleep(20);
+    }
+  }
+  function screenEl() { return document.getElementById('screen-battle'); }
+
+  /* ---------------- pvp sync ---------------- */
+  function pushPvp() {
+    const cfg = B.config;
+    if (!cfg || !cfg.pvp || !cfg.pvp.code) return;
+    const s = B.state;
+    (async () => {
+      try {
+        const res = await MD.Core.api('pvp/update', 'POST', { code: cfg.pvp.code, version: B.pvpVersion, state: s });
+        if (res.ok) B.pvpVersion = res.version;
+        else if (res.conflict && res.room && res.room.state) {
+          B.pvpVersion = res.room.version; adoptState(res.room.state);
+        }
+      } catch (e) { UI.toast('동기화 실패: ' + e.message); }
+    })();
+  }
+  B.pushPvp = pushPvp;
+
+  function adoptState(newState) {
+    if (!newState || !B.state) return;
+    if ((newState.seq || 0) <= (B.state.seq || 0) && newState.turn === B.state.turn) { B.state = newState; return; }
+    const my = B.myIdx;
+    const prevSeq = B.lastSeq;
+    const evs = (newState.events || []).filter(e => e.seq > prevSeq);
+    B.state = newState;
+    if (newState.winner != null) {
+      render(); finish(); B.lastSeq = newState.seq; return;
+    }
+    if (newState.active === my) {
+      // it's my turn now — animate their end-turn events
+      (async () => {
+        B.busy = true;
+        render();
+        await playEvents(evs, newState.seq);
+        B.lastSeq = newState.seq;
+        B.busy = false;
+        render();
+      })();
+    } else {
+      (async () => {
+        render();
+        await playEvents(evs, newState.seq);
+        B.lastSeq = newState.seq;
+        render();
+      })();
+    }
+  }
+  B.adoptState = adoptState;
+
+  function startPvpPoll() {
+    const cfg = B.config;
+    if (!cfg.pvp || !cfg.pvp.code) return;
+    if (B.pvpTimer) clearInterval(B.pvpTimer);
+    B.pvpTimer = setInterval(async () => {
+      try {
+        const res = await MD.Core.api('pvp/state?code=' + encodeURIComponent(cfg.pvp.code), 'GET');
+        if (res.ok && res.room && res.room.state) {
+          if (res.room.version > B.pvpVersion) { B.pvpVersion = res.room.version; }
+          if ((res.room.state.seq || 0) > (B.state.seq || 0)) adoptState(res.room.state);
+        }
+      } catch (e) { }
+    }, 1300);
+  }
+
+  /* ---------------- boss dialogue / menu / finish ---------------- */
+  function showBossIntro() {
+    const stage = B.meta.stage; if (!stage) return;
+    const bubble = document.createElement('div');
+    bubble.className = 'boss-bubble';
+    bubble.innerHTML = `<b>${UI.esc(stage.bossName)}</b>“${UI.esc(stage.quote)}”`;
+    document.getElementById('screen-battle').appendChild(bubble);
+    setTimeout(() => bubble.remove(), 3800);
+  }
+  function checkBossTaunt() {
+    const stage = B.meta.stage; if (!stage || B.tauntShown || !stage.taunt) return;
+    const boss = P(1 - B.myIdx);
+    if (boss.hp > 0 && boss.hp <= boss.maxHp * 0.5) {
+      B.tauntShown = true;
+      const bubble = document.createElement('div');
+      bubble.className = 'boss-bubble';
+      bubble.innerHTML = `<b>${UI.esc(stage.bossName)}</b>“${UI.esc(stage.taunt)}”`;
+      const sc = document.getElementById('screen-battle'); if (sc) { sc.appendChild(bubble); setTimeout(() => bubble.remove(), 3600); }
+    }
+  }
+
+  function openMenu() {
+    const muted = AU.isMuted();
+    UI.modal(`<h3>전투 메뉴</h3>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button class="btn ghost" id="m-mute">🔊 사운드: ${muted ? '꺼짐' : '켜짐'}</button>
+        <button class="btn ghost" id="m-help">📖 전투 규칙 보기</button>
+        <button class="btn red" id="m-forfeit">🏳 전투 포기</button>
+        <button class="btn dark" id="m-close">계속하기</button>
+      </div>`, { onMount: (m) => {
+        m.querySelector('#m-mute').onclick = () => { AU.setMuted(!AU.isMuted()); UI.closeModal(); };
+        m.querySelector('#m-help').onclick = () => { UI.closeModal(); MD.UI.showRules(); };
+        m.querySelector('#m-close').onclick = () => UI.closeModal();
+        m.querySelector('#m-forfeit').onclick = async () => {
+          UI.closeModal();
+          if (B.busy) return;
+          const ok = await UI.confirm('전투 포기', '이번 전투를 포기하고 패배로 처리할까요?', '포기하기');
+          if (!ok) return;
+          const s = st(); if (s.winner != null) return;
+          s.winner = 1 - B.myIdx;
+          s.seq = (s.seq || 0) + 1; s.events.push({ t: 'win', p: s.winner, seq: s.seq });
+          if (B.mode === 'pvp') pushPvp();
+          if (B.config && B.config.onForfeit) B.config.onForfeit();
+          finish();
+        };
+      } });
+  }
+
+  function finish() {
+    if (B.resultShown) return;
+    const s = st(); if (s.winner == null) return;
+    B.resultShown = true;
+    if (B.pvpTimer) { clearInterval(B.pvpTimer); B.pvpTimer = null; }
+    const win = s.winner === B.myIdx;
+    render();
+    if (B.config && B.config.onFinish) B.config.onFinish(win, s);
+  }
+  B.finish = finish;
+  B.isActive = function () { return document.getElementById('screen-battle').classList.contains('active'); };
+})(window.MD);

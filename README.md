@@ -14,6 +14,7 @@
 | 친구 대전 (`?room=XXXX`) | 서버 폴링 | **공개 WSS MQTT 브로커 5곳 동시 접속**으로 방 코드·턴 상태·승패·레이팅 실시간 동기화 |
 | 공유 덱 · 거래소 · 카드 교환 | 서버 DB | `localStorage` + 시드 데이터 + 공개 MQTT 허브 브로드캐스트 |
 | 초대 | - | 방 생성 시 **초대 링크 복사**(`https://chohorn1.github.io/mabinogi-duel/?room=XXXX`) — 친구가 링크를 열면 자동 입장 |
+| 🎁 선물 링크 | - | `?gift=friend10k` 링크를 열면 **골드 +10,000 · 다이아 +10,000** 1회 지급(같은 기기 중복 수령 차단: `mdweb_claimed_gifts`) |
 | PWA | - | `manifest.webmanifest` + `sw.js` + 아이콘 — 휴대폰 홈 화면에 추가하면 주소창 없는 전체화면(standalone) |
 | GM 탭 | `X-User-Role: owner` | 이 기기의 로컬 플레이어가 `owner` — 지급 도구는 내 브라우저 지갑/보유 카드에만 적용 |
 
@@ -36,13 +37,13 @@
 ```
 index.html                게임 셸 (PWA 메타태그 · 스크립트 로드 순서)
 manifest.webmanifest      PWA 매니페스트 (display: standalone)
-sw.js                     서비스 워커 (앱 셸 오프라인 캐시, 캐시명 mabinogi-duel-v1)
+sw.js                     서비스 워커 (앱 셸 오프라인 캐시, 캐시명 mabinogi-duel-v3)
 .nojekyll                 GitHub Pages Jekyll 처리 생략
 assets/
   css/style.css           게임 스타일 (원본 + 웹 빌드 버튼 줄바꿈 보정 3줄)
   js/data.js … main.js    원본 게임 코드 (수정 없음)
   js/web-api.js           ★ 웹 백엔드 어댑터 — fetch("api/...") 가로채기 + localStorage + MQTT
-  js/web-ui.js            ★ 웹 UI 확장 — ?room= 자동 입장, 초대 링크 복사 UI, SW 등록
+  js/web-ui.js            ★ 웹 UI 확장 — ?room= 자동 입장, ?gift=friend10k 선물 링크, 초대 링크 복사 UI, SW 등록
   icons/                  PWA 아이콘 (192/512/maskable/apple-touch/favicon)
   bg/, cards/             게임 이미지
 vendor/mqtt.min.js        MQTT.js (WebSocket) — 타운 머지 아틀리에에서 검증된 라이브러리
@@ -76,7 +77,7 @@ server-optional/app.py    원래의 Flask+SQLite 백엔드 (참고용, GitHub Pa
 
 - 원본 `mini-apps/mabinogi-duel` 을 고쳤다면 `index.html`, `assets/`, `style.css` 를 이 저장소로 다시 복사하되 **`assets/js/web-api.js`, `assets/js/web-ui.js`, `vendor/`, `manifest.webmanifest`, `sw.js`, `.nojekyll` 는 유지**하세요.
 - `index.html` 의 스크립트 순서를 지켜 주세요: `data.js → engine.js → fx.js → vendor/mqtt.min.js → web-api.js → core.js → dom.js → packs.js → battle.js → screens.js → screens2.js → main.js → web-ui.js`
-- 파일을 바꿨다면 `sw.js` 의 `CACHE = 'mabinogi-duel-v1'` 버전을 올려(예: `v2`) 방문자 캐시를 갱신하세요.
+- 파일을 바꿨다면 `sw.js` 의 `CACHE` 버전을 올려(현재 `mabinogi-duel-v3`) 방문자 캐시를 갱신하세요.
 
 ## PWA (홈 화면에 추가)
 

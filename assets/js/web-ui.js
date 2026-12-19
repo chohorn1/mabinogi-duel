@@ -4,6 +4,8 @@
    · ?room=XXXX 초대 링크로 열면 자동으로 친구 대전 화면 → 코드 입장
    · 방을 만들면 초대 링크(https://chohorn1.github.io/mabinogi-duel/?room=XXXX)
      표시 + 복사 버튼 제공
+   · ?gift=friend10k 1회용 선물 링크 — 골드 +10,000 · 다이아 +10,000 지급
+     (기기별 localStorage mdweb_claimed_gifts 로 중복 수령 차단)
    · PWA 서비스 워커 등록
    (원본 게임 코드는 건드리지 않고 DOM 관찰로 확장한다)
    ============================================================ */
@@ -139,7 +141,101 @@
     btn.click();
   }
 
-  /* ---------- 3. PWA 서비스 워커 ---------- */
+  /* ---------- 3. 1회용 선물 링크 (?gift=friend10k) ----------
+     · 코드 friend10k → 골드 +10,000 · 다이아(보석) +10,000
+     · 실제 지갑은 core.js 의 Core.wallet + localStorage 'md_wallet' 이며
+       Core.addGold / Core.addGems 가 값 갱신과 저장을 함께 처리한다.
+     · 같은 기기(브라우저)에서의 중복 수령은 'mdweb_claimed_gifts' 로 막는다. */
+  var GIFT_STORE_KEY = 'mdweb_claimed_gifts';
+  var GIFTS = {
+    friend10k: { id: 'friend10k', name: '친구 초대 선물', gold: 10000, gems: 10000 },
+    welcome10k: { id: 'friend10k', name: '환영 선물', gold: 10000, gems: 10000 },
+    md10k: { id: 'friend10k', name: '에린 선물', gold: 10000, gems: 10000 }
+  };
+
+  function loadClaimedGifts() {
+    try {
+      var raw = localStorage.getItem(GIFT_STORE_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(arr)) return [];
+      return arr.map(function (x) { return String(x); });
+    } catch (e) { return []; }
+  }
+  function saveClaimedGifts(arr) {
+    try { localStorage.setItem(GIFT_STORE_KEY, JSON.stringify(arr)); } catch (e) { }
+  }
+  function stripGiftParam() {
+    try {
+      var u = new URL(location.href);
+      if (!u.searchParams.has('gift')) return;
+      u.searchParams.delete('gift');
+      history.replaceState(null, '', u.pathname + (u.search || '') + (u.hash || ''));
+    } catch (e) { }
+  }
+  function fmtNum(n) { try { return Number(n).toLocaleString('ko-KR'); } catch (e) { return String(n); } }
+
+  function showGiftModal(gift) {
+    var UI = MD.UI;
+    if (!UI || !UI.modal) return;
+    var goldTxt = fmtNum(gift.gold), gemTxt = fmtNum(gift.gems);
+    var card = function (label, amount, color, edge, bg) {
+      return '<div style="flex:1;min-width:0;padding:12px 8px;border-radius:14px;border:1px solid ' + edge + ';background:' + bg + '">' +
+        '<div style="font-size:11.5px;font-weight:700;letter-spacing:.04em;color:' + color + '">' + label + '</div>' +
+        '<div style="font-family:var(--f-num);font-size:23px;font-weight:900;line-height:1.25;color:' + color + '">+' + amount + '</div>' +
+        '</div>';
+    };
+    var html =
+      '<div class="gift-modal" style="text-align:center">' +
+        '<div style="font-size:46px;line-height:1;margin:4px 0 8px;filter:drop-shadow(0 0 12px rgba(255,210,90,.65))">🎁</div>' +
+        '<h3 style="text-align:center;font-size:24px;margin-bottom:4px">선물 도착!</h3>' +
+        '<p style="font-size:13px;color:#d9d0c0;line-height:1.55;margin:0 0 14px">친구가 보낸 특별한 선물이 지갑에 바로 들어왔습니다.</p>' +
+        '<div style="display:flex;gap:10px;justify-content:center;margin:0 0 12px">' +
+          card('💰 골드', goldTxt, '#ffd35e', 'rgba(255,214,110,.5)', 'linear-gradient(180deg,rgba(255,214,110,.18),rgba(255,214,110,.04))') +
+          card('💎 다이아', gemTxt, '#9fdcff', 'rgba(140,200,255,.5)', 'linear-gradient(180deg,rgba(140,200,255,.18),rgba(140,200,255,.04))') +
+        '</div>' +
+        '<div style="font-size:12.5px;font-weight:700;color:#ffe9b0">골드 +' + goldTxt + ' · 다이아 +' + gemTxt + ' 지급 완료</div>' +
+        '<div class="modal-actions" style="justify-content:center"><button class="btn" id="gift-ok" type="button">✨ 확인</button></div>' +
+      '</div>';
+    UI.modal(html, { cls: 'gift-modal-wrap', onMount: function (m) {
+      var ok = m.querySelector('#gift-ok');
+      if (ok) ok.onclick = function () { UI.closeModal(); };
+    } });
+  }
+
+  async function processGiftFromUrl() {
+    var params = new URLSearchParams(location.search || '');
+    var code = String(params.get('gift') || '').trim().toLowerCase();
+    if (!code) return;
+    var UI = MD.UI, Core = MD.Core;
+    /* 게임 초기화(Core.boot → 로비 렌더)가 끝날 때까지 잠깐 대기 */
+    for (var i = 0; i < 200; i++) {
+      if (UI && Core && UI.current === 'lobby' && document.querySelector('#screen-lobby .wallet')) break;
+      await sleep(50);
+    }
+    var gift = GIFTS[code];
+    if (!gift) {
+      stripGiftParam();
+      if (UI && UI.toast) UI.toast('선물 코드를 확인해 주세요');
+      return;
+    }
+    var claimed = loadClaimedGifts();
+    if (claimed.indexOf(gift.id) >= 0) {
+      stripGiftParam();
+      if (UI && UI.toast) UI.toast('이미 받은 선물입니다');
+      return;
+    }
+    /* 지급: Core.addGold/addGems 가 md_wallet 저장까지 처리 */
+    Core.addGold(gift.gold);
+    Core.addGems(gift.gems);
+    claimed.push(gift.id);
+    saveClaimedGifts(claimed);
+    stripGiftParam();
+    /* 로비 상단 지갑 숫자 즉시 반영 */
+    try { if (UI && UI.current && UI.refresh) UI.refresh(); } catch (e) { }
+    showGiftModal(gift);
+  }
+
+  /* ---------- 4. PWA 서비스 워커 ---------- */
   function registerSW() {
     if (!('serviceWorker' in navigator)) return;
     if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
@@ -151,11 +247,12 @@
   function start() {
     watchHostArea();
     registerSW();
+    processGiftFromUrl().catch(function () { });
     autoJoinFromUrl().catch(function () { });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 
-  window.MDWebUI = { inviteUrl: inviteUrl, baseUrl: baseUrl, decorateHostArea: decorateHostArea };
+  window.MDWebUI = { inviteUrl: inviteUrl, baseUrl: baseUrl, decorateHostArea: decorateHostArea, GIFTS: GIFTS };
 })();

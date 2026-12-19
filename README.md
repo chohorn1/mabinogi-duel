@@ -37,11 +37,11 @@
 ```
 index.html                게임 셸 (PWA 메타태그 · 스크립트 로드 순서)
 manifest.webmanifest      PWA 매니페스트 (display: standalone)
-sw.js                     서비스 워커 (앱 셸 오프라인 캐시, 캐시명 mabinogi-duel-v4)
+sw.js                     서비스 워커 (앱 셸 오프라인 캐시, 캐시명 mabinogi-duel-v5)
 .nojekyll                 GitHub Pages Jekyll 처리 생략
 assets/
-  css/style.css           게임 스타일 (원본 + 웹 빌드 버튼 줄바꿈 보정 3줄)
-  js/data.js … main.js    원본 게임 코드 (수정 없음)
+  css/style.css           게임 스타일 (원본 + 웹 빌드 버튼 줄바꿈 보정 + 로비 한 화면 맞춤 반응형: 390×844·375×667·728×560·840×720·1280×800)
+  js/data.js … main.js    원본 게임 코드 (+ 공개 웹 빌드용 GM 탭 잠금 — screens2.js 의 IS_WEB_BUILD 가드)
   js/web-api.js           ★ 웹 백엔드 어댑터 — fetch("api/...") 가로채기 + localStorage + MQTT
   js/web-ui.js            ★ 웹 UI 확장 — ?room= 자동 입장, ?gift=friend10k 선물 링크, 초대 링크 복사 UI, SW 등록
   icons/                  PWA 아이콘 (192/512/maskable/apple-touch/favicon)
@@ -78,7 +78,7 @@ server-optional/app.py    원래의 Flask+SQLite 백엔드 (참고용, GitHub Pa
 
 - 원본 `mini-apps/mabinogi-duel` 을 고쳤다면 `index.html`, `assets/`, `style.css` 를 이 저장소로 다시 복사하되 **`assets/js/web-api.js`, `assets/js/web-ui.js`, `vendor/`, `manifest.webmanifest`, `sw.js`, `.nojekyll` 는 유지**하세요.
 - `index.html` 의 스크립트 순서를 지켜 주세요: `data.js → engine.js → fx.js → vendor/mqtt.min.js → web-api.js → core.js → dom.js → packs.js → battle.js → screens.js → screens2.js → main.js → web-ui.js`
-- 파일을 바꿨다면 `sw.js` 의 `CACHE` 버전을 올려(현재 `mabinogi-duel-v4`) 방문자 캐시를 갱신하세요.
+- 파일을 바꿨다면 `sw.js` 의 `CACHE` 버전을 올려(현재 `mabinogi-duel-v5`) 방문자 캐시를 갱신하세요.
 
 ## PWA (홈 화면에 추가)
 

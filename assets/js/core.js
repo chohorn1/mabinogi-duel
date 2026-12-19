@@ -506,10 +506,11 @@
   Core.isHardCleared = function (no) { return (Core.story.hardCleared || []).includes(no); };
   Core.grantHardBossCard = function (no) {
     if (Core.isHardCleared(no)) return null;
-    const card = MD.storyBossCard ? MD.storyBossCard(no) : null;
-    if (!card || !card.storyOnly || card.bossStage !== no) return null;
+    /* v15: 보스 한정 카드가 없는 홀수 장(1·3·5·7·9·11장)도 최고 난이도로 처음 격파하면 hardCleared 기록은 반드시 저장한다. */
     Core.story.hardCleared.push(no);
     Core.saveStory();
+    const card = MD.storyBossCard ? MD.storyBossCard(no) : null;
+    if (!card || !card.storyOnly || card.bossStage !== no) return null;
     const res = Core.addCard(card.id);
     return { card: card, isNew: res.isNew, starlight: res.starlight };
   };

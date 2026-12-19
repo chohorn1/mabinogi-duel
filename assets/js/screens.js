@@ -403,7 +403,8 @@
       if (streak && streak.streak >= 2) rewards.push({ html: streakBadgeHTML(streak), cls: 'streak' });
       const next = MD.STORY.find(x => x.no === no + 1);
       const unlockedNext = next && stageUnlocked(next.no);
-      const sn = (MD.STORY_SEASONS || []).find(x => x.season === st.season);
+      /* v15: STORY_SEASONS 항목의 키는 id (season 아님) — 키 오타 수정 */
+      const sn = (MD.STORY_SEASONS || []).find(x => x.id === st.season);
       const seasonDone = sn && seasonAllCleared(sn) && !seasonClaimed(sn);
       const buttons = [];
       if (seasonDone) buttons.push({ label: '🎁 시즌 완주 보너스 받기!', cls: 'lg', onClick: () => { UI.show('story'); S.claimSeasonBonus(sn.id); } });
@@ -442,6 +443,25 @@
         ]
       });
     }
+  };
+
+  /* v15: 초회 클리어 승리 화면의 🎁 보상 팩을 다 열고 '확인'을 누른 뒤 이어서 진행하는 핸들러.
+     (v13까지 S.afterStoryContinue 가 정의되지 않아 TypeError 로 다음 장으로 넘어가지 못하던 버그 수정) */
+  S.afterStoryContinue = function (no, next, unlockedNext) {
+    const st = MD.STORY.find(x => x.no === no);
+    const sn = st ? (MD.STORY_SEASONS || []).find(x => x.id === st.season) : null;
+    const seasonDone = !!(sn && seasonAllCleared(sn) && !seasonClaimed(sn));
+    UI.show('story');
+    if (seasonDone) {
+      UI.toast('🎉 ' + sn.name + ' 시즌 완주! 시즌 완주 보너스를 받을 수 있습니다!', 3600);
+      return;
+    }
+    if (next && unlockedNext) {
+      UI.toast('🔓 ' + next.sub + ' 「' + next.title + '」 해금!', 3200);
+      S.openStoryModal(next.no);
+      return;
+    }
+    /* 마지막 12장(또는 다음 장이 없는 경우)은 스토리 목록 화면으로 깔끔히 복귀 */
   };
 
   /* ================= 공통 전적/보상 처리 ================= */

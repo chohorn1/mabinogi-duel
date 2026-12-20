@@ -189,6 +189,9 @@
   var STATS_KEY = 'novel26-2k9f-4x7d';      /* 관리자 페이지와 같은 읽기 키(공개 값) */
   var K_DIFF_TS = 'md_remote_diff_ts';     /* 마지막으로 적용한 원격 명령 시각(ms) */
   var K_DIFF_LV = 'md_remote_diff_lv';     /* 마지막으로 적용한 원격 값('4' | 'default') */
+  /* v35: 👑 원격 서브 관리자 (같은 JSONP 응답의 __mdrole__<pid> 행을 함께 확인 — 추가 요청 0) */
+  var K_ROLE = 'md_remote_subadmin';       /* '1' 지정 | '0' 해제 (원문 문자열) */
+  var K_ROLE_TS = 'md_remote_role_ts';     /* 마지막으로 적용한 원격 역할 명령 시각(ms) */
   var DIFF_COOLDOWN = 15000;               /* 스토리 탭 진입 시 재조회 쿨다운 15초 */
   var DIFF_TIMEOUT = 8000;                 /* JSONP 타임아웃 — 지나면 조용히 정리 */
   var remoteBusy = false;
@@ -257,6 +260,84 @@
     return true;
   }
 
+  /* ---------- v35: 👑 원격 서브 관리자 제어 행(__mdrole__<pid>) ----------
+       · playerId   = '__mdrole__' + 내 playerId
+       · worldId    = 'md_role'
+       · worldTitle = 'subadmin' (지정 · 전체 GM 권한 ON) | 'user' (해제)
+       · event      = 'role_set'
+       · ua         = 'app=md_ctrl|role=subadmin|ts=1700000000000' (또는 role=user)
+     서버 updatedAt(ms)이 md_remote_role_ts 보다 새로울 때만 적용하고,
+     같은/오래된 ts 는 재적용·토스트 없이 무시한다. */
+  function parseRoleFrom(ua) {
+    var role = '';
+    String(ua || '').split('|').forEach(function (part) {
+      var i = part.indexOf('=');
+      if (i < 0) return;
+      if (part.slice(0, i).trim().toLowerCase() === 'role') role = part.slice(i + 1).trim().toLowerCase();
+    });
+    return role;
+  }
+  /* 제어 행 → { on: true(서브 관리자) | false(일반 유저), ts(ms) } | null */
+  function parseRoleRow(r) {
+    var wt = String((r && r.worldTitle) || '').trim().toLowerCase();
+    var uaRole = parseRoleFrom(r && r.ua);
+    var on;
+    if (wt === 'subadmin') on = true;
+    else if (wt === 'user') on = false;
+    else if (uaRole === 'subadmin') on = true;
+    else if (uaRole === 'user') on = false;
+    else return null;
+    var ts = Date.parse(String((r && r.updatedAt) || ''));
+    if (!isFinite(ts)) {
+      var um = String((r && r.ua) || '').match(/(?:^|\|)\s*ts=(\d+)/);
+      ts = um ? Number(um[1]) : 0;
+    }
+    return { on: on, ts: ts };
+  }
+  /* rows 중 내 __mdrole__ 행의 최신 값을 찾아 적용. 적용했으면 true */
+  function applyRemoteRoleRows(rows) {
+    var core = MD.Core;
+    if (!core || !Array.isArray(rows)) return false;
+    var key = '__mdrole__' + playerId();
+    var best = null;
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (String((r && r.playerId) || '') !== key) continue;
+      if (r.worldId && String(r.worldId) !== 'md_role') continue;
+      var info = parseRoleRow(r);
+      if (!info) continue;
+      if (!best || info.ts >= best.ts) best = info;
+    }
+    if (!best) return false;
+    var prevTs = Number(String(rd(window.localStorage, K_ROLE_TS) || '0').replace(/"/g, '')) || 0;
+    if (!(best.ts > prevTs)) return false;   /* 같은/오래된 명령은 재적용·토스트 없음 */
+    var wasSub = !!(core.isRemoteSubAdmin && core.isRemoteSubAdmin());
+    wr(window.localStorage, K_ROLE, best.on ? '1' : '0');
+    wr(window.localStorage, K_ROLE_TS, JSON.stringify(best.ts));
+    var isLocalGm = !!(core.isLocalAdminUnlocked && core.isLocalAdminUnlocked());
+    if (best.on) {
+      /* 지정 — 전체 GM 권한 ON */
+      if (!wasSub) {
+        try { if (MD.UI && MD.UI.toast) MD.UI.toast('👑 서브 관리자로 지정되었습니다 (전체 GM 권한 ON)', 3600); } catch (e) { }
+      }
+      /* 배틀 화면이면 GM 자동 토글을 즉시 표시 */
+      try { window.dispatchEvent(new CustomEvent('md-gm-auto-change', { detail: { on: false, role: 'subadmin' } })); } catch (e) { }
+      try { if (MD.UI && MD.UI.current && MD.UI.refresh) MD.UI.refresh(); } catch (e) { }
+    } else {
+      /* 해제 — 이 기기가 PIN 으로 직접 해제한 본체 GM이 아니면 GM 권한 회수 */
+      if (!isLocalGm) {
+        try { if (core.setGmAutoBattle) core.setGmAutoBattle(false); } catch (e) { }
+        try { if (MD.UI && MD.UI.toast) MD.UI.toast('서브 관리자 권한이 해제되었습니다', 3200); } catch (e) { }
+        /* 현재 화면 리렌더(프로필 → GM 탭 숨김 · 배틀은 md-gm-auto-change 이벤트로 재렌더 → 자동 토글 숨김) */
+        try { if (MD.UI && MD.UI.current && MD.UI.refresh) MD.UI.refresh(); } catch (e) { }
+        /* setGmAutoBattle 이 없는 비정상 환경에서도 배틀 UI 재렌더를 보장 */
+        try { window.dispatchEvent(new CustomEvent('md-gm-auto-change', { detail: { on: false, role: 'user' } })); } catch (e) { }
+      }
+      /* 본체 GM(PIN)은 원격 해제와 무관하게 GM 유지 */
+    }
+    return true;
+  }
+
   /* JSONP로 UsageLogs 읽기 — 실패·타임아웃은 조용히 무시 */
   function pollRemoteDiff(force) {
     try {
@@ -276,7 +357,10 @@
         try { delete window[cb]; } catch (e) { window[cb] = undefined; }
       }
       window[cb] = function (obj) {
-        try { applyRemoteRows((obj && obj.rows) || []); } catch (e) { }
+        /* v35: 같은 JSONP 응답 1회로 __mddiff__(난이도) + __mdrole__(서브 관리자) 두 제어 행을 함께 확인 */
+        var rows = (obj && obj.rows) || [];
+        try { applyRemoteRoleRows(rows); } catch (e) { }
+        try { applyRemoteRows(rows); } catch (e) { }
         cleanup();
       };
       sc.onerror = function () { cleanup(); };
@@ -313,11 +397,17 @@
     battle: function () { schedule('battle'); },
     story: function () { schedule('story'); },
     pack: function () { schedule('pack'); },
-    /* v33: 원격 난이도 제어 확인 — 부팅 직후·스토리 탭 진입 시 호출(15초 쿨다운, force=true 면 쿨다운 무시) */
+    /* v33/v35: 원격 제어 확인 — 부팅 직후·스토리 탭 진입 시 호출(15초 쿨다운, force=true 면 쿨다운 무시)
+       한 번의 JSONP 요청으로 __mddiff__(난이도) 와 __mdrole__(서브 관리자) 를 함께 읽는다. */
     checkRemoteDiff: function (force) { pollRemoteDiff(!!force); },
+    checkRemoteControl: function (force) { pollRemoteDiff(!!force); },
     /* 콘솔 확인용 — 현재 저장된 원격 난이도 상태와 마지막 조회 시각 */
     remoteDiffInfo: function () {
       return { ts: Number(rd(window.localStorage, K_DIFF_TS) || 0) || 0, raw: rd(window.localStorage, K_DIFF_LV), lastPoll: lastDiffPoll, busy: remoteBusy };
+    },
+    /* 콘솔 확인용 — 현재 원격 서브 관리자 상태 */
+    remoteRoleInfo: function () {
+      return { ts: Number(String(rd(window.localStorage, K_ROLE_TS) || '0').replace(/"/g, '')) || 0, raw: rd(window.localStorage, K_ROLE), subadmin: !!(MD.Core && MD.Core.isRemoteSubAdmin && MD.Core.isRemoteSubAdmin()), lastPoll: lastDiffPoll, busy: remoteBusy };
     },
     /* 콘솔 확인용 */
     debug: function () {

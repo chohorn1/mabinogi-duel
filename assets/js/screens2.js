@@ -1350,6 +1350,9 @@
        잠금 해제(mdweb_admin_unlocked='1')된 경우에만 운영자(GM) 탭이 열린다.
        피클 앱 내부 본인 전용 미니앱에서는 role === 'owner' 일 때 보인다. */
     const isOwner = Core.isOwner();   /* v23: 관리자 판별 헬퍼로 통일 (공개 웹 = 관리자 잠금 해제 + owner / 미니앱 = owner) */
+    /* v35: 👑 원격 서브 관리자 — 관리자 페이지에서 지정되면 전체 GM 권한(owner) */
+    const isRemoteSub = !!(Core.isRemoteSubAdmin && Core.isRemoteSubAdmin());
+    const isLocalGm = !!(Core.isLocalAdminUnlocked && Core.isLocalAdminUnlocked());
     const curArt = MD.Art.get();
     /* v24: 🎭 영웅 선택 패널 상태 */
     const curHero = Core.heroClassInfo();
@@ -1387,6 +1390,7 @@
               <input class="input-dark" id="prof-name" value="${UI.esc(Core.me.name)}" maxlength="16" style="font-weight:800;min-height:40px">
               <button class="btn sm" id="prof-save">저장</button>
             </div>
+            ${isRemoteSub ? `<div style="margin-top:5px"><span class="chip gold" id="prof-subadmin-chip" title="관리자 페이지에서 원격으로 지정된 서브 관리자 — 전체 GM 권한" style="font-size:11px;font-weight:800;background:linear-gradient(90deg, rgba(255,200,80,.22), rgba(170,110,255,.25));border-color:rgba(255,215,120,.75);color:#ffe9b0">👑 서브 관리자</span></div>` : ''}
             <div style="font-size:12px;color:var(--dim)">Lv.${lvl} · EXP ${Core.me.exp || 0} · 🏆 레이팅 ${fmt(Core.me.rating)} · ${Core.me.wins}승 ${Core.me.losses}패</div>
             ${Core.hasHiddenTitle() ? `<div class="title-badge" id="prof-title-badge" title="시즌 5 「침묵의 경계」 완주 특별 칭호">${UI.esc(MD.HIDDEN_TITLE)}</div>` : ''}
             <div class="hp-bar-wrap" style="height:9px;margin-top:5px"><div class="hp-bar" style="width:${expPct}%;background:linear-gradient(90deg,#9fdcff,#5b8cff)"></div></div>
@@ -1478,7 +1482,8 @@
           <button type="button" class="btn sm" id="prof-att-open">📅 출석 보러 가기</button>
         </div>
         ${isOwner ? `<div class="glass" style="padding:14px;display:flex;flex-direction:column;gap:8px;border-color:rgba(200,140,255,.6);background:linear-gradient(180deg, rgba(52,30,80,.92), rgba(14,12,28,.95))">
-          <b style="font-family:var(--f-head);font-size:19px;color:#e0b3ff">👑 운영자(GM) 탭 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">— 관리자 잠금 해제 전용</span></b>
+          <b style="font-family:var(--f-head);font-size:19px;color:#e0b3ff">👑 운영자(GM) 탭 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">${isRemoteSub && !isLocalGm ? '— 원격 서브 관리자 · 전체 GM 권한' : '— 관리자 잠금 해제 전용'}</span></b>
+          ${isRemoteSub ? `<span class="chip gold" id="gm-subadmin-badge" style="align-self:flex-start;font-size:11px;font-weight:800;background:linear-gradient(90deg, rgba(255,200,80,.22), rgba(170,110,255,.25));border-color:rgba(255,215,120,.75);color:#ffe9b0">👑 서브 관리자 <span style="font-weight:600;color:#e8dcff">— 원격 지정 · 전체 GM 권한 ON</span></span>` : ''}
           <div style="font-size:11.5px;color:var(--dim)">테스트·밸런스 확인용 도구입니다. 아래 지급은 이 계정의 로컬 지갑/보유 카드에만 적용됩니다.</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="btn sm" id="gm-gold">💰 +1,000 골드</button>
@@ -1564,7 +1569,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v34' : 'app v34'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v35' : 'app v35'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */
@@ -1675,10 +1680,12 @@
       g('#gm-prim', () => { MD.CARDS.filter(c => c.rarity === 'primordial').forEach(c => { if (!Core.owned[c.id]) Core.owned[c.id] = 1; }); Core.saveOwned(); AU.reveal('primordial'); UI.toast('✦ 태초 카드 5종을 지급했습니다'); S.renderProfile(); });
       g('#gm-boss', async () => { const ok = await UI.confirm('👑 보스 한정 ' + bossExclTotal + '종 해금 (GM 테스트)', '일반 유저는 스토리 🔥 최고 난이도 보스 격파로만 얻습니다. GM 테스트용으로만 지급합니다.', '지급'); if (!ok) return; MD.CARDS.filter(c => c.storyOnly && c.rarity === 'boss').forEach(c => { if (!Core.owned[c.id]) Core.owned[c.id] = 1; }); Core.saveOwned(); AU.reveal('hero'); UI.toast('👑 보스 한정 카드 ' + bossExclTotal + '종을 지급했습니다 (GM 테스트 전용)'); S.renderProfile(); });
       g('#gm-web-logout', async () => {
+        /* v35: 원격 서브 관리자는 관리자 페이지에서만 해제할 수 있다 — 이 기기 로그아웃으로 꺼지지 않음 */
+        if (isRemoteSub && !isLocalGm) { UI.toast('👑 서브 관리자 권한은 관리자 페이지에서 해제할 수 있습니다', 3000); return; }
         /* v30: GM 로그아웃 시 자동 전투도 안전하게 끄고 저장값을 '0' 으로 되돌린다 */
         try { Core.setGmAutoBattle(false); } catch (e) { }
         if (window.MDWeb && window.MDWeb.admin) window.MDWeb.admin.lock();
-        Core.me.role = 'member';
+        if (!isRemoteSub) Core.me.role = 'member';
         try { await Core.syncMe(); } catch (e) { }
         UI.toast('일반 모드로 돌아왔습니다');
         S.renderProfile();

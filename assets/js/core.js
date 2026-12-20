@@ -467,6 +467,38 @@
     try { lv = S.get(Core.REMOTE_DIFF_LV_KEY, null); } catch (e) { lv = null; }
     return { ts: ts, lv: lv, level: Core.storyDiffLevel(), mult: Core.storyDiffMult() };
   };
+  /* ---------- v35: 👑 원격 서브 관리자 (전체 GM 권한) ----------
+     · md_remote_subadmin — '1' (지정) | '0' (해제)  (localStorage 원문 문자열)
+     · md_remote_role_ts  — 마지막으로 적용한 원격 역할 명령의 서버 시각(ms, JSON 숫자)
+     관리자 페이지가 UsageLogs 시트에 남기는 __mdrole__<pid> 제어 행을 web-stats.js 가
+     기존 __mddiff__ JSONP 요청 1회에서 함께 읽어 갱신한다(추가 네트워크 요청 0).
+     · Core.isRemoteSubAdmin()  — 원격 서브 관리자 여부
+     · Core.isLocalAdminUnlocked() — 이 기기에서 PIN 패스프레이즈로 직접 해제한 본체 GM 여부
+     · Core.isOwner() — 본체 GM(PIN) 또는 원격 서브 관리자 → 전체 GM 권한 ON */
+  Core.REMOTE_SUBADMIN_KEY = 'md_remote_subadmin';
+  Core.REMOTE_ROLE_TS_KEY = 'md_remote_role_ts';
+  Core.isRemoteSubAdmin = function () {
+    try {
+      const v = localStorage.getItem(Core.REMOTE_SUBADMIN_KEY);
+      if (v == null) return false;
+      const s = String(v).replace(/"/g, '').trim().toLowerCase();
+      return s === '1' || s === 'true' || s === 'on';
+    } catch (e) { return false; }
+  };
+  Core.isLocalAdminUnlocked = function () {
+    try {
+      if (typeof window !== 'undefined' && window.IS_WEB_BUILD && window.MDWeb && window.MDWeb.admin) {
+        if (window.MDWeb.admin.localUnlocked) return !!window.MDWeb.admin.localUnlocked();
+        return !!(window.MDWeb.admin.unlocked && window.MDWeb.admin.unlocked());
+      }
+      return false;
+    } catch (e) { return false; }
+  };
+  Core.remoteRoleState = function () {
+    let ts = 0;
+    try { ts = Number(String(localStorage.getItem(Core.REMOTE_ROLE_TS_KEY) || '0').replace(/"/g, '')) || 0; } catch (e) { ts = 0; }
+    return { ts: ts, subadmin: Core.isRemoteSubAdmin(), localGm: Core.isLocalAdminUnlocked() };
+  };
   Core.saveWallet = function () { S.set('md_wallet', Core.wallet); };
   Core.saveOwned = function () { S.set('md_owned', Core.owned); };
   Core.saveDecks = function () { S.set('md_decks', Core.decks); };
@@ -479,6 +511,8 @@
   /* 관리자 판별 — 공개 웹 빌드는 숨김 관리자 잠금 해제(MDWeb.admin.unlocked) + role 'owner',
      피클 앱 내부 미니앱은 api/me 의 role 'owner'. */
   Core.isOwner = function () {
+    /* v35: 원격 서브 관리자(전체 GM 권한) — 관리자 페이지에서 지정되면 PIN 잠금 해제 없이도 owner */
+    if (Core.isRemoteSubAdmin()) return true;
     if (typeof window !== 'undefined' && window.IS_WEB_BUILD) {
       const wa = !!(window.MDWeb && window.MDWeb.admin && window.MDWeb.admin.unlocked());
       return wa && Core.me.role === 'owner';

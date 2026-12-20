@@ -34,11 +34,27 @@
      · 일반 방문자(role 'member')는 api/gm/* 가 계속 403 으로 차단된다. */
   var ADMIN_FLAG = 'mdweb_admin_unlocked';
   var ADMIN_PASS_SHA256 = '7211eeadde60a9831eef6386f2e25570a4736aafe78f5b4e08ce945d023b6e27';
+  var REMOTE_SUBADMIN_KEY = 'md_remote_subadmin';   /* v35: 관리자 페이지가 원격으로 지정한 서브 관리자 */
   var adminMem = false;
-  function adminUnlocked() {
+  /* 이 기기에서 PIN 패스프레이즈로 직접 해제한 본체 GM 여부 */
+  function localAdminUnlocked() {
     if (adminMem) return true;
     try { if (localStorage.getItem(ADMIN_FLAG) === '1') { adminMem = true; return true; } } catch (e) { }
     return false;
+  }
+  /* v35: 원격 서브 관리자 여부 — web-stats.js 가 __mdrole__ 제어 행으로 갱신하는 localStorage 키 */
+  function remoteSubAdminOn() {
+    try {
+      var v = localStorage.getItem(REMOTE_SUBADMIN_KEY);
+      if (v == null) return false;
+      var s = String(v).replace(/"/g, '').trim().toLowerCase();
+      return s === '1' || s === 'true' || s === 'on';
+    } catch (e) { return false; }
+  }
+  /* 관리자 권한 판정: 본체 GM(PIN) 또는 원격 서브 관리자 → 전체 GM 권한(owner) */
+  function adminUnlocked() {
+    if (localAdminUnlocked()) return true;
+    return remoteSubAdminOn();
   }
   function adminRole() { return adminUnlocked() ? 'owner' : 'member'; }
 
@@ -1144,6 +1160,10 @@
     /* 웹 관리자(GM) 잠금 해제 — web-ui.js 가 SHA-256 hex 를 넘겨 비교한다 */
     admin: {
       unlocked: function () { return adminUnlocked(); },
+      /* v35: 이 기기에서 PIN 으로 직접 해제한 본체 GM인지 / 원격 서브 관리자인지 구분 */
+      localUnlocked: function () { return localAdminUnlocked(); },
+      isRemoteSubAdmin: function () { return remoteSubAdminOn(); },
+      role: function () { return adminRole(); },
       unlock: function (hashHex) {
         var ok = String(hashHex || '').toLowerCase() === ADMIN_PASS_SHA256;
         if (ok) {

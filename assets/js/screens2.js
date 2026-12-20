@@ -1209,6 +1209,135 @@
   };
 
   /* ============================================================
+     v34: 📦 데이터 백업 · 복원 (기기 이동) — 프로필 카드 헬퍼
+     · Core.exportSaveData() 의 MD34:… 코드/JSON 파일을 다른 기기로 옮겨
+       닉네임·레벨·스토리·카드·재화·덱·난이도·GM 잠금 해제 상태를 100% 그대로 복원한다.
+     ============================================================ */
+  function bkNum(n) { try { return Number(n || 0).toLocaleString('ko-KR'); } catch (e) { return String(n || 0); } }
+  function backupSummaryText(sm, gmOn) {
+    if (!sm) return '';
+    const total = (MD.STORY && MD.STORY.length) ? MD.STORY.length : 30;
+    const parts = [
+      '👤 ' + (sm.name || '에린의 모험가'),
+      'Lv.' + (sm.level || 1) + ' (EXP ' + (sm.exp || 0) + ')',
+      '📖 ' + (sm.storyCleared || 0) + '/' + total + '장',
+      '🃏 ' + (sm.cardCount || 0) + '종',
+      '💰 ' + bkNum(sm.gold) + ' G',
+      '💎 ' + bkNum(sm.gems),
+      '🎚️ Lv.' + (sm.diffLevel || (MD.STORY_DIFF_DEFAULT || 6))
+    ];
+    if (gmOn) parts.push('👑 GM ' + (sm.gmAuto ? '자동 ON' : '잠금 해제'));
+    return parts.join(' · ');
+  }
+  function backupSummaryHTML(sm) {
+    if (!sm) return '';
+    const total = (MD.STORY && MD.STORY.length) ? MD.STORY.length : 30;
+    return `<div class="bk-sum-name">👤 ${UI.esc(sm.name || '에린의 모험가')} · <b>Lv.${sm.level || 1}</b> <span>(EXP ${sm.exp || 0})</span></div>` +
+      `<div class="bk-sum-grid">` +
+        `<span>📖 스토리 <b>${sm.storyCleared || 0}/${total}장</b>${sm.storyHardCleared ? ' · 🔥 최고 난이도 ' + sm.storyHardCleared + '장' : ''}</span>` +
+        `<span>🃏 보유 카드 <b>${sm.cardCount || 0}종</b></span>` +
+        `<span>💰 <b>${bkNum(sm.gold)} G</b></span>` +
+        `<span>💎 <b>${bkNum(sm.gems)}</b> · ✨ ${bkNum(sm.starlight)}</span>` +
+        `<span>🎚️ 스토리 난이도 <b>Lv.${sm.diffLevel || 6}</b></span>` +
+        `<span>📅 출석 <b>${sm.attendanceDay || 0}일차</b></span>` +
+        (sm.gm ? `<span class="bk-gm-on">👑 운영자(GM) 잠금 해제 상태 포함</span>` : '') +
+      `</div>`;
+  }
+  function bkLegacyCopy(text) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.left = '-9999px'; ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus(); ta.select();
+      try { ta.setSelectionRange(0, text.length); } catch (e) { }
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+  function bkCopyText(text, cb) {
+    let settled = false;
+    const done = (ok) => { if (settled) return; settled = true; cb(!!ok); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(bkLegacyCopy(text)); });
+        setTimeout(function () { done(bkLegacyCopy(text)); }, 1000);
+        return;
+      }
+    } catch (e) { }
+    done(bkLegacyCopy(text));
+  }
+  /* 📥 백업 코드 복원 모달 — 붙여넣기 → 미리보기(요약/검증) → 확인 후 복원 + 새로고침 */
+  S.openBackupCodeModal = function (prefill, hint) {
+    UI.modal(`<h3>📥 백업 코드 복원</h3>
+      <div style="font-size:12px;color:#d9d0c0;line-height:1.55;margin-bottom:8px">모바일에서 <b>📋 백업 코드 복사</b>한 <b>MD34:…</b> 코드(또는 백업 JSON 파일 내용)를 붙여넣으세요. 복원하면 <b>이 기기의 기존 진행도는 백업 내용으로 교체</b>되고 페이지가 새로고침됩니다. (복원 직전 상태는 <b>mdv34_safety_backup</b>에 자동 보관)</div>
+      <textarea id="backup-code-input" class="input-dark backup-textarea" rows="4" placeholder="MD34:… 백업 코드를 여기에 붙여넣으세요" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      <div id="backup-code-hint" class="bk-hint" style="display:${hint ? 'block' : 'none'}">${UI.esc(hint || '')}</div>
+      <div id="backup-preview" class="bk-preview">코드를 붙여넣으면 여기에 복원 내용이 표시됩니다.</div>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="backup-restore-cancel">취소</button>
+        <button type="button" class="btn" id="backup-restore-confirm" disabled>복원하고 새로고침</button>
+      </div>`, { cls: 'backup-modal', onMount: (m) => {
+        const inp = m.querySelector('#backup-code-input');
+        const pvEl = m.querySelector('#backup-preview');
+        const okBtn = m.querySelector('#backup-restore-confirm');
+        const noBtn = m.querySelector('#backup-restore-cancel');
+        let lastOk = null, timer = null;
+        const emptyText = '코드를 붙여넣으면 여기에 복원 내용이 표시됩니다.';
+        const renderPreview = () => {
+          const v = inp.value.trim();
+          if (!v) { pvEl.className = 'bk-preview'; pvEl.textContent = emptyText; okBtn.disabled = true; lastOk = null; return; }
+          const pv = Core.previewSaveData(v);
+          if (!pv.ok) { pvEl.className = 'bk-preview bad'; pvEl.innerHTML = '<div class="bk-err">❌ ' + UI.esc(pv.error) + '</div>'; okBtn.disabled = true; lastOk = null; return; }
+          lastOk = pv;
+          pvEl.className = 'bk-preview good';
+          pvEl.innerHTML = '<div class="bk-ok-title">✅ 복원 가능한 백업입니다</div>' + backupSummaryHTML(pv.summary) +
+            '<div class="bk-meta">키 ' + pv.keyCount + '개' + (pv.exportedAt ? ' · 백업 시각 ' + UI.esc(new Date(pv.exportedAt).toLocaleString('ko-KR')) : '') + '</div>';
+          okBtn.disabled = false;
+        };
+        const schedulePreview = (ms) => { clearTimeout(timer); timer = setTimeout(renderPreview, ms); };
+        inp.addEventListener('input', () => schedulePreview(180));
+        inp.addEventListener('paste', () => schedulePreview(30));
+        noBtn.onclick = () => UI.closeModal();
+        okBtn.onclick = () => {
+          if (!lastOk) return;
+          okBtn.disabled = true;
+          const res = Core.importSaveData(inp.value.trim());
+          if (!res.ok) {
+            okBtn.disabled = false; lastOk = null;
+            pvEl.className = 'bk-preview bad'; pvEl.innerHTML = '<div class="bk-err">❌ ' + UI.esc(res.error) + '</div>';
+            UI.toast('❌ ' + res.error, 3200);
+            return;
+          }
+          UI.toast('✅ 복원 완료 — ' + backupSummaryText(res.summary, res.summary.gm) + ' · 새로고침합니다', 3400);
+        };
+        if (prefill) { inp.value = prefill; renderPreview(); }
+      } });
+  };
+  /* 📂 백업 파일 불러오기 확인 모달 — 파일 선택 → 즉시 검증·요약 확인 → 복원 + 새로고침 */
+  S.openBackupFileConfirm = function (fileName, text, pv) {
+    UI.modal(`<h3>📂 백업 파일 불러오기</h3>
+      <div style="font-size:12px;color:#d9d0c0;line-height:1.55">📄 <b>${UI.esc(fileName)}</b></div>
+      <div class="bk-preview good"><div class="bk-ok-title">✅ 복원 가능한 백업입니다</div>${backupSummaryHTML(pv.summary)}<div class="bk-meta">키 ${pv.keyCount}개${pv.exportedAt ? ' · 백업 시각 ' + UI.esc(new Date(pv.exportedAt).toLocaleString('ko-KR')) : ''}</div></div>
+      <div style="font-size:11.5px;color:var(--dim);line-height:1.5;margin-top:8px">복원하면 이 기기의 기존 진행도가 백업 내용으로 교체되고 페이지가 새로고침됩니다. (복원 직전 상태는 <b>mdv34_safety_backup</b>에 자동 보관)</div>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="backup-file-cancel">취소</button>
+        <button type="button" class="btn" id="backup-file-confirm">복원하고 새로고침</button>
+      </div>`, { cls: 'backup-modal', onMount: (m) => {
+        m.querySelector('#backup-file-cancel').onclick = () => UI.closeModal();
+        const okBtn = m.querySelector('#backup-file-confirm');
+        okBtn.onclick = () => {
+          okBtn.disabled = true;
+          const res = Core.importSaveData(text);
+          if (!res.ok) { okBtn.disabled = false; UI.toast('❌ ' + res.error, 3200); return; }
+          UI.toast('✅ 복원 완료 — ' + backupSummaryText(res.summary, res.summary.gm) + ' · 새로고침합니다', 3400);
+        };
+      } });
+  };
+
+  /* ============================================================
      프로필 · 운영자(GM) 탭
      ============================================================ */
   S.renderProfile = function () {
@@ -1243,6 +1372,9 @@
     /* v30: 🤖 운영자(GM) 전용 자동 전투(오토) 설정 상태 */
     const gmAutoOn = Core.gmAutoBattleEnabled();
     const gmAutoSpeed = Core.gmAutoSpeed();
+    /* v34: 📦 데이터 백업 · 복원 (기기 이동) — 현재 이 기기 저장 요약 */
+    const bkNow = Core.summarizeSaveData(Core.collectSaveData());
+    const bkGmOn = isOwner || bkNow.gm;
     el.innerHTML = subHead('👤 프로필' + (isOwner ? ' · 운영자(GM)' : ''), `닉네임 · 레이팅 · 전적 · 레벨/경험치`) +
       `<div class="sub-body">
         <div class="glass" style="padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
@@ -1259,6 +1391,22 @@
             ${Core.hasHiddenTitle() ? `<div class="title-badge" id="prof-title-badge" title="시즌 5 「침묵의 경계」 완주 특별 칭호">${UI.esc(MD.HIDDEN_TITLE)}</div>` : ''}
             <div class="hp-bar-wrap" style="height:9px;margin-top:5px"><div class="hp-bar" style="width:${expPct}%;background:linear-gradient(90deg,#9fdcff,#5b8cff)"></div></div>
           </div>
+        </div>
+        <div class="glass backup-card" id="prof-backup-card" style="padding:14px;display:flex;flex-direction:column;gap:9px;border-color:rgba(140,210,255,.5);background:linear-gradient(180deg, rgba(22,38,66,.92), rgba(10,14,26,.95))">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <b style="font-family:var(--f-head);font-size:18px;color:#ffe9b0">📦 데이터 백업 · 복원 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">(기기 이동)</span></b>
+            ${bkGmOn ? '<span class="chip backup-gm-chip" id="prof-backup-gm-chip">👑 GM 모드 포함</span>' : ''}
+          </div>
+          <div style="font-size:11.5px;color:var(--dim);line-height:1.5">이 기기의 <b style="color:#d9ecff">모든 진행도(레벨·스토리·카드·재화·덱)와 운영자(GM) 모드 설정</b>을 백업해 <b style="color:#d9ecff">다른 기기(태블릿 등)</b>로 그대로 옮깁니다. 백업 코드는 다른 기기의 프로필 → <b>📥 백업 코드 복원</b>에 붙여넣으세요.</div>
+          <div class="backup-summary" id="prof-backup-summary">${UI.esc(backupSummaryText(bkNow, bkGmOn))}</div>
+          <div class="backup-actions" style="display:grid;grid-template-columns:repeat(2,1fr);gap:7px">
+            <button type="button" class="btn sm" id="prof-backup-copy">📋 백업 코드 복사</button>
+            <button type="button" class="btn sm" id="prof-backup-file">💾 백업 파일 저장</button>
+            <button type="button" class="btn sm blue" id="prof-backup-restore">📥 백업 코드 복원</button>
+            <button type="button" class="btn sm blue" id="prof-backup-load">📂 백업 파일 불러오기</button>
+          </div>
+          <input type="file" id="prof-backup-file-input" accept=".json,.txt,application/json,text/plain" style="display:none" aria-hidden="true">
+          <div id="prof-backup-state" class="backup-state">백업 코드는 <b>MD34:…</b> 형식 · 백업 파일은 <b>mabinogi-duel-backup-YYYYMMDD.json</b></div>
         </div>
         <div class="glass" style="padding:14px;display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-size:12.5px">
           <div><b style="color:#ffe9b0">전체 전적</b><br>${st.wins}승 ${st.losses}패 ${total ? '(' + Math.round(st.wins / total * 100) + '%)' : ''}</div>
@@ -1416,12 +1564,62 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v33' : 'app v33'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v34' : 'app v34'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */
     const profAvatarBtn = el.querySelector('#prof-avatar-btn');
     if (profAvatarBtn) profAvatarBtn.onclick = () => { try { AU.click(); } catch (e) { } S.openAvatarPicker(); };
+    /* v34: 📦 데이터 백업 · 복원 (기기 이동) — 일반 유저·GM 모두 사용 가능 */
+    const bkCopyBtn = el.querySelector('#prof-backup-copy');
+    if (bkCopyBtn) bkCopyBtn.onclick = () => {
+      try { AU.click(); } catch (e) { }
+      const exp = Core.exportSaveData();
+      const stEl = el.querySelector('#prof-backup-state');
+      if (stEl) stEl.textContent = '📋 백업 코드 복사됨 · 키 ' + exp.keyCount + '개 · 다른 기기의 📥 백업 코드 복원에 붙여넣으세요';
+      bkCopyText(exp.code, (ok) => {
+        if (ok) { UI.toast('📋 백업 코드 복사 완료 — ' + backupSummaryText(exp.summary, Core.isOwner() || exp.summary.gm) + ' (키 ' + exp.keyCount + '개)', 3400); return; }
+        UI.toast('⚠️ 자동 복사가 막혀 코드를 화면에 표시합니다 — 길게 눌러 복사하세요', 3200);
+        S.openBackupCodeModal(exp.code, '⚠️ 클립보드 자동 복사가 막혀 있어요. 위 코드를 길게 눌러 전체 선택·복사한 뒤 다른 기기의 📥 백업 코드 복원에 붙여넣으세요.');
+      });
+    };
+    const bkFileBtn = el.querySelector('#prof-backup-file');
+    if (bkFileBtn) bkFileBtn.onclick = () => {
+      try { AU.click(); } catch (e) { }
+      const exp = Core.exportSaveData();
+      try {
+        const blob = new Blob([exp.json], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = exp.fileName; a.style.display = 'none';
+        document.body.appendChild(a); a.click();
+        setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { } try { a.remove(); } catch (e) { } }, 1500);
+        const stEl = el.querySelector('#prof-backup-state');
+        if (stEl) stEl.textContent = '💾 저장된 백업 파일: ' + exp.fileName + ' · 키 ' + exp.keyCount + '개';
+        UI.toast('💾 백업 파일 저장 — ' + exp.fileName + ' (키 ' + exp.keyCount + '개)', 3200);
+      } catch (e) { UI.toast('백업 파일을 저장하지 못했습니다: ' + (e && e.message ? e.message : e)); }
+    };
+    const bkRestoreBtn = el.querySelector('#prof-backup-restore');
+    if (bkRestoreBtn) bkRestoreBtn.onclick = () => { try { AU.click(); } catch (e) { } S.openBackupCodeModal(); };
+    const bkLoadBtn = el.querySelector('#prof-backup-load');
+    const bkFileInput = el.querySelector('#prof-backup-file-input');
+    if (bkLoadBtn && bkFileInput) {
+      bkLoadBtn.onclick = () => { try { AU.click(); } catch (e) { } try { bkFileInput.value = ''; } catch (e) { } bkFileInput.click(); };
+      bkFileInput.onchange = () => {
+        const f = bkFileInput.files && bkFileInput.files[0];
+        if (!f) return;
+        if (f.size > 2 * 1024 * 1024) { UI.toast('백업 파일이 너무 큽니다 (2MB 이하만 가능)'); return; }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const text = String(reader.result || '');
+          const pv = Core.previewSaveData(text);
+          if (!pv.ok) { UI.toast('❌ ' + pv.error, 3400); return; }
+          S.openBackupFileConfirm(f.name || 'backup.json', text, pv);
+        };
+        reader.onerror = () => UI.toast('❌ 백업 파일을 읽지 못했습니다');
+        reader.readAsText(f, 'utf-8');
+      };
+    }
     /* v18: 프로필 사운드 설정 (BGM/SFX 슬라이드 토글 · 볼륨 슬라이더) */
     if (AU.bindControls) AU.bindControls(el);
     /* v25: ✨ 처치 이펙트 상점 바로가기 */

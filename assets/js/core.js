@@ -1183,5 +1183,248 @@
   /* ---------- shared card value ---------- */
   Core.cardValue = function (id) { return MD.cardValue(id); };
 
+  /* ---------- v34: 📦 데이터 백업 · 복원 (기기 이동) ----------
+     · localStorage 의 'md_' 로 시작하는 모든 키 + 웹 빌드의 'mdweb_' 키(관리자 잠금 해제 mdweb_admin_unlocked 포함)를
+       자동 수집해 JSON { app:'mabinogi-duel', ver:34, exportedAt, data:{키:값} } 으로 만들고,
+       UTF-8 안전 Base64 로 인코딩한 백업 코드 문자열 'MD34:…' 를 만든다.
+     · Core.exportSaveData()        → { ok, code:'MD34:…', json, fileName, exportedAt, keyCount, summary }
+     · Core.previewSaveData(input)   → 저장소를 건드리지 않고 복원 가능 여부·요약만 반환 { ok, error?, summary, keyCount, exportedAt }
+     · Core.importSaveData(input, o) → 'MD34:…' 코드 · 순수 JSON 문자열 · 파싱된 객체 모두 허용.
+         실패 시 기존 데이터를 절대 건드리지 않고 { ok:false, error } 반환.
+         성공 시 기존 키를 mdv34_safety_backup 에 안전 백업 → data 의 모든 키로 교체 → 요약 반환 + 새로고침(location.reload).
+         (대상 기기의 원격 난이도 타임스탬프 md_remote_diff_ts 가 백업보다 새로우면 그 원격 설정 3키는 유지)
+  --------------------------------------------------------------- */
+  Core.SAVE_VER = 34;
+  Core.SAVE_APP = 'mabinogi-duel';
+  Core.SAVE_CODE_PREFIX = 'MD34:';
+  Core.SAVE_KEY_PREFIXES = ['md_'];
+  /* 웹 빌드에서 내 기기·계정에 속하는 mdweb_ 키만 포함(관리자 잠금 해제 mdweb_admin_unlocked 포함).
+     mdweb_ranks·mdweb_listings·mdweb_decks·mdweb_trades·mdweb_rooms 같은 공개 허브 공유 캐시는 제외한다. */
+  Core.SAVE_MDWEB_OWN_KEYS = ['mdweb_admin_unlocked', 'mdweb_player', 'mdweb_uid', 'mdweb_cid', 'mdweb_claimed_gifts', 'mdweb_gm_gift_history'];
+  Core.SAVE_ADMIN_KEY = 'mdweb_admin_unlocked';
+  Core.SAVE_SAFETY_KEY = 'mdv34_safety_backup';   /* 복원 직전 기존 데이터 안전 백업(백업 대상 접두사 아님) */
+  Core.SAVE_REMOTE_KEYS = ['md_remote_diff_ts', 'md_remote_diff_lv', 'md_story_diff_level'];
+
+  function saveIsKey(k) {
+    if (!k || typeof k !== 'string') return false;
+    for (var i = 0; i < Core.SAVE_KEY_PREFIXES.length; i++) {
+      if (k.indexOf(Core.SAVE_KEY_PREFIXES[i]) === 0) return true;
+    }
+    return Core.SAVE_MDWEB_OWN_KEYS.indexOf(k) >= 0;
+  }
+  function saveB64EncodeUtf8(str) {
+    var s = String(str);
+    if (typeof TextEncoder === 'undefined') return btoa(unescape(encodeURIComponent(s)));
+    var bytes = new TextEncoder().encode(s);
+    var bin = '', CH = 0x8000;
+    for (var i = 0; i < bytes.length; i += CH) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+    }
+    return btoa(bin);
+  }
+  function saveB64DecodeUtf8(b64) {
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    if (typeof TextDecoder !== 'undefined') {
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    }
+    /* 아주 오래된 브라우저 폴백 */
+    var esc = '';
+    for (var j = 0; j < bytes.length; j++) esc += '%' + ('0' + bytes[j].toString(16)).slice(-2);
+    return decodeURIComponent(esc);
+  }
+  function saveMaybeJson(v, def) {
+    if (v == null) return def;
+    try { return JSON.parse(v); } catch (e) { return v; }
+  }
+  function saveNumTs(v) {
+    if (v == null) return 0;
+    var n = Number(String(v).replace(/"/g, '').trim());
+    return (isFinite(n) && n > 0) ? n : 0;
+  }
+  function savePad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  Core.collectSaveKeys = function () {
+    var out = [];
+    try {
+      var ls = window.localStorage;
+      for (var i = 0; i < ls.length; i++) {
+        var k = ls.key(i);
+        if (saveIsKey(k)) out.push(k);
+      }
+    } catch (e) { }
+    out.sort();
+    return out;
+  };
+  Core.collectSaveData = function () {
+    var data = {};
+    try {
+      var ls = window.localStorage;
+      Core.collectSaveKeys().forEach(function (k) {
+        var v = ls.getItem(k);
+        if (v != null) data[k] = v;
+      });
+    } catch (e) { }
+    return data;
+  };
+  /* raw data({키:문자열}) → 복원 요약(닉네임 · 레벨 · 스토리 · 카드 종수 · 재화 · 난이도 · GM) */
+  Core.summarizeSaveData = function (data) {
+    data = (data && typeof data === 'object') ? data : {};
+    var p = saveMaybeJson(data['md_profile'], null);
+    if (!p || typeof p !== 'object') p = {};
+    var exp = Math.max(0, Math.floor(Number(p.exp) || 0));
+    var w = saveMaybeJson(data['md_wallet'], null);
+    if (!w || typeof w !== 'object') w = {};
+    var ownedRaw = saveMaybeJson(data['md_owned'], null);
+    if (!ownedRaw || typeof ownedRaw !== 'object') ownedRaw = {};
+    var cardCount = 0;
+    try {
+      var catalog = (typeof MD !== 'undefined' && MD.CARD) ? MD.CARD : null;
+      Object.keys(ownedRaw).forEach(function (id) {
+        if ((Number(ownedRaw[id]) || 0) > 0 && (!catalog || catalog[id])) cardCount++;
+      });
+    } catch (e) { cardCount = 0; }
+    var st = saveMaybeJson(data['md_story'], null);
+    if (!st || typeof st !== 'object') st = {};
+    var cleared = Array.isArray(st.cleared) ? st.cleared : [];
+    var hardCleared = Array.isArray(st.hardCleared) ? st.hardCleared : [];
+    var maxStage = 0;
+    cleared.concat(hardCleared).forEach(function (n) { var x = Number(n) || 0; if (x > maxStage) maxStage = x; });
+    var diffRaw = saveMaybeJson(data['md_story_diff_level'], null);
+    var diffLv = Math.round(Number(diffRaw));
+    if (!isFinite(diffLv) || diffLv < 1 || diffLv > 10) diffLv = (MD.STORY_DIFF_DEFAULT || 6);
+    var att = saveMaybeJson(data['md_attendance'], null);
+    if (!att || typeof att !== 'object') att = {};
+    var unlockedRaw = data[Core.SAVE_ADMIN_KEY];
+    var gmUnlocked = String(unlockedRaw == null ? '' : unlockedRaw).replace(/"/g, '').trim() === '1';
+    var gmAutoRaw = data[Core.GM_AUTO_KEY];
+    var gmAuto = String(gmAutoRaw == null ? '' : gmAutoRaw).replace(/"/g, '').trim() === '1';
+    var keys = Object.keys(data).length;
+    return {
+      name: String(p.name || '에린의 모험가'), exp: exp, level: 1 + Math.floor(exp / 100),
+      storyCleared: cleared.length, storyHardCleared: hardCleared.length, storyMax: maxStage,
+      cardCount: cardCount,
+      gold: Math.max(0, Number(w.gold) || 0), gems: Math.max(0, Number(w.gems) || 0), starlight: Math.max(0, Number(w.starlight) || 0),
+      diffLevel: diffLv, attendanceDay: Math.max(0, Math.min(31, Math.floor(Number(att.day) || 0))),
+      gm: gmUnlocked, gmAuto: gmAuto, keyCount: keys
+    };
+  };
+
+  /* 현재 localStorage → 백업 코드(MD34:…) · JSON 문자열 · 파일명 · 요약 */
+  Core.exportSaveData = function (opts) {
+    opts = opts || {};
+    var data = Core.collectSaveData();
+    var exportedAt = Date.now();
+    var payload = { app: Core.SAVE_APP, ver: Core.SAVE_VER, exportedAt: exportedAt, data: data };
+    var json = JSON.stringify(payload);
+    var code = Core.SAVE_CODE_PREFIX + saveB64EncodeUtf8(json);
+    var d = new Date(exportedAt);
+    var fileName = 'mabinogi-duel-backup-' + d.getFullYear() + savePad2(d.getMonth() + 1) + savePad2(d.getDate()) + '.json';
+    return {
+      ok: true, code: code, json: json, fileName: fileName, exportedAt: exportedAt,
+      keyCount: Object.keys(data).length, summary: Core.summarizeSaveData(data)
+    };
+  };
+
+  /* 입력(코드 문자열 · 순수 JSON 텍스트 · 파싱된 객체) → { payload:{app,ver,exportedAt,data}, keyCount } | throw Error */
+  Core.parseSavePayload = function (input) {
+    var obj = null;
+    if (input && typeof input === 'object') {
+      obj = input;
+    } else {
+      var s = String(input == null ? '' : input).replace(/^\uFEFF/, '').trim();
+      if (!s) throw new Error('백업 코드나 JSON 파일 내용을 붙여넣어 주세요.');
+      if (/^MD34\s*:/i.test(s)) {
+        var b64 = s.slice(s.indexOf(':') + 1).replace(/\s+/g, '');
+        if (!b64) throw new Error('백업 코드가 비어 있습니다.');
+        var decoded;
+        try { decoded = saveB64DecodeUtf8(b64); } catch (e) { throw new Error('백업 코드가 손상되었습니다 (Base64 해독 실패).'); }
+        try { obj = JSON.parse(decoded); } catch (e) { throw new Error('백업 코드가 손상되었습니다 (JSON 형식 오류).'); }
+      } else if (s.charAt(0) === '{') {
+        try { obj = JSON.parse(s); } catch (e) { throw new Error('백업 JSON을 읽을 수 없습니다 (형식 오류).'); }
+      } else {
+        throw new Error('백업 코드(MD34:…) 또는 백업 JSON 파일 내용이 필요합니다.');
+      }
+    }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('백업 데이터 형식이 올바르지 않습니다.');
+    var payload;
+    if (obj.app != null || obj.data != null) {
+      if (String(obj.app || '') !== Core.SAVE_APP) throw new Error('마비노기 듀얼 백업 데이터가 아닙니다.');
+      if (!obj.data || typeof obj.data !== 'object' || Array.isArray(obj.data)) throw new Error('백업 데이터에 저장 내용(data)이 없습니다.');
+      payload = { app: Core.SAVE_APP, ver: Number(obj.ver) || Core.SAVE_VER, exportedAt: Number(obj.exportedAt) || 0, data: obj.data };
+    } else {
+      /* data 래퍼 없는 순수 {키:값} 맵도 허용(모든 키가 md_/mdweb_ 인 경우만) */
+      var bareKeys = Object.keys(obj);
+      if (!bareKeys.length || !bareKeys.every(function (k) { return saveIsKey(k); })) throw new Error('마비노기 듀얼 백업 데이터가 아닙니다.');
+      payload = { app: Core.SAVE_APP, ver: Core.SAVE_VER, exportedAt: 0, data: obj };
+    }
+    var data = {}, count = 0;
+    Object.keys(payload.data).forEach(function (k) {
+      if (!saveIsKey(k)) return;
+      var v = payload.data[k];
+      if (v == null) return;
+      if (typeof v !== 'string') v = JSON.stringify(v);
+      data[k] = v; count++;
+    });
+    if (!count) throw new Error('백업 데이터에 복원할 항목이 없습니다.');
+    return { payload: { app: payload.app, ver: payload.ver, exportedAt: payload.exportedAt, data: data }, keyCount: count };
+  };
+
+  Core.previewSaveData = function (input) {
+    try {
+      var res = Core.parseSavePayload(input);
+      return { ok: true, ver: res.payload.ver, exportedAt: res.payload.exportedAt, keyCount: res.keyCount, summary: Core.summarizeSaveData(res.payload.data) };
+    } catch (e) {
+      return { ok: false, error: (e && e.message) ? e.message : String(e) };
+    }
+  };
+
+  Core.importSaveData = function (input, opts) {
+    opts = opts || {};
+    var parsed;
+    try { parsed = Core.parseSavePayload(input); }
+    catch (e) { return { ok: false, error: (e && e.message) ? e.message : String(e) }; }
+    var data = parsed.payload.data;
+    var ls = null;
+    try { ls = window.localStorage; ls.getItem(''); } catch (e) { ls = null; }
+    if (!ls) return { ok: false, error: '이 브라우저에서는 저장소를 사용할 수 없습니다.' };
+
+    var current = Core.collectSaveData();
+    /* 원격 난이도 타임스탬프(md_remote_diff_ts)가 유효하고 백업보다 새로우면 대상 기기의 원격 설정을 유지 */
+    var curTs = saveNumTs(current['md_remote_diff_ts']);
+    var backTs = saveNumTs(data['md_remote_diff_ts']);
+    var keepRemote = (curTs > 0 && curTs > backTs);
+    var keepRemoteKeys = {};
+    if (keepRemote) {
+      Core.SAVE_REMOTE_KEYS.forEach(function (k) { if (current[k] != null) keepRemoteKeys[k] = current[k]; });
+    }
+
+    /* 안전장치: 복원 직전 상태 백업 */
+    try { ls.setItem(Core.SAVE_SAFETY_KEY, JSON.stringify({ at: Date.now(), keys: current })); } catch (e) { }
+
+    try {
+      Core.collectSaveKeys().forEach(function (k) { try { ls.removeItem(k); } catch (e) { } });
+      Object.keys(data).forEach(function (k) { ls.setItem(k, data[k]); });
+      if (keepRemote) Object.keys(keepRemoteKeys).forEach(function (k) { ls.setItem(k, keepRemoteKeys[k]); });
+    } catch (e) {
+      /* 쓰기 실패 시 기존 상태로 롤백 */
+      try {
+        Core.collectSaveKeys().forEach(function (k) { try { ls.removeItem(k); } catch (e2) { } });
+        Object.keys(current).forEach(function (k) { try { ls.setItem(k, current[k]); } catch (e2) { } });
+      } catch (e3) { }
+      return { ok: false, error: '저장 공간이 부족하여 복원하지 못했습니다. 기존 데이터는 그대로 유지했습니다.' };
+    }
+
+    var finalData = Core.collectSaveData();
+    var summary = Core.summarizeSaveData(finalData);
+    var autoReload = opts.autoReload !== false;
+    if (autoReload) {
+      var delay = (opts.reloadDelay != null) ? Math.max(0, Number(opts.reloadDelay) || 0) : 600;
+      setTimeout(function () { try { location.reload(); } catch (e) { } }, delay);
+    }
+    return { ok: true, summary: summary, keyCount: parsed.keyCount, remoteKept: keepRemote, reloading: autoReload };
+  };
+
   MD.Core = Core;
 })(window.MD);

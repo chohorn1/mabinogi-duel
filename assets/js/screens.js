@@ -518,6 +518,8 @@
 
   S.startStoryBattle = function (no, hard) {
     const st = MD.STORY.find(x => x.no === no); if (!st) return;
+    /* v23: 시즌 4 미클리어 일반 유저는 히든 시즌 5 전투를 직접 시작할 수 없다 (관리자 미리보기·해금 후에만 허용) */
+    if (MD.isHiddenSeasonId(st.season) && !hiddenSeasonUnlocked()) { UI.toast('이전 스테이지를 먼저 클리어해야 해금됩니다'); return; }
     const isHard = !!hard;
     const deck = Core.activeDeck();
     const errs = Core.validateDeck(deck.cards); if (errs.length) { UI.toast(errs[0]); return; }

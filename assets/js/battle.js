@@ -281,7 +281,15 @@
         `</div>` +
       `</div>` +
       `<div class="battle-subtitle" id="battle-subtitle"></div>` +
-      `<div class="turn-chip" style="top:calc(env(safe-area-inset-top,0px) + 66px)">${UI.esc(turnLabel)}${pvpTag}</div>`;
+      `<div class="turn-chip" style="top:calc(env(safe-area-inset-top,0px) + 66px)">${UI.esc(turnLabel)}${pvpTag}${(() => {
+        /* v26: 스토리 전투에서 GM 난이도가 기본값(6단계)과 다르면 작은 배지로 표시 */
+        try {
+          if (B.mode !== 'story' || !MD.Core || !MD.Core.storyDiffLevel) return '';
+          const dl = MD.Core.storyDiffLevel();
+          if (dl === (MD.STORY_DIFF_DEFAULT || 6)) return '';
+          return ` <span class="chip diff-lv-chip battle-diff-badge" id="battle-diff-badge">🎚️ 난이도 Lv.${dl} ×${MD.Core.storyDiffMult().toFixed(2)}</span>`;
+        } catch (e) { return ''; }
+      })()}</div>`;
 
     // bindings
     const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
@@ -341,6 +349,7 @@
     if (!E.canPlay(s, my, h.iid)) {
       if ((me.res[def.attr] || 0) < costNow) UI.toast(MD.ATTRS[def.attr].name + ' 자원이 부족합니다 (필요 ' + costNow + (h.graveCost ? ' = ' + L.cost + '+무덤 ' + h.graveCost : '') + ')');
       else if (def.type === 'creature' && !me.lanes.some(l => !l)) UI.toast('빈 레인이 없습니다');
+      else if (def.type === 'spell' && (L.eff || []).some(o => o.op === 'summonThreeHeroes') && !me.lanes.some(l => !l)) UI.toast('빈 레인이 없어 3용사를 소환할 수 없습니다');
       else UI.toast('대상이 없습니다');
       return;
     }
@@ -776,6 +785,33 @@
             if (AU.sfxArmageddon) AU.sfxArmageddon();
           } catch (e) { }
         }
+        /* v26: 📅 도르마무 — 보라/황금 차원 파동이 화면을 뒤덮는 양측 전멸 연출 */
+        if (ev.cid === 's_dormammu' || ev.name === '도르마무') {
+          try {
+            const allPts = [];
+            for (let pI = 0; pI < 2; pI++) for (let l = 0; l < 5; l++) allPts.push(laneCenter(pI, l));
+            if (MD.BattleFX && MD.BattleFX.dormammuWave) MD.BattleFX.dormammuWave({ points: allPts });
+            else {
+              const cc = { x: innerWidth / 2, y: innerHeight * 0.46 };
+              FX.ring(cc.x, cc.y, '#b56bff', 420, 'thick'); FX.ring(cc.x, cc.y, '#ffd76a', 300, 'thick'); FX.ring(cc.x, cc.y, '#ffffff', 180);
+            }
+            FX.vignette('#7a2fd1', true);
+            FX.shake(screenEl(), 'screen-shake strong', 520);
+            FX.hitstop(90);
+            if (AU.sfxDormammu) AU.sfxDormammu(); else if (AU.sfxArmageddon) AU.sfxArmageddon();
+          } catch (e) { }
+        }
+        /* v26: 📅 3용사 — 삼색 영웅이 나란히 강림하는 연출 */
+        if (ev.cid === 's_three_heroes' || ev.name === '3용사') {
+          try {
+            const cc = { x: innerWidth / 2, y: innerHeight * 0.45 };
+            FX.flash(cc.x, cc.y, '#fff3b0');
+            FX.ring(cc.x, cc.y, '#ffd76a', 260, 'thick');
+            FX.ring(cc.x, cc.y, '#ffffff', 150);
+            FX.shake(screenEl(), 'screen-shake', 300);
+            if (AU.sfxThreeHeroes) AU.sfxThreeHeroes();
+          } catch (e) { }
+        }
         if (spellPlayed !== 'played') { if (AU.spell) AU.spell(ev.attr); else AU.magic(); }
         await sleep(240);
         break;
@@ -1157,6 +1193,48 @@
             await sleep(140);
           }
         }
+        break;
+      }
+      /* ---------- v26 신규 이벤트 연출: 도르마무 양측 전멸 · 3용사 동시 소환 ---------- */
+      case 'wipeAll': {
+        subtitle('📅 도르마무 — 모든 크리처가 차원 너머로 소멸합니다!');
+        const cw = { x: innerWidth / 2, y: innerHeight * 0.46 };
+        const bigR = Math.max(innerWidth, innerHeight);
+        FX.ring(cw.x, cw.y, '#b56bff', bigR * 0.95, 'thick');
+        FX.ring(cw.x, cw.y, '#ffd76a', bigR * 0.72, 'thick');
+        FX.ring(cw.x, cw.y, '#ffffff', bigR * 0.42);
+        FX.flash(cw.x, cw.y, '#e2b6ff');
+        FX.burst(cw.x, cw.y, { count: 28, color: ['#e2b6ff', '#ffd76a', '#7b6cff', '#ffffff'], speed: 8.5, size: 3.8, life: 1.0, shape: 'star' });
+        for (let pi = 0; pi < 2; pi++) {
+          for (let l = 0; l < 5; l++) {
+            const wpos = laneCenter(pi, l);
+            FX.ring(wpos.x, wpos.y, '#b56bff', 150, 'thick');
+            FX.ring(wpos.x, wpos.y, '#ffd76a', 96);
+            FX.burst(wpos.x, wpos.y, { count: 10, color: ['#ffd76a', '#e2b6ff', '#ffffff'], speed: 5, size: 3, life: .7, shape: 'star', gravity: -.02 });
+          }
+        }
+        FX.shake(screenEl(), 'screen-shake strong', 420);
+        await sleep(300);
+        break;
+      }
+      case 'threeHeroes': {
+        subtitle('📅 3용사 강림 — 궁수 · 전사 · 마법사!');
+        FX.banner('3용사 강림!', '궁수 · 전사 · 마법사', '', 1000);
+        const triCols = ['#5fe08a', '#f5c542', '#7b8cff'];
+        const pts3 = (ev.lanes || []).map((lane, i) => { const lp3 = laneCenter(ev.p, lane); return { x: lp3.x, y: lp3.y, color: triCols[i % triCols.length] }; });
+        if (MD.BattleFX && MD.BattleFX.threeHeroesRise) {
+          try { MD.BattleFX.threeHeroesRise({ points: pts3 }); } catch (e) { }
+        } else {
+          pts3.forEach((tp3) => { FX.pillar(tp3.x, tp3.y, tp3.color, 220); FX.ring(tp3.x, tp3.y, tp3.color, 180, 'thick'); FX.ring(tp3.x, tp3.y, '#ffffff', 100); });
+        }
+        (ev.summoned || []).forEach((sx, i) => {
+          const spos = laneCenter(ev.p, sx.lane);
+          FX.flash(spos.x, spos.y, triCols[i % 3]);
+          FX.floatNum(spos.x, spos.y - 26, '영웅 강림!', 'buff big');
+          FX.burst(spos.x, spos.y, { count: 16, color: [triCols[i % 3], '#fff6c4'], speed: 5.5, size: 3.2, life: .8, shape: 'star' });
+        });
+        FX.shake(screenEl(), 'screen-shake', 320);
+        await sleep(320);
         break;
       }
       case 'heroClassRes': {

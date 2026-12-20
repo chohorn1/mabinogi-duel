@@ -22,12 +22,14 @@ window.MD = window.MD || {};
     hero: { key: 'hero', name: '신화', color: '#ff7ad9', stars: 5, dupGems: 120 },
     primordial: { key: 'primordial', name: '태초', color: '#9fefff', stars: 6, dupGems: 500 },
     /* v13: 👑 보스 — 스토리 최고 난이도 보스 격파로만 얻는 전용 등급 (진홍 + 로열 골드) */
-    boss: { key: 'boss', name: '보스', icon: '👑', color: '#ff4d6d', color2: '#f6c453', stars: 6, dupGems: 300 }
+    boss: { key: 'boss', name: '보스', icon: '👑', color: '#ff4d6d', color2: '#f6c453', stars: 6, dupGems: 300 },
+    /* v26: ✦ 초월 — 31일 출석 최종 보상 전용 등급 (보라 + 황금) · 팩·조합소·아레나 등장 0% */
+    mythic: { key: 'mythic', name: '초월', icon: '📅', color: '#e2b6ff', color2: '#ffd76a', stars: 6, dupGems: 500 }
   };
-  /* 등급순 정렬: 태초 → 보스 → 신화 → 전설 → 영웅급 → 희귀 → 일반 */
-  MD.RARITY_ORDER = ['primordial', 'boss', 'hero', 'legend', 'epic', 'rare', 'common'];
-  /* 필터 칩 순서: 보스 → 태초 → 신화 → 전설 → 영웅급 → 희귀 → 일반 */
-  MD.RARITY_FILTER_ORDER = ['boss', 'primordial', 'hero', 'legend', 'epic', 'rare', 'common'];
+  /* 등급순 정렬: 초월 → 태초 → 보스 → 신화 → 전설 → 영웅급 → 희귀 → 일반 */
+  MD.RARITY_ORDER = ['mythic', 'primordial', 'boss', 'hero', 'legend', 'epic', 'rare', 'common'];
+  /* 필터 칩 순서: 초월 → 보스 → 태초 → 신화 → 전설 → 영웅급 → 희귀 → 일반 */
+  MD.RARITY_FILTER_ORDER = ['mythic', 'boss', 'primordial', 'hero', 'legend', 'epic', 'rare', 'common'];
 
   MD.KW_INFO = {
     guard: { name: '수호', desc: '인접한 레인의 아군(영웅 포함)이 공격받을 때 대신 맞아냅니다.' },
@@ -1009,32 +1011,55 @@ window.MD = window.MD || {};
     ]
   });
 
+  /* ============ 📅 v26 신규 스펠 2종: 도르마무(출석 한정) · 3용사 (103 → 105장) ============ */
+  /* s_dormammu: 양측(내 필드 + 상대 필드) 전멸. attendanceOnly: true → 팩·조합소·아레나 드래프트·거래소 등장 0%.
+     오직 31일 출석 보상 최종일(31일차)에 확정 획득. rarity 'mythic'(초월) 은 이 카드 전용 등급. */
+  C.push({
+    id: 's_dormammu', name: '도르마무', attr: 'D', type: 'spell', rarity: 'mythic', spellCat: '필드마법·저주', castMode: '즉시', attendanceOnly: true,
+    lore: '차원의 균열이 활짝 열리며 보라빛과 황금빛 파동이 전장을 삼킨다. 아군도 적군도 가릴 것 없이 모든 크리처가 차원 너머로 사라지고, 오직 두 영웅만이 남는다.',
+    lv: [
+      { cost: 5, target: 'none', eff: [{ op: 'wipeAll' }], text: '내 필드와 상대 필드의 모든 크리처를 일괄 즉사시킵니다. (양측 전멸 · 부활·유언 효과 무시 · 영웅은 피해 없음)' },
+      { cost: 6, target: 'none', eff: [{ op: 'wipeAll' }], text: '내 필드와 상대 필드의 모든 크리처를 일괄 즉사시킵니다. (양측 전멸 · 부활·유언 효과 무시 · 영웅은 피해 없음)' },
+      { cost: 7, target: 'none', eff: [{ op: 'wipeAll' }], text: '내 필드와 상대 필드의 모든 크리처를 일괄 즉사시킵니다. (양측 전멸 · 부활·유언 효과 무시 · 영웅은 피해 없음)' }
+    ]
+  });
+  /* s_three_heroes: 아군 빈 칸(0~4번)에 용사: 궁수 → 전사 → 마법사 3명을 현재 영웅 레벨로 한꺼번에 소환 */
+  C.push({
+    id: 's_three_heroes', name: '3용사', attr: 'G', type: 'spell', rarity: 'legend', spellCat: '강화', castMode: '즉시',
+    lore: '숲의 명궁, 황금의 방패, 별을 읽는 마도사 — 세 영웅이 나란히 서서 전투를 준비한다. 세기의 대열이 한 번에 전장에 울려 퍼진다.',
+    lv: [
+      { cost: 5, target: 'none', eff: [{ op: 'summonThreeHeroes' }], text: '아군 빈 칸에 용사: 궁수 → 용사: 전사 → 용사: 마법사 3명을 한꺼번에 소환합니다. (현재 영웅 레벨로 소환 · 빈 칸이 부족하면 궁수부터 가능한 만큼)' },
+      { cost: 6, target: 'none', eff: [{ op: 'summonThreeHeroes' }], text: '아군 빈 칸에 용사: 궁수 → 용사: 전사 → 용사: 마법사 3명을 한꺼번에 소환합니다. (현재 영웅 레벨로 소환 · 빈 칸이 부족하면 궁수부터 가능한 만큼)' },
+      { cost: 7, target: 'none', eff: [{ op: 'summonThreeHeroes' }], text: '아군 빈 칸에 용사: 궁수 → 용사: 전사 → 용사: 마법사 3명을 한꺼번에 소환합니다. (현재 영웅 레벨로 소환 · 빈 칸이 부족하면 궁수부터 가능한 만큼)' }
+    ]
+  });
+
   // --- v24 특수 크리처: 3용사(궁수·전사·마법사) + 용사냥꾼 ---
   C.push({
     id: 'c_hero_archer', name: '용사: 궁수', attr: 'N', type: 'creature', rarity: 'rare',
     lore: '바람을 읽는 숲의 명궁. 한 번의 숨에 두 개의 화살이 날아가고, 전투가 길어질수록 손끝이 더 빨라진다.',
     lv: [
-      { cost: 4, atk: 1, def: 0, hp: 1, kw: [], doubleStrike: true, turnAtkGrow: 1, text: '2회 공격. 매 턴 시작 시 공격력 +1.' },
-      { cost: 5, atk: 2, def: 0, hp: 2, kw: [], doubleStrike: true, turnAtkGrow: 1, text: '2회 공격. 매 턴 시작 시 공격력 +1.' },
-      { cost: 6, atk: 3, def: 0, hp: 3, kw: [], doubleStrike: true, turnAtkGrow: 1, text: '2회 공격. 매 턴 시작 시 공격력 +1.' }
+      { cost: 1, atk: 1, def: 0, hp: 1, kw: [], doubleStrike: true, turnAtkGrow: 1, text: '2회 공격. 매 턴 시작 시 공격력 +1.' },
+      { cost: 2, atk: 2, def: 0, hp: 3, kw: [], doubleStrike: true, turnAtkGrow: 1, text: '2회 공격. 매 턴 시작 시 공격력 +1.' },
+      { cost: 3, atk: 4, def: 0, hp: 5, kw: [], doubleStrike: true, turnAtkGrow: 1, text: '2회 공격. 매 턴 시작 시 공격력 +1.' }
     ]
   });
   C.push({
     id: 'c_hero_warrior', name: '용사: 전사', attr: 'G', type: 'creature', rarity: 'rare',
     lore: '성벽처럼 서는 황금의 방패. 시간이 흐를수록 갑옷에 새겨진 룬이 단단해져, 그가 선 자리는 요새가 된다.',
     lv: [
-      { cost: 4, atk: 2, def: 1, hp: 2, kw: [], turnDefGrow: 1, text: '매 턴 시작 시 방어력 +1.' },
-      { cost: 5, atk: 3, def: 1, hp: 4, kw: [], turnDefGrow: 1, text: '매 턴 시작 시 방어력 +1.' },
-      { cost: 6, atk: 4, def: 2, hp: 6, kw: [], turnDefGrow: 1, text: '매 턴 시작 시 방어력 +1.' }
+      { cost: 1, atk: 2, def: 1, hp: 2, kw: [], turnDefGrow: 1, text: '매 턴 시작 시 방어력 +1.' },
+      { cost: 2, atk: 3, def: 2, hp: 5, kw: [], turnDefGrow: 1, text: '매 턴 시작 시 방어력 +1.' },
+      { cost: 3, atk: 5, def: 3, hp: 8, kw: [], turnDefGrow: 1, text: '매 턴 시작 시 방어력 +1.' }
     ]
   });
   C.push({
     id: 'c_hero_mage', name: '용사: 마법사', attr: 'M', type: 'creature', rarity: 'epic',
     lore: '별의 궤적을 읽는 젊은 마도사. 지팡이를 짚을 때마다 하늘에서 작은 유성이 적진에 쏟아진다.',
     lv: [
-      { cost: 4, atk: 1, def: 0, hp: 1, kw: [], turnAoeEnemy: 1, text: '매 턴 종료 시 모든 적 크리처에게 1 피해.' },
-      { cost: 5, atk: 2, def: 0, hp: 2, kw: [], turnAoeEnemy: 1, text: '매 턴 종료 시 모든 적 크리처에게 1 피해.' },
-      { cost: 6, atk: 3, def: 0, hp: 3, kw: [], turnAoeEnemy: 1, text: '매 턴 종료 시 모든 적 크리처에게 1 피해.' }
+      { cost: 1, atk: 1, def: 0, hp: 1, kw: [], turnAoeEnemy: 1, text: '매 턴 종료 시 모든 적 크리처에게 1 피해.' },
+      { cost: 2, atk: 2, def: 0, hp: 3, kw: [], turnAoeEnemy: 1, text: '매 턴 종료 시 모든 적 크리처에게 1 피해.' },
+      { cost: 3, atk: 4, def: 0, hp: 5, kw: [], turnAoeEnemy: 1, text: '매 턴 종료 시 모든 적 크리처에게 1 피해.' }
     ]
   });
   C.push({
@@ -1062,7 +1087,9 @@ window.MD = window.MD || {};
     d_abyss_gate: ['제거', '자원'], d_hex_doll: ['약화', '공격'],
     n_bloom: ['회복', '강화', '부활'],
     /* v24 신규 주문 8종 분류 */
-    s_armageddon: ['공격', '광역'], s_frenzy: ['약화', '광역'], s_chain_lightning: ['공격', '광역'], s_demon_blade: ['강화', '약화']
+    s_armageddon: ['공격', '광역'], s_frenzy: ['약화', '광역'], s_chain_lightning: ['공격', '광역'], s_demon_blade: ['강화', '약화'],
+    /* v26 신규 주문 2종 분류 */
+    s_dormammu: ['제거', '광역'], s_three_heroes: ['강화']
   };
   C.forEach(c => { if (c.type === 'spell') c.spellCats = SPELL_CAT_MAP[c.id] || ['공격']; });
 
@@ -1078,7 +1105,8 @@ window.MD = window.MD || {};
     n_poison: '약화', n_call: '강화', n_grace: '강화', n_thorns: '마법',
     g_boomcart: '마법', g_bounty: '강화', m_arcane_tome: '강화', m_meteor: '마법', m_seal: '약화',
     l_sunburst: '마법', d_abyss_gate: '저주', d_hex_doll: '저주', n_bloom: '강화',
-    s_armageddon: '마법', s_frenzy: '필드마법·저주', s_chain_lightning: '마법', s_demon_blade: '하이브리드'
+    s_armageddon: '마법', s_frenzy: '필드마법·저주', s_chain_lightning: '마법', s_demon_blade: '하이브리드',
+    s_dormammu: '필드마법·저주', s_three_heroes: '강화'
   };
   C.forEach(c => {
     if (c.type !== 'spell') return;
@@ -1089,7 +1117,7 @@ window.MD = window.MD || {};
   });
 
   // ============ 카드 가치 (거래 기준가) ============
-  MD.CARD_VALUE = { common: 60, rare: 150, epic: 400, legend: 1200, hero: 3000, primordial: 30000, boss: 30000 };
+  MD.CARD_VALUE = { common: 60, rare: 150, epic: 400, legend: 1200, hero: 3000, primordial: 30000, boss: 30000, mythic: 5000 };
   MD.cardValue = function (id) { const c = MD.CARD[id]; return c ? (MD.CARD_VALUE[c.rarity] || 60) : 0; };
 
   // ============ 일일 미션 템플릿 ============
@@ -1964,6 +1992,31 @@ window.MD = window.MD || {};
       desc: '단일 속성 12장 덱으로 출전 시 매 턴 시작 해당 속성 자원 +1', effect: '12장 덱이 모두 한 속성일 때만 발동합니다. 매 턴 시작 시 그 속성 자원을 1 추가로 얻습니다. (다속성 덱에서는 발동하지 않음)' }
   ];
 
+  /* ============ 🎚️ v26 스토리 난이도 1~10단계 배율 (GM 전용 · 저장 키 md_story_diff_level · 기본 6단계 ×1.12) ============
+     · MD.STORY 의 bossHp(일반/최고 난이도)는 5단계(×1.00 · v16 완화 기준값)를 기본 HP 로 둔다.
+     · 실제 표시(스토리 목록·모달)와 전투 시작 보스 HP에는 Core.storyBossHp(base) = Math.round(base × mult) 로
+       딱 한 번만 배율을 곱한다 (이중 곱셈 없음).
+     · 기본 단계 6(×1.12) — v16보다 '살짝만' 어렵게. 3중 패시브 스택 같은 옛 하드 요소는 되살리지 않는다. */
+  MD.STORY_DIFF_KEY = 'md_story_diff_level';
+  MD.STORY_DIFF_DEFAULT = 6;
+  MD.STORY_DIFF_LEVELS = [
+    { lv: 1, mult: 0.65, name: '아주 쉬움', desc: '보스 HP 35% 감소 — 입문·연습용' },
+    { lv: 2, mult: 0.75, name: '쉬움', desc: '보스 HP 25% 감소' },
+    { lv: 3, mult: 0.85, name: '약간 쉬움', desc: '보스 HP 15% 감소' },
+    { lv: 4, mult: 0.92, name: '조금 쉬움', desc: '보스 HP 8% 감소' },
+    { lv: 5, mult: 1.00, name: '표준 (v16 기준)', desc: 'v16 완화 난이도 그대로' },
+    { lv: 6, mult: 1.12, name: '살짝 상향 (기본값)', desc: '기본값 — 보스 HP 12% 상향' },
+    { lv: 7, mult: 1.25, name: '어려움', desc: '보스 HP 25% 상향' },
+    { lv: 8, mult: 1.38, name: '매우 어려움', desc: '보스 HP 38% 상향' },
+    { lv: 9, mult: 1.52, name: '가혹', desc: '보스 HP 52% 상향' },
+    { lv: 10, mult: 1.70, name: '극한', desc: '보스 HP 70% 상향 — 최고 난도' }
+  ];
+  MD.storyDiffInfo = function (lv) {
+    let n = Math.round(Number(lv));
+    if (!isFinite(n) || n < 1 || n > 10) n = MD.STORY_DIFF_DEFAULT;
+    return MD.STORY_DIFF_LEVELS[n - 1];
+  };
+
   /* ============ ✨ v25 처치(소멸) 이펙트 카탈로그 — 상점 구매 · 장착 (저장 키 md_ko_fx_owned / md_ko_fx_equipped) ============ */
   MD.KO_FX = [
     { id: 'default', name: '기본 소멸', icon: '🌫️', free: true, cost: null,
@@ -1992,6 +2045,59 @@ window.MD = window.MD || {};
   MD.KO_FX.forEach(function (f) { MD.KO_FX_BY_ID[f.id] = f; });
   MD.KO_FX_OWNED_KEY = 'md_ko_fx_owned';
   MD.KO_FX_EQUIPPED_KEY = 'md_ko_fx_equipped';
+
+  /* ============ 📅 v26 31일 출석 보상 테이블 (저장 키 md_attendance · Asia/Seoul 날짜 기준) ============
+     · 1~30일: 매일 보상(골드/다이아/별빛/부스터 팩 조합) · 7·14·21·28일 마일스톤은 특별 보너스
+     · 31일차 최종 보상: 도르마무(s_dormammu · 출석 한정) 확정 지급 + 보너스 골드/다이아/별빛/황실 팩 */
+  MD.ATTENDANCE_TOTAL = 31;
+  MD.ATTENDANCE_FINAL_CARD = 's_dormammu';
+  MD.ATTENDANCE_REWARDS = [
+    { day: 1, gold: 200, gems: 5 },
+    { day: 2, gold: 250, starlight: 20 },
+    { day: 3, gems: 6, starlight: 20 },
+    { day: 4, gold: 300 },
+    { day: 5, gold: 250, gems: 6 },
+    { day: 6, gold: 200, starlight: 40 },
+    { day: 7, gold: 600, gems: 20, packs: ['premium'], milestone: true, label: '7일 마일스톤' },
+    { day: 8, gold: 250, starlight: 30 },
+    { day: 9, gems: 8 },
+    { day: 10, gold: 300, gems: 5 },
+    { day: 11, gold: 200, starlight: 40 },
+    { day: 12, gold: 350 },
+    { day: 13, gems: 10, starlight: 30 },
+    { day: 14, gold: 1000, gems: 30, packs: ['royal'], milestone: true, label: '14일 마일스톤' },
+    { day: 15, gold: 300, gems: 8 },
+    { day: 16, gold: 300, starlight: 50 },
+    { day: 17, gems: 12 },
+    { day: 18, gold: 400 },
+    { day: 19, gold: 250, gems: 10 },
+    { day: 20, gems: 10, starlight: 60 },
+    { day: 21, gold: 1500, gems: 40, starlight: 100, packs: ['premium', 'premium'], milestone: true, label: '21일 마일스톤' },
+    { day: 22, gold: 400, gems: 12 },
+    { day: 23, gold: 400, starlight: 60 },
+    { day: 24, gold: 300, gems: 15 },
+    { day: 25, gold: 500, starlight: 60 },
+    { day: 26, gems: 15, starlight: 80 },
+    { day: 27, gold: 600, gems: 15 },
+    { day: 28, gold: 2000, gems: 60, starlight: 150, packs: ['royal', 'royal'], milestone: true, label: '28일 마일스톤' },
+    { day: 29, gold: 600, gems: 20 },
+    { day: 30, gold: 700, gems: 20, starlight: 120 },
+    { day: 31, card: 's_dormammu', label: '도르마무 (출석 한정)', gold: 3000, gems: 100, starlight: 300, packs: ['royal'], final: true }
+  ];
+  MD.attendanceReward = function (day) { return MD.ATTENDANCE_REWARDS[day - 1] || null; };
+  MD.attendanceRewardText = function (rw) {
+    if (!rw) return '';
+    const parts = [];
+    if (rw.gold) parts.push('💰 ' + rw.gold.toLocaleString() + ' G');
+    if (rw.gems) parts.push('💎 ' + rw.gems);
+    if (rw.starlight) parts.push('✨ ' + rw.starlight + ' 별빛');
+    const pk = { normal: '📦 기본 팩', premium: '🌟 프리미엄 팩', royal: '👑 황실 전설 확정 팩' };
+    const pc = {};
+    (rw.packs || []).forEach(function (p) { pc[p] = (pc[p] || 0) + 1; });
+    Object.keys(pc).forEach(function (p) { parts.push((pk[p] || ('📦 ' + p + ' 팩')) + ' ×' + pc[p]); });
+    if (rw.card && MD.CARD[rw.card]) parts.push('🃏 ' + MD.CARD[rw.card].name + ' 확정');
+    return parts.join(' · ');
+  };
 
   /* ---------------- 효과 설명(키워드 한 줄) ---------------- */
   MD.keywordList = function (kw) {

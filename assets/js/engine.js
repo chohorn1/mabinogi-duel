@@ -374,7 +374,8 @@
           if (killCtx && killCtx.killer != null && killCtx.killer !== pi) {
             gainXp(state, killCtx.killer, killCtx.via === 'melee' ? 2 : 1, 'kill');
           }
-          if (!c.isToken && !c.silenced) {
+          /* v26: 도르마무 양측 전멸(wipeKill)로 소멸한 크리처는 부활·유언 효과를 무시한다 */
+          if (!c.isToken && !c.silenced && !c.wipeKill) {
             const def = MD.CARD[c.cid];
             const L = def && def.lv[c.lv - 1];
             if (L && L.death && L.death.length) {
@@ -460,6 +461,48 @@
               damageCreature(state, en, l, dv, { magic: true });
             }
           }
+          cleanupDeaths(state);
+          break;
+        }
+        /* ---------- v26 신규 주문 효과: 도르마무(양측 전멸) · 3용사(3인 동시 소환) ---------- */
+        case 'wipeAll': {
+          /* 도르마무: 내 필드 + 상대 필드의 모든 크리처를 일괄 즉사.
+             부활(reborn)·유언(death) 무시 · 영웅은 피해 없음 · 양측 크리처 전부 파괴 */
+          const killed = [];
+          for (let pi = 0; pi < 2; pi++) {
+            const plW = P(state, pi);
+            for (let l = 0; l < 5; l++) {
+              const cw = plW.lanes[l]; if (!cw) continue;
+              killed.push({ p: pi, lane: l, cid: cw.cid, name: cw.name, attr: cw.attr });
+            }
+          }
+          emit(state, { t: 'wipeAll', p: actorIdx, killed: killed });
+          killed.forEach(function (k) {
+            const cw = P(state, k.p).lanes[k.lane];
+            if (cw) cw.wipeKill = true;   /* 부활·유언 무시 플래그 */
+          });
+          killed.forEach(function (k) { destroyCreature(state, k.p, k.lane); });
+          cleanupDeaths(state);
+          break;
+        }
+        case 'summonThreeHeroes': {
+          /* 3용사: 아군 빈 칸(0~4번, 왼쪽부터)에 궁수 → 전사 → 마법사 순으로 현재 영웅 레벨로 동시 소환.
+             빈 칸이 부족하면 가능한 만큼만 순서대로 소환. */
+          const mp3 = P(state, me);
+          const triIds = ['c_hero_archer', 'c_hero_warrior', 'c_hero_mage'];
+          const triSummoned = [];
+          for (let i = 0; i < triIds.length; i++) {
+            const lane = mp3.lanes.findIndex(function (x) { return !x; });
+            if (lane < 0) break;
+            const def3 = MD.CARD[triIds[i]];
+            if (!def3) continue;
+            const c3 = mkCreature(state, me, triIds[i], mp3.lv, {});
+            c3.summonedTurn = state.turn;
+            mp3.lanes[lane] = c3;
+            triSummoned.push({ lane: lane, cid: triIds[i], name: c3.name, attr: def3.attr, lv: mp3.lv, atk: c3.atk, hp: c3.hp });
+            emit(state, { t: 'summon', p: me, lane: lane, iid: c3.iid, cid: triIds[i], lv: mp3.lv, name: c3.name, atk: c3.atk, hp: c3.hp, def: c3.def || 0, attr: def3.attr, triple: true });
+          }
+          emit(state, { t: 'threeHeroes', p: me, lv: mp3.lv, lanes: triSummoned.map(function (x) { return x.lane; }), summoned: triSummoned });
           cleanupDeaths(state);
           break;
         }
@@ -809,6 +852,8 @@
       if (L.target === 'allyCreature' && livingAllies(state, pIdx).length === 0) return false;
       if (L.target === 'chain' && livingEnemies(state, pIdx).length === 0) return false;
       if (L.target === 'anyCreature' && livingEnemies(state, pIdx).length === 0 && livingAllies(state, pIdx).length === 0) return false;
+      /* v26: 3용사 — 빈 레인이 없으면 시전 불가 */
+      if ((L.eff || []).some(function (o) { return o.op === 'summonThreeHeroes'; }) && !p.lanes.some(l => !l)) return false;
     }
     return true;
   };
@@ -919,6 +964,9 @@
             const ts = (action.targetSide === 'ally') ? pIdx : foe(pIdx);
             if (action.targetLane == null || action.targetLane < 0 || action.targetLane > 4 || !P(state, ts).lanes[action.targetLane]) return { ok: false, error: 'bad_target' };
             targetLane = action.targetLane; targetOwner = ts;
+          } else if (tgt === 'none' && (L.eff || []).some(function (o) { return o.op === 'summonThreeHeroes'; })) {
+            /* v26: 3용사 — 빈 레인이 없으면 시전 불가 */
+            if (!p.lanes.some(l => !l)) return { ok: false, error: 'no_lane' };
           } else if (tgt === 'chain') {
             /* v24 체인라이트닝: ltr / rtl / range */
             if (livingEnemies(state, pIdx).length === 0) return { ok: false, error: 'bad_target' };
@@ -1186,6 +1234,32 @@
     }
     return val;
   }
+  /* v26 AI: 도르마무(양측 전멸) — 상대 크리처 가치에서 내 크리처 손실을 뺀 순가치 */
+  function aiWipeAllValue(state, pIdx, op) {
+    const me = P(state, pIdx), en = P(state, foe(pIdx));
+    let myVal = 0, enVal = 0;
+    const scoreC = (c, w) => c.hp * 0.3 + (c.def || 0) * 0.25 + (c.kw && c.kw.reborn ? 1.8 : 0) + (c.mres || 0) * 0.4 - (c.isToken ? 1.5 : 0);
+    for (let l = 0; l < 5; l++) {
+      const a = me.lanes[l];
+      if (a) myVal += 4.2 + a.atk * 0.55 + scoreC(a);
+      const e = en.lanes[l];
+      if (e) enVal += 5.0 + e.atk * 0.62 + scoreC(e) + (e.kw && e.kw.guard ? 0.6 : 0);
+    }
+    if (!enVal && !myVal) return -4.5;
+    return enVal - myVal * 1.08 - 0.8;
+  }
+  /* v26 AI: 3용사 — 빈 칸 수만큼 궁수→전사→마법사 소환 가치 */
+  function aiThreeHeroesValue(state, pIdx, op) {
+    const me = P(state, pIdx);
+    const empty = me.lanes.filter(l => !l).length;
+    if (empty <= 0) return -20;
+    const n = Math.min(3, empty);
+    const lv = me.lv || 1;
+    let val = 0;
+    const base = lv === 1 ? [2.4, 2.8, 2.2] : lv === 2 ? [4.2, 4.8, 3.6] : [6.4, 7.2, 5.6];
+    for (let i = 0; i < n; i++) val += base[i];
+    return val;
+  }
   function aiFrenzyValue(state, pIdx, op) {
     const en = P(state, foe(pIdx));
     const myN = livingAllies(state, pIdx).length, enN = livingEnemies(state, pIdx).length;
@@ -1389,6 +1463,9 @@
           else if (o.op === 'armageddon') val += aiArmageddonValue(state, pIdx, o);
           else if (o.op === 'frenzyAll') val += aiFrenzyValue(state, pIdx, o);
           else if (o.op === 'chainLightning' || o.op === 'demonBlade') val += 0;
+          /* v26 신규 주문 — 도르마무(wipeAll) · 3용사(summonThreeHeroes) */
+          else if (o.op === 'wipeAll') val += aiWipeAllValue(state, pIdx, o);
+          else if (o.op === 'summonThreeHeroes') val += aiThreeHeroesValue(state, pIdx, o);
         });
         val -= cost * 0.3;
         cands.push({ action: { type: 'play', iid: h.iid, targetLane }, score: val });

@@ -306,6 +306,131 @@
     try { localStorage.setItem(Core.KO_FX_EQUIPPED_KEY, id); } catch (e) { }
     return { ok: true, id: id };
   };
+  /* ---------- v26: 📅 31일 출석 보상 (localStorage['md_attendance'] · Asia/Seoul 날짜 기준) ----------
+     저장 구조: { day: 0~31, lastDate: 'YYYY-MM-DD', claimedDays: [1..day] }
+     · attendanceToday()      — 한국 시간(UTC+9) 기준 오늘 날짜 'YYYY-MM-DD'
+     · attendanceState()      — 정규화된 출석 상태 반환
+     · canClaimAttendance()   — 오늘 아직 안 받았고 31일 미만이면 true (하루 1회)
+     · claimAttendance()      — 오늘 보상 1일차 지급 → 31일차 도달 시 s_dormammu 확정 지급
+     · resetAttendance() / attendanceAdvanceTest() — 운영자(GM) 전용 테스트 도구 */
+  Core.ATTENDANCE_KEY = 'md_attendance';
+  Core.ATTENDANCE_TOTAL = 31;
+  Core.attendanceToday = function () {
+    /* 한국 시간은 UTC+9 고정(서머타임 없음) — 기기 시간대와 무관하게 서울 날짜를 계산한다 */
+    const kst = new Date(Date.now() + 9 * 3600 * 1000);
+    return kst.toISOString().slice(0, 10);
+  };
+  Core.attendanceState = function () {
+    let raw = null;
+    try { raw = S.get(Core.ATTENDANCE_KEY, null); } catch (e) { raw = null; }
+    if (!raw || typeof raw !== 'object') raw = {};
+    let days = Array.isArray(raw.claimedDays) ? raw.claimedDays.map(function (d) { return Math.floor(Number(d)) || 0; }).filter(function (d) { return d >= 1 && d <= 31; }) : [];
+    let day = Math.floor(Number(raw.day) || 0);
+    if (!days.length && day > 0) { for (let i = 1; i <= Math.min(31, day); i++) days.push(i); }
+    const maxDay = days.length ? Math.max.apply(null, days) : 0;
+    day = Math.max(0, Math.min(31, Math.max(day, maxDay)));
+    days = days.filter(function (d, i, arr) { return arr.indexOf(d) === i; }).sort(function (a, b) { return a - b; });
+    return { day: day, lastDate: (typeof raw.lastDate === 'string') ? raw.lastDate : '', claimedDays: days };
+  };
+  Core.saveAttendance = function (st) { S.set(Core.ATTENDANCE_KEY, st); };
+  Core.attendanceReward = function (day) {
+    return (MD.attendanceReward ? MD.attendanceReward(day) : ((MD.ATTENDANCE_REWARDS || [])[day - 1] || null));
+  };
+  Core.attendanceRewardText = function (rw) {
+    return (MD.attendanceRewardText ? MD.attendanceRewardText(rw) : '');
+  };
+  Core.attendanceClaimedToday = function () {
+    const st = Core.attendanceState();
+    return st.lastDate === Core.attendanceToday();
+  };
+  Core.canClaimAttendance = function () {
+    const st = Core.attendanceState();
+    return st.day < 31 && st.lastDate !== Core.attendanceToday();
+  };
+  Core.attendanceNextDay = function () {
+    const st = Core.attendanceState();
+    return st.day >= 31 ? 31 : st.day + 1;
+  };
+  Core._grantAttendanceReward = function (day) {
+    const rw = Core.attendanceReward(day);
+    if (!rw) return null;
+    const got = { day: day, gold: 0, gems: 0, starlight: 0, packs: [], card: null, isNew: false };
+    if (rw.gold) { Core.addGold(rw.gold); got.gold = rw.gold; }
+    if (rw.gems) { Core.addGems(rw.gems); got.gems = rw.gems; }
+    if (rw.starlight) { Core.addStarlight(rw.starlight); got.starlight = rw.starlight; }
+    (rw.packs || []).forEach(function (pid) { if (Core.addOwnedPack(pid, 1)) got.packs.push(pid); });
+    if (rw.card && MD.CARD[rw.card]) {
+      if (Core.hasCard(rw.card)) { Core.owned[rw.card] = Core.owned[rw.card] || 1; Core.saveOwned(); got.isNew = false; }
+      else { const res = Core.addCard(rw.card); got.isNew = !!res.isNew; }
+      got.card = rw.card;
+    }
+    return got;
+  };
+  Core.claimAttendance = function () {
+    const st = Core.attendanceState();
+    if (st.day >= 31) return { ok: false, error: 'complete', state: st };
+    const today = Core.attendanceToday();
+    if (st.lastDate === today) return { ok: false, error: 'already', state: st };
+    const next = st.day + 1;
+    const got = Core._grantAttendanceReward(next);
+    st.day = next; st.lastDate = today;
+    if (st.claimedDays.indexOf(next) < 0) st.claimedDays.push(next);
+    st.claimedDays.sort(function (a, b) { return a - b; });
+    Core.saveAttendance(st);
+    return { ok: true, day: next, reward: Core.attendanceReward(next), got: got, state: st, complete: next >= 31 };
+  };
+  Core.resetAttendance = function () {
+    const st = { day: 0, lastDate: '', claimedDays: [] };
+    Core.saveAttendance(st);
+    return st;
+  };
+  Core.attendanceAdvanceTest = function () {
+    /* 운영자(GM) 테스트: 날짜 제약 없이 다음 일차 보상을 즉시 지급 (+1일) — 마지막 날짜(lastDate)는 건드리지 않는다 */
+    const st = Core.attendanceState();
+    if (st.day >= 31) return { ok: false, error: 'complete', state: st };
+    const next = st.day + 1;
+    const got = Core._grantAttendanceReward(next);
+    st.day = next;
+    if (st.claimedDays.indexOf(next) < 0) st.claimedDays.push(next);
+    st.claimedDays.sort(function (a, b) { return a - b; });
+    Core.saveAttendance(st);
+    return { ok: true, day: next, reward: Core.attendanceReward(next), got: got, state: st, complete: next >= 31 };
+  };
+  /* ---------- v26: 🎚️ 스토리 난이도 1~10단계 (localStorage['md_story_diff_level'] · 기본 6단계 ×1.12) ----------
+     · storyDiffLevel()      — 저장된 단계(1~10), 없으면 기본 6
+     · setStoryDiffLevel(lv) — 1~10 으로 정규화해 즉시 저장
+     · storyDiffMult()       — 현재 배율(예: 6단계 1.12)
+     · storyBossHp(baseHp)   — Math.round(baseHp × mult) — 표시·전투 HP 공용(딱 한 번만 적용) */
+  Core.STORY_DIFF_KEY = (MD.STORY_DIFF_KEY || 'md_story_diff_level');
+  Core.storyDiffLevel = function () {
+    let v = null;
+    try { v = S.get(Core.STORY_DIFF_KEY, null); } catch (e) { v = null; }
+    if (v == null) {
+      try { v = localStorage.getItem(Core.STORY_DIFF_KEY); } catch (e) { v = null; }
+      if (v != null) { try { v = JSON.parse(v); } catch (e) { } }
+    }
+    let n = Math.round(Number(v));
+    if (!isFinite(n) || n < 1 || n > 10) n = MD.STORY_DIFF_DEFAULT || 6;
+    return n;
+  };
+  Core.setStoryDiffLevel = function (lv) {
+    let n = Math.round(Number(lv));
+    if (!isFinite(n)) n = MD.STORY_DIFF_DEFAULT || 6;
+    n = Math.max(1, Math.min(10, n));
+    try { localStorage.setItem(Core.STORY_DIFF_KEY, JSON.stringify(n)); } catch (e) { }
+    return n;
+  };
+  Core.storyDiffInfo = function (lv) {
+    const n = (lv == null) ? Core.storyDiffLevel() : Math.max(1, Math.min(10, Math.round(Number(lv)) || 6));
+    return MD.storyDiffInfo ? MD.storyDiffInfo(n) : { lv: n, mult: 1, name: '', desc: '' };
+  };
+  Core.storyDiffMult = function () {
+    const inf = Core.storyDiffInfo();
+    return inf && isFinite(inf.mult) ? inf.mult : 1;
+  };
+  Core.storyBossHp = function (baseHp) {
+    return Math.max(1, Math.round((Number(baseHp) || 0) * Core.storyDiffMult()));
+  };
   Core.saveWallet = function () { S.set('md_wallet', Core.wallet); };
   Core.saveOwned = function () { S.set('md_owned', Core.owned); };
   Core.saveDecks = function () { S.set('md_decks', Core.decks); };
@@ -580,10 +705,10 @@
      · Lv.1~2 스탯/효과 효율 + 키워드 + 등장/유언 효과 가산
      · 현재 덱의 부족한 역할(저/중/고코스트 · 크리처/주문 · 수호 · 회복/방어) 보완 가산
      · opts.preferAttrs(스토리 보스 추천 속성)와 일치하면 속성 상성 보너스 */
-  const RARITY_SCORE = { boss: 140, primordial: 130, hero: 100, legend: 78, epic: 58, rare: 40, common: 22 };
+  const RARITY_SCORE = { mythic: 160, boss: 140, primordial: 130, hero: 100, legend: 78, epic: 58, rare: 40, common: 22 };
   Core.RARITY_SCORE = RARITY_SCORE;
   Core.rarityScore = function (r) { return RARITY_SCORE[r] || 22; };
-  Core.RARITY_LABEL = { boss: '보스', primordial: '태초', hero: '신화', legend: '전설', epic: '영웅급', rare: '희귀', common: '일반' };
+  Core.RARITY_LABEL = { mythic: '초월', boss: '보스', primordial: '태초', hero: '신화', legend: '전설', epic: '영웅급', rare: '희귀', common: '일반' };
   Core.raritySummary = function (counts) {
     const order = ['boss', 'primordial', 'hero', 'legend', 'epic', 'rare', 'common'];
     return order.filter(r => counts && counts[r] > 0).map(r => (Core.RARITY_LABEL[r] || r) + counts[r]).join('·');
@@ -876,8 +1001,9 @@
   Core.rollPack = function (packId) {
     const pack = MD.PACK_BY_ID[packId];
     const cards = [];
-    /* v13: 👑 보스 한정(storyOnly) 카드는 rarity 'boss' 이면서 storyOnly — 뽑기 어디에서도 절대 등장하지 않는다 */
-    const rollable = c => !c.storyOnly && c.rarity !== 'boss';
+    /* v13: 👑 보스 한정(storyOnly) 카드는 rarity 'boss' 이면서 storyOnly — 뽑기 어디에서도 절대 등장하지 않는다
+       v26: 📅 출석 한정(attendanceOnly) 카드(도르마무)도 팩·조합소·아레나·거래소 등장 0% */
+    const rollable = c => !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly;
     const pool = MD.CARDS.filter(c => rollable(c) && (!pack.attr || c.attr === pack.attr));
     /* ✦ 태초(primordial)는 일반 등급 확률표(odds)에 넣지 않는다.
        오직 pack.primordialOdds(카드 1장당 %)의 별도 독립 추첨으로만 등장하며,
@@ -907,8 +1033,8 @@
   };  
   /* ---------- ⚗️ 카드 조합소 — 상위 등급 확정 조합 (✦ 태초·👑 보스는 절대 나오지 않음) ---------- */
   Core.rollCraft = function (toRarity) {
-    if (!toRarity || toRarity === 'primordial' || toRarity === 'boss') return null;   // ✦ 태초 · 👑 보스는 조합 불가
-    const pool = MD.CARDS.filter(c => c.rarity === toRarity && c.rarity !== 'primordial' && c.rarity !== 'boss' && !c.storyOnly);
+    if (!toRarity || toRarity === 'primordial' || toRarity === 'boss' || toRarity === 'mythic') return null;   // ✦ 태초 · 👑 보스 · 📅 초월은 조합 불가
+    const pool = MD.CARDS.filter(c => c.rarity === toRarity && c.rarity !== 'primordial' && c.rarity !== 'boss' && c.rarity !== 'mythic' && !c.storyOnly && !c.attendanceOnly);
     if (!pool.length) return null;
     const unowned = pool.filter(c => !Core.hasCard(c.id));      // 미보유 우선
     const pick = unowned.length ? unowned : pool;               // 전부 보유 시 중복

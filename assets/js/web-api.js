@@ -22,7 +22,7 @@
   var ROOM_TTL = 6 * 3600 * 1000;
   var HUB_TTL = 30 * 24 * 3600 * 1000;
   var START_RATING = 1000;
-  var CARD_VALUES = { common: 60, rare: 150, epic: 400, legend: 1200, hero: 3000, primordial: 30000 };
+  var CARD_VALUES = { common: 60, rare: 150, epic: 400, legend: 1200, hero: 3000, primordial: 30000, boss: 30000, mythic: 5000 };
   var CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   var TOPIC_ROOT = 'mabinogi-duel/v1/';
 
@@ -172,7 +172,7 @@
     setJSON(LS + 'decks', decks);
 
     /* 거래소 시드 — NPC 판매 상품 12종 (v13: 👑 보스 한정 카드는 거래소에 등장하지 않는다) */
-    var cards = MD.CARDS.filter(function (c) { return !c.token && !c.storyOnly && c.rarity !== 'boss'; });
+    var cards = MD.CARDS.filter(function (c) { return !c.token && !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly; });
     var listings = safeArr(getJSON(LS + 'listings', []));
     for (var i = 0; i < 12 && cards.length; i++) {
       var c = cards[(i * 4 + 3) % cards.length];
@@ -928,6 +928,8 @@
     var card_id = str(b.card, 24), card_name = str(b.name, 24), attr = str(b.attr, 4), rarity = str(b.rarity, 16);
     var price = toInt(b.price, 0);
     if (rarity === 'boss' || card_id.indexOf('b_') === 0) return { ok: false, error: 'boss_exclusive' };
+    /* v26: 📅 출석 한정(도르마무)은 거래소 판매 금지 */
+    if (rarity === 'mythic' || card_id === 's_dormammu') return { ok: false, error: 'attendance_exclusive' };
     if (!card_id) fail(400, 'no_card');
     if (price < 10 || price > 99999) fail(400, 'bad_price');
     var p = ensurePlayer();
@@ -991,6 +993,8 @@
     var b = ctx.body || {};
     var to_name = str(b.toName, 16), offer_card = str(b.offerCard, 24), want_card = str(b.wantCard, 24), message = str(b.message, 60);
     if (offer_card.indexOf('b_') === 0 || want_card.indexOf('b_') === 0) return { ok: false, error: 'boss_exclusive' };
+    /* v26: 📅 출석 한정(도르마무)은 카드 교환 불가 */
+    if (offer_card === 's_dormammu' || want_card === 's_dormammu') return { ok: false, error: 'attendance_exclusive' };
     if (!to_name || !offer_card || !want_card) fail(400, 'missing');
     var p = ensurePlayer();
     if (p.name === to_name) return { ok: false, error: 'self_trade' };

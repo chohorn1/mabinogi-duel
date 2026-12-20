@@ -633,9 +633,9 @@
   /* ============================================================
      v25: 무기 계열 판별 · 타격 이펙트/사운드 · 체인라이트닝 · 처치 이펙트
      ============================================================ */
-  BF.version = 'v25';
-  BF.stats = { chainLightning: 0, attackFx: 0, slash: 0, arrow: 0, pierce: 0, block: 0, koEffect: 0, koPreview: 0 };
-  BF.last = { weapon: [], ko: [], chain: null };   /* 검증용 최근 기록 */
+  BF.version = 'v26';
+  BF.stats = { chainLightning: 0, attackFx: 0, slash: 0, arrow: 0, pierce: 0, block: 0, koEffect: 0, koPreview: 0, dormammu: 0, threeHeroes: 0 };
+  BF.last = { weapon: [], ko: [], chain: null, dormammu: null, threeHeroes: null };   /* 검증용 최근 기록 */
 
   const WEAPON_RULES = [
     { type: 'arrow', re: /궁수|아처|사냥꾼|저격|활|화살|archer|hunter|sniper|bowman/i },
@@ -1153,6 +1153,200 @@
     let el = null; try { el = document.getElementById('ko-preview-stage'); } catch (e) { }
     BF.stats.koPreview++;
     return BF.koEffect(null, null, id, el ? { el: el, size: 78 } : { size: 96 });
+  };
+
+  /* ============================================================
+     v26 신규 연출: 📅 도르마무(양측 전멸 차원 파동) · 3용사(삼색 영웅 강림)
+     ============================================================ */
+
+  /* 도르마무 — 보라/황금 차원의 균열이 화면 중앙에서 퍼져 나가며 모든 크리처를 삼키는 Canvas 이펙트.
+     opts: { dur, points:[{x,y}] } — points(각 레인 중심)가 있으면 그 위치로도 파동이 번진다. */
+  BF.dormammuWave = function (opts) {
+    opts = opts || {};
+    BF.stats.dormammu++;
+    BF.last.dormammu = { at: Date.now(), points: (opts.points || []).length };
+    const ov = makeOverlay('fx-dormammu', 276);
+    if (!ov) return null;
+    ov.cv.setAttribute('data-fx', 'dormammu');
+    const W = ov.W, H = ov.H, cx = W / 2, cy = H * 0.46;
+    const dur = (opts.dur >= 600 && opts.dur <= 2000) ? opts.dur : 1100;
+    const pts = (opts.points || []).map(ptOf);
+    const t0 = performance.now();
+    const rnd = (function () { let sd = 20261220; return function () { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; }; })();
+    const colors = ['#e2b6ff', '#b56bff', '#7b6cff', '#ffd76a', '#fff3b0', '#ffffff'];
+    const stars = [];
+    for (let i = 0; i < 54; i++) {
+      const a = rnd() * Math.PI * 2, sp = 2.2 + rnd() * 6.6;
+      stars.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.82, sz: 1.6 + rnd() * 3.4, col: colors[Math.floor(rnd() * colors.length)], delay: rnd() * 0.22, tw: rnd() * Math.PI * 2 });
+    }
+    const sparks = [];
+    for (let i = 0; i < 26; i++) sparks.push({ a: rnd() * Math.PI * 2, r: 20 + rnd() * 46, sp: 0.5 + rnd() * 1.6, col: colors[Math.floor(rnd() * colors.length)] });
+    let stopped = false, raf = 0;
+    function finish() { if (stopped) return; stopped = true; if (raf) cancelAnimationFrame(raf); ov.remove(); }
+    function draw(now) {
+      if (!ov.alive) return;
+      const tm = now - t0, q = Math.max(0, Math.min(1, tm / dur));
+      const ctx = ov.ctx;
+      ctx.setTransform(ov.DPR, 0, 0, ov.DPR, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      const fade = 1 - Math.pow(q, 2.4);
+      /* 1) 중앙 차원 균열 글로우 */
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * (0.28 + q * 0.5));
+      g.addColorStop(0, 'rgba(255,240,190,' + (0.5 * fade) + ')');
+      g.addColorStop(0.28, 'rgba(181,107,255,' + (0.42 * fade) + ')');
+      g.addColorStop(0.62, 'rgba(70,40,160,' + (0.26 * fade) + ')');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      /* 2) 보라/황금 차원 파동 링 (3겹, 시차 확산) */
+      const rings = [{ d: 0, c: '#ffd76a', w: 7 }, { d: 0.12, c: '#b56bff', w: 9 }, { d: 0.26, c: '#ffffff', w: 4 }];
+      rings.forEach(function (rg) {
+        const qq = Math.max(0, Math.min(1, (q - rg.d) / (1 - rg.d)));
+        if (qq <= 0 || qq >= 1) return;
+        const rr = Math.pow(qq, 0.72) * Math.max(W, H) * 0.78;
+        ctx.save();
+        ctx.globalAlpha = (1 - qq) * 0.9;
+        ctx.strokeStyle = rg.c; ctx.shadowColor = rg.c; ctx.shadowBlur = 26;
+        ctx.lineWidth = rg.w * (1 - qq * 0.65);
+        ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      });
+      /* 3) 회전하는 마법진 (보라 + 황금 룬 눈금) */
+      ctx.save();
+      ctx.translate(cx, cy); ctx.rotate(q * 1.5);
+      const mcR = Math.min(W, H) * 0.3 * (0.7 + q * 0.35);
+      ctx.globalAlpha = 0.8 * fade;
+      ctx.strokeStyle = '#e2b6ff'; ctx.shadowColor = '#b56bff'; ctx.shadowBlur = 14; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, mcR, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#ffd76a'; ctx.shadowColor = '#ffd76a';
+      ctx.beginPath(); ctx.arc(0, 0, mcR * 0.74, 0, Math.PI * 2); ctx.stroke();
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6;
+        ctx.beginPath(); ctx.moveTo(Math.cos(a) * mcR * 0.8, Math.sin(a) * mcR * 0.8);
+        ctx.lineTo(Math.cos(a) * mcR * 0.97, Math.sin(a) * mcR * 0.97); ctx.stroke();
+      }
+      ctx.restore();
+      /* 4) 레인별 차원 파동 (지정된 points) */
+      pts.forEach(function (p, i) {
+        const qq = Math.max(0, Math.min(1, (q - 0.08 - i * 0.03) / 0.62));
+        if (qq <= 0 || qq >= 1) return;
+        ctx.save();
+        ctx.globalAlpha = (1 - qq) * 0.95;
+        ctx.strokeStyle = i % 2 ? '#ffd76a' : '#b56bff'; ctx.shadowColor = '#b56bff'; ctx.shadowBlur = 18; ctx.lineWidth = 5 * (1 - qq * 0.6);
+        ctx.beginPath(); ctx.arc(p.x, p.y, 26 + qq * 74, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      });
+      /* 5) 황금·보라 별가루 폭발 */
+      stars.forEach(function (st) {
+        const qq = Math.max(0, Math.min(1, (q - st.delay) / (1 - st.delay)));
+        if (qq <= 0) return;
+        const x = st.x + st.vx * (tm / 16) * (1 - qq * 0.35), y = st.y + st.vy * (tm / 16) * (1 - qq * 0.35);
+        const tw = 0.6 + 0.4 * Math.sin(tm * 0.02 + st.tw);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(tm * 0.004 + st.tw);
+        ctx.globalAlpha = (1 - qq) * tw; ctx.fillStyle = st.col; ctx.shadowColor = st.col; ctx.shadowBlur = 14;
+        const ss = st.sz * (1 - qq * 0.35);
+        ctx.beginPath(); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; ctx.lineTo(Math.cos(a) * ss * 1.8, Math.sin(a) * ss * 1.8); ctx.lineTo(Math.cos(a + Math.PI / 4) * ss * 0.4, Math.sin(a + Math.PI / 4) * ss * 0.4); } ctx.closePath(); ctx.fill();
+        ctx.restore();
+      });
+      /* 6) 차원 번개 아크 (상단 → 중앙) */
+      if (q < 0.85) {
+        ctx.save(); ctx.globalAlpha = 0.85 * fade; ctx.lineWidth = 2.2; ctx.shadowBlur = 16;
+        for (let i = 0; i < 4; i++) {
+          const col = i % 2 ? '#ffd76a' : '#d9a6ff';
+          ctx.strokeStyle = col; ctx.shadowColor = col;
+          const tx = cx + (Math.sin(i * 2.1 + tm * 0.012) * W * 0.32), ty = cy + (Math.cos(i * 1.7 + tm * 0.01) * H * 0.2);
+          zigzag(ctx, cx + (i - 1.5) * W * 0.2, 0, tx, ty, 7, 22 + (i * 4));
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      /* 7) 중앙 플래시 */
+      if (q < 0.2) {
+        ctx.save(); ctx.globalAlpha = (1 - q / 0.2) * 0.75;
+        ctx.fillStyle = '#fff6d8'; ctx.beginPath(); ctx.arc(cx, cy, 30 + q * 360, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      if (q < 1) raf = requestAnimationFrame(draw);
+      else finish();
+    }
+    raf = requestAnimationFrame(draw);
+    setTimeout(function () { if (!stopped) finish(); }, dur + 160);
+    return { duration: dur, canvas: ov.cv, stop: finish };
+  };
+
+  /* 3용사 — 궁수(초록) · 전사(황금) · 마법사(파랑) 삼색 영웅 기둥이 빈 칸에서 솟아오르는 Canvas 이펙트.
+     opts: { points:[{x,y,color}], dur } */
+  BF.threeHeroesRise = function (opts) {
+    opts = opts || {};
+    BF.stats.threeHeroes++;
+    const list = (opts.points || []).map(function (p, i) {
+      const pt = ptOf(p);
+      pt.color = p.color || ['#5fe08a', '#f5c542', '#7b8cff'][i % 3];
+      return pt;
+    });
+    BF.last.threeHeroes = { at: Date.now(), points: list.length };
+    const ov = makeOverlay('fx-threeheroes', 276);
+    if (!ov) return null;
+    ov.cv.setAttribute('data-fx', 'threeHeroes');
+    const W = ov.W, H = ov.H;
+    if (!list.length) {
+      list.push({ x: W * 0.25, y: H * 0.56, color: '#5fe08a' });
+      list.push({ x: W * 0.5, y: H * 0.5, color: '#f5c542' });
+      list.push({ x: W * 0.75, y: H * 0.56, color: '#7b8cff' });
+    }
+    const dur = (opts.dur >= 500 && opts.dur <= 1800) ? opts.dur : 900;
+    const t0 = performance.now();
+    const rnd = (function () { let sd = 261220; return function () { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; }; })();
+    const parts = [];
+    list.forEach(function (p) {
+      for (let i = 0; i < 22; i++) {
+        const a = rnd() * Math.PI * 2, sp = 1.2 + rnd() * 4.2;
+        parts.push({ x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.6, sz: 1.6 + rnd() * 3, col: i % 2 ? p.color : '#fff6d8', tw: rnd() * Math.PI * 2 });
+      }
+    });
+    let stopped = false, raf = 0;
+    function finish() { if (stopped) return; stopped = true; if (raf) cancelAnimationFrame(raf); ov.remove(); }
+    function draw(now) {
+      if (!ov.alive) return;
+      const tm = now - t0, q = Math.max(0, Math.min(1, tm / dur));
+      const ctx = ov.ctx;
+      ctx.setTransform(ov.DPR, 0, 0, ov.DPR, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      const fade = 1 - Math.pow(q, 2.2);
+      /* 삼색 영웅 기둥 */
+      list.forEach(function (p, i) {
+        const qq = Math.max(0, Math.min(1, (q - i * 0.06) / (1 - i * 0.06)));
+        if (qq <= 0) return;
+        const pillarH = Math.min(H * 0.62, 300) * Math.min(1, qq * 1.8);
+        const lg = ctx.createLinearGradient(0, p.y - pillarH, 0, p.y + 30);
+        lg.addColorStop(0, 'rgba(255,255,255,0)');
+        lg.addColorStop(0.55, p.color);
+        lg.addColorStop(1, 'rgba(255,255,255,0.85)');
+        ctx.save(); ctx.globalAlpha = (1 - qq * 0.85) * 0.62; ctx.fillStyle = lg; ctx.shadowColor = p.color; ctx.shadowBlur = 24;
+        ctx.fillRect(p.x - 14 - 8 * Math.sin(qq * Math.PI), p.y - pillarH, 28 + 16 * Math.sin(qq * Math.PI), pillarH + 30);
+        ctx.restore();
+        /* 확산 링 2겹 */
+        ctx.save(); ctx.globalAlpha = (1 - qq) * 0.92; ctx.strokeStyle = p.color; ctx.shadowColor = p.color; ctx.shadowBlur = 18; ctx.lineWidth = 5 * (1 - qq * 0.6);
+        ctx.beginPath(); ctx.arc(p.x, p.y, 26 + qq * 90, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = (1 - qq) * 0.55; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 14 + qq * 58, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      });
+      /* 별가루 */
+      parts.forEach(function (pt) {
+        const x = pt.x + pt.vx * (tm / 15), y = pt.y + pt.vy * (tm / 15) + 0.0009 * tm * tm;
+        const tw = 0.55 + 0.45 * Math.sin(tm * 0.02 + pt.tw);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(tm * 0.005 + pt.tw);
+        ctx.globalAlpha = fade * tw; ctx.fillStyle = pt.col; ctx.shadowColor = pt.col; ctx.shadowBlur = 12;
+        const ss = pt.sz * (1 - q * 0.3);
+        ctx.beginPath(); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; ctx.lineTo(Math.cos(a) * ss * 1.7, Math.sin(a) * ss * 1.7); ctx.lineTo(Math.cos(a + Math.PI / 4) * ss * 0.4, Math.sin(a + Math.PI / 4) * ss * 0.4); } ctx.closePath(); ctx.fill();
+        ctx.restore();
+      });
+      if (q < 1) raf = requestAnimationFrame(draw);
+      else finish();
+    }
+    raf = requestAnimationFrame(draw);
+    setTimeout(function () { if (!stopped) finish(); }, dur + 160);
+    return { duration: dur, canvas: ov.cv, stop: finish };
   };
 
   BF._runScene = runScene;

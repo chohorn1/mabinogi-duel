@@ -95,7 +95,7 @@
     const el = document.createElement('div');
     el.className = 'card attr-' + attr + ' r-' + rarity + ' rarity-' + rarity + ' lv-' + lv + ' ' + (opt.cls || '') +
       (type === 'spell' ? ' is-spell' : '') +
-      ((rarity === 'epic' || rarity === 'legend' || rarity === 'hero' || rarity === 'primordial' || rarity === 'boss') ? ' gloss' : '');
+      ((rarity === 'epic' || rarity === 'legend' || rarity === 'hero' || rarity === 'primordial' || rarity === 'boss' || rarity === 'mythic') ? ' gloss' : '');
     if (def && def.storyOnly) el.classList.add('story-only');
     if (isMasked) { el.classList.add('card-hidden-mask'); el.dataset.hiddenMask = '1'; }
     if (opt.w != null) el.style.setProperty('--w', typeof opt.w === 'number' ? opt.w + 'px' : opt.w);
@@ -105,11 +105,13 @@
     const rar = MD.RARITY[rarity] || MD.RARITY.common;
     const isPrim = rarity === 'primordial';
     const isBoss = rarity === 'boss';
-    const stars = (isPrim || isBoss) ? 6 : rar.stars;
+    const isMythic = rarity === 'mythic';
+    const stars = (isPrim || isBoss || isMythic) ? 6 : rar.stars;
     let starsHtml = '';
     if (isBoss) starsHtml += '<i class="boss-crown" aria-hidden="true">👑</i>';
+    if (isMythic) starsHtml += '<i class="myth-crown" aria-hidden="true">✦</i>';
     for (let i = 0; i < stars; i++) starsHtml += '<i class="star"></i>';
-    const starsTitle = isBoss ? '👑 보스 6★' : (isPrim ? '✦ 태초' : (rar.name + ' ' + rar.stars + '★'));
+    const starsTitle = isMythic ? '✦ 초월 6★ — 출석 한정' : (isBoss ? '👑 보스 6★' : (isPrim ? '✦ 태초' : (rar.name + ' ' + rar.stars + '★')));
 
     /* v24: 주문 카드 분류(spellCat) · 발동 방식(castMode) 배지 — 도감·덱 빌더·전투 손패 공통 */
     const castBadges = (def && type === 'spell' && !isMasked && (def.spellCat || def.castMode))
@@ -157,6 +159,7 @@
       `</div></div>` +
       (isPrim ? `<div class="prim-badge">✦ 태초 ✦</div>` : '') +
       (isBoss ? `<div class="boss-badge">👑 보스 👑</div>` : '') +
+      ((def && def.attendanceOnly) ? `<div class="myth-badge">📅 출석 한정 📅</div>` : '') +
       `<div class="fc tl"></div><div class="fc tr"></div><div class="fc bl"></div><div class="fc br"></div>` +
       `<div class="foil"></div>`;
     if (opt.cls && opt.cls.indexOf('selected') >= 0) el.classList.add('selected');
@@ -247,12 +250,16 @@
     const cats = def.type === 'spell' ? `<div class="detail-meta">${def.spellCat ? `<span class="chip cast-cat-chip">${UI.esc(def.spellCat)}</span><span class="chip cast-mode-chip">${UI.esc(def.castMode || '지정')} 발동</span>` : ''}${(def.spellCats || []).map(c => `<span class="chip gold">${UI.esc(c)} 주문</span>`).join('')}</div>` : '';
     const rar = MD.RARITY[def.rarity];
     const exclStage = def.storyOnly && MD.bossCardStage ? MD.bossCardStage(id) : null;
-    const exclBox = def.storyOnly ? `<div class="detail-excl-box">` +
+    const exclBox = def.attendanceOnly ? `<div class="detail-excl-box att-excl-box">` +
+      `<span class="att-badge">📅 출석 한정</span>` +
+      `<b class="dex-main">획득처: 31일 출석 보상 최종일 — 31일차 확정 지급</b>` +
+      `<span class="dex-note">팩 · 카드 조합소 · 아레나 드래프트 · 거래소에서는 획득할 수 없습니다. 매일 1회(한국 시간 자정 기준) 출석하여 <b>31일</b>을 채우면 반드시 얻을 수 있습니다.</span>` +
+      `</div>` : (def.storyOnly ? `<div class="detail-excl-box">` +
       `<span class="boss-excl-badge">👑 보스 한정</span>` +
       `<b class="dex-main">획득처: 스토리 ${exclStage ? exclStage.no : def.bossStage}장 「${UI.esc(exclStage ? exclStage.title : '')}」${exclStage ? ' — ' + UI.esc(exclStage.bossName) : ''} 🔥 최고 난이도 클리어</b>` +
       `<span class="dex-note">팩 · 카드 조합소 · 아레나 드래프트 · 거래소에서는 획득할 수 없습니다. 오직 해당 스토리 보스를 <b>🔥 최고 난이도</b>로 격파해야만 얻을 수 있는 한정 카드!</span>` +
-      `</div>` : '';
-    const bossTitleTag = def.rarity === 'boss' ? '👑 보스 👑' : (def.rarity === 'primordial' ? '✦ 태초 ✦' : '★'.repeat(rar.stars) + ' ' + UI.esc(rar.name));
+      `</div>` : '');
+    const bossTitleTag = def.rarity === 'mythic' ? '✦ 초월 ✦' : (def.rarity === 'boss' ? '👑 보스 👑' : (def.rarity === 'primordial' ? '✦ 태초 ✦' : '★'.repeat(rar.stars) + ' ' + UI.esc(rar.name)));
     const actions = (opt.actions || []).map((a, i) => `<button class="btn ${a.cls || ''}" data-act="${i}">${UI.esc(a.label)}</button>`).join('');
     const html =
       `<h3>${UI.esc(def.name)} <span style="font-family:var(--f-num);font-size:15px;color:${rar.color}">${bossTitleTag}</span></h3>` +
@@ -263,6 +270,7 @@
       `</div>` +
       `<div class="detail-info">` +
         `<div class="detail-name">${UI.esc(def.name)} <span class="chip attr-${def.attr}">${MD.ATTRS[def.attr].name}${def.attr}</span> <span class="chip">${def.type === 'creature' ? '크리처' : '주문'}</span>` +
+          (def.attendanceOnly ? ` <span class="att-badge sm">📅 출석 한정</span>` : '') +
           (def.storyOnly ? ` <span class="boss-excl-badge sm">👑 보스 한정</span>` : '') + `</div>` +
         cats +
         exclBox +

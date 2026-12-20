@@ -499,6 +499,20 @@
     if (!sfxAllowed()) return; sfx('reveal:' + (r || 'common'));
     const t = ac.currentTime + 0.004;
     const rar = r || 'common';
+    if (rar === 'mythic') {
+      /* ✦ 초월(도르마무 · 출석 한정): 차원 균열의 웅장한 팡파르 */
+      kick(t, 0.36, sfxBus, { f0: 120, f1: 32, dur: 0.7 });
+      [50, 57, 62, 66, 69, 74, 78, 81, 86, 93].forEach(function (m, i) {
+        pluck(N(m), t + i * 0.06, 1.5, 0.085, sfxBus, rev, {});
+        if (i >= 4) brass(N(m), t + i * 0.06, 0.55, 0.05, sfxBus, rev, { vib: true });
+      });
+      [[50, 57, 62, 66], [62, 66, 69, 74], [66, 69, 74, 78], [62, 66, 69, 74, 86]].forEach(function (ch, ci) {
+        ch.forEach(function (m) { pad(N(m), t + ci * 0.34, 1.4, 0.05, sfxBus, rev); });
+      });
+      [86, 90, 93, 98, 101].forEach(function (m, i) { bellF(N(m), t + 0.55 + i * 0.08, 1.7, 0.055, sfxBus, rev); });
+      noiseBurst(t + 0.05, 1.5, 0.05, 'bandpass', 600, sfxBus, 0.9, 7000);
+      return;
+    }
     if (rar === 'primordial') {
       /* ✦ 태초: 장엄한 오로라 팡파르 */
       const seq = [50, 57, 62, 66, 69, 74, 78, 81, 86, 90];
@@ -799,6 +813,40 @@
       noiseBurst(tt + 0.01, 0.3, 0.1, 'highpass', 3600, sfxBus, 0.9);
     }
     for (let i = 0; i < 12; i++) noiseBurst(t + 0.05 + Math.random() * 0.5, 0.04, 0.05, 'highpass', 4200 + Math.random() * 3000, sfxBus, 1.3);
+    stats.notes++;
+  };
+  /* 📅 v26 도르마무 — 차원 균열이 열리고 모든 크리처가 소멸하는 웅장한 파동음 */
+  AU.sfxDormammu = function () {
+    if (!sfxAllowed()) return; sfx('sfxDormammu');
+    const t = ac.currentTime + 0.003;
+    kick(t, 0.5, sfxBus, { f0: 140, f1: 28, dur: 1.1 });
+    const sub = ac.createOscillator(); sub.type = 'sine';
+    sub.frequency.setValueAtTime(52, t); sub.frequency.exponentialRampToValueAtTime(24, t + 0.9);
+    const sg = ac.createGain(); sg.gain.setValueAtTime(0.0001, t); sg.gain.exponentialRampToValueAtTime(0.16, t + 0.03); sg.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+    sub.connect(sg); sg.connect(sfxBus); sub.start(t); sub.stop(t + 1.0);
+    noiseBurst(t, 0.9, 0.16, 'bandpass', 260, sfxBus, 1.1, 5200, true);
+    noiseBurst(t + 0.05, 0.5, 0.08, 'highpass', 3600, sfxBus, 0.9);
+    [50, 57, 61, 66, 74, 81].forEach(function (m, i) { bellF(N(m), t + 0.16 + i * 0.075, 1.2, 0.042, sfxBus, rev); });
+    [62, 66, 69, 74].forEach(function (m) { pad(N(m), t + 0.12, 1.0, 0.04, sfxBus, rev); });
+    for (let i = 0; i < 3; i++) {
+      const tt = t + 0.22 + i * 0.13;
+      noiseBurst(tt, 0.34, 0.12, 'lowpass', 1200, sfxBus, 0.8, 120);
+      kick(tt, 0.26, sfxBus, { f0: 120 - i * 14, f1: 34, dur: 0.36 });
+    }
+    stats.notes++;
+  };
+  /* 📅 v26 3용사 — 삼색 영웅 강림 팡파르 */
+  AU.sfxThreeHeroes = function () {
+    if (!sfxAllowed()) return; sfx('sfxThreeHeroes');
+    const t = ac.currentTime + 0.003;
+    kick(t, 0.3, sfxBus, { f0: 130, f1: 40, dur: 0.38 });
+    [62, 66, 69, 74, 78, 81].forEach(function (m, i) {
+      brass(N(m), t + i * 0.055, 0.42, 0.055, sfxBus, rev, { vib: true });
+      pluck(N(m + 12), t + i * 0.055, 0.7, 0.06, sfxBus, rev, {});
+    });
+    [74, 78, 81, 86].forEach(function (m) { pad(N(m), t + 0.1, 0.8, 0.04, sfxBus, rev); });
+    [86, 90, 93].forEach(function (m, i) { bellF(N(m), t + 0.36 + i * 0.07, 1.0, 0.05, sfxBus, rev); });
+    noiseBurst(t, 0.5, 0.04, 'bandpass', 2600, sfxBus, 1.0, 7600);
     stats.notes++;
   };
   /* ✨ 처치(소멸) 이펙트 소리 — 장착/미리보기한 KO_FX id 별 전용 소멸음 */
@@ -1309,11 +1357,11 @@
   /* ---------------- 진단(검증용) ---------------- */
   AU.debug = function () {
     return {
-      version: 'v25', ctx: ac ? ac.state : 'none', unlocked: unlocked,
+      version: 'v26', ctx: ac ? ac.state : 'none', unlocked: unlocked,
       bgm: AU.currentBgm(), wanted: wantedBgm, bgmOn: bgmOn, sfxOn: sfxOn, vol: vol, muted: muted,
       notes: stats.notes, started: stats.started, tracks: activeTracks.length, sfx: Object.assign({}, stats.sfx)
     };
   };
   AU._tracks = TRACK_DEFS;
-  AU.version = 'v25';
+  AU.version = 'v26';
 })(window.MD);

@@ -78,7 +78,9 @@
     opt = opt || {};
     const def = MD.CARD[id];
     const t = def ? null : MD.TOKENS[id];
-    const name = def ? def.name : (opt.token && opt.token.name) || (t ? t.name : id);
+    /* v23: hiddenUntilOwned 카드 — 미보유 일반 유저에게는 ??? 어두운 실루엣으로 가린다 */
+    const isMasked = !!(def && MD.Core && MD.Core.isCardMasked && MD.Core.isCardMasked(id, def) && !opt.unmask);
+    const name = isMasked ? '???' : (def ? def.name : (opt.token && opt.token.name) || (t ? t.name : id));
     const attr = def ? def.attr : (opt.token && opt.token.attr) || (t ? t.attr : 'G');
     const artRaw = def ? def.art : (opt.token && opt.token.art) || (t ? t.art : '');
     const art = (MD.Art && artRaw) ? MD.Art.url(artRaw) : artRaw;
@@ -95,6 +97,7 @@
       (type === 'spell' ? ' is-spell' : '') +
       ((rarity === 'epic' || rarity === 'legend' || rarity === 'hero' || rarity === 'primordial' || rarity === 'boss') ? ' gloss' : '');
     if (def && def.storyOnly) el.classList.add('story-only');
+    if (isMasked) { el.classList.add('card-hidden-mask'); el.dataset.hiddenMask = '1'; }
     if (opt.w != null) el.style.setProperty('--w', typeof opt.w === 'number' ? opt.w + 'px' : opt.w);
     el.dataset.id = id;
     if (opt.dataset) Object.keys(opt.dataset).forEach(k => { el.dataset[k] = opt.dataset[k]; });
@@ -108,14 +111,17 @@
     for (let i = 0; i < stars; i++) starsHtml += '<i class="star"></i>';
     const starsTitle = isBoss ? '👑 보스 6★' : (isPrim ? '✦ 태초' : (rar.name + ' ' + rar.stars + '★'));
 
-    const hasCost = L.cost != null;
+    const hasCost = L.cost != null && !isMasked;
     const costN = hasCost ? (L.cost | 0) : 0;
-    const costHtml = hasCost
+    const costHtml = isMasked ? '<span class="cost-num">?</span>'
+      : (hasCost
       ? `<span class="cost-num">${costN}</span><span class="${UI.costRowCls(costN)}">${UI.costIcons(attr, costN)}</span>`
-      : '';
+      : '');
 
     let stats;
-    if (type === 'creature') {
+    if (isMasked) {
+      stats = `<div class="card-stats hidden-stats"><div class="stat-badge atk" title="???"><small>⚔</small>?</div><div class="stat-badge def" title="???"><small>🛡</small>?</div><div class="stat-badge hp" title="???"><small>♥</small>?</div></div>`;
+    } else if (type === 'creature') {
       const defV = L.def || 0;
       stats = `<div class="card-stats">` +
         `<div class="stat-badge atk" title="공격력"><small>⚔</small>${L.atk}</div>` +
@@ -129,17 +135,18 @@
 
     // tooltip keyword dots for small cards
     let kwDots = '';
-    if (def && type === 'creature' && (L.kw || []).length) {
+    if (!isMasked && def && type === 'creature' && (L.kw || []).length) {
       kwDots = `<div class="kw-dots">` + MD.keywordList(L.kw).map(k => `<span class="kw-dot">${UI.esc(k)}</span>`).join('') + `</div>`;
     }
-    const textHtml = opt.noText ? '' : `<div class="ct-txt">${UI.esc(L.text || '—')}</div>${kwDots}`;
+    const textHtml = isMasked ? `<div class="ct-txt hidden-txt">??? — 정체를 알 수 없는 숨은 카드</div>`
+      : (opt.noText ? '' : `<div class="ct-txt">${UI.esc(L.text || '—')}</div>${kwDots}`);
     el.innerHTML =
       `<div class="card-frame"><div class="card-inner">` +
         `<div class="card-crest"></div>` +
         `<div class="cost-gem${hasCost ? '' : ' no-cost'}${opt.unaff ? ' unaff' : ''}">${costHtml}</div>` +
         `<div class="lv-badge" title="Lv.${lv}"><span class="lv-s">Lv.</span><b class="lv-n">${lv}</b></div>` +
         `<div class="name-ribbon"><i class="rb-tail l"></i><i class="rb-tail r"></i><div class="rb-band"><span class="rb-name">${UI.esc(name)}</span></div></div>` +
-        `<div class="card-art"><img src="${art}" alt="${UI.esc(name)}" draggable="false"></div>` +
+        `<div class="card-art${isMasked ? ' silhouette' : ''}"><img src="${art}" alt="${UI.esc(name)}" draggable="false"></div>` +
         `<div class="rarity-stars" title="${starsTitle}">${starsHtml}</div>` +
         stats +
         `<div class="card-text">${textHtml}</div>` +
@@ -195,6 +202,20 @@
     const def = MD.CARD[id];
     if (!def) return;
     const Core = MD.Core;
+    /* v23: 숨은 보상 한정 카드 — 미보유 일반 유저에게는 정체·일러스트·능력치를 모두 ??? 로 가린 상세 */
+    if (Core && Core.isCardMasked && Core.isCardMasked(id, def) && !opt.unmask) {
+      const packOv0 = document.getElementById('pack-overlay');
+      const abovePack0 = opt.abovePack != null ? !!opt.abovePack : !!(packOv0 && packOv0.classList.contains('show'));
+      const maskedBig = UI.cardEl(id, { lv: 1, w: 'clamp(210px, 60vw, 270px)', cls: 'detail-big-card' }).outerHTML;
+      UI.modal(`<h3>??? <span class="chip boss-excl">👑 숨은 한정 카드</span></h3>` +
+        `<div class="detail-zoom"><div class="detail-stage" id="detail-stage" data-lv="1">${maskedBig}</div></div>` +
+        `<div class="detail-info"><div class="detail-name">??? <span class="chip boss-excl sm">👑 숨은 한정 카드</span></div>` +
+        `<div class="detail-lore">아직 정체를 알 수 없는 숨은 카드입니다. 어딘가의 최고 난이도 보스를 격파하면 그 모습을 드러냅니다.</div>` +
+        `<div class="detail-meta"><span class="chip">보유 0장</span><span class="chip">???</span></div></div>` +
+        `<div class="modal-actions"><button class="btn ghost" data-mask-close="1">닫기</button></div>`,
+        { cls: 'card-detail card-hidden-detail', abovePack: abovePack0, onMount: (m) => { const b = m.querySelector('[data-mask-close]'); if (b) b.onclick = () => UI.closeModal(); } });
+      return;
+    }
     const own = Core.ownCount(id);
     const startLv = Math.max(1, Math.min(3, opt.curLv || 1));
     const bigW = 'clamp(210px, 60vw, 270px)';

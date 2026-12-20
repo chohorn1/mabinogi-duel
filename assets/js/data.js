@@ -937,6 +937,37 @@ window.MD = window.MD || {};
     ]
   });
 
+  // ============ 👑 숨은 보상 한정 · 시즌 5 (v23 · STORY ONLY · hiddenUntilOwned) — 26·28·30장 🔥 최고 난이도 격파 보상 3종 ============
+  // 시즌 5 「침묵의 경계」 최고 난이도 보스 격파 시에만 획득. storyOnly: true → 팩·조합소·아레나·거래소 등장 0%.
+  // hiddenUntilOwned: true → 미보유 일반 유저의 도감·덱 빌더·아바타 목록에서는 ??? 어두운 실루엣으로 가려진다(획득하거나 관리자일 때 공개).
+  C.push({
+    id: 'b_mirage', name: '거울의 마녀 미라주', attr: 'M', type: 'creature', rarity: 'boss', storyOnly: true, hiddenUntilOwned: true, bossStage: 26,
+    lore: '깨진 거울마다 다른 얼굴이 비친다. 그녀는 그중 어느 것이 진짜 자신인지 오래전에 잊었고, 지금은 모든 얼굴로 동시에 웃는다.',
+    lv: [
+      { cost: 5, atk: 8, def: 2, hp: 8, kw: ['mres:3'], entry: [{ op: 'dmgRandomEnemy', v: 2, n: 3 }, { op: 'drainEnemyRes', v: 1 }, { op: 'addRes', attr: 'M', v: 1 }], text: '마법 내성 3. 등장: 무작위 적 크리처 3명에게 2 피해, 상대 자원 -1, 마나 +1.' },
+      { cost: 6, atk: 11, def: 3, hp: 12, kw: ['mres:4', 'pierce'], entry: [{ op: 'dmgAllEnemy', v: 3 }, { op: 'destroyWeakRandomEnemy', maxAtk: 4 }, { op: 'drainEnemyRes', v: 1 }, { op: 'addRes', attr: 'M', v: 2 }, { op: 'discardRandomEnemy', n: 1 }], text: '마법 내성 4, 관통. 등장: 모든 적 크리처에게 3 피해, 공격력 4 이하 적 1명 제거, 상대 자원 -1, 마나 +2, 상대는 무작위로 손패 1장을 버립니다.' },
+      { cost: 7, atk: 16, def: 4, hp: 17, kw: ['mres:5', 'pierce', 'reborn:8'], entry: [{ op: 'dmgAllEnemy', v: 5 }, { op: 'destroyWeakRandomEnemy', maxAtk: 6 }, { op: 'drainEnemyRes', v: 2 }, { op: 'addRes', attr: 'M', v: 3 }, { op: 'discardRandomEnemy', n: 1 }, { op: 'recallRandom', n: 1 }], text: '마법 내성 5, 관통, 부활 8. 등장: 모든 적 크리처에게 5 피해, 공격력 6 이하 적 1명 제거, 상대 자원 -2, 마나 +3, 상대는 무작위로 손패 1장을 버리고, 내 묘지에서 무작위 카드 1장을 손패로.' }
+    ]
+  });
+  C.push({
+    id: 'b_sola', name: '공허의 수호자 솔라', attr: 'N', type: 'creature', rarity: 'boss', storyOnly: true, hiddenUntilOwned: true, bossStage: 28,
+    lore: '별이 하나둘 꺼진 정원을 홀로 지키는 수호자. 가슴의 공허는 그가 잃어버린 밤하늘을 대신 품고 있으며, 그 공허가 그를 방패 삼아 모든 것을 막아선다.',
+    lv: [
+      { cost: 5, atk: 7, def: 3, hp: 10, kw: ['guard', 'regen:3'], entry: [{ op: 'healAllAllyCreatures', v: 3 }, { op: 'healHero', v: 6 }, { op: 'addRes', attr: 'N', v: 1 }], text: '수호, 재생 3. 등장: 내 모든 크리처 3 회복, 내 영웅 6 회복, 자연 +1.' },
+      { cost: 6, atk: 10, def: 4, hp: 14, kw: ['guard', 'regen:4', 'mres:3'], entry: [{ op: 'healAllAllyCreatures', v: 4 }, { op: 'buffAllAlly', atk: 1, hp: 1 }, { op: 'healHero', v: 9 }, { op: 'addRes', attr: 'N', v: 2 }, { op: 'cleanseAllAlly' }], text: '수호, 재생 4, 마법 내성 3. 등장: 내 모든 크리처 4 회복 및 독 정화(독 면역), 내 크리처 모두 +1/+1, 내 영웅 9 회복, 자연 +2.' },
+      { cost: 7, atk: 15, def: 5, hp: 19, kw: ['guard', 'regen:5', 'mres:4', 'reborn:8'], entry: [{ op: 'healAllAllyCreatures', v: 5 }, { op: 'buffAllAlly', atk: 2, hp: 2 }, { op: 'grantKeywordAllAlly', kw: 'guard' }, { op: 'destroyWeakRandomEnemy', maxAtk: 5 }, { op: 'healHero', v: 13 }, { op: 'addRes', attr: 'N', v: 3 }, { op: 'cleanseAllAlly' }], text: '수호, 재생 5, 마법 내성 4, 부활 8. 등장: 내 모든 크리처 5 회복 및 독 정화(독 면역), 내 크리처 모두 +2/+2 및 수호 부여, 공격력 5 이하 적 1명 제거, 내 영웅 13 회복, 자연 +3.' }
+    ]
+  });
+  C.push({
+    id: 'b_zero', name: '경계의 신 제로', attr: 'D', type: 'creature', rarity: 'boss', storyOnly: true, hiddenUntilOwned: true, bossStage: 30,
+    lore: '빛과 공허의 경계, 그 선 위에 홀로 서 있는 신. 그는 어느 쪽에도 속하지 않기에 어느 쪽의 힘도 모두 쓸 수 있고, 그가 손을 뻗으면 경계 자체가 무너진다.',
+    lv: [
+      { cost: 5, atk: 9, def: 3, hp: 10, kw: ['pierce', 'reborn:5'], entry: [{ op: 'dmgAllEnemy', v: 3 }, { op: 'dmgEnemyHero', v: 2 }, { op: 'drainEnemyRes', v: 1 }, { op: 'addRes', attr: 'D', v: 1 }], text: '관통, 부활 5. 등장: 모든 적 크리처에게 3 피해, 상대 영웅에게 2 피해, 상대 자원 -1, 어둠 +1.' },
+      { cost: 6, atk: 13, def: 4, hp: 15, kw: ['pierce', 'reborn:9', 'mres:3'], entry: [{ op: 'dmgAllEnemy', v: 4 }, { op: 'destroyWeakRandomEnemy', maxAtk: 5 }, { op: 'buffAllAlly', atk: 1, hp: 1 }, { op: 'dmgEnemyHero', v: 3 }, { op: 'addRes', attr: 'D', v: 2 }, { op: 'recallRandom', n: 1 }], text: '관통, 부활 9, 마법 내성 3. 등장: 모든 적 크리처에게 4 피해, 공격력 5 이하 적 1명 제거, 내 크리처 모두 +1/+1, 상대 영웅에게 3 피해, 어둠 +2, 내 묘지에서 무작위 카드 1장을 손패로.' },
+      { cost: 7, atk: 21, def: 5, hp: 22, kw: ['guard', 'pierce', 'reborn:12', 'mres:5'], entry: [{ op: 'dmgAllEnemy', v: 6 }, { op: 'destroyStrongestEnemy' }, { op: 'buffAllAlly', atk: 2, hp: 2 }, { op: 'grantKeywordAllAlly', kw: 'pierce' }, { op: 'dmgEnemyHero', v: 5 }, { op: 'healHero', v: 10 }, { op: 'addRes', attr: 'D', v: 3 }, { op: 'recallRandom', n: 1 }], text: '수호, 관통, 부활 12, 마법 내성 5. 등장: 모든 적 크리처에게 6 피해, 가장 강한 적 1명 제거, 내 크리처 모두 +2/+2 및 관통 부여, 상대 영웅에게 5 피해, 내 영웅 10 회복, 어둠 +3, 내 묘지에서 무작위 카드 1장을 손패로.' }
+    ]
+  });
+
   // ============ 주문 8종 분류 ============
   MD.SPELL_CATS = ['공격', '광역', '회복', '강화', '약화', '제거', '부활', '자원'];
   const SPELL_CAT_MAP = {
@@ -1123,6 +1154,13 @@ window.MD = window.MD || {};
       desc: '별빛 성전의 가장 깊은 곳, 시간마저 잠든 영원의 왕좌가 모습을 드러낸다. 왕좌를 차지하려는 자들과, 그것을 지키는 최후의 왕이 기다린다.',
       bonus: { gold: 5000, gems: 400, packs: 3 },
       bonusText: '황실 전설팩 3개 + 💎400 + 5,000G'
+    },
+    {
+      id: 5, name: '침묵의 경계', from: 25, to: 30, hidden: true,
+      sub: '시즌 5 · 침묵의 경계 (25~30장)',
+      desc: '영원의 왕마저 잠든 뒤, 왕좌 너머의 균열이 열리며 드러난 에린의 기록에 없는 미지의 영역. 봉인된 경계 너머에서 여섯 수호자가 기다린다.',
+      bonus: { gold: 10000, gems: 777, packs: 5 },
+      bonusText: '황실 전설팩 5개 + 💎777 + 10,000G'
     }
   ];
 
@@ -1621,6 +1659,152 @@ window.MD = window.MD || {};
         deck: ['b_arlen', 'b_arcana', 'b_morgana', 'b_avis', 'g_nuada', 'm_elatha', 'n_ceridwen', 'd_crom', 'l_morrighan', 'l_crusader', 'g_hero_kadan', 'n_forest_guardian']
       }
     }
+,
+    /* ===================== 시즌 5 · 침묵의 경계 (25~30장 · v23 히든 시즌) ===================== */
+    {
+      no: 25, season: 5, title: '침묵의 회랑', sub: '시즌 5 · 침묵의 경계 · 제25장', bossName: '침묵의 파수꾼 녹티스', bossImg: 'assets/bg/portraits/boss25.webp',
+      lore: '영원의 왕마저 잠든 뒤, 왕좌 너머에 열린 균열을 지키는 검은 갑옷의 파수꾼. 그의 발소리조차 이 회랑에서는 들리지 않는다.',
+      quote: '……소리 내지 마라. 이곳에서는 침묵만이 살아남는다.', taunt: '그대의 주문도, 함성도 모두 이 회랑에서 삼켜지리라.',
+      desc: '시즌 5의 첫 관문. 매 턴 어둠 +1, 영웅 방어 +1의 침묵 파수꾼. 어둠과 봉인 주문으로 압박하는 덱이다.',
+      guide: { attrs: ['L', 'G'], style: '빛의 수호·회복으로 버티며 정면 돌파',
+        tips: [
+          '보스가 매 턴 어둠을 얻고 영웅 방어 +1로 버티므로, 빛(L)의 수호·회복으로 전선을 지키며 골드(G)의 화력으로 밀어붙이세요.',
+          '어둠 덱 특유의 흡혈·부활 크리처가 많으니 침묵·제거 주문을 아껴 두었다가 핵심 크리처에 쓰세요.',
+          '보스의 봉인 주문은 마나(M)를 말려 주문 중심 덱을 흔드니, 크리처 비중이 높은 덱이 안정적입니다.'
+        ],
+        hardTip: '최고 난이도는 어둠 +2에 보스 덱이 한층 두꺼워집니다. 고공격력 크리처의 관통으로 영웅 방어를 뚫고, 침묵으로 보스의 흡혈 크리처를 잠그세요.' },
+      deck: ['d_skeleton', 'd_assassin', 'd_wraith', 'd_vampire', 'd_hex_doll', 'd_curse', 'd_contract', 'd_soul_armor', 'm_seal', 'm_warp', 'd_abyss_gate', 'd_king_of_ghouls'],
+      passive: { resBonus: { attr: 'D', amt: 1 }, heroArmor: 1 }, passiveText: '매 턴 어둠 +1 · 영웅 방어 +1', ai: 'master', bossHp: 56,
+      winQuote: '…회랑의 침묵이 갈라졌군. 너머의 거울들이 그대를 기다린다.', loseQuote: '그대의 모든 소리가 침묵에 삼켜졌다.',
+      reward: { gold: 3600, gems: 250, starlight: 540, card: 'd_reaper', pack: 'attr_D', repeat: { gold: 1440, gems: 45, starlight: 135 } },
+      hard: {
+        bossHp: 64, ai: 'master',
+        passive: { resBonus: { attr: 'D', amt: 2 }, heroArmor: 1 },
+        passiveText: '매 턴 어둠 +2 · 영웅 방어 +1',
+        deck: ['d_lord', 'd_reaper', 'd_king_of_ghouls', 'd_vampire', 'd_blood_priestess', 'd_soul_armor', 'd_abyss_gate', 'd_curse', 'd_contract', 'm_seal', 'm_warp', 'd_soulthief']
+      }
+    },
+    {
+      no: 26, season: 5, title: '거울의 제단', sub: '시즌 5 · 침묵의 경계 · 제26장', bossName: '거울의 마녀 미라주', bossImg: 'assets/bg/portraits/boss26.webp',
+      lore: '깨진 거울마다 다른 얼굴이 비친다. 그녀는 그중 어느 것이 진짜 자신인지 오래전에 잊었다.',
+      quote: '어느 쪽이 진짜 나일까? 맞혀 보아라. 틀리면, 그대의 얼굴도 거울 속에 갇히리라.', taunt: '거울아, 거울아 — 오늘은 누가 가장 약할까?',
+      desc: '매 턴 마나 +1, 영웅 1 회복의 거울 마녀. 주문을 쏟아 내며 환영을 부리는 마나 컨트롤 덱이다.',
+      guide: { attrs: ['N', 'G'], style: '자연의 재생·수호로 주문 폭풍 버티기',
+        tips: [
+          '보스가 매 턴 마나를 추가로 얻고 영웅을 회복하며 주문을 퍼붓습니다. 자연(N)의 재생·수호 크리처로 버티세요.',
+          '마법 내성이 높은 크리처와 골드(G)의 속공으로 마나 크리처를 먼저 정리하면 주문 압박이 줄어듭니다.',
+          '봉인·변신 주문은 보스의 핵심 크리처가 나온 직후에 쓰는 것이 가장 효과적입니다.'
+        ],
+        hardTip: '최고 난이도는 마나 +2에 영웅 회복 2, 그리고 보스 전용 「거울의 마녀 미라주」가 합류합니다. 침묵·제거로 미라주를 끊고 마법 내성 크리처로 주문을 흘려보내세요.' },
+      deck: ['m_ice_mage', 'm_mirror_mage', 'm_scholar', 'm_arcane_tome', 'm_frostshield', 'm_fireball', 'm_warp', 'm_seal', 'm_drain', 'm_runic_golem', 'm_icegiant', 'm_archmage'],
+      passive: { resBonus: { attr: 'M', amt: 1 }, heroRegen: 1 }, passiveText: '매 턴 마나 +1 · 영웅 1 회복', ai: 'master', bossHp: 58,
+      winQuote: '거울이… 전부 무너졌어. 이제야 내 얼굴이 하나로 보이는구나.', loseQuote: '그대의 얼굴은 이제 내 거울 컬렉션의 일부다.',
+      reward: { gold: 3900, gems: 270, starlight: 580, card: 'm_archmage', pack: 'attr_M', repeat: { gold: 1560, gems: 49, starlight: 145 } },
+      /* v23: 👑 숨은 보상 한정 카드 — 🔥 최고 난이도 격파 시에만 획득 (미보유 일반 유저 도감에서는 ??? 실루엣) */
+      rewardCard: 'b_mirage',
+      hard: {
+        bossHp: 66, ai: 'master',
+        passive: { resBonus: { attr: 'M', amt: 2 }, heroRegen: 2 },
+        passiveText: '매 턴 마나 +2 · 영웅 2 회복',
+        deck: ['b_mirage', 'm_archmage', 'm_witchlady', 'm_elatha', 'm_meteor', 'm_seal', 'm_warp', 'm_drain', 'm_frostshield', 'm_runic_golem', 'm_icegiant', 'm_arcane_tome']
+      }
+    },
+    {
+      no: 27, season: 5, title: '재의 성채', sub: '시즌 5 · 침묵의 경계 · 제27장', bossName: '잿빛의 대장군 베인', bossImg: 'assets/bg/portraits/boss27.webp',
+      lore: '한때 에린을 지키던 대장군. 불타 버린 성채와 함께 잿빛이 되어, 이제는 누구의 편도 아닌 채 검을 들고 있다.',
+      quote: '이 성채에는 함락된 날보다 많은 재가 쌓였다. 그대도 한 줌 재가 되어 보겠는가?', taunt: '재 위에 선 자는, 재로 돌아갈 뿐!',
+      desc: '매 턴 골드 +1, 크리처 공격력 +1의 잿빛 군단. 파괴적인 속공과 광역으로 압박하는 골드 덱이다.',
+      guide: { attrs: ['L', 'M'], style: '수호·회복으로 화력 받아 내기',
+        tips: [
+          '보스 크리처가 공격력 +1로 등장해 맞교환이 불리합니다. 빛(L)의 수호·회복으로 전열을 지키세요.',
+          '마법(M)의 광역 주문으로 저체력 속공 크리처를 한 번에 쓸어 내면 피해가 급감합니다.',
+          '보스가 골드를 추가로 얻어 고코스트 크리처를 빠르게 꺼내니, 관통·단일 제거를 아껴 두세요.'
+        ],
+        hardTip: '최고 난이도는 골드 +2에 크리처 +1/+1, 강화된 군단이 쏟아집니다. 수호 크리처를 먼저 세우고 고공격력으로 보스 영웅을 빠르게 노리세요.' },
+      deck: ['g_squire', 'g_knight', 'g_bomber', 'g_goldarmor', 'g_shieldmaiden', 'g_captain', 'g_golem', 'g_firebomb', 'g_boomcart', 'g_warlord', 'g_gilded_lion', 'g_hero_kadan'],
+      passive: { resBonus: { attr: 'G', amt: 1 }, boardBuff: { atk: 1, hp: 0 } }, passiveText: '매 턴 골드 +1 · 크리처 공격력 +1', ai: 'master', bossHp: 60,
+      winQuote: '…재가 바람에 흩어지는구나. 이번에는, 편히 잠들 수 있겠지.', loseQuote: '재의 성채에 또 하나의 이름이 묻혔다.',
+      reward: { gold: 4200, gems: 290, starlight: 620, card: 'g_warlord', pack: 'attr_G', repeat: { gold: 1680, gems: 52, starlight: 155 } },
+      hard: {
+        bossHp: 70, ai: 'master',
+        passive: { resBonus: { attr: 'G', amt: 2 }, boardBuff: { atk: 1, hp: 1 } },
+        passiveText: '매 턴 골드 +2 · 크리처 +1/+1',
+        deck: ['g_nuada', 'g_hero_kadan', 'g_gilded_lion', 'g_warlord', 'g_golem', 'g_captain', 'g_goldarmor', 'g_boomcart', 'g_firebomb', 'g_oath', 'g_shieldmaiden', 'g_knight']
+      }
+    },
+    {
+      no: 28, season: 5, title: '별을 잃은 정원', sub: '시즌 5 · 침묵의 경계 · 제28장', bossName: '공허의 수호자 솔라', bossImg: 'assets/bg/portraits/boss28.webp',
+      lore: '별이 하나둘 꺼진 정원을 홀로 지키는 수호자. 가슴의 공허는 그가 잃어버린 밤하늘을 대신 품고 있다.',
+      quote: '이 정원의 별은 모두 내가 삼켰다. 그대의 빛도 여기서 꺼지리라.', taunt: '별이 없는 밤에는, 아무것도 길을 비춰 주지 않는다.',
+      desc: '매 턴 자연 +1, 영웅 2 회복의 공허 수호자. 재생·수호 크리처와 회복으로 버티는 자연 덱이다.',
+      guide: { attrs: ['G', 'D'], style: '관통·속공으로 회복 돌파',
+        tips: [
+          '보스가 매 턴 자연을 얻고 영웅을 2 회복하며 크리처를 재생으로 되살립니다. 화력이 부족하면 버티지 못합니다.',
+          '골드(G)의 관통·속공으로 보스 영웅을 계속 압박하고, 어둠(D)의 침묵·제거로 재생·수호 크리처를 끊으세요.',
+          '광역 주문으로 정원의 수호 크리처를 한꺼번에 정리하면 보스의 회복 속도를 따라잡을 수 있습니다.'
+        ],
+        hardTip: '최고 난이도는 자연 +2, 영웅 회복 2, 영웅 방어 +1에 보스 전용 「공허의 수호자 솔라」가 합류합니다. 침묵·관통으로 솔라를 먼저 제거하세요.' },
+      deck: ['n_archer', 'n_wolf', 'n_druid', 'n_grace', 'n_call', 'n_poison', 'n_trent', 'n_worldtree', 'n_thorns', 'n_bloom', 'n_stag_knight', 'n_avatar'],
+      passive: { resBonus: { attr: 'N', amt: 1 }, heroRegen: 2 }, passiveText: '매 턴 자연 +1 · 영웅 2 회복', ai: 'master', bossHp: 62,
+      winQuote: '꺼진 별들이… 다시 희미하게 빛나는군. 부디 이 정원에 별을 남겨 다오.', loseQuote: '정원의 공허가 그대의 빛까지 삼켰다.',
+      reward: { gold: 4500, gems: 310, starlight: 660, card: 'n_worldtree', pack: 'attr_N', repeat: { gold: 1800, gems: 56, starlight: 168 } },
+      /* v23: 👑 숨은 보상 한정 카드 */
+      rewardCard: 'b_sola',
+      hard: {
+        bossHp: 72, ai: 'master',
+        passive: { resBonus: { attr: 'N', amt: 2 }, heroRegen: 2, heroArmor: 1 },
+        passiveText: '매 턴 자연 +2 · 영웅 2 회복 · 영웅 방어 +1',
+        deck: ['b_sola', 'n_ceridwen', 'n_forest_guardian', 'n_avatar', 'n_worldtree', 'n_trent', 'n_druid', 'n_stag_knight', 'n_bloom', 'n_thorns', 'n_call', 'n_grace']
+      }
+    },
+    {
+      no: 29, season: 5, title: '시간의 균열', sub: '시즌 5 · 침묵의 경계 · 제29장', bossName: '잊혀진 예언자 오라클', bossImg: 'assets/bg/portraits/boss29.webp',
+      lore: '눈을 가린 예언자. 그녀는 이미 모든 결말을 보았기에, 지금 일어나는 일조차 지나간 과거처럼 이야기한다.',
+      quote: '그대가 여기 설 것을 나는 천 년 전에 보았다. 그리고 그대가 쓰러질 순간도.', taunt: '시간은 이미 정해져 있다. 그대의 선택 따윈 예외가 아니야.',
+      desc: '매 턴 빛 +2의 예언자. 회복·수호·심판을 끊임없이 되풀이하며 시간을 되감아 버티는 빛 덱이다.',
+      guide: { attrs: ['G', 'D'], style: '속공·관통으로 빠른 승부',
+        tips: [
+          '보스가 매 턴 빛을 2씩 얻어 회복·심판·수호를 계속 되풀이합니다. 길게 끌면 결국 지는 싸움입니다.',
+          '골드(G)의 속공과 관통, 어둠(D)의 침묵·변신으로 초반부터 보스 영웅을 최대한 빠르게 깎으세요.',
+          '「부활」 크리처는 침묵으로 무력화하고, 「수호」 크리처는 변신·제거로 치워 전선을 열어야 합니다.'
+        ],
+        hardTip: '최고 난이도는 빛 +2에 영웅 회복 2, 영웅 방어 +1이 더해집니다. 고공격력 관통 크리처로 영웅을 직접 겨냥하고, 회복을 이겨 낼 한 방을 아껴 두세요.' },
+      deck: ['l_priest', 'l_acolyte', 'l_cleric', 'l_paladin', 'l_angel', 'l_valkyrie', 'l_archangel', 'l_sanctuary', 'l_sunburst', 'l_blessing', 'l_judgment', 'l_revive'],
+      passive: { resBonus: { attr: 'L', amt: 2 } }, passiveText: '매 턴 빛 +2', ai: 'master', bossHp: 64,
+      winQuote: '…내가 보지 못한 미래가 있구나. 오랜만에, 예언이 틀렸다.', loseQuote: '예언대로였다. 그대는 여기서 문을 닫았다.',
+      reward: { gold: 4800, gems: 330, starlight: 700, card: 'l_archangel', pack: 'attr_L', repeat: { gold: 1920, gems: 60, starlight: 178 } },
+      hard: {
+        bossHp: 76, ai: 'master',
+        passive: { resBonus: { attr: 'L', amt: 2 }, heroRegen: 2, heroArmor: 1 },
+        passiveText: '매 턴 빛 +2 · 영웅 2 회복 · 영웅 방어 +1',
+        deck: ['l_morrighan', 'l_sanctuary', 'l_crusader', 'l_sunburst', 'l_archangel', 'l_valkyrie', 'l_paladin', 'l_angel', 'l_judgment', 'l_blessing', 'l_revive', 'l_cleric']
+      }
+    },
+    {
+      no: 30, season: 5, title: '침묵의 경계', sub: '시즌 5 · 침묵의 경계 · 최종장', bossName: '경계의 신 제로', bossImg: 'assets/bg/portraits/boss30.webp',
+      lore: '빛과 공허의 경계, 그 선 위에 홀로 서 있는 신. 영원의 왕좌 너머에 있던 모든 균열은 그가 내뱉은 한숨에서 시작되었다.',
+      quote: '나는 빛도 어둠도 아니다. 이 경계를 넘으려는 자여, 그대의 끝을 보여 다오.', taunt: '경계를 넘는 순간, 그대는 있지도 않았던 것이 된다!',
+      desc: '시즌 5 최종 보스. 매 턴 어둠 +2, 크리처 +1/+1의 최상급 어둠 덱. 최고 난이도에서는 태초와 숨은 보스 카드가 모두 쏟아진다!',
+      guide: { attrs: ['G', 'L', 'M'], style: '모든 수단을 동원한 최종 결전',
+        tips: [
+          '시즌 5 최종 보스. 보스 크리처 +1/+1, 어둠 +2로 모든 크리처가 단단하고 강합니다.',
+          '관통·광역으로 보스 크리처를 정리하면서 영웅을 직접 압박하고, 태초·숨은 보스 크리처는 침묵·변신으로 끊으세요.',
+          '골드(G) 속공·빛(L) 수호·회복·마나(M) 폭발을 섞은 3속성 균형 덱이 가장 안정적입니다.'
+        ],
+        hardTip: '최고 난이도는 어둠 +2, 영웅 회복 2, 크리처 +2/+2에 보스 전용 「경계의 신 제로」와 숨은 보스 3종이 모두 합류합니다. 침묵·관통·제거를 아끼지 말고 매 턴 3 이상 영웅 피해를 유지하세요.' },
+      deck: ['d_skeleton', 'd_assassin', 'd_wraith', 'd_vampire', 'd_blood_priestess', 'd_reaper', 'd_curse', 'd_contract', 'd_soul_armor', 'd_abyss_gate', 'd_king_of_ghouls', 'd_lord'],
+      passive: { resBonus: { attr: 'D', amt: 2 }, boardBuff: { atk: 1, hp: 1 } }, passiveText: '매 턴 어둠 +2 · 크리처 +1/+1', ai: 'master', bossHp: 72,
+      winQuote: '…경계가 무너지는구나. 그대라면, 너머의 세계도 열어도 좋겠다.', loseQuote: '경계는 다시 닫혔다. 그대는 그저 스쳐 가는 그림자였을 뿐.',
+      reward: { gold: 5500, gems: 380, starlight: 800, card: 'l_sanctuary', pack: 'royal', repeat: { gold: 2200, gems: 70, starlight: 200 } },
+      /* v23: 👑 숨은 보상 한정 카드 — 최종 에이스 */
+      rewardCard: 'b_zero',
+      hard: {
+        bossHp: 82, ai: 'master',
+        passive: { resBonus: { attr: 'D', amt: 2 }, heroRegen: 2, boardBuff: { atk: 2, hp: 2 } },
+        passiveText: '매 턴 어둠 +2 · 영웅 2 회복 · 크리처 +2/+2',
+        deck: ['b_zero', 'b_mirage', 'b_sola', 'd_crom', 'd_lord', 'd_king_of_ghouls', 'd_reaper', 'd_abyss_gate', 'l_morrighan', 'm_elatha', 'n_ceridwen', 'l_crusader']
+      }
+    }
   ];
 
   /* ---------------- v13: 👑 보스 한정 카드 조회 헬퍼 ---------------- */
@@ -1634,6 +1818,20 @@ window.MD = window.MD || {};
     if (!c || !c.storyOnly) return null;
     return MD.STORY.find(x => x.no === c.bossStage) || null;
   };
+
+  /* ---------------- v23: 히든 시즌 5 헬퍼 (관리자 미리보기 · 시즌 4 클리어 해금 · 숨은 보상) ---------------- */
+  MD.HIDDEN_SEASON_IDS = (MD.STORY_SEASONS || []).filter(sn => sn.hidden).map(sn => sn.id);   // [5]
+  MD.STORY_PUBLIC_COUNT = MD.STORY.filter(s => MD.HIDDEN_SEASON_IDS.indexOf(s.season) < 0).length;   // 24
+  MD.HIDDEN_TITLE = '🌌 경계를 넘은 자';
+  MD.HIDDEN_UNLOCK_MSG = '🌌 봉인된 경계가 열렸습니다 — 히든 시즌 5 해금!';
+  MD.HIDDEN_MYSTERY_REWARD = '❓ 숨은 보상';
+  MD.HIDDEN_MYSTERY_NOTE = '봉인된 전리품 — 직접 깨서 확인해 보세요';
+  MD.HIDDEN_MYSTERY_CARD = '👑 ??? (숨은 한정 카드)';
+  MD.HIDDEN_MYSTERY_BONUS = '✨ ??? (미지의 대보상)';
+  MD.isHiddenSeasonId = function (sid) { return MD.HIDDEN_SEASON_IDS.indexOf(sid) >= 0; };
+  MD.isHiddenSeason = function (sn) { return !!(sn && sn.hidden); };
+  MD.isHiddenCard = function (c) { const d = (typeof c === 'string') ? MD.CARD[c] : c; return !!(d && d.hiddenUntilOwned); };
+  MD.storySeason = function (no) { const st = MD.STORY.find(x => x.no === no); return st ? ((MD.STORY_SEASONS || []).find(x => x.id === st.season) || null) : null; };
 
   /* ---------------- 드래프트 아레나 ---------------- */
   MD.ARENA = {

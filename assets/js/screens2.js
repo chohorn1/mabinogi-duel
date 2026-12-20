@@ -735,7 +735,7 @@
             <button class="fchip boss-chip ${CD.fBoss ? 'active' : ''}" data-cboss>👑 보스 한정</button></div>
           ${CD.fType === 'spell' || CD.fType === 'ALL' ? `<div class="filter-row"><span style="font-size:11px;color:var(--dim);align-self:center">주문 분류</span>${[['ALL', '전체']].concat(MD.SPELL_CATS.map(c => [c, c])).map(([k, n]) => `<button class="fchip ${CD.fCat === k ? 'active' : ''}" data-ccat="${k}">${n}</button>`).join('')}</div>` : ''}
         </div>
-        <div class="collection-grid">${list.map(c => `<div class="grid-cell" data-codex="${c.id}" style="position:relative">${UI.cardEl(c.id, { lv: 1, noText: true, cls: Core.hasCard(c.id) ? '' : 'locked' }).outerHTML}${Core.ownCount(c.id) > 1 ? `<span class="own-cnt">×${Core.ownCount(c.id)}</span>` : ''}</div>`).join('')}</div>
+        <div class="collection-grid">${list.map(c => { const masked = Core.isCardMasked(c.id); return `<div class="grid-cell${masked ? ' hidden-mask-cell' : ''}" data-codex="${c.id}"${masked ? ' data-hidden-mask="1"' : ''} style="position:relative">${UI.cardEl(c.id, { lv: 1, noText: true, cls: (Core.hasCard(c.id) ? '' : 'locked') + (masked ? ' card-hidden-mask' : '') }).outerHTML}${masked ? '<span class="hidden-mask-lbl">???</span>' : ''}${Core.ownCount(c.id) > 1 ? `<span class="own-cnt">×${Core.ownCount(c.id)}</span>` : ''}</div>`; }).join('')}</div>
       </div>`;
     bindBack(el); UI.bindTilt(el);
     el.querySelectorAll('[data-cdsort]').forEach(b => { b.onclick = () => { CD.sort = b.dataset.cdsort; S.renderCollection(); }; });
@@ -995,8 +995,7 @@
     /* 🔒 공개 웹 빌드(window.IS_WEB_BUILD)는 프로필 하단 버전 표시 5회 연속 탭 → 패스프레이즈(SHA-256) 인증으로
        잠금 해제(mdweb_admin_unlocked='1')된 경우에만 운영자(GM) 탭이 열린다.
        피클 앱 내부 본인 전용 미니앱에서는 role === 'owner' 일 때 보인다. */
-    const webAdmin = !!(window.IS_WEB_BUILD && window.MDWeb && window.MDWeb.admin && window.MDWeb.admin.unlocked());
-    const isOwner = window.IS_WEB_BUILD ? (webAdmin && Core.me.role === 'owner') : Core.me.role === 'owner';
+    const isOwner = Core.isOwner();   /* v23: 관리자 판별 헬퍼로 통일 (공개 웹 = 관리자 잠금 해제 + owner / 미니앱 = owner) */
     const curArt = MD.Art.get();
     el.innerHTML = subHead('👤 프로필' + (isOwner ? ' · 운영자(GM)' : ''), `닉네임 · 레이팅 · 전적 · 레벨/경험치`) +
       `<div class="sub-body">
@@ -1011,13 +1010,14 @@
               <button class="btn sm" id="prof-save">저장</button>
             </div>
             <div style="font-size:12px;color:var(--dim)">Lv.${lvl} · EXP ${Core.me.exp || 0} · 🏆 레이팅 ${fmt(Core.me.rating)} · ${Core.me.wins}승 ${Core.me.losses}패</div>
+            ${Core.hasHiddenTitle() ? `<div class="title-badge" id="prof-title-badge" title="시즌 5 「침묵의 경계」 완주 특별 칭호">${UI.esc(MD.HIDDEN_TITLE)}</div>` : ''}
             <div class="hp-bar-wrap" style="height:9px;margin-top:5px"><div class="hp-bar" style="width:${expPct}%;background:linear-gradient(90deg,#9fdcff,#5b8cff)"></div></div>
           </div>
         </div>
         <div class="glass" style="padding:14px;display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-size:12.5px">
           <div><b style="color:#ffe9b0">전체 전적</b><br>${st.wins}승 ${st.losses}패 ${total ? '(' + Math.round(st.wins / total * 100) + '%)' : ''}</div>
           <div><b style="color:#ffe9b0">모드별 승리</b><br>빠른 ${(st.winsByMode || {}).quick || 0} · 스토리 ${(st.winsByMode || {}).story || 0} · 아레나 ${(st.winsByMode || {}).arena || 0} · PvP ${(st.winsByMode || {}).pvp || 0}</div>
-          <div><b style="color:#ffe9b0">스토리 진행</b><br>${Core.story.cleared.length}/${MD.STORY.length}장 · 🔥 최고 난이도 ${(Core.story.hardCleared || []).length}장 · 👑 보스 한정 ${(Core.story.hardCleared || []).filter(no => MD.BOSS_STORY_NOS.includes(no)).length}/${(MD.BOSS_STORY_NOS || []).length} · 아레나 최고 ${Core.arena.best || 0}승</div>
+          <div><b style="color:#ffe9b0">스토리 진행</b><br>${Core.visibleStoryCleared()}/${Core.visibleStoryTotal()}장 · 🔥 최고 난이도 ${(Core.story.hardCleared || []).length}장 · 👑 보스 한정 ${(Core.story.hardCleared || []).filter(no => Core.visibleBossNos().includes(no)).length}/${Core.visibleBossNos().length} · 아레나 최고 ${Core.arena.best || 0}승</div>
           <div><b style="color:#ffe9b0">수집/플레이</b><br>도감 ${Core.collectionCount()}/${MD.CARDS.length} · 주문 ${st.spells || 0}회 · 레벨업 ${st.levelups || 0}회 · 팩 ${st.packs || 0}개</div>
           <div style="grid-column:1 / -1"><b style="color:#ffe9b0">서버 연결</b> ${Core.server.online ? '<span class="ok">● 연결됨</span>' : '<span class="bad">● 오프라인</span>'} · ${UI.esc(Core.me.uid).slice(0, 12)}… · 역할 <span class="chip">${UI.esc(Core.me.role)}</span></div>
         </div>
@@ -1110,7 +1110,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v22' : 'app v22'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v23' : 'app v23'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */
@@ -1212,13 +1212,16 @@
     const c = MD.CARD[id]; if (!c) return '';
     const owned = Core.hasCard(id);
     const sel = cur === id;
-    return `<button type="button" class="av-tile ${owned ? '' : 'locked '}${sel ? 'selected' : ''}" data-avatar-card="${id}" data-owned="${owned ? '1' : '0'}" data-rarity="${c.rarity}" data-attr="${c.attr}" aria-label="${UI.esc(c.name)}${owned ? '' : ' (미보유)'}" aria-pressed="${sel ? 'true' : 'false'}">
+    /* v23: 미보유 숨은 보상 한정 카드는 프로필 사진 선택에서도 ??? 실루엣으로 가린다 */
+    const masked = Core.isCardMasked(id, c);
+    const dispName = masked ? '???' : c.name;
+    return `<button type="button" class="av-tile ${owned ? '' : 'locked '}${sel ? 'selected' : ''}${masked ? ' av-hidden-mask' : ''}" data-avatar-card="${id}" data-owned="${owned ? '1' : '0'}" data-rarity="${c.rarity}" data-attr="${c.attr}"${masked ? ' data-hidden-mask="1"' : ''} aria-label="${UI.esc(dispName)}${owned ? '' : ' (미보유)'}" aria-pressed="${sel ? 'true' : 'false'}">
       <span class="av-img">
-        <img src="${MD.Art.cardUrl(id)}" data-art-path="${UI.esc(c.art || ('assets/cards/' + id + '.webp'))}" alt="${UI.esc(c.name)}" loading="lazy" decoding="async">
+        <img src="${MD.Art.cardUrl(id)}" data-art-path="${UI.esc(c.art || ('assets/cards/' + id + '.webp'))}" alt="${UI.esc(dispName)}" loading="lazy" decoding="async"${masked ? ' class="silhouette"' : ''}>
         ${owned ? '' : '<span class="av-lock" aria-hidden="true">🔒</span>'}
         <span class="av-check">✔</span>
       </span>
-      <span class="av-name">${UI.esc(c.name)}</span>
+      <span class="av-name">${UI.esc(dispName)}</span>
     </button>`;
   }
   function avatarPickerBodyHTML() {

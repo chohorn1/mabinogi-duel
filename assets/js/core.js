@@ -165,6 +165,8 @@
        기존에 일반 난이도만 클리어한 유저의 hardCleared 는 비어 있으며, 👑 보스 한정 카드는 자동 소급 지급하지 않는다. */
     if (!Array.isArray(Core.story.hardCleared)) Core.story.hardCleared = [];
     if (!Core.story.seasonClaimed || typeof Core.story.seasonClaimed !== 'object') Core.story.seasonClaimed = {};
+    /* v23: 히든 시즌 5 완주 칭호 보관 */
+    if (Core.story.hiddenTitle == null) Core.story.hiddenTitle = false;
     Core.arena = S.get('md_arena', { best: 0, run: null });
     Core.stats = Object.assign(Core.stats, S.get('md_stats', {}));
     Core.ensureMissions();
@@ -206,6 +208,61 @@
   Core.saveStory = function () { S.set('md_story', Core.story); };
   Core.saveArena = function () { S.set('md_arena', Core.arena); };
   Core.saveStats = function () { S.set('md_stats', Core.stats); };
+
+
+  /* ---------- v23: 히든 시즌 5 (관리자 미리보기 · 시즌 4 클리어 해금 · 숨은 보상) ---------- */
+  /* 관리자 판별 — 공개 웹 빌드는 숨김 관리자 잠금 해제(MDWeb.admin.unlocked) + role 'owner',
+     피클 앱 내부 미니앱은 api/me 의 role 'owner'. */
+  Core.isOwner = function () {
+    if (typeof window !== 'undefined' && window.IS_WEB_BUILD) {
+      const wa = !!(window.MDWeb && window.MDWeb.admin && window.MDWeb.admin.unlocked());
+      return wa && Core.me.role === 'owner';
+    }
+    return Core.me.role === 'owner';
+  };
+  /* 시즌 4(19~24장) 완주 여부 — 일반 cleared 또는 hardCleared 로 모든 장을 깼으면 true */
+  Core.isSeason4Cleared = function () {
+    const list = (MD.STORY || []).filter(s => s.season === 4);
+    if (!list.length) return false;
+    const c = Core.story.cleared || [], h = Core.story.hardCleared || [];
+    return list.every(s => c.includes(s.no) || h.includes(s.no));
+  };
+  /* 히든 시즌 5 노출 조건: 시즌 4 완주 또는 관리자(미리보기) */
+  Core.isHiddenUnlocked = function () { return !!(Core.isSeason4Cleared() || Core.isOwner()); };
+  /* 일반 유저에게 보여 줄 스토리 목록(시즌 4 미클리어 시 시즌 5 완전 비노출) */
+  Core.visibleStory = function () {
+    const unlocked = Core.isHiddenUnlocked();
+    return (MD.STORY || []).filter(s => unlocked || !MD.isHiddenSeasonId(s.season));
+  };
+  Core.visibleStoryTotal = function () {
+    return Core.isHiddenUnlocked() ? MD.STORY.length : (MD.STORY_PUBLIC_COUNT || MD.STORY.length);
+  };
+  Core.visibleStoryCleared = function () {
+    const c = Core.story.cleared || [];
+    return Core.visibleStory().filter(s => c.includes(s.no)).length;
+  };
+  Core.visibleBossNos = function () {
+    const unlocked = Core.isHiddenUnlocked();
+    return (MD.BOSS_STORY_NOS || []).filter(no => {
+      const st = MD.STORY.find(x => x.no === no);
+      return st && (unlocked || !MD.isHiddenSeasonId(st.season));
+    });
+  };
+  /* hiddenUntilOwned 카드 마스킹 — 미보유 일반 유저에게만 ??? 실루엣, 획득하거나 관리자면 공개 */
+  Core.isCardMasked = function (id, def) {
+    const d = def || (typeof id === 'object' ? id : MD.CARD[id]);
+    if (!d || !d.hiddenUntilOwned) return false;
+    if (Core.isOwner()) return false;
+    return !Core.hasCard(d.id);
+  };
+  Core.hasHiddenTitle = function () { return !!(Core.story && Core.story.hiddenTitle); };
+  /* 시즌 5 완주 특별 칭호 지급 */
+  Core.grantHiddenTitle = function () {
+    if (!Core.story) return false;
+    if (Core.story.hiddenTitle) return false;
+    Core.story.hiddenTitle = true; Core.saveStory();
+    return true;
+  };
 
   Core.syncMe = async function () {
     try {

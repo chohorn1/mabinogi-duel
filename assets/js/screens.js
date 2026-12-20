@@ -18,7 +18,7 @@
     UI.current = id;
     /* v18: 화면 전환에 맞춰 BGM 자동 전환 (로비·상점·덱·스토리 → lobby, 전투는 Battle.start 가 battle/boss 결정) */
     try { if (AU && AU.onScreen) AU.onScreen(id); } catch (e) { }
-    if (id !== 'battle') { if (MD.Battle && MD.Battle.pvpTimer) { clearInterval(MD.Battle.pvpTimer); MD.Battle.pvpTimer = null; } }
+    if (id !== 'battle') { if (MD.Battle && MD.Battle.pvpTimer) { clearInterval(MD.Battle.pvpTimer); MD.Battle.pvpTimer = null; } if (MD.Battle && MD.Battle.cancelAuto) { try { MD.Battle.cancelAuto(); } catch (e) { } } }   /* v30: 전투 화면을 떠나면 GM 자동 전투 루프도 중단 */
     if (renderers[id]) renderers[id]();
     UI.closeModal();
   };

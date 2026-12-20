@@ -473,6 +473,50 @@
     }
     return Core.me.role === 'owner';
   };
+  /* ---------- v30: 🤖 관리자(GM) 전용 자동 전투(오토) 설정 ----------
+     · localStorage['md_gm_auto_battle'] = '1' / '0' (기본 '0')
+     · localStorage['md_gm_auto_speed']  = '1' / '2' (기본 '1' — 전투 진행 딜레이만 조절)
+     · Core.gmAutoBattleEnabled(): Core.isOwner() 가 false 면 저장값과 무관하게 항상 false (일반 유저 절대 동작 금지)
+     · Core.setGmAutoBattle(on): 관리자일 때만 켤 수 있고, 끄기는 누구나 저장값을 '0' 으로 되돌린다
+     · 변경 시 window CustomEvent 'md-gm-auto-change' 발행 (전투 화면 pill·루프 동기화용) */
+  Core.GM_AUTO_KEY = 'md_gm_auto_battle';
+  Core.GM_AUTO_SPEED_KEY = 'md_gm_auto_speed';
+  Core.GM_AUTO_MAX_ACTIONS = 25;   /* 한 턴 최대 자동 행동 수 — 초과 시 안전하게 턴 종료 */
+  Core.gmAutoBattleEnabled = function () {
+    if (!Core.isOwner()) return false;
+    let v = null;
+    try { v = localStorage.getItem(Core.GM_AUTO_KEY); } catch (e) { return false; }
+    if (v == null) return false;
+    const s = String(v).replace(/"/g, '').trim().toLowerCase();
+    return s === '1' || s === 'true' || s === 'on' || s === 'yes';
+  };
+  Core.setGmAutoBattle = function (on) {
+    on = !!on && Core.isOwner();
+    try { localStorage.setItem(Core.GM_AUTO_KEY, on ? '1' : '0'); } catch (e) { }
+    try { window.dispatchEvent(new CustomEvent('md-gm-auto-change', { detail: { on: on } })); } catch (e) { }
+    return on;
+  };
+  Core.gmAutoSpeed = function () {
+    let v = null;
+    try { v = localStorage.getItem(Core.GM_AUTO_SPEED_KEY); } catch (e) { return 1; }
+    if (v == null) return 1;
+    const n = Number(String(v).replace(/"/g, '').trim());
+    return n === 2 ? 2 : 1;
+  };
+  Core.setGmAutoSpeed = function (n) {
+    const v = (Number(n) === 2) ? 2 : 1;
+    try { localStorage.setItem(Core.GM_AUTO_SPEED_KEY, String(v)); } catch (e) { }
+    try { window.dispatchEvent(new CustomEvent('md-gm-auto-change', { detail: { speed: v } })); } catch (e) { }
+    return v;
+  };
+  /* 자동 전투 진행 중일 때만 딜레이를 속도(1×/2×)로 나눈다 — 꺼져 있으면 원래 속도 그대로 */
+  Core.gmAutoPace = function (ms) {
+    const n = Number(ms) || 0;
+    try {
+      if (Core.gmAutoBattleEnabled() && Core.gmAutoSpeed() === 2) return Math.max(0, Math.round(n * 0.5));
+    } catch (e) { }
+    return n;
+  };
   /* 시즌 4(19~24장) 완주 여부 — 일반 cleared 또는 hardCleared 로 모든 장을 깼으면 true */
   Core.isSeason4Cleared = function () {
     const list = (MD.STORY || []).filter(s => s.season === 4);

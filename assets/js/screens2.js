@@ -1240,6 +1240,9 @@
         : ('오늘 출석 완료 — 내일 ' + (attSt.day + 1) + '일차 보상을 받을 수 있어요'));
     const attPct = Math.round(attSt.day / 31 * 100);
     const gmDiffLv = Core.storyDiffLevel(), gmDiffInf = Core.storyDiffInfo(gmDiffLv);
+    /* v30: 🤖 운영자(GM) 전용 자동 전투(오토) 설정 상태 */
+    const gmAutoOn = Core.gmAutoBattleEnabled();
+    const gmAutoSpeed = Core.gmAutoSpeed();
     el.innerHTML = subHead('👤 프로필' + (isOwner ? ' · 운영자(GM)' : ''), `닉네임 · 레이팅 · 전적 · 레벨/경험치`) +
       `<div class="sub-body">
         <div class="glass" style="padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
@@ -1353,6 +1356,22 @@
             <div id="gm-diff-desc" data-diff-level="${gmDiffLv}" style="font-size:12px;color:#d9e6f5;line-height:1.45">${gmDiffLv}단계 — ${UI.esc(gmDiffInf.name)} · ${UI.esc(gmDiffInf.desc)} · 보스 HP = 기본 HP × ${gmDiffInf.mult.toFixed(2)}</div>
             <div><button type="button" class="btn sm ghost" id="gm-diff-reset">↩ 기본값(6단계) 복귀</button></div>
           </div>
+          <div class="gm-auto-panel" id="gm-auto-panel" style="margin-top:4px;padding:12px;border-radius:12px;background:rgba(90,230,160,.07);border:1px solid rgba(120,240,180,.4);display:flex;flex-direction:column;gap:8px">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div style="flex:1;min-width:0">
+                <b style="font-family:var(--f-head);font-size:16px;color:#bdf5d2">🤖 자동 전투 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">(내 덱 AI 오토)</span></b>
+                <div style="font-size:11.5px;color:var(--dim);line-height:1.5;margin-top:2px">켜면 내 턴이 오면 AI가 <b>내 실제 덱·손패·자원·영웅 특성</b>에 맞춰 대신 플레이합니다. 전투 규칙·보상·스토리·덱·재화는 그대로이며, 전투 상단의 <b>🤖 자동</b> 버튼으로 도중에도 켜고 끌 수 있습니다. (관리자 전용)</div>
+              </div>
+              <button type="button" id="gm-auto-toggle" class="scene-switch gm-auto-switch ${gmAutoOn ? 'on' : ''}" data-gm-auto-toggle role="switch" aria-checked="${gmAutoOn ? 'true' : 'false'}" aria-label="자동 전투 ${gmAutoOn ? '켜짐' : '꺼짐'}"><i class="knob"></i></button>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <span style="font-size:11.5px;font-weight:800;color:#bdf5d2">⏩ 진행 속도</span>
+              <button type="button" class="btn sm ${gmAutoSpeed === 1 ? '' : 'ghost'}" id="gm-auto-speed-1" data-gm-auto-speed="1" aria-pressed="${gmAutoSpeed === 1 ? 'true' : 'false'}">1× 기본</button>
+              <button type="button" class="btn sm ${gmAutoSpeed === 2 ? '' : 'ghost'}" id="gm-auto-speed-2" data-gm-auto-speed="2" aria-pressed="${gmAutoSpeed === 2 ? 'true' : 'false'}">2× 빠르게</button>
+              <span id="gm-auto-speed-state" data-gm-auto-speed="${gmAutoSpeed}" style="font-size:11px;color:var(--dim)">현재 ${gmAutoSpeed}× — 전투 진행 딜레이만 조절</span>
+            </div>
+            <div id="gm-auto-state" data-gm-auto-on="${gmAutoOn ? '1' : '0'}" style="font-size:11px;color:${gmAutoOn ? '#9df0b8' : 'var(--dim)'}">${gmAutoOn ? '● 현재 ON — 다음 전투(빠른 대전·스토리·아레나)에서 내 턴을 AI가 대신 플레이합니다.' : '○ 현재 OFF — 수동 조작입니다.'}</div>
+          </div>
           ${window.IS_WEB_BUILD ? `<div id="gm-gift-gen" style="margin-top:4px;padding:12px;border-radius:12px;background:rgba(255,220,140,.07);border:1px solid rgba(255,220,140,.3);display:flex;flex-direction:column;gap:8px">
             <b style="font-family:var(--f-head);font-size:16px;color:#ffe9b0">🎁 선물 코드·링크 자동 생성기</b>
             <div style="font-size:11.5px;color:var(--dim);line-height:1.5">버튼을 누를 때마다 <b>새 고유 코드</b>가 만들어집니다. 같은 코드는 기기당 1회만 수령되고, 새로 만들면 이전에 받은 친구도 새 코드로 다시 받을 수 있어요.</div>
@@ -1397,7 +1416,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v29' : 'app v29'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v30' : 'app v30'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */
@@ -1458,12 +1477,23 @@
       g('#gm-prim', () => { MD.CARDS.filter(c => c.rarity === 'primordial').forEach(c => { if (!Core.owned[c.id]) Core.owned[c.id] = 1; }); Core.saveOwned(); AU.reveal('primordial'); UI.toast('✦ 태초 카드 5종을 지급했습니다'); S.renderProfile(); });
       g('#gm-boss', async () => { const ok = await UI.confirm('👑 보스 한정 ' + bossExclTotal + '종 해금 (GM 테스트)', '일반 유저는 스토리 🔥 최고 난이도 보스 격파로만 얻습니다. GM 테스트용으로만 지급합니다.', '지급'); if (!ok) return; MD.CARDS.filter(c => c.storyOnly && c.rarity === 'boss').forEach(c => { if (!Core.owned[c.id]) Core.owned[c.id] = 1; }); Core.saveOwned(); AU.reveal('hero'); UI.toast('👑 보스 한정 카드 ' + bossExclTotal + '종을 지급했습니다 (GM 테스트 전용)'); S.renderProfile(); });
       g('#gm-web-logout', async () => {
+        /* v30: GM 로그아웃 시 자동 전투도 안전하게 끄고 저장값을 '0' 으로 되돌린다 */
+        try { Core.setGmAutoBattle(false); } catch (e) { }
         if (window.MDWeb && window.MDWeb.admin) window.MDWeb.admin.lock();
         Core.me.role = 'member';
         try { await Core.syncMe(); } catch (e) { }
         UI.toast('일반 모드로 돌아왔습니다');
         S.renderProfile();
       });
+      /* v30: 🤖 자동 전투 ON/OFF + 1× / 2× 속도 토글 (관리자 전용) */
+      g('#gm-auto-toggle', () => {
+        const on = Core.setGmAutoBattle(!Core.gmAutoBattleEnabled());
+        try { AU.click(); } catch (e) { }
+        UI.toast(on ? '🤖 자동 전투 ON — 이제 내 턴을 AI가 대신 플레이합니다' : '⏸ 자동 전투 OFF — 수동 조작으로 돌아왔습니다', 2800);
+        S.renderProfile();
+      });
+      g('#gm-auto-speed-1', () => { Core.setGmAutoSpeed(1); try { AU.click(); } catch (e) { } UI.toast('⏩ 자동 전투 속도 1× (기본)'); S.renderProfile(); });
+      g('#gm-auto-speed-2', () => { Core.setGmAutoSpeed(2); try { AU.click(); } catch (e) { } UI.toast('⏩ 자동 전투 속도 2× — 전투 진행 딜레이가 절반으로 빨라집니다'); S.renderProfile(); });
       /* v26: 📅 출석 초기화 / +1일 테스트 (GM 전용) */
       g('#gm-att-reset', () => { Core.resetAttendance(); UI.toast('📅 출석 기록을 0일차로 초기화했습니다 (GM 테스트)'); S.renderProfile(); });
       g('#gm-att-plus', () => { const r = Core.attendanceAdvanceTest(); if (!r.ok) { UI.toast('이미 31일 출석을 완료했습니다'); return; } const cardMsg = (r.got && r.got.card) ? ' · 🃏 도르마무 획득!' : ''; UI.toast('📅 +1일 테스트 — ' + r.day + '일차 보상 지급: ' + Core.attendanceRewardText(r.reward) + cardMsg, 3400); if (r.got && r.got.card) { try { AU.reveal('mythic'); } catch (e) { } } S.renderProfile(); });

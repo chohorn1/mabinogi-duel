@@ -35,6 +35,7 @@
 | 🛠️ v27 아르카나·보스 자원 폭주 수정 · 사기카드 완화 | - | **① 매 턴 자동 자원 최대 3속성 캡(`engine.js`)**: 덱이 4~5속성이어도 턴 시작 자동 자원은 무작위 최대 3속성까지만 각 +1 지급되어 기존 +4~+5 폭주를 원천 차단합니다. 1~3속성 덱(일반 유저·대부분 보스)은 기존 동작과 100% 동일합니다. ② **일반 모드 보스 덱·패시브 공정 리밸런싱(`data.js`)**: 12장 「태초의 균열 아르카나」 일반 모드를 빛·마나·골드 3속성으로 재구성하고 태초 카드를 「여신 모리안의 강림」 1장으로 제한(신화 1장, 나머지 희귀~전설 위주) + 패시브를 `매 턴 영웅 1 회복`으로 완화(기존 영웅 2 회복·크리처 +1/+1 제거). 6장 「흑룡 여왕 모르가나」 일반 모드를 어둠·골드·마나 3속성·신화 2장 이하로 정리. 24장 「영원의 왕 아를렌」 일반 모드를 빛·골드·마나 3속성·태초 2종·신화 2장으로 완화(최종장 패시브는 유지). 최고 난이도 덱·보상 가치·v26 기능(도르마무·31일 출석·3용사·난이도 1~10단계 슬라이더·타격 이펙트·KO_FX 상점)은 그대로 보존. **버전**: `sw.js CACHE = mabinogi-duel-v27` · 프로필 `web v27`/`app v27` |
 | 👑 v28 도르마무 레벨별 스킬 차별화 (초월 폭주형) | - | **도르마무(`s_dormammu`) 레벨별 차별화 — 👑 초월 폭주형**: ① **Lv.1 (코스트 5)** `wipeAll` — 내 필드 + 상대 필드의 모든 크리처를 일괄 즉사(수호·방어·부활·유언 무시 · 영웅 피해 없음). ② **Lv.2 (코스트 6)** — 양측 전멸 후 **내 묘지의 크리처 1장을 무작위로 내 빈 칸(0~4번 왼쪽부터)에 현재 영웅 레벨로 부활**(묘지에서 제거 · 부활 후 즉시 공격 가능). ③ **Lv.3 (코스트 7)** — 양측 전멸 후 **내 묘지의 크리처 2장을 무작위로 부활** + **상대 영웅에게 5 피해**(`damageHero` — HP 차감·승리 판정 포함). ④ **신규 연출**: `dormammuRevive` 이벤트 → `BattleFX.dormammuRevive`(차원 균열 복귀·부활 광채 Canvas) + `sfxDormammuRevive` + 부활 토스트. ⑤ **AI 평가**: `reviveOwn`·`heroDmg` 가치 가산. 기존 `s_armageddon` 불변 · 31일 출석 한정(`attendanceOnly`)·팩/조합소/아레나/거래소 0% 유지 · v27 3속성 캡·v26 기능 전부 보존. **버전**: `sw.js CACHE = mabinogi-duel-v28` · 프로필 `web v28`/`app v28` |
 | 🚑 v29 재접속 시 프로필 레벨(경험치) 리셋 버그 핫픽스 | - | **원인**: `Core.boot()` 가 `md_profile` 에서 `name` 만 복원하고 `exp` 를 `Core.me.exp` 에 되돌리지 않아 재접속·새로고침마다 `Core.level()` 이 Lv.1 로 초기화되었고, 이어진 `Core.saveProfile()` 이 저장된 `exp` 까지 0 으로 덮어썼다. **수정**: ① `Core.boot()` 에서 `Core.me.exp = Math.max(0, Number(p.exp) || 0)` 로 경험치를 정상 복원. ② `Core.saveProfile()` · `Core.addExp()` · `Core.level()` · `Core.syncMe()` 에서 `Core.me.exp` 를 항상 0 이상의 숫자로 보정해 `undefined`/`NaN` 오염 방지. ③ 기존 버그로 `exp` 가 0 이 된 유저는 전적(`Core.stats.wins/losses`) 기준 최소 추정치(`wins × 40 + losses × 15` — 실제 전투 지급 최소치: 빠른 대전 초급 승리 40 · 모든 패배 15)로 `md_exp_repair_v29` 플래그를 두고 **1회만** 복구(정상 `exp > 0` 유저는 건드리지 않음). ④ `md_story` · `md_wallet` · `md_owned` · `md_decks` · `md_stats` 등 다른 저장 필드 복원 점검·보존. v28 이하 전 기능 보존. **버전**: `sw.js CACHE = mabinogi-duel-v29` · 프로필 `web v29`/`app v29` |
+| 🤖 v30 관리자(GM) 전용 자동 전투(오토) 모드 | - | **관리자(`Core.isOwner()`) 전용 「🤖 자동 전투(내 덱 AI 오토)」**: ① 설정(`core.js`) — `localStorage['md_gm_auto_battle']`('1'/'0', 기본 '0') · `md_gm_auto_speed`(1×/2×, 기본 1) · `Core.gmAutoBattleEnabled()`(일반 유저는 저장값과 무관하게 항상 `false`) · `Core.setGmAutoBattle(on)` · `Core.gmAutoSpeed()/setGmAutoSpeed()` · `Core.gmAutoPace()`. ② UI — 프로필 → 👑 운영자(GM) 탭의 **🤖 자동 전투 ON/OFF 스위치 카드 + 1×/2× 속도 버튼**, 전투 상단 턴 표시줄의 **🤖 자동 토글(진행 중에는 🤖 자동 진행 중 — 누르면 즉시 정지)**, GM 로그아웃 시 자동 전투 자동 OFF. 일반 유저에게는 버튼·토글이 전혀 렌더되지 않음. ③ 자동 플레이(`battle.js`) — 내 턴(`active === myIdx`)이 되면 엔진의 기존 AI 판단 `E.aiChoose(state, myIdx, 'master')` 으로 내 실제 덱·손패·자원·영웅 특성에 맞춰 크리처 소환·일반/지정 주문·체인라이트닝·마검·아마겟돈·광란·도르마무(Lv.1~3)·3용사·자원 획득·레벨업·카드 버리기·묘지 재생·턴 종료를 자동 실행. 전투 규칙·보상·스토리·덱·재화는 그대로. ④ 안전장치 — 전투 화면 이탈·모달/보상/결과 화면(`finished`)·토글 OFF·`autoToken` 불일치 시 즉시 중단, 한 턴 최대 25회 행동 후 안전하게 턴 종료, 상대 턴 종료 후 내 턴이 되면 자동 재개, 친구 대전(PvP)은 제외. ⑤ 전투 연출(`MD.BattleFX`)·사운드(`MD.Audio`) 설정은 기존 그대로 존중(자동 전투 중 2× 속도는 전투 진행 딜레이만 절반). v29 이하 전 기능 보존. **버전**: `sw.js CACHE = mabinogi-duel-v30` · 프로필 `web v30`/`app v30` |
 | PWA | - | `manifest.webmanifest` + `sw.js` + 아이콘 — 휴대폰 홈 화면에 추가하면 주소창 없는 전체화면(standalone) |
 | ✦ 태초(PRIMORDIAL) | - | 신화 위 초희귀 최고 등급 **5종 완성**: 여신 모리안의 강림(L) · 흑룡왕 크롬 바스(D) · 황금의 영웅왕 누아자(G) · 별의 현자 엘라하(M) · 세계수의 여신 케리드웬(N) — 일반 확률표 제외, 별도 독립 추첨(기본 0.05% · 전 5속성 특화팩 0.08% · 프리미엄 0.15% · 황실 0.5%, 카드 1장당) |
 | 🎨 v9 반실사 아트 | - | 카드 80장(5속성 각 16장) 전부 원작풍 반실사 TCG 일러스트로 교체 + 시즌2 보스 6명 초상화. 화풍 토글(반실사 ↔ 클래식 유화풍, 클래식은 기존 53장 + 신규는 자동 폴백) |
@@ -62,7 +63,7 @@
 ```
 index.html                게임 셸 (PWA 메타태그 · 스크립트 로드 순서)
 manifest.webmanifest      PWA 매니페스트 (display: standalone)
-sw.js                     서비스 워커 (앱 셸 오프라인 캐시, 캐시명 mabinogi-duel-v29)
+sw.js                     서비스 워커 (앱 셸 오프라인 캐시, 캐시명 mabinogi-duel-v30)
 .nojekyll                 GitHub Pages Jekyll 처리 생략
 assets/
   css/style.css           게임 스타일 (원본 + 웹 빌드 버튼 줄바꿈 보정 + 로비 한 화면 맞춤 반응형: 390×844·375×667·728×560·840×720·1280×800)
@@ -106,7 +107,7 @@ server-optional/app.py    원래의 Flask+SQLite 백엔드 (참고용, GitHub Pa
 
 - 원본 `mini-apps/mabinogi-duel` 을 고쳤다면 `index.html`, `assets/`, `style.css` 를 이 저장소로 다시 복사하되 **`assets/js/web-api.js`, `assets/js/web-ui.js`, `vendor/`, `manifest.webmanifest`, `sw.js`, `.nojekyll` 는 유지**하세요.
 - `index.html` 의 스크립트 순서를 지켜 주세요: `data.js → engine.js → fx.js → audio.js → battlefx.js → vendor/mqtt.min.js → web-api.js → core.js → dom.js → packs.js → battle.js → screens.js → screens2.js → web-ui.js → web-stats.js`
-- 파일을 바꿨다면 `sw.js` 의 `CACHE` 버전을 올려(현재 `mabinogi-duel-v29`) 방문자 캐시를 갱신하세요.
+- 파일을 바꿨다면 `sw.js` 의 `CACHE` 버전을 올려(현재 `mabinogi-duel-v30`) 방문자 캐시를 갱신하세요.
 
 ## PWA (홈 화면에 추가)
 

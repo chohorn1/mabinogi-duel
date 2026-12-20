@@ -5,13 +5,153 @@
   'use strict';
   const E = MD.Engine, UI = MD.UI, FX = MD.FX, AU = MD.Audio;
   const B = MD.Battle = {};
-  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  /* v30: 🤖 관리자(GM) 자동 전투(오토) 중에는 속도 설정(1×/2×)에 따라 전투 진행 딜레이만 줄인다 */
+  function gmAutoPace(ms) {
+    try { if (MD.Core && MD.Core.gmAutoPace) return MD.Core.gmAutoPace(ms); } catch (e) { }
+    return ms;
+  }
+  const sleep = (ms) => new Promise(r => setTimeout(r, gmAutoPace(ms)));
   B.sleep = sleep;
 
   B.state = null; B.myIdx = 0; B.busy = false; B.mode = 'quick'; B.meta = {};
   B.config = null;
   B.sel = null; B.targetMode = null; B.gatherMode = false;
   B.pvpTimer = null; B.pvpVersion = 0; B.lastSeq = 0; B.tauntShown = false; B.resultShown = false;
+  B.autoToken = 0; B.autoTimer = null; B.autoActive = false;   /* v30: GM 자동 전투 루프 토큰·타이머·진행 상태 */
+
+  /* ---------- v30: 🤖 관리자(GM) 전용 자동 전투(오토) ----------
+     · Core.isOwner() && Core.gmAutoBattleEnabled() 일 때만 내 턴(active === myIdx)에 동작.
+     · 엔진의 기존 AI 판단(E.aiChoose(state, myIdx, 'master'))을 그대로 써서 내 실제 덱·손패·자원·영웅 특성에 맞게 플레이.
+     · 크리처 소환·일반/지정 주문·체인라이트닝·마검·아마겟돈·광란·도르마무·3용사·자원·레벨업·버리기·묘지 재생 모두 applyAction 으로 처리.
+     · 중지 안전장치: 전투 화면 이탈, 모달/결과 오버레이, finished(winner/resultShown), 토글 OFF, 토큰 불일치 → 즉시 중단.
+     · 무한 루프 방지: 한 턴 최대 Core.GM_AUTO_MAX_ACTIONS(25)회 행동 후 안전하게 턴 종료. */
+  function gmAutoOn() {
+    try { return !!(MD.Core && MD.Core.gmAutoBattleEnabled && MD.Core.gmAutoBattleEnabled()); } catch (e) { return false; }
+  }
+  function gmAutoModalOpen() {
+    try { if (MD.UI && MD.UI.modalOpen && MD.UI.modalOpen()) return true; } catch (e) { }
+    try { if (MD.Packs && MD.Packs.resultOpen && MD.Packs.resultOpen()) return true; } catch (e) { }
+    return false;
+  }
+  function autoStillOn(token) {
+    if (token !== B.autoToken) return false;
+    if (!gmAutoOn()) return false;
+    if (!B.state || B.state.winner != null || B.resultShown) return false;
+    if (!B.isActive || !B.isActive()) return false;
+    try { if (MD.UI && MD.UI.current && MD.UI.current !== 'battle') return false; } catch (e) { }
+    if (gmAutoModalOpen()) return false;
+    return true;
+  }
+  B.cancelAuto = function () {
+    B.autoToken = (B.autoToken || 0) + 1;
+    if (B.autoTimer) { clearTimeout(B.autoTimer); B.autoTimer = null; }
+    B.autoActive = false;
+  };
+  function scheduleAutoTurn(waitMs) {
+    if (!gmAutoOn()) return false;
+    if (!B.state || B.state.winner != null || B.resultShown) return false;
+    if (B.mode === 'pvp') return false;                 /* 친구 대전(PvP)은 상대와 동기화되므로 자동 전투 대상에서 제외 */
+    if (B.state.active !== B.myIdx) return false;
+    if (!B.isActive || !B.isActive()) return false;
+    const token = ++B.autoToken;
+    if (B.autoTimer) { clearTimeout(B.autoTimer); B.autoTimer = null; }
+    B.autoTimer = setTimeout(function () { B.autoTimer = null; autoTurn(token); }, gmAutoPace(waitMs == null ? 420 : waitMs));
+    return true;
+  }
+  B.scheduleAutoTurn = scheduleAutoTurn;
+  async function autoTurn(token) {
+    if (!autoStillOn(token)) { syncGmAutoDom(); return; }
+    const s0 = st();
+    if (!s0 || s0.active !== B.myIdx) return;
+    B.autoActive = true; syncGmAutoDom();
+    let acts = 0;
+    const maxActs = Math.max(1, Number((MD.Core && MD.Core.GM_AUTO_MAX_ACTIONS) || 25));
+    try {
+      while (autoStillOn(token)) {
+        const s = st();
+        if (!s || s.active !== B.myIdx || s.winner != null) break;
+        const me = P(B.myIdx);
+        if ((me.actionsLeft || 0) <= 0) break;
+        if (acts >= maxActs) break;
+        await sleep(340);
+        if (!autoStillOn(token)) break;
+        let waited = 0;
+        while (B.busy && waited < 20000) {
+          if (!autoStillOn(token)) break;
+          await sleep(100); waited += 100;
+        }
+        if (!autoStillOn(token) || B.busy) break;
+        const cur = st();
+        if (!cur || cur.active !== B.myIdx || cur.winner != null) break;
+        let act = null;
+        try { act = E.aiChoose(cur, B.myIdx, 'master'); } catch (e) { console.error('gmAuto choose error', e); act = null; }
+        if (!act) break;                       /* AI 판단: 지금은 턴 종료가 최선 */
+        acts++;
+        const beforeSeq = cur.seq;
+        const beforeLeft = cur.players[B.myIdx].actionsLeft;
+        try { subtitle('🤖 ' + aiActionText(act)); } catch (e) { }
+        await doAction(act);
+        const after = st();
+        if (!after || after.winner != null) break;
+        if (after.seq === beforeSeq && after.players[B.myIdx].actionsLeft === beforeLeft) break;   /* 무효 행동 반복 방지 */
+        await sleep(120);
+      }
+      if (autoStillOn(token)) {
+        const cur = st();
+        if (cur && cur.winner == null && cur.active === B.myIdx && !B.busy) {
+          await sleep(120);
+          if (autoStillOn(token) && !B.busy) await endTurnFlow(B.myIdx);
+        }
+      }
+    } catch (e) { console.error('gmAutoTurn error', e); }
+    if (token === B.autoToken) {
+      B.autoActive = false;
+      syncGmAutoDom();
+      try { if (B.isActive() && B.state && B.state.winner == null && !B.resultShown && !B.busy) render(); } catch (e) { }
+    }
+  }
+  function gmAutoMiniHTML() {
+    if (!(MD.Core && MD.Core.isOwner && MD.Core.isOwner())) return '';   /* 관리자(owner) 전용 — 일반 유저에게는 렌더되지 않음 */
+    const on = gmAutoOn();
+    const running = !!(on && B.autoActive);
+    const txt = running ? '🤖 자동 진행 중' : '🤖 자동';
+    return `<button type="button" id="battle-gm-auto-toggle" class="gm-auto-mini ${on ? 'on' : ''} ${running ? 'running' : ''}" data-gm-auto-toggle data-gm-auto-running="${running ? '1' : '0'}" role="switch" aria-checked="${on ? 'true' : 'false'}" title="관리자 자동 전투 ${on ? '켜짐' : '꺼짐'} — 눌러서 ${on ? '끄기(즉시 정지)' : '켜기'}"><span class="gtxt">${txt}</span><span class="gsw"><i></i></span></button>`;
+  }
+  function syncGmAutoDom() {
+    const on = gmAutoOn();
+    try {
+      const btn = document.getElementById('battle-gm-auto-toggle');
+      if (btn) {
+        const running = !!(on && B.autoActive);
+        btn.classList.toggle('on', on); btn.classList.toggle('running', running);
+        btn.setAttribute('aria-checked', on ? 'true' : 'false');
+        btn.setAttribute('data-gm-auto-running', running ? '1' : '0');
+        const t = btn.querySelector('.gtxt'); if (t) t.textContent = running ? '🤖 자동 진행 중' : '🤖 자동';
+        btn.title = '관리자 자동 전투 ' + (on ? '켜짐' : '꺼짐') + ' — 눌러서 ' + (on ? '끄기(즉시 정지)' : '켜기');
+      }
+      const profSw = document.getElementById('gm-auto-toggle');
+      if (profSw) { profSw.classList.toggle('on', on); profSw.setAttribute('aria-checked', on ? 'true' : 'false'); }
+      const profSt = document.getElementById('gm-auto-state');
+      if (profSt) { profSt.setAttribute('data-gm-auto-on', on ? '1' : '0'); profSt.style.color = on ? '#9df0b8' : 'var(--dim)'; profSt.textContent = on ? '● 현재 ON — 다음 전투(빠른 대전·스토리·아레나)에서 내 턴을 AI가 대신 플레이합니다.' : '○ 현재 OFF — 수동 조작입니다.'; }
+    } catch (e) { }
+  }
+  function toggleGmAutoFromBattle() {
+    const C = MD.Core; if (!C || !C.isOwner || !C.isOwner()) return;
+    const on = C.setGmAutoBattle(!C.gmAutoBattleEnabled());
+    try { if (AU.click) AU.click(); } catch (e) { }
+    try { UI.toast(on ? '🤖 자동 전투 ON — 내 턴을 AI가 대신 플레이합니다' : '⏸ 자동 전투 OFF — 수동 모드로 정지했습니다', 2400); } catch (e) { }
+    if (on) scheduleAutoTurn(200);
+  }
+  try {
+    window.addEventListener('md-gm-auto-change', function () {
+      try {
+        if (!gmAutoOn() || !B.isActive || !B.isActive()) B.cancelAuto();
+        syncGmAutoDom();
+        if (gmAutoOn() && B.isActive && B.isActive() && B.state && B.state.winner == null && B.state.active === B.myIdx && !B.busy) scheduleAutoTurn(240);
+        else if (!B.busy && B.isActive && B.isActive()) render();
+      } catch (e) { }
+    });
+  } catch (e) { }
 
   B.start = function (config) {
     B.config = config;
@@ -21,6 +161,8 @@
     B.meta = config.meta || {};
     B.sel = null; B.targetMode = null; B.gatherMode = false; B.busy = false;
     B.lastSeq = B.state.seq || 0; B.tauntShown = false; B.resultShown = false;
+    B.autoToken = (B.autoToken || 0) + 1; B.autoActive = false;   /* v30: 새 전투 — 이전 자동 루프 무효화 */
+    if (B.autoTimer) { clearTimeout(B.autoTimer); B.autoTimer = null; }
     if (config.pvp) { B.pvpVersion = config.pvp.version || 0; B.pvpCode = config.pvp.code; }
     UI.show('battle');
     /* v18: 상황별 BGM — 일반 전투 / 최고 난이도·보스전(템포·화음 강화) */
@@ -31,9 +173,9 @@
     render();
     startWatchdog();
     if (B.mode === 'story' && B.meta.stage) showBossIntro();
-    // if AI is first to act (rare), trigger
-    setTimeout(() => { maybeAITurn(); if (B.mode === 'pvp') startPvpPoll(); }, 500);
-  };
+    // if AI is first to act (rare), trigger — 내 턴이 먼저면 GM 자동 전투 시작
+    setTimeout(() => { maybeAITurn(); if (B.mode === 'pvp') startPvpPoll(); scheduleAutoTurn(420); }, 500);
+  };   
 
   /* v17: 전투 종료 안전장치 — 승자가 정해졌는데 결과 처리가 빠지면(=‘전투 종료’ 화면에 멈춤) 반드시 finish() 를 1회 호출한다. */
   function startWatchdog() {
@@ -49,6 +191,7 @@
   B.destroy = function () {
     if (B.pvpTimer) { clearInterval(B.pvpTimer); B.pvpTimer = null; }
     stopWatchdog();
+    try { if (B.cancelAuto) B.cancelAuto(); } catch (e) { }   /* v30: 전투 화면 이탈 시 GM 자동 루프 중단 */
   };
 
   /* ---------------- helpers ---------------- */
@@ -289,11 +432,16 @@
           if (dl === (MD.STORY_DIFF_DEFAULT || 6)) return '';
           return ` <span class="chip diff-lv-chip battle-diff-badge" id="battle-diff-badge">🎚️ 난이도 Lv.${dl} ×${MD.Core.storyDiffMult().toFixed(2)}</span>`;
         } catch (e) { return ''; }
-      })()}</div>`;
+      })()}${gmAutoMiniHTML()}</div>`;
 
     // bindings
     const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
     bind('battle-menu', openMenu);
+    /* v30: 🤖 관리자 자동 전투 토글(전투 상단 턴 표시줄) — 전투 도중 실시간 ON/OFF, 진행 중 누르면 즉시 정지 */
+    bind('battle-gm-auto-toggle', (e) => {
+      if (e) { e.stopPropagation(); }
+      toggleGmAutoFromBattle();
+    });
     /* v18: 전투 상단 바 작은 음소거 버튼(🔊/🔇) */
     bind('battle-mute', (e) => {
       if (e) { e.stopPropagation(); }
@@ -540,8 +688,9 @@
       }
     } catch (e) { console.error('aiTurn error', e); }
     if (s.winner != null) { B.busy = false; render(); finish(); return; }
-    if (s.active === aiIdx) { await endTurnFlow(aiIdx); return; }
+    if (s.active === aiIdx) { await endTurnFlow(aiIdx); scheduleAutoTurn(420); return; }
     B.busy = false; render();
+    scheduleAutoTurn(420);   /* v30: 상대 턴이 끝나 내 턴이 되면 GM 자동 전투 재개 */
   }
   async function maybeAITurn() {
     const s = st();

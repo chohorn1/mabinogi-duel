@@ -6,7 +6,8 @@
        G 크로스 참격 + 불꽃 스파크 / M 번개 낙뢰 + 서리 크리스탈 /
        L 천상의 빛 기둥 + 황금 깃털 / D 쌍날 클로 + 어둠 파편 / N 덩굴·바람 칼날 + 잎사귀
      boss / primordial 등급은 진홍 금박 · 오로라 배너 + 오로라 팡파르 임팩트
-   · 히트스톱 · 화이트/컬러 플래시 · 강한 카메라 셰이크 → 방어 카드/영웅 밀려남 + 데미지 + 처치 파쇄
+   · v22: 절제·세련 튜닝 — 슬림 리본 배너 · 플래시/셰이크 절반 · 속성 이펙트 선/파티클 절제 · 0.60~0.80초 경쾌한 템포
+   · 히트스톱 · 은은한 플래시 · 짧은 카메라 셰이크 → 방어 카드/영웅 밀려남 + 데미지 + 처치 파쇄
    · localStorage 'md_battle_scene' = '1'(ON, 기본) / '0'(OFF) · 전투 상단 pill · 프로필 스위치 동기화
    · 큐(queue)로 순서대로 재생, 연속 공격 자동 가속, 탭하면 진행 중+남은 컷인 일괄 스킵
    · 사운드(AU): 진입 whoosh → 차징 skillCharge → 임팩트 skillImpact(속성별) → 처치 shatter
@@ -172,9 +173,9 @@
     ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(0, 0, r, -spread, spread);
     ctx.lineWidth = width; ctx.strokeStyle = color; ctx.globalAlpha = alpha;
-    ctx.shadowColor = glow || color; ctx.shadowBlur = 28; ctx.stroke();
+    ctx.shadowColor = glow || color; ctx.shadowBlur = 15; ctx.stroke();
     ctx.beginPath(); ctx.arc(0, 0, r, -spread * 0.92, spread * 0.92);
-    ctx.lineWidth = Math.max(1.5, width * 0.32); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.shadowBlur = 10; ctx.stroke();
+    ctx.lineWidth = Math.max(1.2, width * 0.2); ctx.strokeStyle = 'rgba(255,255,255,.82)'; ctx.shadowBlur = 6; ctx.stroke();
     ctx.restore();
   }
 
@@ -182,20 +183,20 @@
     const prog = Math.min(1, p / 0.3);
     const ease = 1 - Math.pow(1 - prog, 3);
     if (attr === 'G') {
-      const w = 16 + 14 * ease;
-      drawArcSlash(ctx, cx, cy, 140 + 80 * ease, -0.66, 0.98 * ease, w, 'rgba(255,207,77,.96)', fade, '#ff7a2a');
-      drawArcSlash(ctx, cx, cy, 124 + 70 * ease, 0.82, 0.9 * ease, w * 0.85, 'rgba(255,243,176,.96)', fade * 0.95, '#ffb347');
-      ctx.save(); ctx.globalAlpha = 0.55 * fade; ctx.strokeStyle = '#ff9a3d'; ctx.lineWidth = 8 * (1 - ease * 0.5);
-      ctx.shadowColor = '#ff6a1e'; ctx.shadowBlur = 30; ctx.beginPath(); ctx.arc(cx, cy, 40 + 190 * ease, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      const w = 10 + 8 * ease;
+      drawArcSlash(ctx, cx, cy, 140 + 80 * ease, -0.66, 0.98 * ease, w, 'rgba(255,207,77,.92)', fade, '#ff7a2a');
+      drawArcSlash(ctx, cx, cy, 124 + 70 * ease, 0.82, 0.9 * ease, w * 0.8, 'rgba(255,243,176,.9)', fade * 0.95, '#ffb347');
+      ctx.save(); ctx.globalAlpha = 0.3 * fade; ctx.strokeStyle = '#ff9a3d'; ctx.lineWidth = 4 * (1 - ease * 0.5);
+      ctx.shadowColor = '#ff6a1e'; ctx.shadowBlur = 14; ctx.beginPath(); ctx.arc(cx, cy, 40 + 190 * ease, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
       ctx.save();
       for (let i = 0; i < parts.length; i++) {
         const q = parts[i];
         const dist = (30 + 240 * q.sp) * ease;
         const x = cx + Math.cos(q.a) * dist, y = cy + Math.sin(q.a) * dist * 0.8 + 70 * p * p;
         const s = q.sz * (1 - p * 0.55);
-        ctx.globalAlpha = fade * (0.5 + q.kind * 0.5);
+        ctx.globalAlpha = fade * (0.4 + q.kind * 0.42);
         ctx.fillStyle = q.kind > 0.5 ? '#fff3b0' : '#ff8a2a';
-        ctx.shadowColor = '#ff7a2a'; ctx.shadowBlur = 14;
+        ctx.shadowColor = '#ff7a2a'; ctx.shadowBlur = 7;
         ctx.beginPath(); ctx.arc(x, y, Math.max(0.5, s), 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
@@ -208,16 +209,16 @@
         ctx.lineJoin = 'round'; ctx.lineCap = 'round';
         ctx.beginPath();
         for (let i = 0; i < pts.length; i++) { if (i) ctx.lineTo(pts[i][0], pts[i][1]); else ctx.moveTo(pts[i][0], pts[i][1]); }
-        ctx.strokeStyle = 'rgba(120,160,255,.95)';
-        ctx.lineWidth = 9 * (1 - p * 0.3) * (bi === 0 ? 1.25 : 0.8);
-        ctx.shadowColor = '#7fa8ff'; ctx.shadowBlur = 28; ctx.stroke();
+        ctx.strokeStyle = 'rgba(120,160,255,.9)';
+        ctx.lineWidth = 5 * (1 - p * 0.3) * (bi === 0 ? 1.2 : 0.8);
+        ctx.shadowColor = '#7fa8ff'; ctx.shadowBlur = 14; ctx.stroke();
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 3 * (1 - p * 0.25) * (bi === 0 ? 1.15 : 0.8);
-        ctx.shadowBlur = 12; ctx.stroke();
+        ctx.lineWidth = 1.8 * (1 - p * 0.25) * (bi === 0 ? 1.12 : 0.8);
+        ctx.shadowBlur = 6; ctx.stroke();
         ctx.restore();
       }
-      ctx.save(); ctx.globalAlpha = 0.75 * fade; ctx.strokeStyle = '#cfe2ff'; ctx.lineWidth = 3;
-      ctx.shadowColor = '#5b8cff'; ctx.shadowBlur = 18;
+      ctx.save(); ctx.globalAlpha = 0.4 * fade; ctx.strokeStyle = '#cfe2ff'; ctx.lineWidth = 1.8;
+      ctx.shadowColor = '#5b8cff'; ctx.shadowBlur = 9;
       ctx.beginPath(); ctx.arc(cx, cy, 30 + 170 * ease, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
       ctx.save();
       for (let i = 0; i < parts.length; i++) {
@@ -226,29 +227,29 @@
         const x = cx + Math.cos(q.a) * dist, y = cy + Math.sin(q.a) * dist * 0.85;
         const s = q.sz * 1.5 * (1 - p * 0.5);
         ctx.save(); ctx.translate(x, y); ctx.rotate(q.a + q.rot + p * 3);
-        ctx.globalAlpha = fade * (0.55 + q.kind * 0.45);
+        ctx.globalAlpha = fade * (0.42 + q.kind * 0.4);
         ctx.fillStyle = q.kind > 0.5 ? '#dff0ff' : '#7fb0ff';
-        ctx.shadowColor = '#4a7bff'; ctx.shadowBlur = 16;
+        ctx.shadowColor = '#4a7bff'; ctx.shadowBlur = 8;
         ctx.beginPath(); ctx.moveTo(0, -s * 1.6); ctx.lineTo(s * 0.75, 0); ctx.lineTo(0, s * 1.6); ctx.lineTo(-s * 0.75, 0); ctx.closePath(); ctx.fill();
         ctx.restore();
       }
       ctx.restore();
     } else if (attr === 'L') {
       ctx.save();
-      const bw = 42 + 112 * ease;
+      const bw = 22 + 40 * ease;
       const gr = ctx.createLinearGradient(cx - bw, 0, cx + bw, 0);
-      gr.addColorStop(0, 'rgba(255,240,180,0)'); gr.addColorStop(0.3, 'rgba(255,216,110,.7)');
-      gr.addColorStop(0.5, 'rgba(255,255,240,.96)'); gr.addColorStop(0.7, 'rgba(255,216,110,.7)'); gr.addColorStop(1, 'rgba(255,240,180,0)');
-      ctx.globalAlpha = (0.7 + 0.3 * (1 - p)) * fade;
-      ctx.fillStyle = gr; ctx.shadowColor = '#ffe08a'; ctx.shadowBlur = 30;
-      ctx.fillRect(cx - bw, 0, bw * 2, cy + 44);
-      ctx.fillStyle = 'rgba(255,255,255,' + (0.82 * fade) + ')';
-      ctx.fillRect(cx - bw * 0.16, 0, bw * 0.32, cy + 30);
+      gr.addColorStop(0, 'rgba(255,240,180,0)'); gr.addColorStop(0.3, 'rgba(255,216,110,.28)');
+      gr.addColorStop(0.5, 'rgba(255,252,232,.5)'); gr.addColorStop(0.7, 'rgba(255,216,110,.28)'); gr.addColorStop(1, 'rgba(255,240,180,0)');
+      ctx.globalAlpha = (0.46 + 0.22 * (1 - p)) * fade;
+      ctx.fillStyle = gr; ctx.shadowColor = '#ffe08a'; ctx.shadowBlur = 14;
+      ctx.fillRect(cx - bw, 0, bw * 2, cy + 34);
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.24 * fade) + ')';
+      ctx.fillRect(cx - bw * 0.11, 0, bw * 0.22, cy + 22);
       ctx.restore();
-      for (let i = 0; i < 3; i++) {
-        ctx.save(); ctx.globalAlpha = fade * (0.72 - i * 0.17); ctx.strokeStyle = i === 1 ? '#ffffff' : '#ffd35e';
-        ctx.lineWidth = 6 - i * 1.4; ctx.shadowColor = '#ffd35e'; ctx.shadowBlur = 24;
-        ctx.beginPath(); ctx.arc(cx, cy, 34 + i * 34 + 160 * ease, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      for (let i = 0; i < 2; i++) {
+        ctx.save(); ctx.globalAlpha = fade * (0.4 - i * 0.14); ctx.strokeStyle = i === 1 ? '#ffffff' : '#ffd35e';
+        ctx.lineWidth = 3 - i * 0.9; ctx.shadowColor = '#ffd35e'; ctx.shadowBlur = 11;
+        ctx.beginPath(); ctx.arc(cx, cy, 34 + i * 40 + 160 * ease, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
       }
       ctx.save();
       for (let i = 0; i < parts.length; i++) {
@@ -258,9 +259,9 @@
         const y = cy + Math.sin(q.a) * dist * 0.5 - 40 * q.d + 120 * p * p * q.d;
         const s = q.sz * 1.7;
         ctx.save(); ctx.translate(x, y); ctx.rotate(q.a + p * 2.4 + q.rot);
-        ctx.globalAlpha = fade * (0.5 + q.kind * 0.5);
+        ctx.globalAlpha = fade * (0.4 + q.kind * 0.4);
         ctx.fillStyle = q.kind > 0.5 ? '#fffbe6' : '#ffd35e';
-        ctx.shadowColor = '#ffd35e'; ctx.shadowBlur = 16;
+        ctx.shadowColor = '#ffd35e'; ctx.shadowBlur = 8;
         ctx.beginPath(); ctx.ellipse(0, 0, s * 1.9, s * 0.62, 0, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
@@ -269,10 +270,10 @@
       for (let i = 0; i < 3; i++) {
         const off = (i - 1);
         drawArcSlash(ctx, cx + off * 26, cy, 130 + 64 * ease + i * 8, -0.58 + i * 0.12, 0.9 * ease,
-          18 + 6 * ease, i === 1 ? 'rgba(255,93,122,.96)' : 'rgba(181,107,255,.96)', fade * (0.72 + i * 0.14), i === 1 ? '#ff2d5a' : '#8a3cff');
+          11 + 4 * ease, i === 1 ? 'rgba(255,93,122,.92)' : 'rgba(181,107,255,.92)', fade * (0.7 + i * 0.14), i === 1 ? '#ff2d5a' : '#8a3cff');
       }
-      ctx.save(); ctx.globalAlpha = 0.55 * fade; ctx.strokeStyle = '#7a2fd1'; ctx.lineWidth = 10;
-      ctx.shadowColor = '#7a2fd1'; ctx.shadowBlur = 32; ctx.beginPath(); ctx.arc(cx, cy, 40 + 200 * ease, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      ctx.save(); ctx.globalAlpha = 0.3 * fade; ctx.strokeStyle = '#7a2fd1'; ctx.lineWidth = 5.5;
+      ctx.shadowColor = '#7a2fd1'; ctx.shadowBlur = 15; ctx.beginPath(); ctx.arc(cx, cy, 40 + 200 * ease, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
       ctx.save();
       for (let i = 0; i < parts.length; i++) {
         const q = parts[i];
@@ -280,21 +281,21 @@
         const x = cx + Math.cos(q.a) * dist, y = cy + Math.sin(q.a) * dist * 0.85 + 50 * p * p;
         const s = q.sz * 1.4 * (1 - p * 0.4);
         ctx.save(); ctx.translate(x, y); ctx.rotate(q.rot + p * 5);
-        ctx.globalAlpha = fade * (0.55 + q.kind * 0.45);
+        ctx.globalAlpha = fade * (0.42 + q.kind * 0.4);
         ctx.fillStyle = q.kind > 0.5 ? '#ff9ab0' : '#9b5cff';
-        ctx.shadowColor = '#7a2fd1'; ctx.shadowBlur = 16;
+        ctx.shadowColor = '#7a2fd1'; ctx.shadowBlur = 8;
         ctx.beginPath(); ctx.moveTo(0, -s * 1.5); ctx.lineTo(s, s); ctx.lineTo(-s * 0.8, s * 0.7); ctx.closePath(); ctx.fill();
         ctx.restore();
       }
       ctx.restore();
     } else if (attr === 'N') {
-      drawArcSlash(ctx, cx, cy, 134 + 70 * ease, -0.42, 0.92 * ease, 16 + 6 * ease, 'rgba(125,240,164,.96)', fade, '#2c9d5c');
-      drawArcSlash(ctx, cx, cy, 120 + 58 * ease, 0.52, 0.86 * ease, 13 + 5 * ease, 'rgba(214,255,217,.96)', fade * 0.92, '#7df0a4');
-      ctx.save(); ctx.globalAlpha = 0.5 * fade; ctx.strokeStyle = '#a5f5c0'; ctx.lineWidth = 4;
-      ctx.shadowColor = '#2c9d5c'; ctx.shadowBlur = 18;
-      for (let i = 0; i < 5; i++) {
-        const yy = cy - 120 + i * 52 + Math.sin(p * 6 + i) * 8;
-        const xx = cx - 170 + ((p * 240 + i * 26) % 340);
+      drawArcSlash(ctx, cx, cy, 134 + 70 * ease, -0.42, 0.92 * ease, 10 + 4 * ease, 'rgba(125,240,164,.92)', fade, '#2c9d5c');
+      drawArcSlash(ctx, cx, cy, 120 + 58 * ease, 0.52, 0.86 * ease, 8 + 3 * ease, 'rgba(214,255,217,.9)', fade * 0.92, '#7df0a4');
+      ctx.save(); ctx.globalAlpha = 0.28 * fade; ctx.strokeStyle = '#a5f5c0'; ctx.lineWidth = 2.4;
+      ctx.shadowColor = '#2c9d5c'; ctx.shadowBlur = 9;
+      for (let i = 0; i < 3; i++) {
+        const yy = cy - 104 + i * 78 + Math.sin(p * 6 + i) * 8;
+        const xx = cx - 170 + ((p * 240 + i * 40) % 340);
         ctx.beginPath(); ctx.moveTo(xx - 60, yy - 16); ctx.lineTo(xx + 40, yy + 12); ctx.stroke();
       }
       ctx.restore();
@@ -305,27 +306,27 @@
         const x = cx + Math.cos(q.a + p * 0.9) * dist, y = cy + Math.sin(q.a + p * 0.9) * dist * 0.8 + 30 * p;
         const s = q.sz * 1.6;
         ctx.save(); ctx.translate(x, y); ctx.rotate(q.a + q.rot + p * 6 * (q.kind > .5 ? 1 : -1));
-        ctx.globalAlpha = fade * (0.55 + q.kind * 0.45);
+        ctx.globalAlpha = fade * (0.42 + q.kind * 0.4);
         ctx.fillStyle = q.kind > 0.5 ? '#e6ffe8' : '#5fe08d';
-        ctx.shadowColor = '#2c9d5c'; ctx.shadowBlur = 14;
+        ctx.shadowColor = '#2c9d5c'; ctx.shadowBlur = 7;
         ctx.beginPath(); ctx.ellipse(0, 0, s * 1.8, s * 0.72, 0, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
       ctx.restore();
     } else {
-      ctx.save(); ctx.globalAlpha = 0.7 * fade; ctx.strokeStyle = ATTR_FALLBACK[attr] || '#fff'; ctx.lineWidth = 6;
-      ctx.shadowColor = ATTR_FALLBACK[attr] || '#fff'; ctx.shadowBlur = 24;
+      ctx.save(); ctx.globalAlpha = 0.42 * fade; ctx.strokeStyle = ATTR_FALLBACK[attr] || '#fff'; ctx.lineWidth = 3.4;
+      ctx.shadowColor = ATTR_FALLBACK[attr] || '#fff'; ctx.shadowBlur = 12;
       ctx.beginPath(); ctx.arc(cx, cy, 30 + 170 * ease, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     }
-    /* 공통 중앙 화이트 플래시 코어 */
+    /* 공통 중앙 은은한 화이트 코어 (v22: 과한 번쩍임 없이 50% 이상 완화) */
     ctx.save();
-    const coreFade = Math.max(0, 1 - p * 1.9);
-    const fg = ctx.createRadialGradient(cx, cy, 0, cx, cy, 210 + 130 * ease);
-    fg.addColorStop(0, 'rgba(255,255,255,' + (0.85 * fade * coreFade) + ')');
-    fg.addColorStop(0.4, 'rgba(255,255,255,' + (0.28 * fade * coreFade) + ')');
+    const coreFade = Math.max(0, 1 - p * 2.3);
+    const fg = ctx.createRadialGradient(cx, cy, 0, cx, cy, 150 + 80 * ease);
+    fg.addColorStop(0, 'rgba(255,255,255,' + (0.28 * fade * coreFade) + ')');
+    fg.addColorStop(0.4, 'rgba(255,255,255,' + (0.085 * fade * coreFade) + ')');
     fg.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = fg; ctx.globalAlpha = 1;
-    ctx.beginPath(); ctx.arc(cx, cy, 280 + 70 * ease, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, 200 + 46 * ease, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
@@ -335,7 +336,7 @@
     try { ctx = cv.getContext('2d'); } catch (e) { return null; }
     if (!ctx) return null;
     opts = opts || {};
-    const DPR = Math.min(2, window.devicePixelRatio || 1);
+    const DPR = Math.min(1.25, window.devicePixelRatio || 1);  /* v22: 은은한 광택 위주라 1.25 로도 매끄럽고 프레임 부하 절감 */
     const W = window.innerWidth, H = window.innerHeight;
     cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
@@ -345,8 +346,8 @@
     let seed = 20261220 + (attr || 'G').charCodeAt(0) * 97 + (opts.rarity === 'primordial' ? 7 : opts.rarity === 'boss' ? 13 : 0);
     function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
     const parts = [];
-    for (let i = 0; i < 32; i++) {
-      parts.push({ a: rnd() * Math.PI * 2, sp: (0.35 + rnd() * 0.85), sz: (2 + rnd() * 5), rot: rnd() * 6.28, d: rnd(), kind: rnd() });
+    for (let i = 0; i < 18; i++) {
+      parts.push({ a: rnd() * Math.PI * 2, sp: (0.35 + rnd() * 0.85), sz: (1.5 + rnd() * 3.2), rot: rnd() * 6.28, d: rnd(), kind: rnd() });
     }
     const bolts = [];
     if (attr === 'M') {
@@ -436,21 +437,23 @@
   function runScene(d, onFinishReady) {
     return new Promise(function (resolve) {
       const kind = d.spell ? 'spell' : (d.enter ? 'enter' : 'attack');
+      const info = skillInfo(d);
       const fast = !!d.fast || queue.length > 0;
-      const totalBase = kind === 'attack' ? 1250 : kind === 'spell' ? 1020 : 720;
-      const total = fast ? Math.round(totalBase * (kind === 'attack' ? 0.58 : 0.62)) : totalBase;
+      /* v22: 경쾌한 템포 — 일반 0.60~0.62초 · 보스/태초 0.72~0.73초 · 연속 가속 0.44~0.46초 */
+      const kindBase = 620;   /* 공격·주문·등장 공통 기본 템포 */
+      const totalBase = info.royal ? Math.max(720, Math.round(kindBase * 1.18)) : kindBase;
+      const total = fast ? Math.round(totalBase * (info.royal ? 0.6 : 0.72)) : totalBase;
       const k = total / totalBase;
-      const tLunge = Math.round((kind === 'attack' ? 150 : 80) * k);
-      const tImpact = Math.round((kind === 'attack' ? 470 : kind === 'spell' ? 430 : 300) * k);
-      const tOut = Math.round(130 * k);
-      const hpMs = Math.round(320 * k);
+      const tLunge = Math.round((kind === 'attack' ? 120 : 70) * k);
+      const tImpact = Math.round((kind === 'attack' ? 340 : kind === 'spell' ? 350 : 290) * k);
+      const tOut = Math.round(110 * k);
+      const hpMs = Math.round(240 * k);
       const timers = [];
       let raf = 0, done = false;
       const later = function (fn, ms) { timers.push(setTimeout(fn, ms)); };
 
       const FX = MD.FX || {};
       const AU = MD.Audio || {};
-      const info = skillInfo(d);
       const attr = info.attr;
       const col = (MD.ATTRS && MD.ATTRS[attr] && MD.ATTRS[attr].color) || info.c1 || '#ffd35e';
 
@@ -517,23 +520,23 @@
         /* Canvas 속성 스킬 이펙트 */
         try {
           const cv = root.querySelector('.sk-canvas');
-          if (cv) canvasFx = startCanvasFx(cv, attr, { rarity: info.rarity, kind: kind, cx: W / 2, cy: H * 0.45, dur: Math.round((fast ? 400 : 680) * (kind === 'attack' ? 1 : 0.85)) });
+          if (cv) canvasFx = startCanvasFx(cv, attr, { rarity: info.rarity, kind: kind, cx: W / 2, cy: H * 0.45, dur: Math.max(170, Math.min(fast ? 250 : 340, total - tImpact + 40)) });
         } catch (e) { }
         if (kind === 'attack') {
           /* 화이트/컬러 플래시는 .sk-flash + Canvas 코어가 담당(과도한 이중 섬광 방지) */
-          if (FX.ring) { FX.ring(ix, iy, col, 260, 'thick'); FX.ring(ix, iy, '#ffffff', 130); }
-          if (FX.slash) { FX.slash(ix - 78, iy - 58, ix + 78, iy + 58, col); FX.slash(ix + 78, iy - 58, ix - 78, iy + 58, '#ffffff'); }
+          if (FX.ring) { FX.ring(ix, iy, col, 190); FX.ring(ix, iy, 'rgba(255,255,255,.85)', 105); }
+          if (FX.slash) { FX.slash(ix - 70, iy - 50, ix + 70, iy + 50, col); }
           if (FX.burst) {
-            FX.burst(ix, iy, { count: 30, color: [col, '#ffffff', info.c1], speed: 9.5, size: 4.0, life: .75, shape: 'spark' });
-            FX.burst(ix, iy, { count: 10, color: [col, '#fff6c4'], speed: 4.5, size: 3, life: .6, shape: 'star', gravity: -.02 });
+            FX.burst(ix, iy, { count: 15, color: [col, '#ffffff', info.c1], speed: 7.2, size: 2.6, life: .52, shape: 'spark' });
+            FX.burst(ix, iy, { count: 5, color: [col, '#fff6c4'], speed: 3.8, size: 2.1, life: .42, shape: 'star', gravity: -.02 });
           }
           if (d.tgtSide === 'hero') {
             if (FX.vignette) FX.vignette('#ff2d3d', true);
-            if (FX.hitstop) FX.hitstop(70);
-            if (FX.shake) FX.shake(screenEl(), 'screen-shake strong', 460);
+            if (FX.hitstop) FX.hitstop(42);
+            if (FX.shake) FX.shake(screenEl(), 'screen-shake strong', 240);
           } else {
-            if (FX.hitstop) FX.hitstop(60);
-            if (FX.shake) FX.shake(screenEl(), 'screen-shake strong', 420);
+            if (FX.hitstop) FX.hitstop(38);
+            if (FX.shake) FX.shake(screenEl(), 'screen-shake strong', 220);
           }
           /* v18 사운드: 속성별 스킬 임팩트(클래시/영웅 직타 + 속성 레이어 + 보스·태초 오로라) */
           if (AU.skillImpact) { try { AU.skillImpact(attr, { hero: d.tgtSide === 'hero', royal: info.royal || null }); } catch (e) { } }
@@ -574,12 +577,12 @@
           raf = requestAnimationFrame(tick);
         } else {
           /* 주문/등장 컷인 임팩트 */
-          if (FX.flash) { FX.flash(ix, iy, '#ffffff'); FX.flash(ix, iy, col); }
-          if (FX.ring) { FX.ring(ix, iy, col, 280, 'thick'); FX.ring(ix, iy, '#ffffff', 150); }
-          if (FX.pillar) FX.pillar(ix, iy, col, Math.min(H * 0.6, 420));
-          if (FX.burst) FX.burst(ix, iy, { count: 26, color: [col, '#ffffff', info.c1], speed: 8.5, size: 3.6, life: .8, shape: 'star', gravity: -.02 });
-          if (FX.hitstop) FX.hitstop(55);
-          if (FX.shake) FX.shake(screenEl(), 'screen-shake strong', 360);
+          if (FX.flash) FX.flash(ix, iy, col);
+          if (FX.ring) { FX.ring(ix, iy, col, 200); FX.ring(ix, iy, 'rgba(255,255,255,.85)', 110); }
+          if (FX.pillar) FX.pillar(ix, iy, col, Math.min(H * 0.44, 300));
+          if (FX.burst) FX.burst(ix, iy, { count: 13, color: [col, '#ffffff', info.c1], speed: 6.2, size: 2.4, life: .55, shape: 'star', gravity: -.02 });
+          if (FX.hitstop) FX.hitstop(38);
+          if (FX.shake) FX.shake(screenEl(), 'screen-shake strong', 220);
           if (kind === 'spell') {
             root.classList.add('bs-impact');
             if (AU.skillImpact) { try { AU.skillImpact(attr, { spell: true, royal: info.royal || null }); } catch (e) { } }
@@ -604,7 +607,7 @@
             if (FX.floatNum) FX.floatNum(cx, cy - 10, '처치!', 'buff big');
             if (AU.shatter) { try { AU.shatter(); } catch (e) { } }
           } catch (e) { }
-        }, tImpact + Math.round(170 * k));
+        }, tImpact + Math.round(120 * k));
       }
 
       /* 5) 페이드 아웃 후 종료 */

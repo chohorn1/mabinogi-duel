@@ -27,6 +27,7 @@
 | 👑 v19 시즌 3·4 보스 한정 카드 6종 | - | **총 카드 86 → 92장 · 👑 보스 한정 6종 → 12종**. 스토리 시즌 3·4 짝수 장(**14·16·18·20·22·24장**) 최고 난이도 보스 격파로만 얻는 **`👑 보스` 등급 카드 6종 신설** — 별노래 사제 리아(14장·빛) · 별그림자 사냥꾼 베가(16장·어둠) · 별빛의 대주교 루시엔(18장·빛) · 몰락한 왕국의 여왕 아델하이트(20장·빛) · 영원불꽃의 화신 이그니스(22장·골드) · 영원의 왕 아를렌(24장·빛). 모두 `rarity:'boss'` · `storyOnly:true` · `bossStage` · `rewardCard` 연결 — **팩(기본·프리미엄·황실·속성)·×10 뽑기·카드 조합소·아레나 드래프트·거래소 등장 0%**, 해당 장 🔥 최고 난이도 첫 격파 시 1회 지급(`hardCleared`) + 승리 화면 `👑 BOSS EXCLUSIVE!` 배너·큰 카드 미리보기. Lv.1~3 비용 4~7의 에이스 성능(등장 효과·키워드·부활·수호 부여·묘지 부활·전원 속공 등)으로 같은 코스트의 일반/전설/신화/태초 카드를 웃돌며, 각 장 `hard.deck`에 보스 전용 카드로 편성되어 보스가 직접 사용. `MD.BOSS_STORY_NOS`가 `[2,4,6,8,10,12,14,16,18,20,22,24]`로 동적 확장되어 스토리 목록·상세 모달·도감(`👑 보스 N/12`)·프로필(`👑 보스 한정 N/12`)·`MD.BattleFX` 스킬 컷인(`👑 BOSS EXCLUSIVE SKILL`)·추천 덱/스마트 채우기(`boss` 최고 가중치)·GM 해금 버튼·아트 번들까지 자동 연동. 신규 일러스트 6장(480×320 WebP)을 웹 빌드 `assets/cards/`와 미니앱 `cards-art-b.js` data-URI 번들에 추가(클래식 화풍은 기본 아트로 자동 폴백). **버전**: `sw.js CACHE = mabinogi-duel-v19` · 프로필 `web v19`/`app v19` |
 | 👤 v20 첫 접속 닉네임(아이디) 입력 · 접속자 구분 | - | **첫 접속 간편 아이디/닉네임 입력 모달** — `localStorage['md_user_id_set'] !== '1'` 이거나 이름이 비어 있거나 기본값(`'에린의 모험가'`)이면 앱 진입 시 **깔끔한 반실사 판타지 스타일 환영 모달**(`✨ 에린 아레나 입장` · 금빛 엠블럼 · 닉네임/아이디 입력 2~16자 · `입장하기`)을 1회 표시. 취소 버튼·배경 닫기·닫기 X 없이 반드시 이름을 받으며(빈값·1자·기본값 `'에린의 모험가'`는 친절한 안내 + 흔들림), 이미 직접 이름을 바꾼 기존 유저는 **모달 없이 자동 통과 + `md_user_id_set='1'` 마킹**. 입장 시 `Core.me.name` 저장(`api/profile`/localStorage 동기화) + `md_user_id_set='1'` + 웹 빌드는 `MD.Stats.identify()`로 **UsageLogs 행을 즉시 갱신**(`heroName: '민수'`, `ua: app=md\|id=민수\|lv=…\|st=…\|bt=…\|rf=…\|dev=iPhone · Safari`) — 기본 이름으로 이미 찍힌 기기도 같은 `playerId` 행이 바로 닉네임으로 바뀐다. 프로필에서 언제든 닉네임 변경 가능(변경 시도 즉시 UsageLogs 갱신). 통합 관리자 페이지 2종(`town-merge-atelier`, `ai-chat-novel`)의 `🃏 마비노기 듀얼` 탭은 **닉네임을 가장 크고 굵게**, 그 아래 작은 글씨로 기기명(`iPhone · Safari`)을 표시하고, 닉네임이 없는 옛 행은 기존처럼 기기명 + 짧은 ID 로 표시한다. **버전**: `sw.js CACHE = mabinogi-duel-v20` · 프로필 `web v20`/`app v20` |
 | 🖼️ v21 보유 카드 일러스트로 프로필 사진 변경 | - | **프로필 화면 상단 원형 아바타를 탭**(`✏️ 사진 변경` 배지)하면 **`🖼️ 프로필 사진 선택`** 모달이 열려 **기본 모험가 초상화(`assets/bg/portraits/hero_player.webp`) + 내가 보유한 카드 일러스트(92종 중 보유분)** 중에서 프로필 사진을 고를 수 있다. 보유 카드를 **등급순(태초 → 👑 보스 → 신화 → 전설 → 영웅급 → 희귀 → 일반)**으로 먼저 보여 주고 **미보유 카드는 반투명 잠금**(탭 시 `아직 보유하지 않은 카드예요` 안내), **속성·등급 필터**(👑 보스 · ✦ 태초 · 신화 등)와 현재 선택에 **금색 체크 테두리**. 선택 즉시 `localStorage['md_avatar_card']`(카드 id 또는 `''`=기본) · `Core.me.avatarCard` · `md_profile.avatarCard`에 저장되고 **프로필·로비·전투 하단 내 영웅 초상화**가 `Core.avatarUrl()`/`MD.Art.cardUrl(cardId)`로 바로 바뀐다(반실사 ↔ 클래식 화풍 토글에도 자동 연동 · 새로고침·재접속 후에도 유지). **버전**: `sw.js CACHE = mabinogi-duel-v21` · 프로필 `web v21`/`app v21` |
+| ✨ v22 액션신 컷인 절제·세련화 | - | **전투 스킬 컷인(BattleFX)을 과한 번쩍임 없이 슬림하고 세련되게 재조정** — ① **배너**: 풀스크린 대각선 배너를 **높이 약 33% 축소한 슬림 리본(27vh · 보스 29vh · 태초 30vh)**으로 줄이고 상·하단을 **부드럽게 페이드**(`mask` + 얇은 속성 컬러 라인), 배경 어둠도 `0.52/0.84/0.94` → **`0.30/0.44/0.52`**로 낮춰 보드·카드가 답답하지 않게 보임. ② **플래시·셰이크 절반**: 화면 화이트 플래시(`skFlash` 0.62→0.28 · 방사 `0.95/0.55`→`0.6/0.26`)와 Canvas 중앙 화이트 코어(0.85→0.28)를 **50% 이상 완화**, 특히 **빛(L)·태초의 화면을 덮던 백광 기둥**을 폭·투명도 절반 이하의 은은한 빛줄기+후광으로 대폭 완화. 카메라 셰이크(`screenShakeStrong` ±11px→±5px · `skCam` ±9px→±4px · `bsKick` ±6px→±3px) 진폭 **50% 축소** + 짧은 감쇠(0.42s→0.26s). ③ **Canvas·파티클 절제**: 속성별 참격·낙뢰·광선·클로·바람 칼날의 선 굵기·광선 폭·파티클 수(32→18)·크기·글로우를 절제해 **날카롭고 고급스러운 1회 임팩트**로 정돈. ④ **템포**: 일반 공격·주문·등장 컷인 **1.25초 → 0.61~0.65초**(보스/태초 약 **0.72~0.77초** 살짝 강조), 연속 공격 자동 가속 **0.45~0.52초**. whoosh → skillCharge → skillImpact 사운드 타이밍도 단축 템포에 맞춰 동기화(기존 `audio.js` 볼륨·스위치 보존). ⑤ **스킬명 타이포**: 과한 4겹 글로우/큰 크기(46px)를 **33px·2겹 은은한 글로우**로 정돈(`카드명 + 불꽃 강타!`). 전투연출 ON/OFF · 탭 스킵 · 큐 순차 재생 · 공격/주문/등장 연동 모두 유지. **버전**: `sw.js CACHE = mabinogi-duel-v22` · 프로필 `web v22`/`app v22` |
 | PWA | - | `manifest.webmanifest` + `sw.js` + 아이콘 — 휴대폰 홈 화면에 추가하면 주소창 없는 전체화면(standalone) |
 | ✦ 태초(PRIMORDIAL) | - | 신화 위 초희귀 최고 등급 **5종 완성**: 여신 모리안의 강림(L) · 흑룡왕 크롬 바스(D) · 황금의 영웅왕 누아자(G) · 별의 현자 엘라하(M) · 세계수의 여신 케리드웬(N) — 일반 확률표 제외, 별도 독립 추첨(기본 0.05% · 전 5속성 특화팩 0.08% · 프리미엄 0.15% · 황실 0.5%, 카드 1장당) |
 | 🎨 v9 반실사 아트 | - | 카드 80장(5속성 각 16장) 전부 원작풍 반실사 TCG 일러스트로 교체 + 시즌2 보스 6명 초상화. 화풍 토글(반실사 ↔ 클래식 유화풍, 클래식은 기존 53장 + 신규는 자동 폴백) |
@@ -54,7 +55,7 @@
 ```
 index.html                게임 셸 (PWA 메타태그 · 스크립트 로드 순서)
 manifest.webmanifest      PWA 매니페스트 (display: standalone)
-sw.js                     서비스 워커 (앱 셸 오프라인 캐시, 캐시명 mabinogi-duel-v21)
+sw.js                     서비스 워커 (앱 셸 오프라인 캐시, 캐시명 mabinogi-duel-v22)
 .nojekyll                 GitHub Pages Jekyll 처리 생략
 assets/
   css/style.css           게임 스타일 (원본 + 웹 빌드 버튼 줄바꿈 보정 + 로비 한 화면 맞춤 반응형: 390×844·375×667·728×560·840×720·1280×800)
@@ -62,7 +63,7 @@ assets/
   js/web-api.js           ★ 웹 백엔드 어댑터 — fetch("api/...") 가로채기 + localStorage + MQTT
   js/web-ui.js            ★ 웹 UI 확장 — ?room= 자동 입장, ?gift= 선물 링크(MDG- 동적 코드·friend10k), GM 선물 생성기·수동 쿠폰 입력, 초대 링크 복사 UI, SW 등록
   js/audio.js             ★ v18 오리지널 사운드 엔진 — WebAudio 합성 BGM·SFX · 사운드 설정 UI · md_audio_bgm/sfx/vol 저장
-  js/battlefx.js          ★ v18 캐릭터 스킬 컷인(BattleFX) — 대각선 풀폭 배너 · 속성별 Canvas 임팩트 · whoosh/차징/임팩트 SFX 동기화 · md_battle_scene 토글
+  js/battlefx.js          ★ v18 캐릭터 스킬 컷인(BattleFX) · v22 절제·세련 튜닝 — 슬림 리본 배너(27vh) · 플래시/셰이크 절반 · 속성별 Canvas 임팩트 · 0.6~0.8초 템포 · whoosh/차징/임팩트 SFX 동기화 · md_battle_scene 토글
   js/web-stats.js         ★ v16 이용 현황 기록(+v20 ua `id=닉네임`·`identify()`) — 같은 UsageLogs 시트로 app=md|visit·battle·story·pack 전송
   icons/                  PWA 아이콘 (192/512/maskable/apple-touch/favicon)
   bg/, cards/             게임 이미지
@@ -98,7 +99,7 @@ server-optional/app.py    원래의 Flask+SQLite 백엔드 (참고용, GitHub Pa
 
 - 원본 `mini-apps/mabinogi-duel` 을 고쳤다면 `index.html`, `assets/`, `style.css` 를 이 저장소로 다시 복사하되 **`assets/js/web-api.js`, `assets/js/web-ui.js`, `vendor/`, `manifest.webmanifest`, `sw.js`, `.nojekyll` 는 유지**하세요.
 - `index.html` 의 스크립트 순서를 지켜 주세요: `data.js → engine.js → fx.js → audio.js → battlefx.js → vendor/mqtt.min.js → web-api.js → core.js → dom.js → packs.js → battle.js → screens.js → screens2.js → web-ui.js → web-stats.js`
-- 파일을 바꿨다면 `sw.js` 의 `CACHE` 버전을 올려(현재 `mabinogi-duel-v21`) 방문자 캐시를 갱신하세요.
+- 파일을 바꿨다면 `sw.js` 의 `CACHE` 버전을 올려(현재 `mabinogi-duel-v22`) 방문자 캐시를 갱신하세요.
 
 ## PWA (홈 화면에 추가)
 

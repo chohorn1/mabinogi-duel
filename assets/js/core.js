@@ -202,6 +202,33 @@
     Core.saveProfile();
     return true;
   };
+
+  /* ---------- v24: 🎭 영웅 선택 시스템 (localStorage['md_hero_class']) ----------
+     adventurer(⚔️ 기본 모험가 · 밸런스형) / sage(🔮 아케인 현자 · 스펠 강화형) / guardian(🌟 원소의 수호자 · 속성 특화형) */
+  Core.HERO_CLASS_KEY = 'md_hero_class';
+  Core.heroClassId = function () {
+    let v = null;
+    try { v = localStorage.getItem(Core.HERO_CLASS_KEY); } catch (e) { v = null; }
+    if (v != null) { try { v = JSON.parse(v); } catch (e) { } }
+    if (!v || !(MD.HERO_CLASSES || []).some(h => h.id === v)) v = 'adventurer';
+    return v;
+  };
+  Core.setHeroClass = function (id) {
+    if (!(MD.HERO_CLASSES || []).some(h => h.id === id)) id = 'adventurer';
+    try { localStorage.setItem(Core.HERO_CLASS_KEY, id); } catch (e) { }
+    return id;
+  };
+  Core.heroClassInfo = function (id) {
+    const list = MD.HERO_CLASSES || [];
+    const want = id || Core.heroClassId();
+    return list.find(h => h.id === want) || list[0] || { id: 'adventurer', name: '기본 모험가', icon: '⚔️', tag: '밸런스형', short: '모험가', desc: '기본 효과 없음', effect: '' };
+  };
+  Core.heroClassActive = function (clsId, cards) {
+    const cls = Core.heroClassInfo(clsId);
+    if (cls.id !== 'guardian') return true;
+    return Core.deckAttrSet(cards || []).size === 1;
+  };
+  Core.isSageHero = function () { return Core.heroClassId() === 'sage'; };
   Core.saveWallet = function () { S.set('md_wallet', Core.wallet); };
   Core.saveOwned = function () { S.set('md_owned', Core.owned); };
   Core.saveDecks = function () { S.set('md_decks', Core.decks); };

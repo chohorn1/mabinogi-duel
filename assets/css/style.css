@@ -2119,3 +2119,44 @@ img{display:block; -webkit-user-drag:none;}
 .card.card-hidden-mask .card-art.silhouette{ background:#0d091d !important; }
 .card.card-hidden-mask .card-art.silhouette img{ filter:brightness(.24) saturate(.22) contrast(1.3) !important; opacity:1; }
 .card.card-hidden-mask .card-art.silhouette::after{ content:''; position:absolute; inset:0; pointer-events:none; background:radial-gradient(circle at 50% 38%, rgba(176,140,255,.26), rgba(70,44,140,.12) 46%, rgba(6,4,16,.62) 100%); }
+
+
+/* ============================================================
+   v24 — 신규 스펠 4종 · 특수 크리처 4종 · 영웅 선택 시스템
+   ============================================================ */
+/* 주문 카드 분류(spellCat)·발동(castMode) 배지 (도감 · 덱 빌더 · 전투 손패 공통) */
+.cast-badges{position:absolute; left:3.2cqw; top:30.4cqw; z-index:13; display:flex; flex-direction:column; gap:.7cqw; align-items:flex-start; pointer-events:none;}
+.cast-badges .cb-cat,.cast-badges .cb-mode{font-family:var(--f-body); font-weight:800; font-size:3.25cqw; line-height:1.1; padding:.42cqw 1.45cqw; border-radius:99cqw; white-space:nowrap; box-shadow:0 .4cqw .8cqw rgba(0,0,0,.6);}
+.cast-badges .cb-cat{color:#fff; background:linear-gradient(180deg,#6f62ff,#2c1d8c); border:.28cqw solid #cfc8ff;}
+.cast-badges .cb-mode{color:#221605; background:linear-gradient(180deg,#ffe190,#c98a24); border:.28cqw solid #fff2c2;}
+.chip.cast-cat-chip{color:#e6dfff; border-color:rgba(140,120,255,.6); background:rgba(90,70,220,.25);}
+.chip.cast-mode-chip{color:#2a1c04; border-color:#fff2c2; background:linear-gradient(180deg,#ffe190,#d9a538);}
+
+/* 전투 상단 내 영웅 특성 배지 */
+.hero-class-chip{display:inline-flex; align-items:center; gap:.25em; margin-left:5px; padding:.12em .5em; border-radius:99px; font-size:9.5px; font-family:var(--f-body); font-weight:800; vertical-align:middle; color:#efe9ff; background:linear-gradient(180deg, rgba(96,74,214,.8), rgba(40,24,104,.88)); border:1px solid rgba(178,158,255,.7); box-shadow:0 0 8px rgba(120,90,255,.35); white-space:nowrap;}
+.hero-class-chip.inactive{opacity:.55; border-style:dashed; color:#c9c9d6;}
+
+/* 프로필 영웅 선택 패널 */
+.hero-class-card .hero-class-opts{display:flex; flex-direction:column; gap:6px;}
+.hero-class-card .art-opt{width:100%;}
+.hero-class-card .art-opt .ao-s{white-space:normal; overflow:visible; text-overflow:clip;}
+.hero-class-state{font-size:11.5px; color:#ffe9b0; line-height:1.5; padding:8px 10px; border-radius:10px; background:rgba(255,214,110,.08); border:1px solid rgba(255,214,110,.3);}
+.hero-class-state .inactive{color:#ffb0b8; font-weight:700;}
+
+/* 체인라이트닝 모드 선택 팝업 + 영웅 선택 모달 */
+.chain-mode-list{display:flex; flex-direction:column; gap:8px;}
+.chain-mode{display:flex; flex-direction:column; gap:3px; text-align:left; padding:11px 12px; border-radius:12px; border:1.5px solid rgba(160,180,255,.4); background:linear-gradient(180deg, rgba(40,50,110,.6), rgba(12,14,30,.85)); color:#eef; cursor:pointer; font-family:inherit; transition:border-color .15s, box-shadow .15s;}
+.chain-mode:hover{border-color:#b9c4ff; box-shadow:0 0 14px rgba(120,150,255,.35);}
+.chain-mode.active{border-color:#ffcf6a; box-shadow:0 0 14px rgba(255,200,90,.3);}
+.chain-mode b{font-size:14px; color:#fff2cf; line-height:1.3;}
+.chain-mode small{font-size:11.5px; color:#c9d0e8; line-height:1.45; display:block;}
+.chain-mode small b{font-size:11.5px; color:#fff2cf; display:inline;}
+
+/* 체인라이트닝 대상 지정 하이라이트 */
+.lane.targetable.chain-line{box-shadow:inset 0 0 0 2px rgba(140,170,255,.95), inset 0 0 24px rgba(100,140,255,.35); animation:targetPulse 0.9s ease-in-out infinite;}
+.lane.chain-hl{box-shadow:inset 0 0 0 3px rgba(210,225,255,.95), inset 0 0 34px rgba(140,180,255,.6) !important; background:rgba(120,150,255,.16);}
+.lane.chain-start::after{content:'▶'; position:absolute; top:3px; left:5px; z-index:20; color:#fff; font-size:15px; text-shadow:0 0 8px #6f8cff; pointer-events:none;}
+
+/* 광란(😵) 상태 배지 — 보드 크리처 */
+.unit-frenzy{position:absolute; right:-2px; top:17%; z-index:13; font-size:9px; font-weight:800; padding:1px 4px; border-radius:4px; background:linear-gradient(180deg,#d8a6ff,#6b2fd1); color:#15052e; box-shadow:0 0 7px rgba(180,110,255,.8); text-shadow:0 1px 0 rgba(255,255,255,.35); white-space:nowrap;}
+.unit-frenzy.blade{background:linear-gradient(180deg,#ff9aa8,#b21f3a); color:#fff3f4; text-shadow:0 1px 0 rgba(0,0,0,.5); box-shadow:0 0 7px rgba(255,90,120,.8);}

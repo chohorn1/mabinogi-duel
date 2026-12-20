@@ -109,10 +109,16 @@
     // keywords
     const kws = [];
     if (c.kw.guard) kws.push('수호'); if (c.kw.rush) kws.push('속공'); if (c.kw.vamp) kws.push('흡혈'); if (c.kw.pierce) kws.push('관통');
+    if (c.kw.ignoreGuard) kws.push('수호무시');
     if (c.regen) kws.push('재생' + c.regen); if (c.mres) kws.push('내성' + c.mres); if (c.reborn && !c.rebornUsed) kws.push('부활' + c.reborn);
+    /* v24: 특수 크리처 표시 */
+    if (c.ignoreDef) kws.push('방무'); if (c.multiHitNum > 1) kws.push('연사' + c.multiHitNum); if (c.doubleStrike) kws.push('2회공격');
+    if (c.turnAtkGrow) kws.push('⚔성장'); if (c.turnDefGrow) kws.push('🛡성장'); if (c.turnAoeEnemy) kws.push('광역');
     if (kws.length) wrap.insertAdjacentHTML('beforeend', `<div class="unit-kws">${kws.map(k => `<span class="k">${k}</span>`).join('')}</div>`);
     if (c.poison > 0) wrap.insertAdjacentHTML('beforeend', `<div class="unit-poison">☠${c.poison}</div>`);
     if (c.silenced) wrap.insertAdjacentHTML('beforeend', `<div class="unit-poison" style="background:linear-gradient(180deg,#ddd,#888);color:#111;left:auto;right:-2px">침묵</div>`);
+    if (c.frenzy > 0) wrap.insertAdjacentHTML('beforeend', `<div class="unit-frenzy" title="광란 — 다음 ${c.frenzy}회 공격이 수호 무시·무작위 대상">😵 광란${c.frenzy > 1 ? c.frenzy : ''}</div>`);
+    if (c.bladeFrenzy) wrap.insertAdjacentHTML('beforeend', `<div class="unit-frenzy blade" title="마검의 광란 — 매 턴 커지는 지속 피해 + 무작위 타격">😵 마검${(c.bladeFrenzy.dmg || 1) > 1 ? ' ' + c.bladeFrenzy.dmg : ''}</div>`);
     if (E.canAttackNow(st(), B.myIdx === st().active ? B.myIdx : st().active, c) && c.attacked === false && side(st().active) === (wrap.dataset.s || '')) { /* handled per owner below */ }
     return wrap;
   }
@@ -133,6 +139,13 @@
       if (tm.type === 'lane' && p === B.myIdx && !c) cls += ' pickable';
       if (tm.type === 'enemyCreature' && p !== B.myIdx && c) cls += ' targetable';
       if (tm.type === 'allyCreature' && p === B.myIdx && c) cls += ' targetable ally-target';
+      if (tm.type === 'anyCreature' && c) cls += ' targetable' + (p === B.myIdx ? ' ally-target' : '');
+      if (tm.type === 'chainLine' && p !== B.myIdx) cls += ' targetable chain-line';
+      if (tm.type === 'chainRange' && p !== B.myIdx) {
+        cls += ' targetable chain-line';
+        /* 1차 탭으로 시작 칸을 고르면 그 칸만 강조(▶·하이라이트). 2차 탭에서 시작~끝 범위로 시전 */
+        if (tm.start != null && lane === tm.start) cls += ' chain-hl chain-start';
+      }
     }
     return `<div class="${cls}" id="lane-${s}-${lane}" data-p="${s}" data-lane="${lane}">${inner}</div>`;
   }
@@ -192,7 +205,14 @@
     let selBar = '';
     if (B.targetMode) {
       const def = MD.CARD[me.hand.find(h => h.iid === B.targetMode.iid)?.id || ''] || null;
-      const hint = B.targetMode.type === 'lane' ? '소환할 빈 아군 레인을 선택하세요' : (B.targetMode.type === 'enemyCreature' ? '적 크리처를 선택하세요' : '아군 크리처를 선택하세요');
+      const tmT = B.targetMode.type;
+      let hint = '아군 크리처를 선택하세요';
+      if (tmT === 'lane') hint = '소환할 빈 아군 레인을 선택하세요';
+      else if (tmT === 'enemyCreature') hint = '적 크리처를 선택하세요';
+      else if (tmT === 'allyCreature') hint = '아군 크리처를 선택하세요';
+      else if (tmT === 'anyCreature') hint = '크리처를 선택하세요 (적·아군 모두 가능)';
+      else if (tmT === 'chainLine') hint = '⚡ ' + (B.targetMode.dir === 'ltr' ? '좌→우' : '우→좌') + ' 감쇠 시작 칸을 선택하세요';
+      else if (tmT === 'chainRange') hint = B.targetMode.start == null ? '⚡ 범위 시작 칸을 선택하세요 (2회 탭)' : '⚡ 범위 끝 칸을 선택하세요 (같은 칸 = 1칸)';
       selBar = `<div class="sel-bar"><span class="hint">🎯 ${hint}</span><button class="btn ghost" id="btn-cancel-target">취소</button></div>`;
     } else if (B.sel) {
       const h = me.hand.find(x => x.iid === B.sel);
@@ -200,7 +220,7 @@
         const def = MD.CARD[h.id]; const L = def.lv[me.lv - 1];
         const okPlay = act && E.canPlay(s, my, h.iid);
         const tag = def.type === 'creature' ? '크리처' : '주문';
-        selBar = `<div class="sel-bar"><span class="sel-name">${UI.esc(def.name)} <small>Lv.${me.lv} · ${L.cost}${def.attr} · ${tag}${def.spellCats ? ' · ' + def.spellCats.join('/') : ''}</small></span>` +
+        selBar = `<div class="sel-bar"><span class="sel-name">${UI.esc(def.name)} <small>Lv.${me.lv} · ${L.cost}${def.attr} · ${tag}${def.spellCat ? ' · ' + def.spellCat + '/' + def.castMode : ''}${def.spellCats ? ' · ' + def.spellCats.join('/') : ''}</small></span>` +
           `<button class="btn ${okPlay ? '' : 'dis'}" id="btn-use">${def.type === 'creature' ? '소환' : '시전'}</button>` +
           `<button class="btn blue" id="btn-discard">버리기 <small>+1${def.attr}</small></button>` +
           `<button class="btn ghost" id="btn-detail">상세</button>` +
@@ -208,6 +228,10 @@
       }
     }
 
+    /* v24: 전투 상단 내 영웅 특성 배지 (🎭 아케인 현자 · 🌟 원소의 수호자 …) */
+    const myHC = (MD.HERO_CLASSES || []).find(x => x.id === (me.heroClass || 'adventurer')) || null;
+    const myHCActive = myHC ? (myHC.id === 'guardian' ? ((me.attrs || []).length === 1) : true) : true;
+    const myHeroChip = myHC ? `<span class="hero-class-chip ${myHCActive ? '' : 'inactive'}" id="my-hero-class" title="${UI.esc(myHC.name + ' · ' + myHC.tag + ' — ' + myHC.effect)}">${myHC.icon} ${UI.esc(myHC.tag)}${myHCActive ? '' : ' (비활성)'}</span>` : '';
     const pvpTag = B.mode === 'pvp' ? (B.meta.pvp && B.meta.pvp.waitingOpp ? ' · 상대 응답 대기 중…' : '') : '';
     const leftN = Math.max(0, me.actionsLeft || 0);
     const enLeftN = Math.max(0, op.actionsLeft || 0);
@@ -238,7 +262,7 @@
           `<div class="mybar">` +
             `<div class="hero-portrait my-hero-portrait"><img src="${MD.Core && MD.Core.avatarUrl ? MD.Core.avatarUrl() : MD.Art.url(me.heroImg)}" data-art-path="${MD.Core && MD.Core.avatarImgPath ? MD.Core.avatarImgPath() : (me.heroImg || '')}" alt="내 영웅 초상화"></div>` +
             `<div class="my-ident">` +
-              `<div class="my-name">${UI.esc(me.name)}<small>${UI.esc(me.deckName || '')}</small>${orderBadge(me)}</div>` +
+              `<div class="my-name">${UI.esc(me.name)}<small>${UI.esc(me.deckName || '')}</small>${orderBadge(me)}${myHeroChip}</div>` +
               `<div class="res-bar">` + MD.ATTR_ORDER.map(a => `<div class="res-orb r${a} ${(!me.attrs || me.attrs.includes(a)) ? '' : 'offdeck'} ${me.res[a] === 0 ? 'zero' : ''}" id="orb-me-${a}" data-attr="${a}" title="${MD.ATTRS[a].name} 자원"><div class="gem"></div><span class="gn">${me.res[a]}</span></div>`).join('') + `</div>` +
               `<div class="my-sub-row">${actionPips(me, myActive)}${xpBar(me)}<span class="grave-chip" title="내 묘지">🪦 ${me.cemetery.length}</span></div>` +
             `</div>` +
@@ -323,7 +347,32 @@
     if (def.type === 'creature') { B.targetMode = { iid: h.iid, type: 'lane' }; AU.click(); render(); return; }
     const tgt = L.target || 'none';
     if (tgt === 'none') { doAction({ type: 'play', iid: h.iid, targetLane: null }); }
+    else if (tgt === 'chain') { openChainModal(h); }
+    else if (tgt === 'anyCreature') { B.targetMode = { iid: h.iid, type: 'anyCreature' }; AU.click(); render(); }
     else { B.targetMode = { iid: h.iid, type: tgt === 'enemyCreature' ? 'enemyCreature' : 'allyCreature' }; AU.click(); render(); }
+  }
+
+  /* v24: ⚡ 체인라이트닝 — 컴팩트한 발동 방식 선택 팝업 (좌→우 감쇠 / 우→좌 감쇠 / 범위 지정 1~5칸) */
+  function openChainModal(h) {
+    const s = st(), me = P(B.myIdx);
+    const L = MD.CARD[h.id].lv[me.lv - 1];
+    const base = ((L.eff || []).find(o => o.op === 'chainLightning') || {}).base || 0;
+    const html = `<h3>⚡ 체인라이트닝 <span style="font-size:12px;color:var(--dim);font-family:var(--f-body)">Lv.${me.lv} · 시작 피해 ${base} · 마법 · 지정</span></h3>` +
+      `<div class="chain-mode-list">` +
+        `<button type="button" class="chain-mode" data-chain-mode="ltr"><b>➡️ 좌 → 우 (감쇠형)</b><small>지정한 칸부터 오른쪽 끝까지 <b>${base}</b>에서 칸마다 <b>-1</b> 감소한 마법 피해</small></button>` +
+        `<button type="button" class="chain-mode" data-chain-mode="rtl"><b>⬅️ 우 → 좌 (감쇠형)</b><small>지정한 칸부터 왼쪽 끝까지 <b>${base}</b>에서 칸마다 <b>-1</b> 감소한 마법 피해</small></button>` +
+        `<button type="button" class="chain-mode" data-chain-mode="range"><b>🎯 범위 지정 (1~5칸)</b><small>2회 탭으로 시작~끝 칸 선택 · 좁을수록 강함 (1칸 ×1.6 · 2칸 ×1.3 · 3칸 ×1.0 · 4칸 ×0.8 · 5칸 ×0.65)</small></button>` +
+      `</div>` +
+      `<div class="modal-actions"><button class="btn ghost" id="chain-cancel">취소</button></div>`;
+    UI.modal(html, { cls: 'chain-modal', onMount: (m) => {
+      m.querySelectorAll('[data-chain-mode]').forEach(b => { b.onclick = () => {
+        const mode = b.dataset.chainMode; UI.closeModal(); AU.click();
+        if (mode === 'range') B.targetMode = { iid: h.iid, type: 'chainRange', start: null };
+        else B.targetMode = { iid: h.iid, type: 'chainLine', dir: mode };
+        render();
+      } });
+      const cb = m.querySelector('#chain-cancel'); if (cb) cb.onclick = () => { UI.closeModal(); };
+    } });
   }
   function onDiscard() {
     if (B.busy || !B.sel) return;
@@ -379,6 +428,13 @@
       if (tm.type === 'lane' && nowSide === B.myIdx && !c) { doAction({ type: 'play', iid: tm.iid, lane }); return; }
       if (tm.type === 'enemyCreature' && nowSide !== B.myIdx && c) { doAction({ type: 'play', iid: tm.iid, targetLane: lane }); return; }
       if (tm.type === 'allyCreature' && nowSide === B.myIdx && c) { doAction({ type: 'play', iid: tm.iid, targetLane: lane }); return; }
+      if (tm.type === 'anyCreature' && c) { doAction({ type: 'play', iid: tm.iid, targetLane: lane, targetSide: nowSide === B.myIdx ? 'ally' : 'enemy' }); return; }
+      if (tm.type === 'chainLine' && nowSide !== B.myIdx) { doAction({ type: 'play', iid: tm.iid, mode: tm.dir, startLane: lane }); return; }
+      if (tm.type === 'chainRange' && nowSide !== B.myIdx) {
+        if (tm.start == null) { tm.start = lane; AU.click(); render(); return; }
+        const a = Math.min(tm.start, lane), b = Math.max(tm.start, lane);
+        doAction({ type: 'play', iid: tm.iid, mode: 'range', startLane: a, endLane: b }); return;
+      }
       UI.toast('선택할 수 없는 대상입니다'); return;
     }
     if (c) {
@@ -971,6 +1027,87 @@
           AU.click();
           await sleep(300);
         }
+        break;
+      }
+      /* ---------- v24 신규 이벤트 연출 ---------- */
+      case 'frenzy': {
+        const pos = laneCenter(ev.p, ev.lane);
+        FX.floatNum(pos.x, pos.y - 14, '😵 광란', 'magic');
+        FX.ring(pos.x, pos.y, '#b56bff', 110);
+        await sleep(60);
+        break;
+      }
+      case 'bladeCurse': {
+        const pos = laneCenter(ev.p, ev.lane);
+        subtitle(`${ev.name || '크리처'}에게 마검의 광란!`);
+        FX.floatNum(pos.x, pos.y - 16, '😵 광란', 'magic');
+        FX.ring(pos.x, pos.y, '#ff5d6e', 150, 'thick');
+        FX.burst(pos.x, pos.y, { count: 14, color: ['#b56bff', '#ff5d6e', '#fff'], speed: 4.5, size: 3, life: .6 });
+        FX.shakeLane(laneEl(ev.p, ev.lane));
+        await sleep(160);
+        break;
+      }
+      case 'bladeBuff': {
+        const pos = laneCenter(ev.p, ev.lane);
+        const txt = `+${ev.atk || 0}⚔ +${ev.def || 0}🛡 +${ev.hp || 0}♥` + (ev.ignoreGuard ? ' 수호무시' : (ev.pierce ? ' 관통' : ''));
+        subtitle('마검의 가호 — 어둠의 힘이 깃듭니다!');
+        FX.floatNum(pos.x, pos.y - 18, txt, 'buff big');
+        FX.ring(pos.x, pos.y, '#c9a8ff', 150, 'thick');
+        FX.pillar(pos.x, pos.y, '#b56bff', 180);
+        await sleep(170);
+        break;
+      }
+      case 'frenzyTick': {
+        const pos = laneCenter(ev.p, ev.lane);
+        FX.floatNum(pos.x, pos.y - 10, '😵 -' + ev.amount, 'magic');
+        FX.burst(pos.x, pos.y, { count: 8, color: ['#b56bff', '#ff5d6e'], speed: 3, size: 2.5, life: .55 });
+        await sleep(85);
+        break;
+      }
+      case 'frenzyStrike': {
+        const pos = laneCenter(ev.p, ev.lane);
+        const tgtPos = ev.tgtSide === 'hero' ? center(orbEl(ev.tgtP)) : laneCenter(ev.tgtP, ev.tgtLane);
+        subtitle(`😵 ${ev.name || '광란의 크리처'}${josa(ev.name || '크리처', '이', '가')} 무작위 대상을 공격!`);
+        FX.slash(pos.x, pos.y, tgtPos.x, tgtPos.y, '#b56bff');
+        FX.flash(tgtPos.x, tgtPos.y, '#b56bff');
+        FX.ring(tgtPos.x, tgtPos.y, '#b56bff', 130, 'thick');
+        FX.shakeLane(ev.tgtSide === 'hero' ? orbEl(ev.tgtP) : laneEl(ev.tgtP, ev.tgtLane));
+        await sleep(150);
+        break;
+      }
+      case 'grow': {
+        const pos = laneCenter(ev.p, ev.lane);
+        FX.floatNum(pos.x, pos.y - 14, ev.stat === 'def' ? '🛡+' + ev.amount : '⚔+' + ev.amount, 'buff');
+        FX.burst(pos.x, pos.y, { count: 6, color: ['#ffe27a', '#fff'], speed: 2.6, size: 2.4, life: .5, up: 1 });
+        await sleep(85);
+        break;
+      }
+      case 'aoeTick': {
+        const pos = laneCenter(ev.p, ev.lane);
+        FX.floatNum(pos.x, pos.y - 14, '✦ 광역 ' + ev.amount, 'magic');
+        FX.ring(pos.x, pos.y, '#7b8cff', 130);
+        await sleep(95);
+        break;
+      }
+      case 'chainZap': {
+        if (ev.lanes && ev.lanes.length) {
+          for (const l of ev.lanes) {
+            const pos = laneCenter(ev.p, l);
+            FX.bolt(innerWidth / 2, innerHeight * 0.78, pos.x, pos.y, '#b9c4ff');
+            FX.ring(pos.x, pos.y, '#b9c4ff', 110);
+          }
+          await sleep(140);
+        }
+        break;
+      }
+      case 'heroClassRes': {
+        if (ev.p === B.myIdx) {
+          const orb = document.getElementById('orb-me-' + ev.attr);
+          const pos = center(orb);
+          FX.floatNum(pos.x, pos.y - 14, '🌟 +' + (ev.v || 1) + ' ' + MD.ATTRS[ev.attr].name, 'buff');
+          FX.ring(pos.x, pos.y, attrColor(ev.attr), 80);
+        }
+        await sleep(55);
         break;
       }
       default: await sleep(20);

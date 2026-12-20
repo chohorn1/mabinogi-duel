@@ -107,7 +107,7 @@
           const seed = rndInt(1e9) + 1;
           const state = E.newGame({
             seed, mode: 'pvp',
-            p0: { uid: room.p0.uid, name: room.p0.name, heroImg: Core.avatarImgPath(), heroName: '도전자', deck: room.p0.deck, deckName: room.p0.deckName },
+            p0: { uid: room.p0.uid, name: room.p0.name, heroImg: Core.avatarImgPath(), heroName: '도전자', deck: room.p0.deck, deckName: room.p0.deckName, heroClass: Core.heroClassId() },
             p1: { uid: room.p1.uid, name: room.p1.name, heroImg: 'assets/bg/portraits/boss4.webp', heroName: '도전자', deck: room.p1.deck, deckName: room.p1.deckName }
           });
           AU.summon();
@@ -323,6 +323,9 @@
     const attrCount = Core.deckAttrSet(cards).size;
     const isActive = Core.decks.activeKey === 'slot:' + slot.id;
     const activeTab = DK.editing;
+    /* v24: 🎭 영웅 특성 칩 (원소의 수호자는 이 슬롯이 단일 속성일 때만 발동) */
+    const heroInfo = Core.heroClassInfo();
+    const heroActive = Core.heroClassActive(heroInfo.id, cards);
 
     // filters & grid (v9: 기본 등급순 정렬)
     const gridCards = sortCards(MD.CARDS.filter(c => {
@@ -346,6 +349,7 @@
           <div class="deck-status">
             <span class="chip ${cards.length === 12 ? 'gold' : ''}"><span class="count">${cards.length}</span>/12장</span>
             <span class="chip">속성 ${attrCount}/3 ${attrDots(cards)}</span>
+            <span class="chip ${heroActive ? '' : 'bad'}" id="deck-hero-chip" title="${UI.esc(heroInfo.effect)}" style="${heroActive ? 'border-color:rgba(170,150,255,.6);color:#e6dcff' : 'border-color:#ff8a95'}">🎭 ${heroInfo.icon} ${UI.esc(heroInfo.name)}${heroInfo.id === 'guardian' ? (heroActive ? ' · 발동' : ' · 다속성 비활성') : ''}${heroInfo.id === 'sage' ? ' · 스펠 -1' : ''}</span>
             <span class="chip">전적 ${st.w}승 ${st.l}패${st.w + st.l ? ' · 승률 ' + Math.round(st.w / (st.w + st.l) * 100) + '%' : ''}</span>
             ${errs.length ? `<span class="chip bad" style="border-color:#ff8a95">⚠ ${UI.esc(errs[0])}</span>` : '<span class="chip ok">✔ 덱 완성!</span>'}
           </div>
@@ -364,6 +368,7 @@
             <button class="btn ghost sm" id="deck-clear">🧹 전체 비우기</button>
             <button class="btn ghost sm" id="deck-share">📤 공유하기</button>
             <button class="btn ghost sm" id="deck-presets">✨ 추천 덱 보기</button>
+            <button class="btn ghost sm" id="deck-hero">🎭 영웅 선택</button>
           </div>
           <div style="font-size:11px;color:var(--dim);line-height:1.5">📌 <b>HOLD</b>한 카드는 추천 덱 불러오기·전체 비우기에서도 보호됩니다. 같은 카드는 덱에 1장만 넣을 수 있고, 보유한 카드만 사용할 수 있습니다. 🧠 <b>스마트 채우기</b>는 지금 덱에서 부족한 부분(저/중/고코스트 · 수호 · 회복 · 주문 · 고등급)을 분석해 <b>보유한 가장 강한 카드</b>로 빈칸을 보완합니다.</div>
         </div>
@@ -414,6 +419,7 @@
       catch (e) { UI.toast('공유 실패: ' + e.message); }
     };
     el.querySelector('#deck-presets').onclick = () => { DK.viewingPreset = MD.PRESETS[0].id; S.renderDeck(); };
+    const deckHeroBtn = el.querySelector('#deck-hero'); if (deckHeroBtn) deckHeroBtn.onclick = () => S.openHeroSelect({ cards: cards, onPick: () => S.renderDeck() });
     el.querySelectorAll('[data-preset]').forEach(b => { b.onclick = () => S.loadPresetIntoSlot(b.dataset.preset); });
     el.querySelectorAll('[data-hold]').forEach(b => { b.onclick = (e) => { e.stopPropagation(); const id = b.dataset.hold; slot.hold = hold.includes(id) ? hold.filter(x => x !== id) : hold.concat([id]); Core.saveDecks(); S.renderDeck(); UI.toast(slot.hold.includes(id) ? '📌 ' + MD.CARD[id].name + ' HOLD (보호)' : 'HOLD 해제'); }; });
     el.querySelectorAll('[data-rm]').forEach(b => { b.onclick = (e) => { e.stopPropagation(); S.deckRemove(b.dataset.rm); }; });
@@ -431,6 +437,39 @@
       };
     });
   }
+
+  /* ================= 🎭 v24 영웅 선택 시스템 ================= */
+  /* 프로필·덱 빌더에서 여는 영웅 선택 모달. 저장 키: localStorage['md_hero_class'] */
+  S.openHeroSelect = function (opts) {
+    opts = opts || {};
+    const cards = (opts.cards || Core.activeDeck().cards || []);
+    const attrCount = Core.deckAttrSet(cards).size;
+    const cur = Core.heroClassId();
+    const html = `<h3>🎭 영웅 선택 <span style="font-family:var(--f-body);font-size:11px;color:var(--dim);font-weight:600">전투 영웅 특성 · 이 기기에 저장</span></h3>` +
+      `<div class="chain-mode-list hero-pick-list">` + MD.HERO_CLASSES.map(h => {
+        const on = cur === h.id;
+        const gActive = Core.heroClassActive(h.id, cards);
+        let note = '';
+        if (h.id === 'guardian') note = gActive
+          ? `<small><span class="ok" style="color:#9dffc4">✔ 현재 덱(단일 속성)에서 발동 중 — 매 턴 시작 해당 속성 자원 +1</span></small>`
+          : `<small><span class="inactive" style="color:#ffb0b8">⚠ 현재 덱은 ${attrCount}속성 — 발동하지 않음 (단일 속성 12장 덱 필요)</span></small>`;
+        return `<button type="button" class="chain-mode hero-pick ${on ? 'active' : ''}" data-hero-pick="${h.id}" style="${on ? 'border-color:#ffcf6a;box-shadow:0 0 14px rgba(255,200,90,.3)' : ''}">` +
+          `<b>${h.icon} ${UI.esc(h.name)} <span class="chip ${h.id === 'sage' ? 'cast-cat-chip' : h.id === 'guardian' ? 'attr-N' : ''}" style="font-size:10px;vertical-align:middle">${UI.esc(h.tag)}</span>${on ? ' <span class="chip gold" style="font-size:10px;vertical-align:middle">✔ 사용 중</span>' : ''}</b>` +
+          `<small><b>${UI.esc(h.desc)}</b><br>${UI.esc(h.effect)}</small>${note}</button>`;
+      }).join('') + `</div>` +
+      `<div class="modal-actions"><button class="btn ghost" id="hero-pick-cancel">닫기</button></div>`;
+    UI.modal(html, { cls: 'hero-select-modal', onMount: (m) => {
+      m.querySelectorAll('[data-hero-pick]').forEach(b => { b.onclick = () => {
+        const id = Core.setHeroClass(b.dataset.heroPick);
+        const inf = Core.heroClassInfo(id);
+        try { AU.click(); } catch (e) { }
+        UI.closeModal();
+        if (opts.onPick) opts.onPick(id); else UI.refresh();
+        UI.toast('🎭 영웅 특성: ' + inf.icon + ' ' + inf.name + ' (' + inf.tag + ') — ' + inf.desc, 3000);
+      } });
+      const cb = m.querySelector('#hero-pick-cancel'); if (cb) cb.onclick = () => UI.closeModal();
+    } });
+  };
 
   S.deckAdd = function (id) {
     const slot = Core.decks.slots[DK.editing]; const cards = slot.cards;
@@ -997,6 +1036,10 @@
        피클 앱 내부 본인 전용 미니앱에서는 role === 'owner' 일 때 보인다. */
     const isOwner = Core.isOwner();   /* v23: 관리자 판별 헬퍼로 통일 (공개 웹 = 관리자 잠금 해제 + owner / 미니앱 = owner) */
     const curArt = MD.Art.get();
+    /* v24: 🎭 영웅 선택 패널 상태 */
+    const curHero = Core.heroClassInfo();
+    const profDeckCards = Core.activeDeck().cards;
+    const curHeroActive = Core.heroClassActive(curHero.id, profDeckCards);
     el.innerHTML = subHead('👤 프로필' + (isOwner ? ' · 운영자(GM)' : ''), `닉네임 · 레이팅 · 전적 · 레벨/경험치`) +
       `<div class="sub-body">
         <div class="glass" style="padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
@@ -1036,6 +1079,20 @@
               <span class="ao-check">✔</span>
             </button>
           </div>
+        </div>
+        <div class="glass hero-class-card" id="prof-hero-card" style="padding:14px;display:flex;flex-direction:column;gap:8px">
+          <b style="font-family:var(--f-head);font-size:18px;color:#ffe9b0">🎭 영웅 선택</b>
+          <div style="font-size:11.5px;color:var(--dim)">전투에 적용할 영웅 특성입니다. 선택은 이 기기에 저장되며 덱 빌더에서도 바꿀 수 있습니다.</div>
+          <div class="hero-class-opts">${MD.HERO_CLASSES.map(h => {
+            const on = curHero.id === h.id;
+            const act = Core.heroClassActive(h.id, profDeckCards);
+            return `<button type="button" class="art-opt hero-opt ${on ? 'active' : ''}" data-hero-class="${h.id}">
+              <span class="ao-thumb" style="display:grid;place-items:center;font-size:24px;background:${h.id === 'sage' ? 'linear-gradient(180deg,#3b348c,#181240)' : h.id === 'guardian' ? 'linear-gradient(180deg,#1f6b45,#0c2a1a)' : 'linear-gradient(180deg,#6b5320,#2a1e08)'}">${h.icon}</span>
+              <span class="ao-txt"><span class="ao-t">${UI.esc(h.name)} <span style="font-size:11px;color:#c9b8ff">${UI.esc(h.tag)}</span></span><span class="ao-s">${UI.esc(h.desc)}${h.id === 'guardian' && !act ? ' (현재 덱 비활성)' : ''}</span></span>
+              <span class="ao-check">✔</span>
+            </button>`;
+          }).join('')}</div>
+          <div class="hero-class-state" id="prof-hero-state">${curHero.icon} <b>${UI.esc(curHero.name)}</b> (${UI.esc(curHero.tag)}) — ${UI.esc(curHero.effect)}${curHero.id === 'guardian' && !curHeroActive ? ' <span class="inactive">⚠ 현재 활성 덱은 다속성이라 발동하지 않습니다.</span>' : ''}</div>
         </div>
         <div class="glass audio-card" id="prof-audio-card" style="padding:14px;display:flex;flex-direction:column;gap:10px">
           <div>
@@ -1110,7 +1167,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v23' : 'app v23'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v24' : 'app v24'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */
@@ -1122,6 +1179,16 @@
       b.onclick = () => {
         const st = MD.Art.set(b.dataset.artStyle);
         UI.toast(st === 'classic' ? '🗡️ 클래식 판타지 화풍으로 바꿨습니다' : '✨ 반실사(원작풍) 화풍으로 바꿨습니다');
+      };
+    });
+    /* v24: 🎭 영웅 선택 — 클릭 즉시 md_hero_class 저장 + 패널/토스트 갱신 */
+    el.querySelectorAll('[data-hero-class]').forEach(b => {
+      b.onclick = () => {
+        const id = Core.setHeroClass(b.dataset.heroClass);
+        const inf = Core.heroClassInfo(id);
+        try { AU.click(); } catch (e) { }
+        UI.toast('🎭 영웅 특성: ' + inf.icon + ' ' + inf.name + ' (' + inf.tag + ') — ' + inf.desc, 3000);
+        S.renderProfile();
       };
     });
     /* v17: 전투 장면 연출 슬라이드 토글 — 전투 상단 바 토글과 localStorage('md_battle_scene') 로 실시간 동기화 */

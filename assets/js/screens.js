@@ -159,7 +159,7 @@
     else aiDeck = MD.AI_DECKS.master[rndInt(MD.AI_DECKS.master.length)];
     const state = E.newGame({
       seed: rndInt(1e9) + 1, mode: 'quick',
-      p0: { uid: Core.me.uid, name: Core.me.name, heroImg: Core.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: deck.cards, deckName: deck.name },
+      p0: { uid: Core.me.uid, name: Core.me.name, heroImg: Core.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: deck.cards, deckName: deck.name, heroClass: Core.heroClassId() },
       p1: { uid: 'ai', name: aiDeck.name, heroImg: 'assets/bg/portraits/boss' + (1 + rndInt(6)) + '.webp', heroName: 'AI', deck: aiDeck.cards, deckName: aiDeck.name, isAI: true, ai: diffId }
     });
     MD.Battle.start({
@@ -526,7 +526,7 @@
     const sv = storyStageView(st, isHard);
     const state = E.newGame({
       seed: rndInt(1e9) + 1, mode: 'story',
-      p0: { uid: Core.me.uid, name: Core.me.name, heroImg: Core.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: deck.cards, deckName: deck.name },
+      p0: { uid: Core.me.uid, name: Core.me.name, heroImg: Core.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: deck.cards, deckName: deck.name, heroClass: Core.heroClassId() },
       p1: { uid: 'boss' + no, name: st.bossName, heroImg: st.bossImg, heroName: st.title, deck: sv.deck, deckName: isHard ? '🔥 최고 난이도 보스 덱' : '보스 덱', isAI: true, ai: sv.ai, passive: sv.passive, boardBuff: sv.passive && sv.passive.boardBuff, bossHp: sv.bossHp }
     });
     MD.Battle.start({
@@ -896,7 +896,7 @@
     const ai = arenaAiDeck(run);
     const state = E.newGame({
       seed: rndInt(1e9) + 1, mode: 'arena',
-      p0: { uid: Core.me.uid, name: Core.me.name, heroImg: Core.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: run.cards, deckName: '아레나 덱' },
+      p0: { uid: Core.me.uid, name: Core.me.name, heroImg: Core.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: run.cards, deckName: '아레나 덱', heroClass: Core.heroClassId() },
       p1: { uid: 'arena', name: ai.name, heroImg: 'assets/bg/portraits/boss' + (1 + rndInt(6)) + '.webp', heroName: '아레나', deck: ai.deck, deckName: '아레나 덱', isAI: true, ai: ai.diff }
     });
     MD.Battle.start({

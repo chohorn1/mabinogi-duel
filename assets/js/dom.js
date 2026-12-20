@@ -111,6 +111,9 @@
     for (let i = 0; i < stars; i++) starsHtml += '<i class="star"></i>';
     const starsTitle = isBoss ? '👑 보스 6★' : (isPrim ? '✦ 태초' : (rar.name + ' ' + rar.stars + '★'));
 
+    /* v24: 주문 카드 분류(spellCat) · 발동 방식(castMode) 배지 — 도감·덱 빌더·전투 손패 공통 */
+    const castBadges = (def && type === 'spell' && !isMasked && (def.spellCat || def.castMode))
+      ? `<div class="cast-badges" title="${UI.esc((def.spellCat || '마법') + ' · ' + (def.castMode || '지정') + ' 발동')}"><span class="cb-cat">${UI.esc(def.spellCat || '마법')}</span><span class="cb-mode">${UI.esc(def.castMode || '지정')}</span></div>` : '';
     const hasCost = L.cost != null && !isMasked;
     const costN = hasCost ? (L.cost | 0) : 0;
     const costHtml = isMasked ? '<span class="cost-num">?</span>'
@@ -145,6 +148,7 @@
         `<div class="card-crest"></div>` +
         `<div class="cost-gem${hasCost ? '' : ' no-cost'}${opt.unaff ? ' unaff' : ''}">${costHtml}</div>` +
         `<div class="lv-badge" title="Lv.${lv}"><span class="lv-s">Lv.</span><b class="lv-n">${lv}</b></div>` +
+        castBadges +
         `<div class="name-ribbon"><i class="rb-tail l"></i><i class="rb-tail r"></i><div class="rb-band"><span class="rb-name">${UI.esc(name)}</span></div></div>` +
         `<div class="card-art${isMasked ? ' silhouette' : ''}"><img src="${art}" alt="${UI.esc(name)}" draggable="false"></div>` +
         `<div class="rarity-stars" title="${starsTitle}">${starsHtml}</div>` +
@@ -240,7 +244,7 @@
       const info = MD.KW_INFO[k];
       return `<span class="kw" title="${UI.esc(info ? info.desc : '')}"><b>${UI.esc(info ? info.name : k)}</b> · ${UI.esc(info ? info.desc : '')}</span>`;
     }).join('');
-    const cats = def.spellCats ? `<div class="detail-meta">${def.spellCats.map(c => `<span class="chip gold">${UI.esc(c)} 주문</span>`).join('')}</div>` : '';
+    const cats = def.type === 'spell' ? `<div class="detail-meta">${def.spellCat ? `<span class="chip cast-cat-chip">${UI.esc(def.spellCat)}</span><span class="chip cast-mode-chip">${UI.esc(def.castMode || '지정')} 발동</span>` : ''}${(def.spellCats || []).map(c => `<span class="chip gold">${UI.esc(c)} 주문</span>`).join('')}</div>` : '';
     const rar = MD.RARITY[def.rarity];
     const exclStage = def.storyOnly && MD.bossCardStage ? MD.bossCardStage(id) : null;
     const exclBox = def.storyOnly ? `<div class="detail-excl-box">` +

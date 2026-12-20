@@ -37,7 +37,8 @@ window.MD = window.MD || {};
     regen: { name: '재생', desc: '내 턴 종료 시 HP를 회복합니다.' },
     mres: { name: '마법 내성', desc: '주문 피해를 수치만큼 줄입니다.' },
     reborn: { name: '부활', desc: '처음 죽을 때 HP를 회복하고 한 번 되살아납니다.' },
-    poison: { name: '독', desc: '내 턴 종료 시 피해를 입습니다. (방어 무시)' }
+    poison: { name: '독', desc: '내 턴 종료 시 피해를 입습니다. (방어 무시)' },
+    ignoreGuard: { name: '수호 무시', desc: '공격할 때 인접한 수호 크리처를 무시하고 정면의 대상(또는 광란의 무작위 대상)을 그대로 타격합니다.' }
   };
 
   /* ---------------- 카드 정의 ----------------
@@ -968,6 +969,84 @@ window.MD = window.MD || {};
     ]
   });
 
+  // ============ ⚡ v24 신규 스펠 4종 + 특수 크리처 4종 (95 → 103장) ============
+  // COST_MAP 압축을 거치지 않도록 그 아래에 정의한다. (비용 3~7)
+  // --- v24 신규 스펠: spellCat(마법·저주·약화·강화·하이브리드·필드마법·저주) · castMode(즉시·지정) ---
+  C.push({
+    id: 's_armageddon', name: '아마겟돈', attr: 'M', type: 'spell', rarity: 'legend', spellCat: '마법', castMode: '즉시',
+    lore: '하늘이 찢어지며 마력의 운석이 전장 한가운데로 떨어진다. 가장 가까이 선 자는 재가 되고, 멀리 선 자는 쓰러진다.',
+    lv: [
+      { cost: 5, target: 'none', eff: [{ op: 'armageddon', vAdj: 5, vEnd: 3 }], text: '적 필드 정중앙(2번 칸) 크리처 즉사. 인접 1·3번 칸에 5 피해, 양끝 0·4번 칸에 3 피해. 중앙에서 멀어질수록 약해집니다.' },
+      { cost: 6, target: 'none', eff: [{ op: 'armageddon', vAdj: 7, vEnd: 4 }], text: '적 필드 정중앙(2번 칸) 크리처 즉사. 인접 1·3번 칸에 7 피해, 양끝 0·4번 칸에 4 피해. 중앙에서 멀어질수록 약해집니다.' },
+      { cost: 7, target: 'none', eff: [{ op: 'armageddon', vAdj: 9, vEnd: 5 }], text: '적 필드 정중앙(2번 칸) 크리처 즉사. 인접 1·3번 칸에 9 피해, 양끝 0·4번 칸에 5 피해. 중앙에서 멀어질수록 약해집니다.' }
+    ]
+  });
+  C.push({
+    id: 's_frenzy', name: '광란', attr: 'D', type: 'spell', rarity: 'epic', spellCat: '필드마법·저주', castMode: '즉시',
+    lore: '검은 안개가 아군과 적군을 가리지 않고 스며든다. 안개에 잠긴 자는 누가 적인지조차 잊고 무작위로 칼을 휘두른다.',
+    lv: [
+      { cost: 3, target: 'none', eff: [{ op: 'frenzyAll', turns: 1 }], text: '필드 전체(아군·적군)가 😵 광란에 빠집니다. 광란 상태의 크리처는 다음 1회 공격 시 수호를 무시하고 적 크리처·영웅 중 무작위 대상을 타격합니다.' },
+      { cost: 4, target: 'none', eff: [{ op: 'frenzyAll', turns: 2 }], text: '필드 전체(아군·적군)가 😵 광란에 빠집니다. 광란 상태의 크리처는 다음 2회 공격 시 수호를 무시하고 적 크리처·영웅 중 무작위 대상을 타격합니다.' },
+      { cost: 5, target: 'none', eff: [{ op: 'frenzyAll', turns: 3 }], text: '필드 전체(아군·적군)가 😵 광란에 빠집니다. 광란 상태의 크리처는 다음 3회 공격 시 수호를 무시하고 적 크리처·영웅 중 무작위 대상을 타격합니다.' }
+    ]
+  });
+  C.push({
+    id: 's_chain_lightning', name: '체인라이트닝', attr: 'M', type: 'spell', rarity: 'rare', spellCat: '마법', castMode: '지정',
+    lore: '한 줄기 번개가 줄지어 선 적들을 차례로 꿰뚫는다. 뻗을수록 빛은 옅어지지만, 한 점에 모으면 벼락이 된다.',
+    lv: [
+      { cost: 3, target: 'chain', eff: [{ op: 'chainLightning', base: 4 }], text: '지정 3모드. 좌→우/우→좌: 지정 칸부터 시작 4, 칸마다 -1. 범위(1~5칸): 좁을수록 강함(×1.6~×0.65). 범위 안 적 크리처에게 마법 피해.' },
+      { cost: 4, target: 'chain', eff: [{ op: 'chainLightning', base: 6 }], text: '지정 3모드. 좌→우/우→좌: 지정 칸부터 시작 6, 칸마다 -1. 범위(1~5칸): 좁을수록 강함(×1.6~×0.65). 범위 안 적 크리처에게 마법 피해.' },
+      { cost: 5, target: 'chain', eff: [{ op: 'chainLightning', base: 8 }], text: '지정 3모드. 좌→우/우→좌: 지정 칸부터 시작 8, 칸마다 -1. 범위(1~5칸): 좁을수록 강함(×1.6~×0.65). 범위 안 적 크리처에게 마법 피해.' }
+    ]
+  });
+  C.push({
+    id: 's_demon_blade', name: '마검', attr: 'D', type: 'spell', rarity: 'epic', spellCat: '하이브리드', castMode: '지정',
+    lore: '어둠을 품은 검은 주인을 강하게 만들고, 어둠을 거부하는 자를 미치게 만든다.',
+    lv: [
+      { cost: 3, target: 'anyCreature', eff: [{ op: 'demonBlade', atk: 2, def: 1, hp: 2, pierce: true }], text: '적·아군 크리처 1명 지정. 어둠(D): 공격 +2·방어 +1·체력 +2, 관통 부여. 타 속성: 😵 광란 — 매 턴 1씩 커지는 지속 피해와 무작위 타격(영웅·아군·적군, 수호 무시).' },
+      { cost: 4, target: 'anyCreature', eff: [{ op: 'demonBlade', atk: 3, def: 2, hp: 4, pierce: true }], text: '적·아군 크리처 1명 지정. 어둠(D): 공격 +3·방어 +2·체력 +4, 관통 부여. 타 속성: 😵 광란 — 매 턴 1씩 커지는 지속 피해와 무작위 타격(영웅·아군·적군, 수호 무시).' },
+      { cost: 5, target: 'anyCreature', eff: [{ op: 'demonBlade', atk: 4, def: 3, hp: 6, pierce: true, ignoreGuard: true }], text: '적·아군 크리처 1명 지정. 어둠(D): 공격 +4·방어 +3·체력 +6, 관통·수호 무시 부여. 타 속성: 😵 광란 — 매 턴 1씩 커지는 지속 피해와 무작위 타격(수호 무시).' }
+    ]
+  });
+
+  // --- v24 특수 크리처: 3용사(궁수·전사·마법사) + 용사냥꾼 ---
+  C.push({
+    id: 'c_hero_archer', name: '용사: 궁수', attr: 'N', type: 'creature', rarity: 'rare',
+    lore: '바람을 읽는 숲의 명궁. 한 번의 숨에 두 개의 화살이 날아가고, 전투가 길어질수록 손끝이 더 빨라진다.',
+    lv: [
+      { cost: 4, atk: 1, def: 0, hp: 1, kw: [], doubleStrike: true, turnAtkGrow: 1, text: '2회 공격. 매 턴 시작 시 공격력 +1.' },
+      { cost: 5, atk: 2, def: 0, hp: 2, kw: [], doubleStrike: true, turnAtkGrow: 1, text: '2회 공격. 매 턴 시작 시 공격력 +1.' },
+      { cost: 6, atk: 3, def: 0, hp: 3, kw: [], doubleStrike: true, turnAtkGrow: 1, text: '2회 공격. 매 턴 시작 시 공격력 +1.' }
+    ]
+  });
+  C.push({
+    id: 'c_hero_warrior', name: '용사: 전사', attr: 'G', type: 'creature', rarity: 'rare',
+    lore: '성벽처럼 서는 황금의 방패. 시간이 흐를수록 갑옷에 새겨진 룬이 단단해져, 그가 선 자리는 요새가 된다.',
+    lv: [
+      { cost: 4, atk: 2, def: 1, hp: 2, kw: [], turnDefGrow: 1, text: '매 턴 시작 시 방어력 +1.' },
+      { cost: 5, atk: 3, def: 1, hp: 4, kw: [], turnDefGrow: 1, text: '매 턴 시작 시 방어력 +1.' },
+      { cost: 6, atk: 4, def: 2, hp: 6, kw: [], turnDefGrow: 1, text: '매 턴 시작 시 방어력 +1.' }
+    ]
+  });
+  C.push({
+    id: 'c_hero_mage', name: '용사: 마법사', attr: 'M', type: 'creature', rarity: 'epic',
+    lore: '별의 궤적을 읽는 젊은 마도사. 지팡이를 짚을 때마다 하늘에서 작은 유성이 적진에 쏟아진다.',
+    lv: [
+      { cost: 4, atk: 1, def: 0, hp: 1, kw: [], turnAoeEnemy: 1, text: '매 턴 종료 시 모든 적 크리처에게 1 피해.' },
+      { cost: 5, atk: 2, def: 0, hp: 2, kw: [], turnAoeEnemy: 1, text: '매 턴 종료 시 모든 적 크리처에게 1 피해.' },
+      { cost: 6, atk: 3, def: 0, hp: 3, kw: [], turnAoeEnemy: 1, text: '매 턴 종료 시 모든 적 크리처에게 1 피해.' }
+    ]
+  });
+  C.push({
+    id: 'c_dragon_hunter', name: '용사냥꾼', attr: 'D', type: 'creature', rarity: 'legend',
+    lore: '비늘 갑옷에 폭죽처럼 박힌 쇠뇌 탄창. 용의 심장을 노리는 자는 방어 따위 신경 쓰지 않는다.',
+    lv: [
+      { cost: 3, atk: 2, def: 1, hp: 3, kw: [], ignoreDef: true, multiHit: [3, 4, 5], text: '방어 무시. 3회 연사 공격.' },
+      { cost: 4, atk: 3, def: 1, hp: 4, kw: [], ignoreDef: true, multiHit: [3, 4, 5], text: '방어 무시. 4회 연사 공격.' },
+      { cost: 5, atk: 4, def: 2, hp: 5, kw: [], ignoreDef: true, multiHit: [3, 4, 5], text: '방어 무시. 5회 연사 공격.' }
+    ]
+  });
+
   // ============ 주문 8종 분류 ============
   MD.SPELL_CATS = ['공격', '광역', '회복', '강화', '약화', '제거', '부활', '자원'];
   const SPELL_CAT_MAP = {
@@ -981,9 +1060,33 @@ window.MD = window.MD || {};
     m_arcane_tome: ['자원', '강화'], m_meteor: ['광역', '공격'], m_seal: ['약화', '제거'],
     l_sunburst: ['광역', '회복', '부활'],
     d_abyss_gate: ['제거', '자원'], d_hex_doll: ['약화', '공격'],
-    n_bloom: ['회복', '강화', '부활']
+    n_bloom: ['회복', '강화', '부활'],
+    /* v24 신규 주문 8종 분류 */
+    s_armageddon: ['공격', '광역'], s_frenzy: ['약화', '광역'], s_chain_lightning: ['공격', '광역'], s_demon_blade: ['강화', '약화']
   };
   C.forEach(c => { if (c.type === 'spell') c.spellCats = SPELL_CAT_MAP[c.id] || ['공격']; });
+
+  /* ============ v24: 스펠 분류(spellCat) · 발동 방식(castMode) ============
+     분류: 마법 · 저주 · 약화 · 강화 · 하이브리드 · 필드마법·저주 / 발동: 즉시 · 지정 */
+  MD.SPELL_TYPES = ['마법', '저주', '약화', '강화', '하이브리드', '필드마법·저주'];
+  MD.CAST_MODES = ['즉시', '지정'];
+  const SPELL_TYPE_MAP = {
+    g_trade: '강화', g_firebomb: '마법', g_oath: '강화',
+    m_fireball: '마법', m_frostshield: '강화', m_drain: '약화', m_warp: '약화',
+    l_heal: '강화', l_judgment: '마법', l_blessing: '강화', l_purify: '강화', l_revive: '강화',
+    d_soulthief: '마법', d_curse: '저주', d_contract: '저주',
+    n_poison: '약화', n_call: '강화', n_grace: '강화', n_thorns: '마법',
+    g_boomcart: '마법', g_bounty: '강화', m_arcane_tome: '강화', m_meteor: '마법', m_seal: '약화',
+    l_sunburst: '마법', d_abyss_gate: '저주', d_hex_doll: '저주', n_bloom: '강화',
+    s_armageddon: '마법', s_frenzy: '필드마법·저주', s_chain_lightning: '마법', s_demon_blade: '하이브리드'
+  };
+  C.forEach(c => {
+    if (c.type !== 'spell') return;
+    c.spellCat = c.spellCat || SPELL_TYPE_MAP[c.id] || '마법';
+    if (!c.castMode) c.castMode = (c.lv[0].target && c.lv[0].target !== 'none') ? '지정' : '즉시';
+    if (MD.CAST_MODES.indexOf(c.castMode) < 0) c.castMode = '지정';
+    if (MD.SPELL_TYPES.indexOf(c.spellCat) < 0) c.spellCat = '마법';
+  });
 
   // ============ 카드 가치 (거래 기준가) ============
   MD.CARD_VALUE = { common: 60, rare: 150, epic: 400, legend: 1200, hero: 3000, primordial: 30000, boss: 30000 };
@@ -1849,6 +1952,17 @@ window.MD = window.MD || {};
 
   /* ---------------- 영웅(플레이어) 기본 정보 ---------------- */
   MD.PLAYER_HERO = { name: '에린의 모험가', img: 'assets/bg/portraits/hero_player.webp', hp: 25, lvXp: [6, 14], levelHpPct: 25 };
+
+  /* ============ 🎭 v24 영웅 선택 시스템 — 영웅 특성 3종 (저장 키 md_hero_class) ============ */
+  MD.HERO_CLASS_KEY = 'md_hero_class';
+  MD.HERO_CLASSES = [
+    { id: 'adventurer', name: '기본 모험가', icon: '⚔️', tag: '밸런스형', short: '모험가',
+      desc: '기본 효과 없음', effect: '특별한 보정 없이 기본 능력치 그대로 전투합니다. 어떤 덱과도 무난하게 어울립니다.' },
+    { id: 'sage', name: '아케인 현자', icon: '🔮', tag: '스펠 강화형', short: '현자',
+      desc: '스펠 카드 사용 시 코스트 -1 (최소 1)', effect: '주문(스펠) 카드를 낼 때마다 코스트가 1 감소합니다(최소 1, 묘지 비용과 합산 후 적용). 주문 중심 덱을 지원합니다.' },
+    { id: 'guardian', name: '원소의 수호자', icon: '🌟', tag: '속성 특화형', short: '수호자',
+      desc: '단일 속성 12장 덱으로 출전 시 매 턴 시작 해당 속성 자원 +1', effect: '12장 덱이 모두 한 속성일 때만 발동합니다. 매 턴 시작 시 그 속성 자원을 1 추가로 얻습니다. (다속성 덱에서는 발동하지 않음)' }
+  ];
 
   /* ---------------- 효과 설명(키워드 한 줄) ---------------- */
   MD.keywordList = function (kw) {

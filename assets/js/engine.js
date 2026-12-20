@@ -85,8 +85,10 @@
     const c = {
       iid: 'c' + (state.iid++), cid: id, name: def.name, attr: def.attr, art: def.art || ('assets/cards/' + id + '.webp'),
       lv: lv || 1, isToken: isTok, atk: 0, hp: 0, maxHp: 0, def: 0, graveCost: opts.graveCost || 0,
-      kw: { guard: false, rush: false, vamp: false, pierce: false },
+      kw: { guard: false, rush: false, vamp: false, pierce: false, ignoreGuard: false },
       regen: 0, mres: 0, reborn: 0, rebornUsed: false, poison: 0, silenced: false, poisonImmune: false,
+      /* v24: 광란(필드마법) · 마검 광란 · 2회 공격 · 연사 · 방어 무시 · 턴 성장 · 턴 종료 광역 */
+      frenzy: 0, bladeFrenzy: null, doubleStrike: false, multiHitNum: 1, ignoreDef: false, turnAtkGrow: 0, turnDefGrow: 0, turnAoeEnemy: 0,
       summonedTurn: state.turn, fresh: true, attacked: false
     };
     if (isTok) {
@@ -98,6 +100,16 @@
       (L.kw || []).forEach(k => parseKw(c, k));
     }
     if (opts.kw) opts.kw.forEach(k => parseKw(c, k));
+    /* v24: 특수 크리처 능력 (용사 3인방 · 용사냥꾼) 복사 */
+    if (!isTok) {
+      const Lc = def.lv[(lv || 1) - 1] || {};
+      c.doubleStrike = !!Lc.doubleStrike;
+      c.multiHitNum = Array.isArray(Lc.multiHit) ? (Lc.multiHit[(lv || 1) - 1] || 1) : (Lc.multiHit || 1);
+      c.ignoreDef = !!Lc.ignoreDef;
+      c.turnAtkGrow = Lc.turnAtkGrow || 0;
+      c.turnDefGrow = Lc.turnDefGrow || 0;
+      c.turnAoeEnemy = Lc.turnAoeEnemy || 0;
+    }
     // boss passive board buff
     if (p.passive && p.passive.boardBuff) {
       c.atk += p.passive.boardBuff.atk || 0;
@@ -112,6 +124,7 @@
     else if (n === 'rush') c.kw.rush = true;
     else if (n === 'vamp') c.kw.vamp = true;
     else if (n === 'pierce') c.kw.pierce = true;
+    else if (n === 'ignoreGuard') c.kw.ignoreGuard = true;
     else if (n === 'regen') c.regen += (+v || 1);
     else if (n === 'mres') c.mres += (+v || 1);
     else if (n === 'reborn') c.reborn = Math.max(c.reborn, +v || 1);
@@ -130,7 +143,7 @@
       res: { G: 0, M: 0, L: 0, D: 0, N: 0 },
       attrs: deckAttrs(o.deck),
       lanes: [null, null, null, null, null], hand: hand, cemetery: [], deck: (o.deck || []).slice(0, 12), deckName: o.deckName || '덱',
-      passive: o.passive || null, actionsLeft: 1, actionsMax: 1, acted: null
+      passive: o.passive || null, heroClass: o.heroClass || '', actionsLeft: 1, actionsMax: 1, acted: null
     };
   }
 
@@ -183,8 +196,8 @@
       players: []
     };
     state.players = [
-      mkPlayer(state, { uid: opts.p0.uid, name: opts.p0.name, heroName: opts.p0.heroName, heroImg: opts.p0.heroImg, deck: opts.p0.deck, deckName: opts.p0.deckName, isAI: !!opts.p0.isAI, ai: opts.p0.ai, passive: opts.p0.passive }, 0),
-      mkPlayer(state, { uid: opts.p1.uid, name: opts.p1.name, heroName: opts.p1.heroName, heroImg: opts.p1.heroImg, deck: opts.p1.deck, deckName: opts.p1.deckName, isAI: !!opts.p1.isAI, ai: opts.p1.ai, passive: opts.p1.passive }, 1)
+      mkPlayer(state, { uid: opts.p0.uid, name: opts.p0.name, heroName: opts.p0.heroName, heroImg: opts.p0.heroImg, deck: opts.p0.deck, deckName: opts.p0.deckName, isAI: !!opts.p0.isAI, ai: opts.p0.ai, passive: opts.p0.passive, heroClass: opts.p0.heroClass }, 0),
+      mkPlayer(state, { uid: opts.p1.uid, name: opts.p1.name, heroName: opts.p1.heroName, heroImg: opts.p1.heroImg, deck: opts.p1.deck, deckName: opts.p1.deckName, isAI: !!opts.p1.isAI, ai: opts.p1.ai, passive: opts.p1.passive, heroClass: opts.p1.heroClass }, 1)
     ];
     if (opts.p0.bossHp) { state.players[0].hp = opts.p0.bossHp; state.players[0].maxHp = opts.p0.bossHp; }
     if (opts.p1.bossHp) { state.players[1].hp = opts.p1.bossHp; state.players[1].maxHp = opts.p1.bossHp; }
@@ -233,6 +246,20 @@
         p.hp = Math.min(p.maxHp, p.hp + p.passive.heroRegen);
         if (p.hp > before) emit(state, { t: 'heroHeal', p: idx, amount: p.hp - before, hp: p.hp, passive: true });
       }
+    }
+    /* v24: 🌟 원소의 수호자(속성 특화형) — 단일 속성 12장 덱이면 매 턴 시작 해당 속성 자원 +1 추가 */
+    if (p.heroClass === 'guardian' && !skipRes) {
+      const hAttrs = playerAttrs(p);
+      if (hAttrs.length === 1) {
+        const d = addRes(p, hAttrs[0], 1);
+        if (d) emit(state, { t: 'heroClassRes', p: idx, attr: hAttrs[0], v: d, total: p.res[hAttrs[0]] });
+      }
+    }
+    /* v24: 용사: 궁수/전사 — 내 턴 시작 시 공격력/방어력 성장 */
+    for (let lane = 0; lane < 5; lane++) {
+      const c = p.lanes[lane]; if (!c) continue;
+      if (c.turnAtkGrow) { c.atk += c.turnAtkGrow; emit(state, { t: 'grow', p: idx, lane, stat: 'atk', amount: c.turnAtkGrow, cAtk: c.atk, cDef: c.def }); }
+      if (c.turnDefGrow) { c.def += c.turnDefGrow; emit(state, { t: 'grow', p: idx, lane, stat: 'def', amount: c.turnDefGrow, cAtk: c.atk, cDef: c.def }); }
     }
   }
 
@@ -421,6 +448,78 @@
           }
           break;
         }
+        /* ---------- v24 신규 주문 효과 ---------- */
+        case 'armageddon': {
+          /* 아마겟돈: 적 필드 중앙(2) 즉사 · 인접(1·3) 큰 피해 · 양끝(0·4) 감소 피해 */
+          const epA = P(state, en);
+          for (let l = 0; l < 5; l++) {
+            const c = epA.lanes[l]; if (!c) continue;
+            if (l === 2) destroyCreature(state, en, 2);
+            else {
+              const dv = (l === 1 || l === 3) ? op.vAdj : op.vEnd;
+              damageCreature(state, en, l, dv, { magic: true });
+            }
+          }
+          cleanupDeaths(state);
+          break;
+        }
+        case 'frenzyAll': {
+          /* 광란: 아군·적군 구분 없이 필드 전체 크리처에 광란 부여 (다음 N회 공격이 수호 무시·무작위 대상) */
+          for (let pi = 0; pi < 2; pi++) {
+            const plF = P(state, pi);
+            for (let l = 0; l < 5; l++) {
+              const c = plF.lanes[l]; if (!c) continue;
+              c.frenzy = Math.max(c.frenzy || 0, op.turns || 1);
+              emit(state, { t: 'frenzy', p: pi, lane: l, turns: c.frenzy, name: c.name });
+            }
+          }
+          break;
+        }
+        case 'chainLightning': {
+          /* 체인라이트닝: ltr/rtl 감쇠형(시작 칸부터 -1씩) · range 범위형(좁을수록 강함 ×1.6~×0.65) */
+          const base = op.base || 0;
+          const mode = ctx.chainMode || 'ltr';
+          const epC = P(state, en);
+          const hitLanes = [];
+          if (mode === 'range') {
+            const s0 = ctx.chainStart == null ? 0 : ctx.chainStart;
+            const e0 = ctx.chainEnd == null ? s0 : ctx.chainEnd;
+            const lo = Math.min(s0, e0), hi = Math.max(s0, e0);
+            const w = hi - lo + 1;
+            const mult = w <= 1 ? 1.6 : w === 2 ? 1.3 : w === 3 ? 1.0 : w === 4 ? 0.8 : 0.65;
+            const dv = Math.max(1, Math.round(base * mult));
+            for (let l = lo; l <= hi; l++) { if (epC.lanes[l]) { damageCreature(state, en, l, dv, { magic: true }); hitLanes.push(l); } }
+          } else {
+            const start = ctx.chainStart == null ? 0 : ctx.chainStart;
+            const step = mode === 'rtl' ? -1 : 1;
+            for (let l = start, i = 0; l >= 0 && l < 5; l += step, i++) {
+              const dv = base - i;
+              if (dv <= 0) break;
+              if (epC.lanes[l]) { damageCreature(state, en, l, dv, { magic: true }); hitLanes.push(l); }
+            }
+          }
+          emit(state, { t: 'chainZap', p: en, lanes: hitLanes, mode, start: ctx.chainStart, end: ctx.chainEnd });
+          cleanupDeaths(state);
+          break;
+        }
+        case 'demonBlade': {
+          /* 마검: 어둠(D) 대상 강화(ATK/DEF/HP + 관통/수호 무시) · 타 속성 대상 광란(지속 피해 + 무작위 타격) */
+          const tOwner = (ctx.targetOwner != null) ? ctx.targetOwner : en;
+          const tc = (ctx.targetLane != null) ? P(state, tOwner).lanes[ctx.targetLane] : null;
+          if (tc) {
+            if (tc.attr === 'D') {
+              buffCreature(state, tOwner, ctx.targetLane, op.atk || 0, op.hp || 0);
+              tc.def += (op.def || 0);
+              if (op.pierce) tc.kw.pierce = true;
+              if (op.ignoreGuard) tc.kw.ignoreGuard = true;
+              emit(state, { t: 'bladeBuff', p: tOwner, lane: ctx.targetLane, atk: op.atk || 0, def: op.def || 0, hp: op.hp || 0, pierce: !!op.pierce, ignoreGuard: !!op.ignoreGuard, cAtk: tc.atk, cDef: tc.def, cHp: tc.hp });
+            } else {
+              tc.bladeFrenzy = { dmg: 1 };
+              emit(state, { t: 'bladeCurse', p: tOwner, lane: ctx.targetLane, name: tc.name });
+            }
+          }
+          break;
+        }
         case 'dmgEnemyHero': { damageHero(state, en, op.v, { magic: true }); break; }
         case 'healHero': { healHero(state, me, op.v); break; }
         case 'healChosenAlly': {
@@ -521,8 +620,10 @@
           if (ctx.targetLane != null) {
             const c = P(state, en).lanes[ctx.targetLane];
             if (c) {
-              c.silenced = true; c.kw = { guard: false, rush: false, vamp: false, pierce: false };
+              c.silenced = true; c.kw = { guard: false, rush: false, vamp: false, pierce: false, ignoreGuard: false };
               c.regen = 0; c.mres = 0; c.reborn = 0; c.poisonImmune = false;
+              c.frenzy = 0; c.bladeFrenzy = null; c.doubleStrike = false; c.multiHitNum = 1; c.ignoreDef = false;
+              c.turnAtkGrow = 0; c.turnDefGrow = 0; c.turnAoeEnemy = 0;
               emit(state, { t: 'silence', p: en, lane: ctx.targetLane });
             }
           }
@@ -688,7 +789,10 @@
     const id = (typeof cardOrId === 'string') ? cardOrId : (cardOrId && cardOrId.id);
     const def = MD.CARD[id]; if (!def) return 0;
     const gc = (cardOrId && typeof cardOrId === 'object') ? (cardOrId.graveCost || 0) : 0;
-    return def.lv[p.lv - 1].cost + gc;
+    let cost = def.lv[p.lv - 1].cost + gc;
+    /* v24: 🔮 아케인 현자(스펠 강화형) — 주문(스펠) 카드 코스트 -1 (최소 1) */
+    if (p.heroClass === 'sage' && def.type === 'spell') cost = Math.max(1, cost - 1);
+    return cost;
   };
   E.canPlay = function (state, pIdx, iid) {
     const p = P(state, pIdx);
@@ -701,6 +805,8 @@
     if (def.type === 'spell') {
       if (L.target === 'enemyCreature' && livingEnemies(state, pIdx).length === 0) return false;
       if (L.target === 'allyCreature' && livingAllies(state, pIdx).length === 0) return false;
+      if (L.target === 'chain' && livingEnemies(state, pIdx).length === 0) return false;
+      if (L.target === 'anyCreature' && livingEnemies(state, pIdx).length === 0 && livingAllies(state, pIdx).length === 0) return false;
     }
     return true;
   };
@@ -799,21 +905,36 @@
           // spell target validation
           const tgt = L.target || 'none';
           let targetLane = null;
+          let targetOwner = null;
           if (tgt === 'enemyCreature') {
             if (action.targetLane == null || !P(state, foe(pIdx)).lanes[action.targetLane]) return { ok: false, error: 'bad_target' };
             targetLane = action.targetLane;
           } else if (tgt === 'allyCreature') {
             if (action.targetLane == null || !p.lanes[action.targetLane]) return { ok: false, error: 'bad_target' };
             targetLane = action.targetLane;
+          } else if (tgt === 'anyCreature') {
+            /* v24 마검: 적·아군 크리처 어느 쪽이든 지정 가능 */
+            const ts = (action.targetSide === 'ally') ? pIdx : foe(pIdx);
+            if (action.targetLane == null || action.targetLane < 0 || action.targetLane > 4 || !P(state, ts).lanes[action.targetLane]) return { ok: false, error: 'bad_target' };
+            targetLane = action.targetLane; targetOwner = ts;
+          } else if (tgt === 'chain') {
+            /* v24 체인라이트닝: ltr / rtl / range */
+            if (livingEnemies(state, pIdx).length === 0) return { ok: false, error: 'bad_target' };
+            if (action.mode !== 'ltr' && action.mode !== 'rtl' && action.mode !== 'range') return { ok: false, error: 'bad_mode' };
+            if (action.startLane == null || action.startLane < 0 || action.startLane > 4) return { ok: false, error: 'bad_target' };
+            if (action.mode === 'range' && (action.endLane == null || action.endLane < 0 || action.endLane > 4)) return { ok: false, error: 'bad_target' };
           }
           p.res[def.attr] -= cost;
           p.hand.splice(k, 1);
           p.actionsLeft -= 1; p.acted = { type: 'play', id: card.id };
-          emit(state, { t: 'spell', p: pIdx, cid: card.id, lv: p.lv, name: def.name, attr: def.attr, targetLane, targetSide: tgt === 'enemyCreature' ? 'enemy' : (tgt === 'allyCreature' ? 'ally' : null), cost, left: p.actionsLeft });
-          log(state, p.name + ': ' + def.name + ' Lv.' + p.lv + ' 주문');
+          const sideOut = (tgt === 'enemyCreature') ? 'enemy' : (tgt === 'allyCreature' ? 'ally' : (targetOwner != null ? (targetOwner === pIdx ? 'ally' : 'enemy') : null));
+          emit(state, { t: 'spell', p: pIdx, cid: card.id, lv: p.lv, name: def.name, attr: def.attr, targetLane, targetSide: sideOut, cost, left: p.actionsLeft,
+            chainMode: (tgt === 'chain') ? action.mode : undefined, chainStart: (tgt === 'chain') ? action.startLane : undefined, chainEnd: (tgt === 'chain' && action.mode === 'range') ? action.endLane : undefined });
+          log(state, p.name + ': ' + def.name + ' Lv.' + p.lv + ' 주문' + ((tgt === 'chain') ? ' (' + action.mode + ' ' + (action.startLane + 1) + (action.mode === 'range' ? '~' + (action.endLane + 1) : '') + '번 칸)' : ''));
           gainXp(state, pIdx, 2, 'action');
           const prevKill = killCtx; killCtx = { killer: pIdx, via: 'spell' };
-          applyOps(state, pIdx, L.eff, { cid: card.id, attr: def.attr, targetLane, targetSide: tgt === 'enemyCreature' ? 'enemy' : 'ally' }, null);
+          applyOps(state, pIdx, L.eff, { cid: card.id, attr: def.attr, targetLane, targetSide: sideOut, targetOwner,
+            chainMode: (tgt === 'chain') ? action.mode : null, chainStart: action.startLane, chainEnd: action.endLane }, null);
           cleanupDeaths(state);
           killCtx = prevKill;
           p.cemetery.push({ iid: card.iid, id: card.id, graveCost: (card.graveCost || 0) + 1 });
@@ -857,45 +978,63 @@
     const me = P(state, atkP), enemy = P(state, defP);
     me.actionsLeft = 0;
 
-    // 1) 전투 페이즈: 내 크리처가 왼쪽부터 한 번씩 정면 공격 (공격측 일방 공격 · 반격 없음)
+    // 1) 전투 페이즈: 내 크리처가 왼쪽부터 공격 (공격측 일방 공격 · 반격 없음)
+    //    v24: 2회 공격(doubleStrike) · 연사(multiHit) · 방어 무시(ignoreDef) · 수호 무시(ignoreGuard) · 광란(frenzy)
     const prevKill = killCtx; killCtx = { killer: atkP, via: 'melee' };
     for (let lane = 0; lane < 5; lane++) {
       if (state.winner != null) break;
       const c = me.lanes[lane];
       if (!c || !E.canAttackNow(state, atkP, c) || c.atk <= 0) continue;
-      let target = { kind: enemy.lanes[lane] ? 'creature' : 'hero', lane: lane };
-      if (target.kind === 'creature' && !enemy.lanes[lane].kw.guard) {
-        const gi = guardIntercept(state, defP, lane);
-        if (gi != null) target = { kind: 'creature', lane: gi, intercepted: true };
-      } else if (target.kind === 'hero') {
-        const gi = guardIntercept(state, defP, lane);
-        if (gi != null) target = { kind: 'creature', lane: gi, intercepted: true };
-      }
+      const hits = c.multiHitNum > 1 ? c.multiHitNum : (c.doubleStrike ? 2 : 1);
+      const frenzied = (c.frenzy || 0) > 0;
       c.attacked = true;
-      if (target.kind === 'hero') {
-        emit(state, { t: 'attack', atkP, atkLane: lane, tgtSide: 'hero', tgtLane: -1, atk: c.atk, defAtk: 0 });
-        damageHero(state, defP, c.atk, { phys: true });
-        if (c.kw.vamp) healHero(state, atkP, c.atk);
-        cleanupDeaths(state);
-      } else {
-        const tc = enemy.lanes[target.lane];
-        if (!tc) continue;
-        emit(state, { t: 'attack', atkP, atkLane: lane, tgtSide: 'creature', tgtLane: target.lane, atk: c.atk, defAtk: 0, tgtDef: tc.def, intercepted: !!target.intercepted });
-        const defBefore = tc.hp;
-        const defAtk = tc.def || 0;
-        // 공격측 일방 타격: 피해 = 공격력 - 방어력 (0 미만 0). 방어측은 반격하지 않는다.
-        const dealt = damageCreature(state, defP, target.lane, c.atk, { magic: false });
-        if (c.kw.pierce) {
-          const excess = Math.max(0, (c.atk - defAtk) - Math.max(0, defBefore));
-          if (excess > 0) damageHero(state, defP, excess, { phys: true });
+      for (let hit = 0; hit < hits; hit++) {
+        if (state.winner != null) break;
+        if (me.lanes[lane] !== c || c.hp <= 0) break;
+        let target;
+        if (frenzied) {
+          /* v24 광란: 수호 무시 · 적 크리처 + 영웅 중 무작위 대상 */
+          const pool = livingEnemies(state, atkP).map(l => ({ kind: 'creature', lane: l }));
+          pool.push({ kind: 'hero', lane: -1 });
+          target = pickRand(state, pool);
+        } else {
+          target = { kind: enemy.lanes[lane] ? 'creature' : 'hero', lane: lane };
+          if (!c.kw.ignoreGuard) {
+            if (target.kind === 'creature' && !enemy.lanes[lane].kw.guard) {
+              const gi = guardIntercept(state, defP, lane);
+              if (gi != null) target = { kind: 'creature', lane: gi, intercepted: true };
+            } else if (target.kind === 'hero') {
+              const gi = guardIntercept(state, defP, lane);
+              if (gi != null) target = { kind: 'creature', lane: gi, intercepted: true };
+            }
+          }
         }
-        if (c.kw.vamp) healHero(state, atkP, Math.min(dealt, Math.max(0, defBefore)));
-        cleanupDeaths(state);
+        if (target.kind === 'hero') {
+          emit(state, { t: 'attack', atkP, atkLane: lane, tgtSide: 'hero', tgtLane: -1, atk: c.atk, defAtk: 0, hit: hit, hits, frenzy: frenzied });
+          damageHero(state, defP, c.atk, { phys: true });
+          if (c.kw.vamp) healHero(state, atkP, c.atk);
+          cleanupDeaths(state);
+        } else {
+          const tc = enemy.lanes[target.lane];
+          if (!tc) continue;
+          emit(state, { t: 'attack', atkP, atkLane: lane, tgtSide: 'creature', tgtLane: target.lane, atk: c.atk, defAtk: 0, tgtDef: tc.def, intercepted: !!target.intercepted, hit: hit, hits, frenzy: frenzied });
+          const defBefore = tc.hp;
+          const defAtk = c.ignoreDef ? 0 : (tc.def || 0);
+          // 공격측 일방 타격: 피해 = 공격력 - 방어력 (0 미만 0). 방어측은 반격하지 않는다.
+          const dealt = damageCreature(state, defP, target.lane, c.atk, { magic: false, ignoreDef: !!c.ignoreDef });
+          if (c.kw.pierce) {
+            const excess = Math.max(0, (c.atk - defAtk) - Math.max(0, defBefore));
+            if (excess > 0) damageHero(state, defP, excess, { phys: true });
+          }
+          if (c.kw.vamp) healHero(state, atkP, Math.min(dealt, Math.max(0, defBefore)));
+          cleanupDeaths(state);
+        }
       }
+      if (frenzied && me.lanes[lane] === c) c.frenzy = Math.max(0, (c.frenzy || 0) - 1);
     }
     killCtx = prevKill;
 
-    // 2) end-of-turn effects on attacker's creatures (poison, regen)
+    // 2) end-of-turn effects on attacker's creatures (poison, regen · v24: 마법사 광역 · 마검 광란)
     if (state.winner == null) {
       for (let lane = 0; lane < 5; lane++) {
         const c = me.lanes[lane];
@@ -909,7 +1048,42 @@
           emit(state, { t: 'regenTick', p: atkP, lane, amount: c.hp - b, hp: c.hp });
         }
       }
-      killCtx = null;
+      /* v24: 용사: 마법사 — 턴 종료 시 모든 적 크리처에게 1 피해 (마법) */
+      for (let lane = 0; lane < 5; lane++) {
+        const c = me.lanes[lane];
+        if (!c || !c.turnAoeEnemy || c.silenced) continue;
+        emit(state, { t: 'aoeTick', p: atkP, lane, amount: c.turnAoeEnemy });
+        livingEnemies(state, atkP).forEach(l => { if (P(state, defP).lanes[l]) damageCreature(state, defP, l, c.turnAoeEnemy, { magic: true }); });
+      }
+      /* v24: 마검 — 타 속성 광란: 매 턴 +1씩 커지는 지속 피해(1→2→3…) + 무작위 타격(영웅·아군·적군, 수호 무시) */
+      for (let lane = 0; lane < 5; lane++) {
+        const c = me.lanes[lane];
+        if (!c || !c.bladeFrenzy || c.silenced) continue;
+        const amt = c.bladeFrenzy.dmg || 1;
+        const hpBefore = c.hp;
+        damageCreature(state, atkP, lane, amt, { magic: false, ignoreDef: true });
+        emit(state, { t: 'frenzyTick', p: atkP, lane, amount: Math.min(amt, Math.max(0, hpBefore)), hp: c.hp, next: amt + 1 });
+        c.bladeFrenzy.dmg = amt + 1;
+        cleanupDeaths(state);
+        if (state.winner != null) break;
+        if (me.lanes[lane] !== c || c.hp <= 0) continue;
+        const pool = [{ kind: 'hero', p: 0 }, { kind: 'hero', p: 1 }];
+        for (let pi = 0; pi < 2; pi++) {
+          const plB = P(state, pi);
+          for (let l = 0; l < 5; l++) { const tc = plB.lanes[l]; if (tc && tc !== c) pool.push({ kind: 'creature', p: pi, lane: l }); }
+        }
+        if (!pool.length) continue;
+        const tg = pickRand(state, pool);
+        if (tg.kind === 'hero') {
+          emit(state, { t: 'frenzyStrike', p: atkP, lane, tgtSide: 'hero', tgtP: tg.p, name: c.name, atk: c.atk });
+          damageHero(state, tg.p, c.atk, { phys: true });
+        } else {
+          emit(state, { t: 'frenzyStrike', p: atkP, lane, tgtSide: 'creature', tgtP: tg.p, tgtLane: tg.lane, name: c.name, atk: c.atk });
+          damageCreature(state, tg.p, tg.lane, c.atk, { magic: false });
+        }
+        cleanupDeaths(state);
+      }
+      killCtx = { killer: atkP, via: 'spell' };
       cleanupDeaths(state);
       killCtx = prevKill;
     }
@@ -995,6 +1169,83 @@
     return 0;
   }
 
+  /* ---------- v24 AI: 신규 스펠/크리처 가치 평가 ---------- */
+  function aiArmageddonValue(state, pIdx, op) {
+    const en = P(state, foe(pIdx));
+    let val = 0;
+    for (let l = 0; l < 5; l++) {
+      const c = en.lanes[l]; if (!c) continue;
+      if (l === 2) val += 6.5 + c.atk * 0.5 + c.hp * 0.25 + (c.def || 0) * 0.3;
+      else {
+        const dv = (l === 1 || l === 3) ? op.vAdj : op.vEnd;
+        const eff = Math.max(0, dv - (c.def || 0) - (c.mres || 0));
+        val += eff >= c.hp ? (5 + c.atk * 0.5) : eff * 0.85;
+      }
+    }
+    return val;
+  }
+  function aiFrenzyValue(state, pIdx, op) {
+    const en = P(state, foe(pIdx));
+    const myN = livingAllies(state, pIdx).length, enN = livingEnemies(state, pIdx).length;
+    const guards = livingEnemies(state, pIdx).filter(l => en.lanes[l].kw.guard).length;
+    return (enN - myN) * 1.1 + guards * 1.4 + (enN ? 1.2 : -3);
+  }
+  function aiChainScoreLane(c, dv) {
+    const eff = Math.max(0, dv - (c.def || 0) - (c.mres || 0));
+    return eff >= c.hp ? (5.5 + c.atk * 0.5 + (c.def || 0) * 0.3) : eff * 0.9;
+  }
+  function aiChainOptions(state, pIdx, L) {
+    const en = P(state, foe(pIdx));
+    const op = (L.eff || []).find(o => o.op === 'chainLightning'); if (!op) return [];
+    const base = op.base || 0;
+    const out = [], seen = {};
+    const add = (mode, start, end, field) => {
+      let val = 0, any = false;
+      for (let l = 0; l < 5; l++) {
+        const c = en.lanes[l]; if (!c) continue;
+        let dv = 0;
+        if (mode === 'range') {
+          const lo = Math.min(start, end), hi = Math.max(start, end);
+          if (l < lo || l > hi) continue;
+          const w = hi - lo + 1; const mult = w <= 1 ? 1.6 : w === 2 ? 1.3 : w === 3 ? 1.0 : w === 4 ? 0.8 : 0.65;
+          dv = Math.max(1, Math.round(base * mult));
+        } else {
+          const d = mode === 'ltr' ? (l - start) : (start - l);
+          if (d < 0) continue;
+          dv = base - d; if (dv <= 0) continue;
+        }
+        val += aiChainScoreLane(c, dv); any = true;
+      }
+      if (!any) return;
+      const key = mode + ':' + start + ':' + (end == null ? '' : end);
+      if (seen[key]) return; seen[key] = 1;
+      out.push({ value: val, field: Object.assign({ mode: mode, startLane: start }, mode === 'range' ? { endLane: end } : {}) });
+    };
+    for (let s = 0; s < 5; s++) { add('ltr', s, null); add('rtl', s, null); }
+    for (let a = 0; a < 5; a++) for (let b = a; b < 5; b++) add('range', a, b);
+    out.sort((x, y) => y.value - x.value);
+    return out.slice(0, 6);
+  }
+  function aiDemonBladeOptions(state, pIdx, L) {
+    const me = P(state, pIdx), en = P(state, foe(pIdx));
+    const op = (L.eff || []).find(o => o.op === 'demonBlade'); if (!op) return [];
+    const out = [];
+    for (let l = 0; l < 5; l++) {
+      const ally = me.lanes[l];
+      if (ally) {
+        if (ally.attr === 'D') out.push({ value: 4.2 + ((op.atk || 0) + (op.hp || 0)) * 0.55 + (op.def || 0) * 0.4, field: { targetSide: 'ally', targetLane: l } });
+        else out.push({ value: 0.8, field: { targetSide: 'ally', targetLane: l } });
+      }
+      const fc = en.lanes[l];
+      if (fc) {
+        if (fc.attr === 'D') out.push({ value: 1.0 + (fc.hp >= 4 ? 2.2 : 0), field: { targetSide: 'enemy', targetLane: l } });
+        else out.push({ value: 4.0 + fc.atk * 0.55 + (fc.kw.guard ? 1.2 : 0), field: { targetSide: 'enemy', targetLane: l } });
+      }
+    }
+    out.sort((x, y) => y.value - x.value);
+    return out.slice(0, 4);
+  }
+
   E.aiChoose = function (state, pIdx, difficulty) {
     const p = P(state, pIdx), enemy = P(state, foe(pIdx));
     if (state.winner != null || state.active !== pIdx || p.actionsLeft <= 0) return null;
@@ -1070,11 +1321,32 @@
         (L.kw || []).forEach(k => { if (k.startsWith('guard')) val += 1.2; if (k.startsWith('rush')) val += 1.0; if (k.startsWith('vamp')) val += 1.0; if (k.startsWith('pierce')) val += 0.8; if (k.startsWith('regen')) val += 1.0; if (k.startsWith('mres')) val += 0.5; if (k.startsWith('reborn')) val += 1.0; });
         if (L.entry) val += L.entry.length * 1.1;
         if (L.death) val += L.death.length * 0.8;
+        /* v24 신규 크리처 능력 가치 */
+        if (L.doubleStrike) val += 1.8;
+        if (L.multiHit) val += (Array.isArray(L.multiHit) ? (L.multiHit[lv - 1] || 1) : L.multiHit) * 0.9;
+        if (L.ignoreDef) val += 1.4;
+        if (L.turnAtkGrow) val += 1.3;
+        if (L.turnDefGrow) val += 1.1;
+        if (L.turnAoeEnemy) val += 1.6 * Math.max(1, livingEnemies(state, pIdx).length);
         val += 1.2; // tempo: a body on board
         cands.push({ action: { type: 'play', iid: h.iid, lane: findLaneFor(state, pIdx, { atk: L.atk, hp: L.hp, kw: { guard: (L.kw || []).includes('guard'), rush: (L.kw || []).includes('rush') } }, diff !== 'beginner') }, score: val, isCreature: true });
       } else {
         const tgt = L.target || 'none';
         let targetLane = null;
+        if (tgt === 'chain') {
+          /* v24: 체인라이트닝 AI — 피해가 가장 큰 발동 방식·칸 자동 선택 */
+          const cOpts = aiChainOptions(state, pIdx, L);
+          if (!cOpts.length) return;
+          cOpts.forEach(o => { cands.push({ action: Object.assign({ type: 'play', iid: h.iid }, o.field), score: o.value - cost * 0.3 }); });
+          return;
+        }
+        if (tgt === 'anyCreature') {
+          /* v24: 마검 AI — 아군 어둠 강화 또는 적 크리처 광란 저주 자동 선택 */
+          const dOpts = aiDemonBladeOptions(state, pIdx, L);
+          if (!dOpts.length) return;
+          dOpts.forEach(o => { cands.push({ action: Object.assign({ type: 'play', iid: h.iid }, o.field), score: o.value - cost * 0.3 }); });
+          return;
+        }
         if (tgt !== 'none') {
           targetLane = aiChooseTarget(state, pIdx, h.id, lv, diff === 'master');
           if (targetLane == null) return;
@@ -1111,6 +1383,10 @@
           else if (o.op === 'cleanseAllAlly') val += 1.6;
           else if (o.op === 'reviveFromCemetery') val += p.cemetery.some(c => MD.CARD[c.id] && MD.CARD[c.id].type === 'creature') && livingAllies(state, pIdx).length < 5 ? 5.5 : 0;
           else if (o.op === 'grantKeywordChosenAlly') val += 0.9;
+          /* v24 신규 주문 — armageddon · frenzyAll (chain/demonBlade 는 위에서 자동 선택) */
+          else if (o.op === 'armageddon') val += aiArmageddonValue(state, pIdx, o);
+          else if (o.op === 'frenzyAll') val += aiFrenzyValue(state, pIdx, o);
+          else if (o.op === 'chainLightning' || o.op === 'demonBlade') val += 0;
         });
         val -= cost * 0.3;
         cands.push({ action: { type: 'play', iid: h.iid, targetLane }, score: val });

@@ -126,7 +126,11 @@
     Core.initialData = (typeof window !== 'undefined' && window.initialData) ? window.initialData : null;
     // profile
     const p = S.get('md_profile', null);
-    if (p) Core.me.name = p.name || Core.me.name;
+    if (p) {
+      Core.me.name = p.name || Core.me.name;
+      /* v29: 재접속 시 md_profile.exp 를 복원하지 않아 매 접속마다 Lv.1 로 리셋되던 버그 수정 */
+      Core.me.exp = Math.max(0, Number(p.exp) || 0);
+    }
     else S.set('md_profile', { name: Core.me.name, exp: 0 });
     // wallet
     const w = S.get('md_wallet', null);
@@ -169,11 +173,31 @@
     if (Core.story.hiddenTitle == null) Core.story.hiddenTitle = false;
     Core.arena = S.get('md_arena', { best: 0, run: null });
     Core.stats = Object.assign(Core.stats, S.get('md_stats', {}));
+    /* v29: 경험치 리셋 버그 핫픽스 — 이전 버전은 재접속마다 Core.me.exp 를 0 으로 두고 saveProfile() 로 md_profile.exp 까지
+       0 으로 덮어썼다. 업데이트 직후 1회에 한해, exp 가 0 인데 전적(wins/losses)이 남아 있는 유저의 경험치를
+       실제 전투 지급 규칙의 최소치(승리 40 · 패배 15 — 빠른 대전 초급 승리 40 / 모든 패배 15)로 보수적으로 추정해 복구한다.
+       · 이미 exp > 0 이거나 전적이 없는 유저는 건드리지 않는다.
+       · md_exp_repair_v29 플래그로 1회만 실행한다. */
+    try {
+      if (!S.get('md_exp_repair_v29', false)) {
+        const stw = Math.max(0, Math.floor(Number(Core.stats.wins) || 0));
+        const stl = Math.max(0, Math.floor(Number(Core.stats.losses) || 0));
+        if ((Number(Core.me.exp) || 0) === 0 && (stw > 0 || stl > 0)) {
+          Core.me.exp = stw * 40 + stl * 15;
+          Core.saveProfile();
+        }
+        S.set('md_exp_repair_v29', true);
+      }
+    } catch (e) { }
     Core.ensureMissions();
     try { MD.Art.apply(); } catch (e) { }
     Core.syncMe();
   };
-  Core.saveProfile = function () { S.set('md_profile', { name: Core.me.name, exp: Core.me.exp, avatarCard: Core.me.avatarCard || '' }); };
+  Core.saveProfile = function () {
+    /* v29: exp 가 undefined/NaN 이 되어 저장값을 오염시키지 않도록 항상 0 이상의 숫자로 보정 */
+    Core.me.exp = Math.max(0, Number(Core.me.exp) || 0);
+    S.set('md_profile', { name: Core.me.name, exp: Core.me.exp, avatarCard: Core.me.avatarCard || '' });
+  };
 
   /* ---------- v21: 프로필 사진(아바타) ----------
      localStorage['md_avatar_card'] = 카드 id(예: 'l_morrighan') 또는 ''(기본 모험가 초상화).
@@ -508,7 +532,7 @@
       } else if (me.name && me.name !== '모험가' && (!local || local.name === '에린의 모험가') && Core.stats.wins === 0) {
         // prefer server name if local still default? keep local default
       }
-      Core.me.exp = Math.max(Core.me.exp, me.exp || 0);
+      Core.me.exp = Math.max(Number(Core.me.exp) || 0, Number(me.exp) || 0);
     } catch (e) {
       Core.server.online = false; Core.server.checked = true;
     }
@@ -545,8 +569,8 @@
     return true;
   };
   Core.collectionCount = function () { return MD.CARDS.filter(c => Core.hasCard(c.id)).length; };
-  Core.level = function () { return 1 + Math.floor((Core.me.exp || 0) / 100); };
-  Core.addExp = function (n) { Core.me.exp = (Core.me.exp || 0) + n; Core.saveProfile(); };
+  Core.level = function () { return 1 + Math.floor(Math.max(0, Number(Core.me.exp) || 0) / 100); };
+  Core.addExp = function (n) { Core.me.exp = Math.max(0, (Number(Core.me.exp) || 0) + (Number(n) || 0)); Core.saveProfile(); };
 
   /* ---------- 🔥 연승 보너스 (v9) ----------
      localStorage 'md_win_streak' 에 현재 연승 기록.

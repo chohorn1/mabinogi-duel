@@ -835,6 +835,20 @@
     }
     stats.notes++;
   };
+  /* 📅 v28 도르마무 부활(Lv.2·Lv.3) — 차원 너머에서 크리처가 돌아올 때 터지는 보라·황금 광채의 상승 아르페지오 */
+  AU.sfxDormammuRevive = function () {
+    if (!sfxAllowed()) return; sfx('sfxDormammuRevive');
+    const t = ac.currentTime + 0.003;
+    /* 역방향 스웰(빨려 들어오는 기운) → 반짝이는 벨 상승 → 따뜻한 패드 */
+    noiseBurst(t, 0.42, 0.07, 'bandpass', 420, sfxBus, 1.2, 5200, true);
+    [62, 66, 69, 74, 78, 81, 86].forEach(function (m, i) {
+      bellF(N(m), t + 0.06 + i * 0.055, 0.95, 0.05 - i * 0.003, sfxBus, rev);
+    });
+    [74, 78, 81, 86].forEach(function (m) { pad(N(m), t + 0.1, 0.9, 0.04, sfxBus, rev); });
+    kick(t + 0.2, 0.28, sfxBus, { f0: 110, f1: 36, dur: 0.4 });
+    noiseBurst(t + 0.18, 0.34, 0.06, 'highpass', 4200, sfxBus, 1.0);
+    stats.notes++;
+  };
   /* 📅 v26 3용사 — 삼색 영웅 강림 팡파르 */
   AU.sfxThreeHeroes = function () {
     if (!sfxAllowed()) return; sfx('sfxThreeHeroes');
@@ -1357,11 +1371,11 @@
   /* ---------------- 진단(검증용) ---------------- */
   AU.debug = function () {
     return {
-      version: 'v26', ctx: ac ? ac.state : 'none', unlocked: unlocked,
+      version: 'v28', ctx: ac ? ac.state : 'none', unlocked: unlocked,
       bgm: AU.currentBgm(), wanted: wantedBgm, bgmOn: bgmOn, sfxOn: sfxOn, vol: vol, muted: muted,
       notes: stats.notes, started: stats.started, tracks: activeTracks.length, sfx: Object.assign({}, stats.sfx)
     };
   };
   AU._tracks = TRACK_DEFS;
-  AU.version = 'v26';
+  AU.version = 'v28';
 })(window.MD);

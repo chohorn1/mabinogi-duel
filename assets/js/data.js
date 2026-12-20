@@ -1013,14 +1013,16 @@ window.MD = window.MD || {};
 
   /* ============ 📅 v26 신규 스펠 2종: 도르마무(출석 한정) · 3용사 (103 → 105장) ============ */
   /* s_dormammu: 양측(내 필드 + 상대 필드) 전멸. attendanceOnly: true → 팩·조합소·아레나 드래프트·거래소 등장 0%.
-     오직 31일 출석 보상 최종일(31일차)에 확정 획득. rarity 'mythic'(초월) 은 이 카드 전용 등급. */
+     오직 31일 출석 보상 최종일(31일차)에 확정 획득. rarity 'mythic'(초월) 은 이 카드 전용 등급.
+     v28 레벨별 스킬 차별화(👑 초월 폭주형): Lv.1 양측 전멸 / Lv.2 내 묘지 크리처 1장 무작위 부활 / Lv.3 내 묘지 크리처 2장 무작위 부활 + 상대 영웅 5 피해.
+     wipeAll op 의 reviveOwn · heroDmg 필드는 엔진(engine.js)이 양측 전멸 직후 처리한다. */
   C.push({
     id: 's_dormammu', name: '도르마무', attr: 'D', type: 'spell', rarity: 'mythic', spellCat: '필드마법·저주', castMode: '즉시', attendanceOnly: true,
-    lore: '차원의 균열이 활짝 열리며 보라빛과 황금빛 파동이 전장을 삼킨다. 아군도 적군도 가릴 것 없이 모든 크리처가 차원 너머로 사라지고, 오직 두 영웅만이 남는다.',
+    lore: '차원의 균열이 활짝 열리며 보라빛과 황금빛 파동이 전장을 삼킨다. 아군도 적군도 가릴 것 없이 모든 크리처가 차원 너머로 사라지고, 오직 두 영웅만이 남는다. — 그러나 그 균열이 다시 열리면, 차원 너머로 삼켜졌던 내 크리처가 광채와 함께 이쪽 세계로 걸어 돌아오고, 찢어진 차원의 여파가 상대 영웅을 강타한다.',
     lv: [
-      { cost: 5, target: 'none', eff: [{ op: 'wipeAll' }], text: '내 필드와 상대 필드의 모든 크리처를 일괄 즉사시킵니다. (양측 전멸 · 부활·유언 효과 무시 · 영웅은 피해 없음)' },
-      { cost: 6, target: 'none', eff: [{ op: 'wipeAll' }], text: '내 필드와 상대 필드의 모든 크리처를 일괄 즉사시킵니다. (양측 전멸 · 부활·유언 효과 무시 · 영웅은 피해 없음)' },
-      { cost: 7, target: 'none', eff: [{ op: 'wipeAll' }], text: '내 필드와 상대 필드의 모든 크리처를 일괄 즉사시킵니다. (양측 전멸 · 부활·유언 효과 무시 · 영웅은 피해 없음)' }
+      { cost: 5, target: 'none', eff: [{ op: 'wipeAll' }], text: '내 필드와 상대 필드의 모든 크리처를 일괄 즉사시킵니다. (양측 전멸 · 부활·유언 무시 · 영웅 피해 없음)' },
+      { cost: 6, target: 'none', eff: [{ op: 'wipeAll', reviveOwn: 1 }], text: '양측 모든 크리처를 즉사시킵니다(부활·유언 무시). 이후 내 묘지의 크리처 1장을 무작위로 필드에 부활시킵니다.' },
+      { cost: 7, target: 'none', eff: [{ op: 'wipeAll', reviveOwn: 2, heroDmg: 5 }], text: '양측 모든 크리처를 즉사시킵니다(부활·유언 무시). 이후 내 묘지의 크리처 2장을 무작위로 필드에 부활시키고 상대 영웅에게 5 피해를 줍니다.' }
     ]
   });
   /* s_three_heroes: 아군 빈 칸(0~4번)에 용사: 궁수 → 전사 → 마법사 3명을 현재 영웅 레벨로 한꺼번에 소환 */
@@ -1089,7 +1091,7 @@ window.MD = window.MD || {};
     /* v24 신규 주문 8종 분류 */
     s_armageddon: ['공격', '광역'], s_frenzy: ['약화', '광역'], s_chain_lightning: ['공격', '광역'], s_demon_blade: ['강화', '약화'],
     /* v26 신규 주문 2종 분류 */
-    s_dormammu: ['제거', '광역'], s_three_heroes: ['강화']
+    s_dormammu: ['제거', '광역', '부활'], s_three_heroes: ['강화']
   };
   C.forEach(c => { if (c.type === 'spell') c.spellCats = SPELL_CAT_MAP[c.id] || ['공격']; });
 

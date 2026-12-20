@@ -470,7 +470,10 @@
         /* ---------- v26 신규 주문 효과: 도르마무(양측 전멸) · 3용사(3인 동시 소환) ---------- */
         case 'wipeAll': {
           /* 도르마무: 내 필드 + 상대 필드의 모든 크리처를 일괄 즉사.
-             부활(reborn)·유언(death) 무시 · 영웅은 피해 없음 · 양측 크리처 전부 파괴 */
+             부활(reborn)·유언(death) 무시 · 영웅은 피해 없음 · 양측 크리처 전부 파괴
+             v28 레벨별 스킬 차별화(👑 초월 폭주형):
+               Lv.1 = 양측 전멸만 / Lv.2 = 양측 전멸 후 내 묘지 크리처 1장 무작위 부활
+               Lv.3 = 양측 전멸 후 내 묘지 크리처 2장 무작위 부활 + 상대 영웅 5 피해 */
           const killed = [];
           for (let pi = 0; pi < 2; pi++) {
             const plW = P(state, pi);
@@ -479,13 +482,39 @@
               killed.push({ p: pi, lane: l, cid: cw.cid, name: cw.name, attr: cw.attr });
             }
           }
-          emit(state, { t: 'wipeAll', p: actorIdx, killed: killed });
+          emit(state, { t: 'wipeAll', p: actorIdx, killed: killed, reviveOwn: op.reviveOwn || 0, heroDmg: op.heroDmg || 0 });
           killed.forEach(function (k) {
             const cw = P(state, k.p).lanes[k.lane];
             if (cw) cw.wipeKill = true;   /* 부활·유언 무시 플래그 */
           });
           killed.forEach(function (k) { destroyCreature(state, k.p, k.lane); });
           cleanupDeaths(state);
+          /* v28: 양측 전멸 직후(모든 크리처가 묘지로 이동한 다음) 내 묘지의 크리처를 최대 reviveOwn장 무작위 부활.
+             내 빈 칸(0~4번 왼쪽부터)에 현재 영웅 레벨로 소환하고, 묘지에서는 제거한다. */
+          const reviveN = op.reviveOwn || 0;
+          if (reviveN > 0 && state.winner == null) {
+            const mpR = P(state, me);
+            const candsR = mpR.cemetery.filter(function (c) { return MD.CARD[c.id] && MD.CARD[c.id].type === 'creature'; });
+            const lvR = Math.max(1, Math.min(3, mpR.lv || 1));
+            for (let i = 0; i < reviveN && candsR.length; i++) {
+              const pickC = candsR.splice(randInt(state, candsR.length), 1)[0];
+              const kR = mpR.cemetery.findIndex(function (c) { return c.iid === pickC.iid; });
+              if (kR >= 0) mpR.cemetery.splice(kR, 1);
+              const laneR = mpR.lanes.findIndex(function (x) { return !x; });
+              if (laneR < 0) { mpR.cemetery.push(pickC); break; }
+              const rc = mkCreature(state, me, pickC.id, lvR, { graveCost: pickC.graveCost || 0 });
+              rc.summonedTurn = state.turn - 1; // 부활한 크리처는 즉시 공격 가능
+              rc.hp = rc.maxHp;
+              mpR.lanes[laneR] = rc;
+              emit(state, { t: 'dormammuRevive', p: me, lane: laneR, id: pickC.id, cid: pickC.id, iid: rc.iid, name: rc.name, lv: lvR, atk: rc.atk, hp: rc.hp, attr: rc.attr });
+              emit(state, { t: 'summon', p: me, lane: laneR, iid: rc.iid, cid: pickC.id, lv: lvR, name: rc.name, atk: rc.atk, hp: rc.hp, def: rc.def || 0, revived: true, dormammu: true, attr: rc.attr });
+            }
+            cleanupDeaths(state);
+          }
+          /* v28: 상대 영웅에게 heroDmg 피해 (기존 damageHero — HP 차감 · 승리 판정 포함) */
+          if (op.heroDmg > 0 && state.winner == null) {
+            damageHero(state, en, op.heroDmg, { magic: true });
+          }
           break;
         }
         case 'summonThreeHeroes': {
@@ -1237,7 +1266,8 @@
     }
     return val;
   }
-  /* v26 AI: 도르마무(양측 전멸) — 상대 크리처 가치에서 내 크리처 손실을 뺀 순가치 */
+  /* v26 AI: 도르마무(양측 전멸) — 상대 크리처 가치에서 내 크리처 손실을 뺀 순가치
+     v28: reviveOwn(내 묘지 부활 가치) · heroDmg(상대 영웅 피해 가치)도 가산 반영 */
   function aiWipeAllValue(state, pIdx, op) {
     const me = P(state, pIdx), en = P(state, foe(pIdx));
     let myVal = 0, enVal = 0;
@@ -1248,8 +1278,18 @@
       const e = en.lanes[l];
       if (e) enVal += 5.0 + e.atk * 0.62 + scoreC(e) + (e.kw && e.kw.guard ? 0.6 : 0);
     }
-    if (!enVal && !myVal) return -4.5;
-    return enVal - myVal * 1.08 - 0.8;
+    let val;
+    if (!enVal && !myVal) val = -4.5;
+    else val = enVal - myVal * 1.08 - 0.8;
+    if (op.reviveOwn > 0) {
+      const graveC = me.cemetery.filter(c => MD.CARD[c.id] && MD.CARD[c.id].type === 'creature').length;
+      const dyingC = me.lanes.filter(Boolean).length;
+      const pool = Math.min(5, graveC + dyingC);
+      const lvW = Math.max(1, Math.min(3, me.lv || 1));
+      val += Math.min(op.reviveOwn, pool) * (2.6 + lvW * 1.05);
+    }
+    if (op.heroDmg > 0) val += op.heroDmg * (en.hp <= op.heroDmg ? 4.0 : 1.05);
+    return val;
   }
   /* v26 AI: 3용사 — 빈 칸 수만큼 궁수→전사→마법사 소환 가치 */
   function aiThreeHeroesValue(state, pIdx, op) {

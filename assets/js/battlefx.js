@@ -633,9 +633,9 @@
   /* ============================================================
      v25: 무기 계열 판별 · 타격 이펙트/사운드 · 체인라이트닝 · 처치 이펙트
      ============================================================ */
-  BF.version = 'v26';
-  BF.stats = { chainLightning: 0, attackFx: 0, slash: 0, arrow: 0, pierce: 0, block: 0, koEffect: 0, koPreview: 0, dormammu: 0, threeHeroes: 0 };
-  BF.last = { weapon: [], ko: [], chain: null, dormammu: null, threeHeroes: null };   /* 검증용 최근 기록 */
+  BF.version = 'v28';
+  BF.stats = { chainLightning: 0, attackFx: 0, slash: 0, arrow: 0, pierce: 0, block: 0, koEffect: 0, koPreview: 0, dormammu: 0, threeHeroes: 0, dormammuRevive: 0 };
+  BF.last = { weapon: [], ko: [], chain: null, dormammu: null, threeHeroes: null, dormammuRevive: null };   /* 검증용 최근 기록 */
 
   const WEAPON_RULES = [
     { type: 'arrow', re: /궁수|아처|사냥꾼|저격|활|화살|archer|hunter|sniper|bowman/i },
@@ -1265,6 +1265,98 @@
         ctx.fillStyle = '#fff6d8'; ctx.beginPath(); ctx.arc(cx, cy, 30 + q * 360, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
+      if (q < 1) raf = requestAnimationFrame(draw);
+      else finish();
+    }
+    raf = requestAnimationFrame(draw);
+    setTimeout(function () { if (!stopped) finish(); }, dur + 160);
+    return { duration: dur, canvas: ov.cv, stop: finish };
+  };
+
+  /* v28: 도르마무 부활(Lv.2·Lv.3) — 차원의 균열이 다시 갈라지며 묘지에서 돌아온 내 크리처가 빛의 기둥으로 솟아나는 Canvas 이펙트.
+     opts: { points:[{x,y,color}], dur } — points 는 부활한 크리처의 레인 중심 좌표(왼쪽 칸부터 1~2개). */
+  BF.dormammuRevive = function (opts) {
+    opts = opts || {};
+    BF.stats.dormammuRevive++;
+    const list = (opts.points || []).map(function (p, i) {
+      const pt = ptOf(p);
+      pt.color = p.color || ['#e2b6ff', '#ffd76a'][i % 2];
+      return pt;
+    });
+    BF.last.dormammuRevive = { at: Date.now(), points: list.length };
+    const ov = makeOverlay('fx-dormammu-revive', 276);
+    if (!ov) return null;
+    ov.cv.setAttribute('data-fx', 'dormammuRevive');
+    const W = ov.W, H = ov.H;
+    if (!list.length) list.push({ x: W * 0.5, y: H * 0.45, color: '#e2b6ff' });
+    const dur = (opts.dur >= 500 && opts.dur <= 1800) ? opts.dur : 900;
+    const t0 = performance.now();
+    const rnd = (function () { let sd = 281220; return function () { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; }; })();
+    const colors = ['#e2b6ff', '#b56bff', '#ffd76a', '#fff3b0', '#ffffff'];
+    const stars = [];
+    list.forEach(function (p, li) {
+      for (let i = 0; i < 26; i++) {
+        const a = rnd() * Math.PI * 2, r0 = 50 + rnd() * 70, sp = 30 + rnd() * 90;
+        stars.push({ px: p.x, py: p.y, a: a, r0: r0, sp: sp, sz: 1.4 + rnd() * 3.2, col: colors[Math.floor(rnd() * colors.length)], delay: li * 0.06 + rnd() * 0.12, tw: rnd() * Math.PI * 2, rise: 20 + rnd() * 66 });
+      }
+    });
+    let stopped = false, raf = 0;
+    function finish() { if (stopped) return; stopped = true; if (raf) cancelAnimationFrame(raf); ov.remove(); }
+    function draw(now) {
+      if (!ov.alive) return;
+      const tm = now - t0, q = Math.max(0, Math.min(1, tm / dur));
+      const ctx = ov.ctx;
+      ctx.setTransform(ov.DPR, 0, 0, ov.DPR, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      const fade = 1 - Math.pow(q, 2.2);
+      /* 1) 차원 균열이 다시 갈라지는 보라·황금 링 (안쪽→바깥) */
+      list.forEach(function (p, i) {
+        const qq = Math.max(0, Math.min(1, (q - i * 0.08) / (1 - i * 0.08)));
+        if (qq <= 0 || qq >= 1) return;
+        const rr = 34 + Math.pow(qq, 0.7) * 86;
+        ctx.save();
+        ctx.globalAlpha = (1 - qq) * 0.95;
+        ctx.strokeStyle = '#ffd76a'; ctx.shadowColor = '#ffd76a'; ctx.shadowBlur = 22; ctx.lineWidth = 5 * (1 - qq * 0.6);
+        ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#b56bff'; ctx.shadowColor = '#b56bff';
+        ctx.beginPath(); ctx.arc(p.x, p.y, rr * 0.72, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      });
+      /* 2) 부활 광채 — 아래에서 위로 솟는 빛기둥 */
+      list.forEach(function (p, i) {
+        const qq = Math.max(0, Math.min(1, (q - i * 0.06) / (1 - i * 0.06)));
+        if (qq <= 0) return;
+        const hgt = 150 * Math.min(1, qq * 2.2);
+        const lg = ctx.createLinearGradient(0, p.y + 24, 0, p.y + 24 - hgt);
+        lg.addColorStop(0, 'rgba(255,231,150,' + (0.55 * fade) + ')');
+        lg.addColorStop(0.5, 'rgba(181,107,255,' + (0.34 * fade) + ')');
+        lg.addColorStop(1, 'rgba(181,107,255,0)');
+        ctx.save();
+        ctx.fillStyle = lg;
+        const hw = 34 * (1 - qq * 0.35);
+        ctx.beginPath(); ctx.moveTo(p.x - hw, p.y + 24); ctx.lineTo(p.x + hw, p.y + 24); ctx.lineTo(p.x + hw * 0.42, p.y + 24 - hgt); ctx.lineTo(p.x - hw * 0.42, p.y + 24 - hgt); ctx.closePath(); ctx.fill();
+        /* 중심 글로우 */
+        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 96);
+        g.addColorStop(0, 'rgba(255,246,214,' + (0.55 * fade) + ')');
+        g.addColorStop(0.45, 'rgba(226,182,255,' + (0.3 * fade) + ')');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, 96, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      });
+      /* 3) 별가루 — 균열 바깥에서 중심으로 모여들며 위로 떠오른다 */
+      stars.forEach(function (st) {
+        const qq = Math.max(0, Math.min(1, (q - st.delay) / (1 - st.delay)));
+        if (qq <= 0) return;
+        const pull = 1 - Math.min(1, qq * 1.6);
+        const x = st.px + Math.cos(st.a) * (st.r0 * pull + 6) + Math.sin(tm * 0.006 + st.tw) * 4;
+        const y = st.py - st.rise * qq + Math.sin(st.a) * st.r0 * pull * 0.72;
+        const tw = 0.6 + 0.4 * Math.sin(tm * 0.02 + st.tw);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(tm * 0.004 + st.tw);
+        ctx.globalAlpha = (1 - qq * 0.65) * tw; ctx.fillStyle = st.col; ctx.shadowColor = st.col; ctx.shadowBlur = 12;
+        const ss = st.sz * (1 - qq * 0.3);
+        ctx.beginPath(); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; ctx.lineTo(Math.cos(a) * ss * 1.8, Math.sin(a) * ss * 1.8); ctx.lineTo(Math.cos(a + Math.PI / 4) * ss * 0.4, Math.sin(a + Math.PI / 4) * ss * 0.4); } ctx.closePath(); ctx.fill();
+        ctx.restore();
+      });
       if (q < 1) raf = requestAnimationFrame(draw);
       else finish();
     }

@@ -1197,7 +1197,7 @@
       }
       /* ---------- v26 신규 이벤트 연출: 도르마무 양측 전멸 · 3용사 동시 소환 ---------- */
       case 'wipeAll': {
-        subtitle('📅 도르마무 — 모든 크리처가 차원 너머로 소멸합니다!');
+        subtitle(ev.reviveOwn ? '📅 도르마무 — 모든 크리처가 차원 너머로 소멸하고, 균열이 다시 열립니다!' : '📅 도르마무 — 모든 크리처가 차원 너머로 소멸합니다!');
         const cw = { x: innerWidth / 2, y: innerHeight * 0.46 };
         const bigR = Math.max(innerWidth, innerHeight);
         FX.ring(cw.x, cw.y, '#b56bff', bigR * 0.95, 'thick');
@@ -1215,6 +1215,40 @@
         }
         FX.shake(screenEl(), 'screen-shake strong', 420);
         await sleep(300);
+        break;
+      }
+      /* v28: 도르마무 Lv.2·Lv.3 — 양측 전멸 후 내 묘지에서 부활한 크리처가 차원 균열을 뚫고 돌아오는 연출 */
+      case 'dormammuRevive': {
+        const rvName = ev.name || '크리처';
+        const rvCol = attrColor(ev.attr || (MD.CARD[ev.cid] && MD.CARD[ev.cid].attr) || (MD.CARD[ev.id] && MD.CARD[ev.id].attr) || 'D');
+        const rvPos = laneCenter(ev.p, ev.lane);
+        /* 양측 전멸(death) 연출 때 같은 칸에 미리 그려진 부활 크리처가 unit-dying 으로 줄어들지 않게,
+           부활 순간 카드를 되살려 summon-pop 바운스로 다시 등장시킨다. */
+        try {
+          const rvLane = laneEl(ev.p, ev.lane);
+          if (rvLane) {
+            const rvWrap = rvLane.querySelector('.unit-wrap');
+            if (rvWrap) rvWrap.classList.remove('unit-dying');
+            const rvCard = rvLane.querySelector('.card');
+            if (rvCard) {
+              rvCard.classList.remove('unit-dying', 'summon-pop');
+              void rvCard.offsetWidth;
+              rvCard.classList.add('summon-pop');
+            }
+          }
+        } catch (e) { }
+        subtitle(`📅 도르마무 — ${rvName}${josa(rvName, '이', '가')} 차원 너머에서 돌아옵니다!`);
+        if (MD.BattleFX && MD.BattleFX.dormammuRevive) {
+          try { MD.BattleFX.dormammuRevive({ points: [{ x: rvPos.x, y: rvPos.y, color: rvCol }] }); } catch (e) { }
+        }
+        FX.pillar(rvPos.x, rvPos.y, '#b56bff', 240);
+        FX.ring(rvPos.x, rvPos.y, '#ffd76a', 200, 'thick');
+        FX.ring(rvPos.x, rvPos.y, '#ffffff', 120);
+        FX.flash(rvPos.x, rvPos.y, '#e2b6ff');
+        FX.burst(rvPos.x, rvPos.y, { count: 22, color: ['#e2b6ff', '#ffd76a', '#ffffff', rvCol], speed: 5.5, size: 3.2, life: .85, shape: 'star', gravity: -.04 });
+        try { if (AU.sfxDormammuRevive) AU.sfxDormammuRevive(); else if (AU.summon) AU.summon(); } catch (e) { }
+        try { if (UI && UI.toast) UI.toast('📅 도르마무 — ' + rvName + ' 부활!'); } catch (e) { }
+        await sleep(200);
         break;
       }
       case 'threeHeroes': {

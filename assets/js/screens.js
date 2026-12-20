@@ -314,6 +314,8 @@
   }
 
   renderers.story = function () {
+    /* v33: 스토리 탭 진입 시 원격 난이도 제어를 확인 (웹 빌드 전용 web-stats.js · 15초 쿨다운 · 미니앱은 없어도 안전) */
+    try { if (MD.Stats && MD.Stats.checkRemoteDiff) MD.Stats.checkRemoteDiff(); } catch (e) { }
     const el = document.getElementById('screen-story');
     const visStory = visibleStoryList();
     const cleared = visStory.filter(x => Core.story.cleared.includes(x.no)).length, total = visStory.length;

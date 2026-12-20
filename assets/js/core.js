@@ -455,6 +455,18 @@
   Core.storyBossHp = function (baseHp) {
     return Math.max(1, Math.round((Number(baseHp) || 0) * Core.storyDiffMult()));
   };
+  /* ---------- v33: 🎚️ 원격 실시간 난이도 제어 상태 (web-stats.js 가 JSONP로 읽어 갱신) ----------
+     · md_remote_diff_ts — 마지막으로 적용한 원격 명령의 서버 시각(ms, JSON 숫자)
+     · md_remote_diff_lv — 마지막으로 적용한 원격 값 ('4' … '10' | 'default')
+     실제 난이도 자체는 md_story_diff_level 에 Core.setStoryDiffLevel 로 저장된다. */
+  Core.REMOTE_DIFF_TS_KEY = 'md_remote_diff_ts';
+  Core.REMOTE_DIFF_LV_KEY = 'md_remote_diff_lv';
+  Core.remoteDiffState = function () {
+    let ts = 0, lv = null;
+    try { ts = Number(S.get(Core.REMOTE_DIFF_TS_KEY, 0)) || 0; } catch (e) { ts = 0; }
+    try { lv = S.get(Core.REMOTE_DIFF_LV_KEY, null); } catch (e) { lv = null; }
+    return { ts: ts, lv: lv, level: Core.storyDiffLevel(), mult: Core.storyDiffMult() };
+  };
   Core.saveWallet = function () { S.set('md_wallet', Core.wallet); };
   Core.saveOwned = function () { S.set('md_owned', Core.owned); };
   Core.saveDecks = function () { S.set('md_decks', Core.decks); };

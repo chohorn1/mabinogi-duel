@@ -18,6 +18,7 @@
   B.sel = null; B.targetMode = null; B.gatherMode = false;
   B.pvpTimer = null; B.pvpVersion = 0; B.lastSeq = 0; B.tauntShown = false; B.resultShown = false;
   B.autoToken = 0; B.autoTimer = null; B.autoActive = false;   /* v30: GM 자동 전투 루프 토큰·타이머·진행 상태 */
+  B.autoStallTicks = 0; B.GM_AUTO_BUSY_STUCK_MS = 30000;      /* v31: 자동 전투 워치독 — 멈춤 연속 틱 · busy 고착 해제 기준(30초) */
 
   /* ---------- v30: 🤖 관리자(GM) 전용 자동 전투(오토) ----------
      · Core.isOwner() && Core.gmAutoBattleEnabled() 일 때만 내 턴(active === myIdx)에 동작.
@@ -55,10 +56,19 @@
     if (!B.isActive || !B.isActive()) return false;
     const token = ++B.autoToken;
     if (B.autoTimer) { clearTimeout(B.autoTimer); B.autoTimer = null; }
-    B.autoTimer = setTimeout(function () { B.autoTimer = null; autoTurn(token); }, gmAutoPace(waitMs == null ? 420 : waitMs));
+    B.autoStallTicks = 0;
+    B.autoTimer = setTimeout(function () {
+      B.autoTimer = null;
+      try {
+        const pr = autoTurn(token);
+        if (pr && typeof pr.catch === 'function') pr.catch(function (e) { console.error('gmAutoTurn fatal', e); });
+      } catch (e) { console.error('gmAutoTurn fatal', e); }
+    }, gmAutoPace(waitMs == null ? 420 : waitMs));
     return true;
   }
   B.scheduleAutoTurn = scheduleAutoTurn;
+  /* v31: GM 자동 전투 루프 — 모든 예외 경로를 try/catch/finally 로 감싸 B.autoActive 가 굳지 않게 하고,
+     무효 행동(상태 무변화)이나 busy 대기 초과로 루프가 끊겨도 반드시 아래 안전 처리(턴 종료) 또는 워치독 재개로 이어지게 한다. */
   async function autoTurn(token) {
     if (!autoStillOn(token)) { syncGmAutoDom(); return; }
     const s0 = st();
@@ -80,7 +90,8 @@
           if (!autoStillOn(token)) break;
           await sleep(100); waited += 100;
         }
-        if (!autoStillOn(token) || B.busy) break;
+        if (!autoStillOn(token)) break;
+        if (B.busy) break;                     /* v31: busy 대기가 끝나지 않으면 조용히 끝내지 않고 아래/워치독이 다시 이어받는다 */
         const cur = st();
         if (!cur || cur.active !== B.myIdx || cur.winner != null) break;
         let act = null;
@@ -90,10 +101,12 @@
         const beforeSeq = cur.seq;
         const beforeLeft = cur.players[B.myIdx].actionsLeft;
         try { subtitle('🤖 ' + aiActionText(act)); } catch (e) { }
-        await doAction(act);
+        try { await doAction(act); } catch (e) { console.error('gmAuto doAction error', e); }
         const after = st();
         if (!after || after.winner != null) break;
-        if (after.seq === beforeSeq && after.players[B.myIdx].actionsLeft === beforeLeft) break;   /* 무효 행동 반복 방지 */
+        /* v31: AI가 막힌 액션을 반환해 상태가 그대로면(무효 행동 반복) 무한 정지 대신 루프를 끊고
+           아래에서 안전하게 턴 종료(endTurnFlow)를 1회 수행한다. */
+        if (after.seq === beforeSeq && after.players[B.myIdx].actionsLeft === beforeLeft) break;
         await sleep(120);
       }
       if (autoStillOn(token)) {
@@ -104,10 +117,12 @@
         }
       }
     } catch (e) { console.error('gmAutoTurn error', e); }
-    if (token === B.autoToken) {
-      B.autoActive = false;
-      syncGmAutoDom();
-      try { if (B.isActive() && B.state && B.state.winner == null && !B.resultShown && !B.busy) render(); } catch (e) { }
+    finally {
+      if (token === B.autoToken) {
+        B.autoActive = false;
+        try { syncGmAutoDom(); } catch (e) { }
+        try { if (B.isActive() && B.state && B.state.winner == null && !B.resultShown && !B.busy) render(); } catch (e) { }
+      }
     }
   }
   function gmAutoMiniHTML() {
@@ -174,15 +189,43 @@
     startWatchdog();
     if (B.mode === 'story' && B.meta.stage) showBossIntro();
     // if AI is first to act (rare), trigger — 내 턴이 먼저면 GM 자동 전투 시작
-    setTimeout(() => { maybeAITurn(); if (B.mode === 'pvp') startPvpPoll(); scheduleAutoTurn(420); }, 500);
+    setTimeout(() => {
+      try { maybeAITurn(); } catch (e) { console.error('maybeAITurn error', e); }
+      try { if (B.mode === 'pvp') startPvpPoll(); } catch (e) { console.error('startPvpPoll error', e); }
+      try { scheduleAutoTurn(420); } catch (e) { console.error('scheduleAutoTurn error', e); }
+    }, 500);
   };   
 
-  /* v17: 전투 종료 안전장치 — 승자가 정해졌는데 결과 처리가 빠지면(=‘전투 종료’ 화면에 멈춤) 반드시 finish() 를 1회 호출한다. */
+  /* v17: 전투 종료 안전장치 — 승자가 정해졌는데 결과 처리가 빠지면(=‘전투 종료’ 화면에 멈춤) 반드시 finish() 를 1회 호출한다.
+     v31: GM 자동 전투 자가 복구 워치독 추가 — 🤖 자동이 ON 인데 내 턴에서 루프가 끊긴 채 멈춰 있으면
+     연속 2틱(약 1초) 유지 확인 후 자동으로 scheduleAutoTurn(250) 을 호출해 다시 이어 간다.
+     · 사용자가 🤖 자동을 OFF 로 누른 경우 gmAutoOn() === false 이므로 절대 재개하지 않는다.
+     · 모달/결과 화면/상대 턴/PvP/이미 예약·진행 중(autoTimer·autoActive)일 때는 건드리지 않는다. */
   function startWatchdog() {
     if (B.watchdog) { clearInterval(B.watchdog); B.watchdog = null; }
+    B.autoStallTicks = 0; B.wdSeq = -1; B.wdSeqAt = Date.now();
     B.watchdog = setInterval(() => {
       try {
         if (B.state && B.state.winner != null && !B.resultShown && !B.busy && B.isActive()) finish();
+      } catch (e) { }
+      try {
+        const s = B.state;
+        if (s && B.wdSeq !== s.seq) { B.wdSeq = s.seq; B.wdSeqAt = Date.now(); }
+        const gmReady = !!(gmAutoOn() && B.mode !== 'pvp' && B.isActive && B.isActive() && s && s.winner == null && !B.resultShown && !gmAutoModalOpen());
+        if (!gmReady) { B.autoStallTicks = 0; return; }
+        /* v31: B.busy 가 30초 넘게 상태 변화 없이 고착되면(=예외로 풀리지 않는 상황) 해제해 자동 복구가 이어지게 한다 */
+        if (B.busy && (Date.now() - (B.wdSeqAt || Date.now())) > (Number(B.GM_AUTO_BUSY_STUCK_MS) || 30000)) {
+          console.warn('gmAuto watchdog: busy 고착 해제');
+          B.busy = false;
+          try { render(); } catch (e) { }
+        }
+        const waiting = !!(s.active === B.myIdx && !B.busy && !B.autoActive && !B.autoTimer);
+        if (waiting) {
+          B.autoStallTicks = (B.autoStallTicks || 0) + 1;
+          if (B.autoStallTicks >= 2) { B.autoStallTicks = 0; scheduleAutoTurn(250); }
+        } else {
+          B.autoStallTicks = 0;
+        }
       } catch (e) { }
     }, 500);
   }
@@ -424,13 +467,15 @@
         `</div>` +
       `</div>` +
       `<div class="battle-subtitle" id="battle-subtitle"></div>` +
-      `<div class="turn-chip" style="top:calc(env(safe-area-inset-top,0px) + 66px)">${UI.esc(turnLabel)}${pvpTag}${(() => {
+      /* v31: 390px 모바일에서 턴 표시줄이 오른쪽으로 잘리지 않게 — 라벨·난이도 배지·🤖 자동을 각각 flex 항목으로 두고 2줄 자동 줄바꿈 */
+      `<div class="turn-chip" style="top:calc(env(safe-area-inset-top,0px) + 66px)"><span class="tc-label">${UI.esc(turnLabel)}${pvpTag}</span>${(() => {
         /* v26: 스토리 전투에서 GM 난이도가 기본값(6단계)과 다르면 작은 배지로 표시 */
         try {
           if (B.mode !== 'story' || !MD.Core || !MD.Core.storyDiffLevel) return '';
           const dl = MD.Core.storyDiffLevel();
           if (dl === (MD.STORY_DIFF_DEFAULT || 6)) return '';
-          return ` <span class="chip diff-lv-chip battle-diff-badge" id="battle-diff-badge">🎚️ 난이도 Lv.${dl} ×${MD.Core.storyDiffMult().toFixed(2)}</span>`;
+          const dm = MD.Core.storyDiffMult();
+          return `<span class="chip diff-lv-chip battle-diff-badge" id="battle-diff-badge" title="스토리 난이도 Lv.${dl} · 배율 ×${dm.toFixed(2)}">🎚️ 난이도 Lv.${dl} ×${dm.toFixed(2)}</span>`;
         } catch (e) { return ''; }
       })()}${gmAutoMiniHTML()}</div>`;
 
@@ -620,39 +665,59 @@
     C.saveStats();
   }
 
+  /* v31: doAction — 예외가 나도 B.busy 가 영구 고착되지 않게 try/catch/finally 로 감싼다.
+     (v30 까지는 E.applyAction / trackMission / playEvents 어디서든 예외가 나면 B.busy=true 로 굳어 전투가 멈췄다) */
   async function doAction(action) {
     if (B.busy) return;
     const s = st();
-    if (s.winner != null) return;
+    if (!s || s.winner != null) return;
     B.busy = true; B.sel = null; B.targetMode = null; B.gatherMode = false;
-    const res = E.applyAction(s, B.myIdx, action);
-    if (!res.ok) { B.busy = false; UI.toast('할 수 없는 행동입니다 (' + res.error + ')'); render(); return; }
-    trackMission(action);
-    render(); // reflect immediately, then animate events
-    await playEvents(res.events, s.seq);
-    B.lastSeq = s.seq;
-    B.busy = false;
-    render();
-    if (B.mode === 'pvp') pushPvp();
-    checkBossTaunt();
+    try {
+      const res = E.applyAction(s, B.myIdx, action);
+      if (!res.ok) { UI.toast('할 수 없는 행동입니다 (' + res.error + ')'); return; }
+      try { trackMission(action); } catch (e) { console.error('trackMission error', e); }
+      try { render(); } catch (e) { console.error('doAction render error', e); } // reflect immediately, then animate events
+      await playEvents(res.events, s.seq);
+      B.lastSeq = s.seq;
+    } catch (e) {
+      console.error('doAction error', e);
+    } finally {
+      B.busy = false;
+      if (B.state === s) {
+        try { render(); } catch (e) { console.error('doAction render error', e); }
+      }
+    }
+    if (B.state !== s) return;
+    try { if (B.mode === 'pvp') pushPvp(); } catch (e) { }
+    try { checkBossTaunt(); } catch (e) { }
     if (s.winner != null) finish();
   }
 
   async function onEnd() {
     if (B.busy || !myTurn()) return;
-    await endTurnFlow(B.myIdx);
+    try { await endTurnFlow(B.myIdx); } catch (e) { console.error('endTurn error', e); try { B.busy = false; render(); } catch (e2) { } }
   }
   B.endTurn = onEnd;
 
+  /* v31: endTurnFlow — E.endTurn/playEvents/aiTurn 예외에서도 B.busy 를 반드시 해제 */
   async function endTurnFlow(actor) {
     B.busy = true; B.sel = null; B.targetMode = null; B.gatherMode = false;
     const s = st();
-    const res = E.endTurn(s, actor);
-    if (res.ok) await playEvents(res.events, s.seq);
-    B.lastSeq = s.seq;
-    B.busy = false;
-    render();
-    checkBossTaunt();
+    try {
+      const res = E.endTurn(s, actor);
+      if (res.ok) await playEvents(res.events, s.seq);
+      B.lastSeq = s.seq;
+    } catch (e) {
+      console.error('endTurnFlow error', e);
+      try { B.lastSeq = s.seq; } catch (e2) { }
+    } finally {
+      B.busy = false;
+      if (B.state === s) {
+        try { render(); } catch (e) { console.error('endTurnFlow render error', e); }
+      }
+    }
+    if (B.state !== s) return;
+    try { checkBossTaunt(); } catch (e) { }
     if (s.winner != null) { finish(); return; }
     if (B.mode === 'pvp') { if (actor === B.myIdx) pushPvp(); return; }
     if (s.active !== B.myIdx) { await aiTurn(); }
@@ -666,8 +731,10 @@
     return 'master';
   }
 
+  /* v31: aiTurn — 예외가 나도 B.busy 를 반드시 해제하고, 내 턴 복귀 시 GM 자동 전투를 재개(또는 워치독이 이어받음) */
   async function aiTurn() {
     const s = st();
+    if (!s) return;
     const aiIdx = s.active;
     if (s.winner != null || aiIdx === B.myIdx) return;
     B.busy = true;
@@ -676,6 +743,7 @@
       // 원작: 레벨만큼 여러 번 행동한 뒤 턴 종료 (전투 페이즈)
       while (s.winner == null && s.active === aiIdx && s.players[aiIdx].actionsLeft > 0 && guard++ < 10) {
         await sleep(420);
+        if (B.state !== s) return;
         const act = E.aiChoose(s, aiIdx, aiLevel());
         if (!act) break;
         const res = E.applyAction(s, aiIdx, act);
@@ -687,15 +755,23 @@
         await sleep(280);
       }
     } catch (e) { console.error('aiTurn error', e); }
-    if (s.winner != null) { B.busy = false; render(); finish(); return; }
-    if (s.active === aiIdx) { await endTurnFlow(aiIdx); scheduleAutoTurn(420); return; }
-    B.busy = false; render();
+    if (B.state !== s) { if (!B.state) B.busy = false; return; }   /* 새 전투/화면으로 바뀌었으면 종료 */
+    if (s.winner != null) { B.busy = false; try { render(); } catch (e) { } finish(); return; }
+    if (s.active === aiIdx) {
+      try { await endTurnFlow(aiIdx); } catch (e) { console.error('aiTurn endTurnFlow error', e); }
+      if (B.state === s && s.winner == null) { B.busy = false; try { render(); } catch (e) { } scheduleAutoTurn(420); }
+      return;
+    }
+    B.busy = false;
+    try { render(); } catch (e) { }
     scheduleAutoTurn(420);   /* v30: 상대 턴이 끝나 내 턴이 되면 GM 자동 전투 재개 */
   }
   async function maybeAITurn() {
-    const s = st();
+    const s = st(); if (!s) return;
     if (B.mode === 'pvp') return;
-    if (s.winner == null && s.active !== B.myIdx && !B.busy) { await aiTurn(); }
+    if (s.winner == null && s.active !== B.myIdx && !B.busy) {
+      try { await aiTurn(); } catch (e) { console.error('maybeAITurn error', e); try { B.busy = false; } catch (e2) { } }
+    }
   }
 
   function aiActionText(act) {
@@ -748,17 +824,18 @@
     el.appendChild(tmp);
   }
 
+  /* v31: playEvents — 시작/종료 훅(BeginBatch·EndBatch·batch 계산)의 예외도 전투 루프 밖으로 새지 않게 보호 */
   async function playEvents(events, seqLimit) {
     if (!events || !events.length) return;
     const my = B.myIdx;
     const BF = MD.BattleFX;
     /* v17: 전투 장면 연출 큐 — 한 번의 재생 묶음(행동·턴 종료)마다 스킵 상태를 새로 연다 */
-    if (BF && BF.beginBatch) BF.beginBatch();
-    const batch = {
-      atkCount: events.filter(e => e.t === 'attack' && (seqLimit == null || e.seq <= seqLimit)).length,
-      spellCount: events.filter(e => e.t === 'spell' && (seqLimit == null || e.seq <= seqLimit)).length,
-      consumed: {}
-    };
+    try { if (BF && BF.beginBatch) BF.beginBatch(); } catch (e) { }
+    let batch = { atkCount: 0, spellCount: 0, consumed: {} };
+    try {
+      batch.atkCount = events.filter(e => e.t === 'attack' && (seqLimit == null || e.seq <= seqLimit)).length;
+      batch.spellCount = events.filter(e => e.t === 'spell' && (seqLimit == null || e.seq <= seqLimit)).length;
+    } catch (e) { }
     try {
       for (let i = 0; i < events.length; i++) {
         const ev = events[i];
@@ -766,7 +843,7 @@
         try { await handleEvent(ev, events, i, batch); } catch (e) { /* keep playing */ }
       }
     } finally {
-      if (BF && BF.endBatch) BF.endBatch();
+      try { if (BF && BF.endBatch) BF.endBatch(); } catch (e) { }
     }
   }
   B.playEvents = playEvents;
@@ -1466,18 +1543,21 @@
       // it's my turn now — animate their end-turn events
       (async () => {
         B.busy = true;
-        render();
-        await playEvents(evs, newState.seq);
-        B.lastSeq = newState.seq;
-        B.busy = false;
-        render();
+        try {
+          render();
+          await playEvents(evs, newState.seq);
+          B.lastSeq = newState.seq;
+        } catch (e) { console.error('adoptState error', e); }
+        finally { B.busy = false; try { render(); } catch (e) { } }
       })();
     } else {
       (async () => {
-        render();
-        await playEvents(evs, newState.seq);
-        B.lastSeq = newState.seq;
-        render();
+        try {
+          render();
+          await playEvents(evs, newState.seq);
+          B.lastSeq = newState.seq;
+        } catch (e) { console.error('adoptState error', e); }
+        try { render(); } catch (e) { }
       })();
     }
   }

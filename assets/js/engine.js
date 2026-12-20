@@ -816,13 +816,19 @@
           const mp = P(state, me);
           const cands = mp.cemetery.filter(c => MD.CARD[c.id] && MD.CARD[c.id].type === 'creature');
           if (!cands.length) break;
-          for (let i = 0; i < (op.n || 1); i++) {
+          const wantN = op.n || 1;
+          /* v31: 묘지의 크리처가 op.n 보다 적을 때 cands.splice(...)[0] 이 undefined 가 되어
+             pickC.id 에서 TypeError 로 멈추던 버그 수정 — 남은 후보가 있을 때만 부활한다. */
+          for (let i = 0; i < wantN; i++) {
+            if (!cands.length) break;
             const pickC = cands.splice(randInt(state, cands.length), 1)[0];
+            if (!pickC) break;
             const k = mp.cemetery.findIndex(c => c.iid === pickC.iid);
-            if (k >= 0) mp.cemetery.splice(k, 1);
+            if (k < 0) continue;
             const order = [2, 1, 3, 0, 4];
             const lane = order.find(l => !mp.lanes[l]);
-            if (lane == null) { mp.cemetery.push(pickC); break; }
+            if (lane == null) break;   /* 빈 레인이 없으면 카드를 묘지에 그대로 둔 채 중단 */
+            mp.cemetery.splice(k, 1);
             const rc = mkCreature(state, me, pickC.id, mp.lv, { kw: op.kw || [], graveCost: pickC.graveCost || 0 });
             rc.summonedTurn = state.turn - 1; // 부활한 크리처는 즉시 공격 가능
             rc.hp = Math.max(1, Math.ceil(rc.maxHp * (op.hpPct || 100) / 100));

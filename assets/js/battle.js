@@ -336,15 +336,24 @@
     return `<div class="${cls}" id="lane-${s}-${lane}" data-p="${s}" data-lane="${lane}">${inner}</div>`;
   }
 
+  /* v36: 지금 낼 수 없는 카드의 사유 배지 문구 — 엔진의 E.playBlockReason 분기 그대로 */
+  function handBlockLabel(reason) {
+    if (reason === 'board_full') return '필드 가득';
+    if (reason === 'no_target') return '대상 없음';
+    return '사용 불가';
+  }
   function handCardEl(h, me, active, handIdx) {
     const def = MD.CARD[h.id]; const L = def.lv[me.lv - 1];
     const cost = E.cardCostNow(st(), B.myIdx, h); // 기본 비용 + 무덤 비용
     const affordable = (me.res[def.attr] || 0) >= cost;
     const canPlayNow = active && E.canPlay(st(), B.myIdx, h.iid);
-    const cls = (B.sel === h.iid ? 'selected ' : '') + (!active ? 'dim ' : '') + ((active && !affordable) ? 'cant ' : '') + (canPlayNow && B.sel !== h.iid ? 'canplay ' : '');
+    /* v36: 밝기(cant)도 정렬(handDisplayOrder)과 똑같이 '지금 낼 수 있는 카드(canPlay)' 기준으로 통일.
+       자원은 충분하지만 대상 없음·필드 가득 등으로 낼 수 없는 카드도 어둡게(cant) 표시하고 사유 배지를 단다. */
+    const blockReason = canPlayNow ? '' : ((E.playBlockReason && E.playBlockReason(st(), B.myIdx, h.iid)) || 'unplayable');
+    const cls = (B.sel === h.iid ? 'selected ' : '') + (!active ? 'dim ' : '') + ((active && !canPlayNow) ? 'cant ' : '') + (canPlayNow && B.sel !== h.iid ? 'canplay ' : '');
     /* v14: data-playable(지금 낼 수 있는지)·data-hand-idx(원본 hand 인덱스) — 표시 순서와 원본 인덱스를 분리해 둔다.
        클릭·소환·버리기·상세 핸들러는 종전대로 dataset.iid → 원본 hand의 iid 조회만 사용한다. */
-    const el = UI.cardEl(h.id, { lv: me.lv, cls: cls, dataset: { iid: h.iid, name: def.name, playable: canPlayNow ? '1' : '0', handIdx: String(handIdx == null ? -1 : handIdx) } });
+    const el = UI.cardEl(h.id, { lv: me.lv, cls: cls, dataset: { iid: h.iid, name: def.name, playable: canPlayNow ? '1' : '0', reason: blockReason || '', handIdx: String(handIdx == null ? -1 : handIdx) } });
     if (cost !== L.cost) {
       const cs = el.querySelector('.cost-gem .cost-num'); if (cs) cs.textContent = cost;
       const row = el.querySelector('.cost-gem .cost-row');
@@ -352,6 +361,14 @@
       const cg = el.querySelector('.cost-gem'); if (cg) { cg.classList.add('grave-up'); cg.title = '무덤 비용 +' + (h.graveCost || 0); }
     }
     if (active && !affordable) el.querySelector('.cost-gem').classList.add('unaff');
+    /* v36: 자원은 충분한데 대상 없음/필드 가득으로 지금 못 내는 카드 → 코스트 보석은 그대로 두고 사유 배지만 표시 */
+    if (active && affordable && !canPlayNow) {
+      const chip = document.createElement('div');
+      chip.className = 'hand-reason-chip' + (blockReason === 'board_full' ? ' full' : '');
+      chip.textContent = handBlockLabel(blockReason);
+      chip.title = blockReason === 'board_full' ? '필드에 빈 레인이 없어 지금은 낼 수 없습니다' : (blockReason === 'no_target' ? '지정할 대상이 없어 지금은 낼 수 없습니다' : '지금은 낼 수 없습니다');
+      el.appendChild(chip);
+    }
     return el;
   }
 

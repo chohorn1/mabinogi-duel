@@ -877,23 +877,30 @@
     if (p.heroClass === 'sage' && def.type === 'spell') cost = Math.max(1, cost - 1);
     return cost;
   };
-  E.canPlay = function (state, pIdx, iid) {
+  /* v36: 지금 이 카드를 낼 수 없는 '정확한 사유' — '' = 낼 수 있음.
+     반환값: '' | 'inactive'(내 턴 아님·행동 소진·전투 종료) | 'no_card' | 'res'(자원 부족)
+             | 'board_full'(빈 레인 없음) | 'no_target'(지정 대상 없음)
+     · E.canPlay 는 이 함수가 '' 인지로만 판정한다(손패 밝기·정렬·사유 배지가 모두 같은 기준을 쓴다). */
+  E.playBlockReason = function (state, pIdx, iid) {
     const p = P(state, pIdx);
-    if (!E.canAct(state, pIdx)) return false;
-    const h = p.hand.find(x => x.iid === iid); if (!h) return false;
-    const def = MD.CARD[h.id]; if (!def) return false;
+    if (!E.canAct(state, pIdx)) return 'inactive';
+    const h = p.hand.find(x => x.iid === iid); if (!h) return 'no_card';
+    const def = MD.CARD[h.id]; if (!def) return 'no_card';
     const L = def.lv[p.lv - 1];
-    if ((p.res[def.attr] || 0) < E.cardCostNow(state, pIdx, h)) return false;
-    if (def.type === 'creature' && !p.lanes.some(l => !l)) return false; // board full
+    if ((p.res[def.attr] || 0) < E.cardCostNow(state, pIdx, h)) return 'res';
+    if (def.type === 'creature' && !p.lanes.some(l => !l)) return 'board_full'; // board full
     if (def.type === 'spell') {
-      if (L.target === 'enemyCreature' && livingEnemies(state, pIdx).length === 0) return false;
-      if (L.target === 'allyCreature' && livingAllies(state, pIdx).length === 0) return false;
-      if (L.target === 'chain' && livingEnemies(state, pIdx).length === 0) return false;
-      if (L.target === 'anyCreature' && livingEnemies(state, pIdx).length === 0 && livingAllies(state, pIdx).length === 0) return false;
+      if (L.target === 'enemyCreature' && livingEnemies(state, pIdx).length === 0) return 'no_target';
+      if (L.target === 'allyCreature' && livingAllies(state, pIdx).length === 0) return 'no_target';
+      if (L.target === 'chain' && livingEnemies(state, pIdx).length === 0) return 'no_target';
+      if (L.target === 'anyCreature' && livingEnemies(state, pIdx).length === 0 && livingAllies(state, pIdx).length === 0) return 'no_target';
       /* v26: 3용사 — 빈 레인이 없으면 시전 불가 */
-      if ((L.eff || []).some(function (o) { return o.op === 'summonThreeHeroes'; }) && !p.lanes.some(l => !l)) return false;
+      if ((L.eff || []).some(function (o) { return o.op === 'summonThreeHeroes'; }) && !p.lanes.some(l => !l)) return 'board_full';
     }
-    return true;
+    return '';
+  };
+  E.canPlay = function (state, pIdx, iid) {
+    return E.playBlockReason(state, pIdx, iid) === '';
   };
 
   /* ---------- apply action ---------- */

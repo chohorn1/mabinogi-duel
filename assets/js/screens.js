@@ -322,6 +322,43 @@
     const bossNos = visibleBossNos();
     const bossCleared = bossNos.filter(no => Core.story.hardCleared.includes(no)).length;
     const isOwnerNow = coreIsOwner();
+    /* v32: 진행할 스토리(시즌·장) 최상단 자동 정렬 — 현재 모드(일반 / 🔥 최고 난이도) 기준 */
+    /*  진행할 장: 일반 = 해금·미클리어 중 가장 작은 번호 / 최고 난이도 = 최고 난이도 대상 장(rewardCard·hard) 중 해금·하드 미클리어의 가장 작은 번호
+        (하드 미클리어 장이 없으면 일반 기준과 동일 · 전 장을 다 깼으면 null → 수령 대기 시즌이 최상단) */
+    const storyTargetNo = (function () {
+      if (isHard) {
+        const hardLeft = visStory.filter(st => (st.rewardCard || st.hard) && stageUnlocked(st.no) && !Core.story.hardCleared.includes(st.no));
+        if (hardLeft.length) return Math.min.apply(null, hardLeft.map(st => st.no));
+      }
+      const normalLeft = visStory.filter(st => stageUnlocked(st.no) && !Core.story.cleared.includes(st.no));
+      return normalLeft.length ? Math.min.apply(null, normalLeft.map(st => st.no)) : null;
+    })();
+    const stageDoneNow = st => isHard ? Core.story.hardCleared.includes(st.no) : Core.story.cleared.includes(st.no);
+    const allStoryCleared = visStory.every(stageDoneNow);
+    /*  시즌 정렬 키: 0 진행 중인 시즌(진행할 장이 속한 시즌 · 전 장 클리어 시 수령 대기 보너스 시즌)
+        → 1 수령 가능한 완주 보너스 시즌 → 2 아직 깰 장이 남은 시즌 → 3 모두 클리어·수령 완료 (동순위는 시즌 번호 오름차순) */
+    const seasonSortKey = (sn) => {
+      const list = MD.STORY.filter(x => x.season === sn.id);
+      const claimable = seasonAllCleared(sn) && !seasonClaimed(sn);
+      const hasTarget = storyTargetNo != null && list.some(x => x.no === storyTargetNo);
+      const hasLeft = list.some(st => !stageDoneNow(st));
+      if (allStoryCleared) return claimable ? 0 : (hasLeft ? 2 : 3);
+      return hasTarget ? 0 : (claimable ? 1 : (hasLeft ? 2 : 3));
+    };
+    const orderedSeasons = visibleSeasonList().map((sn, i) => ({ sn, i, k: seasonSortKey(sn) }))
+      .sort((a, b) => (a.k - b.k) || ((Number(a.sn.id) || 0) - (Number(b.sn.id) || 0)) || (a.i - b.i))
+      .map(x => x.sn);
+    /*  시즌 내부 장 정렬 키: 0 진행할 장(맨 위) → 1 아직 안 깬 해금 장 → 2 잠긴 장 → 3 이미 클리어한 장 (무리 안은 번호 오름차순) */
+    const storyStageKey = (st) => {
+      const unlocked = stageUnlocked(st.no);
+      if (storyTargetNo != null && st.no === storyTargetNo) return 0;
+      if (isHard) { if (unlocked && !Core.story.hardCleared.includes(st.no)) return 1; }
+      else if (unlocked && !Core.story.cleared.includes(st.no)) return 1;
+      return unlocked ? 3 : 2;
+    };
+    const orderedStages = (list) => list.map((st, i) => ({ st, i, k: storyStageKey(st) }))
+      .sort((a, b) => (a.k - b.k) || ((Number(a.st.no) || 0) - (Number(b.st.no) || 0)) || (a.i - b.i))
+      .map(x => x.st);
     /* v26: 🎚️ 1~10단계 난이도 배율 (기본 6단계 ×1.12, GM 탭에서 조절) */
     const diffLv = Core.storyDiffLevel(), diffInf = Core.storyDiffInfo(diffLv);
     const diffLevelChip = `<span class="chip diff-lv-chip" id="story-diff-level-chip" title="스토리 난이도 ${diffLv}단계 — 보스 HP ×${diffInf.mult.toFixed(2)} (${UI.esc(diffInf.name)})">🎚️ 난이도 Lv.${diffLv} ×${diffInf.mult.toFixed(2)}</span>`;
@@ -332,7 +369,7 @@
         `<div class="db-info">${isHard ? `🔥 최고 난이도 · 보스 HP 상향 + 강화 AI·패시브 · <b>${bossNos.join('·')}장 보스를 최고 난이도로 격파하면 👑 보스 한정 카드 획득!</b>` : `⚔ 일반 난이도 · 다음 장 해금 · <b>일반 난이도에서는 👑 보스 한정 카드가 지급되지 않습니다</b>`}${diffLv !== (MD.STORY_DIFF_DEFAULT || 6) ? ` <span class="diff-custom-note">🎚️ 현재 ${diffLv}단계(×${diffInf.mult.toFixed(2)}) 적용 중 — 기본 ${MD.STORY_DIFF_DEFAULT || 6}단계 기준</span>` : ''}</div>` +
       `</div>` +
       `<div class="glass" style="padding:10px 12px;font-size:12px;color:#e2dac8;line-height:1.5">🎭 <b style="color:#ffe9b0">스토리 진행</b> — 각 장의 보스를 이기면 다음 장이 해금됩니다. <b style="color:#ffe9b0">초회 클리어</b> 시 골드·💎·✨별빛·전용 카드·<b>전용 카드팩</b>을 받고, 이미 깬 장도 다시 이기면 <b style="color:#ffe9b0">반복 파밍 보상</b>(골드·💎·✨)을 받습니다.${isHard ? ` <span style="color:#ffb0bd">🔥 최고 난이도는 현재 해금된 장이면 바로 도전할 수 있습니다.</span>` : ''}</div>`;
-    visibleSeasonList().forEach(sn => {
+    orderedSeasons.forEach(sn => {
       const list = MD.STORY.filter(x => x.season === sn.id);
       const sc = seasonCleared(sn), all = seasonAllCleared(sn), claimed = seasonClaimed(sn);
       const hardInSeason = list.filter(x => x.rewardCard);
@@ -358,10 +395,11 @@
           </div>
         </div>
         <div class="story-list">` +
-        list.map(st => {
+        orderedStages(list).map(st => {
           const unlocked = stageUnlocked(st.no);
           const isCleared = Core.story.cleared.includes(st.no);
           const isHardCleared = Core.story.hardCleared.includes(st.no);
+          const isTarget = storyTargetNo != null && st.no === storyTargetNo;
           const nextTarget = isHard ? (unlocked && !isHardCleared) : (!isCleared && unlocked);
           const rc = st.rewardCard ? MD.CARD[st.rewardCard] : null;
           const chHidden = hidden && MD.isHiddenSeasonId(st.season);
@@ -379,7 +417,7 @@
           const adminLine = (chHidden && isOwnerNow)
             ? `<div class="admin-preview-note" data-admin-preview="reward">(관리자 확인: 숨은 보상 — 실제 💰 ${fmt(st.reward.gold)} · 💎 ${st.reward.gems} · ✨ ${st.reward.starlight || 0} · 🃏 ${UI.esc((MD.CARD[st.reward.card] || {}).name || '')} · 🎁 ${UI.esc((MD.PACK_BY_ID[st.reward.pack] || {}).name || '팩')})</div>`
             : '';
-          return `<div class="story-card ${unlocked ? '' : 'locked'} ${(isCleared || isHardCleared) ? 'cleared' : ''} ${isHard ? 'hard-view' : ''} ${chHidden ? 'hidden-chapter' : ''}" data-stage="${st.no}">
+          return `<div class="story-card ${unlocked ? '' : 'locked'} ${(isCleared || isHardCleared) ? 'cleared' : ''} ${isHard ? 'hard-view' : ''} ${chHidden ? 'hidden-chapter' : ''} ${isTarget ? 'next-target' : ''}" data-stage="${st.no}"${isTarget ? ' data-next-target="1"' : ''}>
             <div class="story-portrait"><img src="${MD.Art.url(st.bossImg)}" alt=""></div>
             <div class="story-info">
               <div class="st">${UI.esc(st.title)}${chHidden && isOwnerNow ? ' <span class="admin-prev-badge sm">👑 관리자 미리보기</span>' : ''}</div>
@@ -389,7 +427,7 @@
               <div class="rw"><span class="chip attr-${['G', 'M', 'L', 'D', 'N'][(st.no - 1) % 5]}">✦ ${UI.esc(isHard && st.hard ? st.hard.passiveText : st.passiveText)}</span><span class="chip story-hp-chip" data-story-hp="${st.no}">❤ ${Core.storyBossHp(isHard && st.hard ? st.hard.bossHp : st.bossHp)}</span>${rewardChips}${bossChip}</div>
               ${adminLine}
             </div>
-            ${isHard ? (isHardCleared ? '<span class="story-badge hard-ok">🔥 최고 클리어</span>' : (unlocked ? '<span class="story-badge hard">🔥 도전!</span>' : '<span class="story-badge no">🔒</span>')) : (isCleared ? '<span class="story-badge ok">✔ 클리어</span>' : (unlocked ? (nextTarget ? '<span class="story-badge boss">도전!</span>' : '') : '<span class="story-badge no">🔒</span>'))}
+            ${isTarget ? '<span class="story-badge target" data-target-badge="1">▶ 지금 진행할 스토리</span>' : (isHard ? (isHardCleared ? '<span class="story-badge hard-ok">🔥 최고 클리어</span>' : (unlocked ? '<span class="story-badge hard">🔥 도전!</span>' : '<span class="story-badge no">🔒</span>')) : (isCleared ? '<span class="story-badge ok">✔ 클리어</span>' : (unlocked ? (nextTarget ? '<span class="story-badge boss">도전!</span>' : '') : '<span class="story-badge no">🔒</span>')))}
           </div>`;
         }).join('') + `</div>`;
     });

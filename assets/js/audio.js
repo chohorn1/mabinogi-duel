@@ -620,7 +620,7 @@
     if (!sfxAllowed()) return; sfx('skillImpact:' + (attr || 'G'));
     opts = opts || {};
     const t = ac.currentTime + 0.003;
-    if (!opts.spell) { if (opts.hero) { AU.heroHit(); } else { AU.clash(); } }
+    if (!opts.spell && !opts.quiet) { if (opts.hero) { AU.heroHit(); } else { AU.clash(); } }
     if (attr === 'G') {
       noiseBurst(t, 0.34, 0.16, 'bandpass', 600, sfxBus, 0.8, 3200);
       kick(t + 0.02, 0.24, sfxBus, { f0: 150, f1: 44, dur: 0.26 });
@@ -668,6 +668,193 @@
       kick(t, 0.36, sfxBus, { f0: 100, f1: 32, dur: 0.5 });
       noiseBurst(t + 0.05, 0.9, 0.06, 'bandpass', 2400, sfxBus, 0.9, 8600);
     }
+  };
+  /* ============================================================
+     v25: 무기별 타격음 · 관통 · 방어 튕김 · 체인라이트닝 · 처치(소멸) 이펙트음
+     ============================================================ */
+  /* ⚡ 체인라이트닝 첫 낙뢰 — 저역 붐(꽝!) + 고역 크래클 버스트(쫘좌좌작 번갯불 콩볶는 소리) */
+  AU.sfxChainBolt = function () {
+    if (!sfxAllowed()) return; sfx('sfxChainBolt');
+    const t = ac.currentTime + 0.003;
+    kick(t, 0.46, sfxBus, { f0: 172, f1: 34, dur: 0.42 });
+    const boom = ac.createOscillator(); boom.type = 'sawtooth';
+    boom.frequency.setValueAtTime(92, t); boom.frequency.exponentialRampToValueAtTime(30, t + 0.42);
+    const bg = ac.createGain(); bg.gain.setValueAtTime(0.0001, t); bg.gain.exponentialRampToValueAtTime(0.2, t + 0.012); bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.46);
+    const blp = ac.createBiquadFilter(); blp.type = 'lowpass'; blp.frequency.value = 260;
+    boom.connect(blp); blp.connect(bg); bg.connect(sfxBus); boom.start(t); boom.stop(t + 0.5);
+    noiseBurst(t, 0.5, 0.24, 'lowpass', 1100, sfxBus, 0.7, 90);
+    /* 쫘좌좌작 — 번갯불 튀는 크래클 버스트 */
+    for (let i = 0; i < 16; i++) {
+      const tt = t + 0.012 + i * 0.022 + Math.random() * 0.014;
+      noiseBurst(tt, 0.035 + Math.random() * 0.05, 0.11 + Math.random() * 0.1, 'highpass', 3800 + Math.random() * 3600, sfxBus, 1.6);
+      if (i % 3 === 0) {
+        const o = ac.createOscillator(); o.type = 'square';
+        const f = 2200 + Math.random() * 3600;
+        o.frequency.setValueAtTime(f, tt); o.frequency.exponentialRampToValueAtTime(f * 0.4, tt + 0.05);
+        const g = ac.createGain(); g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.05, tt + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.06);
+        o.connect(g); g.connect(sfxBus); o.start(tt); o.stop(tt + 0.08);
+      }
+    }
+    noiseBurst(t + 0.02, 0.55, 0.1, 'bandpass', 6200, sfxBus, 1.2, 2600);
+    stats.notes++;
+  };
+  /* ⚡ 다음 칸으로 전기가 튈 때 — 짧은 전기 스파크(따다다닥) */
+  AU.sfxThunderCrackle = function () {
+    if (!sfxAllowed()) return; sfx('sfxThunderCrackle');
+    const t = ac.currentTime + 0.002;
+    for (let i = 0; i < 5; i++) {
+      const tt = t + i * 0.026 + Math.random() * 0.008;
+      const f = 1900 + Math.random() * 2800;
+      const o = ac.createOscillator(); o.type = i % 2 ? 'sawtooth' : 'square';
+      o.frequency.setValueAtTime(f, tt); o.frequency.exponentialRampToValueAtTime(f * 0.32, tt + 0.04);
+      const g = ac.createGain(); g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.055, tt + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.05);
+      o.connect(g); g.connect(sfxBus); o.start(tt); o.stop(tt + 0.07);
+    }
+    noiseBurst(t, 0.05, 0.12, 'highpass', 4600, sfxBus, 1.2);
+    noiseBurst(t + 0.04, 0.06, 0.09, 'highpass', 5200, sfxBus, 1.2);
+    noiseBurst(t + 0.085, 0.05, 0.08, 'highpass', 4200, sfxBus, 1.2);
+    stats.notes++;
+  };
+  /* ⚔️ 칼질 — 슈악(바람 가르는 스윕) + 채앵(짧은 금속 반짝) */
+  AU.sfxSlash = function () {
+    if (!sfxAllowed()) return; sfx('sfxSlash');
+    const t = ac.currentTime + 0.003;
+    noiseBurst(t, 0.09, 0.2, 'bandpass', 900, sfxBus, 1.4, 5600, true);
+    noiseBurst(t + 0.01, 0.14, 0.13, 'highpass', 2800, sfxBus, 0.8);
+    [5200, 6750, 8400].forEach(function (f, i) {
+      const o = ac.createOscillator(); o.type = i === 1 ? 'square' : 'sawtooth';
+      o.frequency.setValueAtTime(f, t + 0.02); o.frequency.exponentialRampToValueAtTime(f * 0.82, t + 0.14);
+      const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t + 0.02); g.gain.exponentialRampToValueAtTime(0.035 / (i + 1), t + 0.025); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1 + i * 0.02);
+      o.connect(g); g.connect(sfxBus); o.start(t + 0.02); o.stop(t + 0.2);
+    });
+    stats.notes++;
+  };
+  /* 🏹 화살 — 시위 튕김(퉁) + 화살 비행(휘익) + 딱! 꽂히는 타격음 */
+  AU.sfxArrowHit = function () {
+    if (!sfxAllowed()) return; sfx('sfxArrowHit');
+    const t = ac.currentTime + 0.002;
+    const twang = ac.createOscillator(); twang.type = 'triangle';
+    twang.frequency.setValueAtTime(220, t); twang.frequency.exponentialRampToValueAtTime(118, t + 0.11);
+    const tg = ac.createGain(); tg.gain.setValueAtTime(0.0001, t); tg.gain.exponentialRampToValueAtTime(0.16, t + 0.005); tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+    twang.connect(tg); tg.connect(sfxBus); twang.start(t); twang.stop(t + 0.18);
+    noiseBurst(t, 0.08, 0.08, 'bandpass', 1400, sfxBus, 2.2, 520);
+    noiseBurst(t + 0.04, 0.1, 0.07, 'bandpass', 3600, sfxBus, 1.6, 1400, true);
+    const ti = t + 0.16;
+    kick(ti, 0.3, sfxBus, { f0: 250, f1: 66, dur: 0.12 });
+    noiseBurst(ti, 0.05, 0.2, 'bandpass', 2200, sfxBus, 1.2, 700);
+    noiseBurst(ti + 0.01, 0.09, 0.09, 'highpass', 3400, sfxBus, 0.8);
+    const th = ac.createOscillator(); th.type = 'square';
+    th.frequency.setValueAtTime(760, ti); th.frequency.exponentialRampToValueAtTime(260, ti + 0.05);
+    const hg = ac.createGain(); hg.gain.setValueAtTime(0.0001, ti); hg.gain.exponentialRampToValueAtTime(0.06, ti + 0.004); hg.gain.exponentialRampToValueAtTime(0.0001, ti + 0.07);
+    th.connect(hg); hg.connect(sfxBus); th.start(ti); th.stop(ti + 0.09);
+    stats.notes++;
+  };
+  /* 🗡 관통 — 찌이익(고역 스윕) + 묵직한 관통 타격음 */
+  AU.sfxPierce = function () {
+    if (!sfxAllowed()) return; sfx('sfxPierce');
+    const t = ac.currentTime + 0.002;
+    const o = ac.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(4200, t); o.frequency.exponentialRampToValueAtTime(900, t + 0.14);
+    const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.06, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 700;
+    o.connect(hp); hp.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + 0.2);
+    noiseBurst(t, 0.2, 0.14, 'bandpass', 5200, sfxBus, 2.4, 900);
+    const ti = t + 0.12;
+    kick(ti, 0.44, sfxBus, { f0: 210, f1: 40, dur: 0.26 });
+    noiseBurst(ti, 0.16, 0.2, 'lowpass', 1500, sfxBus, 0.8, 160);
+    noiseBurst(ti, 0.1, 0.12, 'bandpass', 3200, sfxBus, 1.4, 900);
+    const sub = ac.createOscillator(); sub.type = 'sine';
+    sub.frequency.setValueAtTime(74, ti); sub.frequency.exponentialRampToValueAtTime(38, ti + 0.24);
+    const sg = ac.createGain(); sg.gain.setValueAtTime(0.0001, ti); sg.gain.exponentialRampToValueAtTime(0.16, ti + 0.01); sg.gain.exponentialRampToValueAtTime(0.0001, ti + 0.26);
+    sub.connect(sg); sg.connect(sfxBus); sub.start(ti); sub.stop(ti + 0.3);
+    stats.notes++;
+  };
+  /* 🛡 방어 — 팅! 팅팅! 경쾌한 금속성 튕김 소리 */
+  AU.sfxBlock = function () {
+    if (!sfxAllowed()) return; sfx('sfxBlock');
+    const t = ac.currentTime + 0.002;
+    function ping(tt, f0, v) {
+      [[1, 1, 0.16], [2.36, 0.55, 0.12], [3.83, 0.32, 0.09], [5.2, 0.16, 0.06]].forEach(function (pt) {
+        const o = ac.createOscillator(); o.type = 'sine';
+        o.frequency.setValueAtTime(f0 * pt[0], tt);
+        o.frequency.exponentialRampToValueAtTime(f0 * pt[0] * 0.985, tt + pt[2]);
+        const g = ac.createGain(); g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(v * pt[1], tt + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, tt + pt[2]);
+        o.connect(g); g.connect(sfxBus); o.start(tt); o.stop(tt + pt[2] + 0.05);
+      });
+      noiseBurst(tt, 0.03, v * 0.8, 'highpass', 5200, sfxBus, 1.2);
+    }
+    ping(t, 2350, 0.085);
+    ping(t + 0.075, 2820, 0.065);
+    ping(t + 0.14, 2520, 0.04);
+    stats.notes++;
+  };
+  /* 💥 아마겟돈 — 연속 천둥 폭격 */
+  AU.sfxArmageddon = function () {
+    if (!sfxAllowed()) return; sfx('sfxArmageddon');
+    const t = ac.currentTime + 0.003;
+    for (let i = 0; i < 3; i++) {
+      const tt = t + i * 0.11;
+      kick(tt, 0.42, sfxBus, { f0: 150 - i * 20, f1: 32, dur: 0.5 });
+      noiseBurst(tt, 0.5, 0.2, 'lowpass', 1500, sfxBus, 0.7, 90);
+      noiseBurst(tt + 0.01, 0.3, 0.1, 'highpass', 3600, sfxBus, 0.9);
+    }
+    for (let i = 0; i < 12; i++) noiseBurst(t + 0.05 + Math.random() * 0.5, 0.04, 0.05, 'highpass', 4200 + Math.random() * 3000, sfxBus, 1.3);
+    stats.notes++;
+  };
+  /* ✨ 처치(소멸) 이펙트 소리 — 장착/미리보기한 KO_FX id 별 전용 소멸음 */
+  AU.koFx = function (id) {
+    if (!sfxAllowed()) return; sfx('koFx:' + (id || 'default'));
+    const t = ac.currentTime + 0.004;
+    if (id === 'ember') {
+      noiseBurst(t, 0.5, 0.2, 'bandpass', 900, sfxBus, 0.8, 260, true);
+      kick(t, 0.22, sfxBus, { f0: 120, f1: 45, dur: 0.25 });
+      for (let i = 0; i < 14; i++) noiseBurst(t + 0.03 + Math.random() * 0.44, 0.03, 0.05 + Math.random() * 0.05, 'highpass', 3600 + Math.random() * 3600, sfxBus, 1.3);
+      [74, 69, 62].forEach(function (m, i) { flute(N(m), t + 0.05 + i * 0.08, 0.28, 0.045, sfxBus, rev, {}); });
+    } else if (id === 'frost') {
+      for (let i = 0; i < 14; i++) {
+        const f = 2200 + Math.random() * 4600, tt = t + Math.random() * 0.09;
+        const o = ac.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f, tt); o.frequency.exponentialRampToValueAtTime(f * 0.8, tt + 0.12);
+        const g = ac.createGain(); g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.03 + Math.random() * 0.025, tt + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.16 + Math.random() * 0.12);
+        o.connect(g); g.connect(sfxBus); if (rev) { const rs = ac.createGain(); rs.gain.value = 0.7; g.connect(rs); rs.connect(rev); }
+        o.start(tt); o.stop(tt + 0.32);
+      }
+      noiseBurst(t, 0.14, 0.16, 'highpass', 4600, sfxBus, 0.8);
+      bellF(N(88), t + 0.02, 0.5, 0.05, sfxBus, rev); bellF(N(95), t + 0.08, 0.55, 0.04, sfxBus, rev);
+      kick(t, 0.16, sfxBus, { f0: 150, f1: 60, dur: 0.12 });
+    } else if (id === 'lightning') {
+      kick(t, 0.36, sfxBus, { f0: 160, f1: 36, dur: 0.3 });
+      noiseBurst(t, 0.24, 0.2, 'highpass', 4200, sfxBus, 0.8);
+      for (let i = 0; i < 10; i++) {
+        const tt = t + 0.02 + i * 0.035, f = 1800 + Math.random() * 3000;
+        const o = ac.createOscillator(); o.type = i % 2 ? 'sawtooth' : 'square';
+        o.frequency.setValueAtTime(f, tt); o.frequency.exponentialRampToValueAtTime(f * 0.35, tt + 0.05);
+        const g = ac.createGain(); g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.05, tt + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.06);
+        o.connect(g); g.connect(sfxBus); o.start(tt); o.stop(tt + 0.08);
+      }
+      noiseBurst(t + 0.03, 0.4, 0.08, 'bandpass', 6000, sfxBus, 1.2, 2400);
+    } else if (id === 'starlight') {
+      [74, 78, 81, 86, 90, 93].forEach(function (m, i) { bellF(N(m), t + i * 0.06, 1.0, 0.05, sfxBus, rev); });
+      pad(N(62), t, 0.8, 0.04, sfxBus, rev); pad(N(69), t + 0.05, 0.8, 0.035, sfxBus, rev);
+      noiseBurst(t, 0.6, 0.04, 'bandpass', 5200, sfxBus, 1.2, 9200);
+    } else if (id === 'sakura') {
+      noiseBurst(t, 0.5, 0.12, 'bandpass', 1300, sfxBus, 0.9, 3800, true);
+      [81, 86, 90, 86].forEach(function (m, i) { bellF(N(m), t + 0.04 + i * 0.07, 0.7, 0.04, sfxBus, rev); });
+      flute(N(78), t + 0.05, 0.45, 0.04, sfxBus, rev, {});
+    } else if (id === 'void') {
+      [38, 44, 50].forEach(function (m) { pad(N(m), t, 0.9, 0.055, sfxBus, rev); });
+      const o = ac.createOscillator(); o.type = 'sawtooth';
+      o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(34, t + 0.7);
+      const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.1, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.75);
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 320;
+      o.connect(lp); lp.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + 0.8);
+      noiseBurst(t, 0.6, 0.07, 'bandpass', 2400, sfxBus, 1.4, 320);
+      bellF(N(45), t + 0.1, 1.0, 0.05, sfxBus, rev);
+    } else {
+      noiseBurst(t, 0.3, 0.13, 'lowpass', 1400, sfxBus, 0.8, 220, true);
+      pluck(N(62), t, 0.3, 0.05, sfxBus, null, { bright: false });
+      pluck(N(55), t + 0.07, 0.35, 0.045, sfxBus, null, { bright: false });
+    }
+    stats.notes++;
   };
   AU.aurora = function () {
     if (!sfxAllowed()) return; sfx('aurora');
@@ -1122,11 +1309,11 @@
   /* ---------------- 진단(검증용) ---------------- */
   AU.debug = function () {
     return {
-      version: 'v18', ctx: ac ? ac.state : 'none', unlocked: unlocked,
+      version: 'v25', ctx: ac ? ac.state : 'none', unlocked: unlocked,
       bgm: AU.currentBgm(), wanted: wantedBgm, bgmOn: bgmOn, sfxOn: sfxOn, vol: vol, muted: muted,
       notes: stats.notes, started: stats.started, tracks: activeTracks.length, sfx: Object.assign({}, stats.sfx)
     };
   };
   AU._tracks = TRACK_DEFS;
-  AU.version = 'v18';
+  AU.version = 'v25';
 })(window.MD);

@@ -2160,3 +2160,29 @@ img{display:block; -webkit-user-drag:none;}
 /* 광란(😵) 상태 배지 — 보드 크리처 */
 .unit-frenzy{position:absolute; right:-2px; top:17%; z-index:13; font-size:9px; font-weight:800; padding:1px 4px; border-radius:4px; background:linear-gradient(180deg,#d8a6ff,#6b2fd1); color:#15052e; box-shadow:0 0 7px rgba(180,110,255,.8); text-shadow:0 1px 0 rgba(255,255,255,.35); white-space:nowrap;}
 .unit-frenzy.blade{background:linear-gradient(180deg,#ff9aa8,#b21f3a); color:#fff3f4; text-shadow:0 1px 0 rgba(0,0,0,.5); box-shadow:0 0 7px rgba(255,90,120,.8);}
+
+/* ============================================================
+   v25: ✨ 처치 이펙트 상점 · 프로필 카드 · v25 Canvas 이펙트 레이어
+   ============================================================ */
+.fx-v25-canvas{ will-change: opacity; }
+.ko-preview-stage{ position:relative; min-height:96px; border-radius:14px; display:flex; align-items:center; justify-content:center; gap:10px; padding:12px; overflow:hidden;
+  background:radial-gradient(circle at 50% 45%, rgba(70,54,120,.55), rgba(8,9,18,.92) 72%); border:1px solid rgba(200,170,255,.35); }
+.ko-preview-card{ width:56px; height:78px; border-radius:9px; display:grid; place-items:center; font-size:30px; flex:0 0 auto;
+  background:linear-gradient(180deg,#2c2744,#141222); border:1px solid rgba(255,233,180,.35); box-shadow:0 4px 14px rgba(0,0,0,.45); }
+.ko-preview-card.pop{ animation:koPreviewPop .36s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes koPreviewPop{ 0%{transform:scale(1);} 40%{transform:scale(1.16) rotate(-4deg);} 100%{transform:scale(1);} }
+.ko-preview-label{ font-size:11.5px; color:#e2d6ff; line-height:1.45; word-break:keep-all; }
+.ko-fx-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:8px; }
+.ko-fx-card{ display:flex; flex-direction:column; gap:6px; padding:9px; border-radius:12px; background:linear-gradient(160deg, rgba(22,22,40,.96), rgba(10,10,20,.96)); border:1px solid rgba(255,255,255,.12); }
+.ko-fx-card.owned{ border-color:rgba(190,230,255,.35); }
+.ko-fx-card.equipped{ border-color:rgba(255,220,140,.85); box-shadow:0 0 0 1px rgba(255,220,140,.45), 0 0 16px rgba(255,200,90,.22); }
+.ko-fx-thumb{ height:52px; border-radius:10px; display:grid; place-items:center; background:radial-gradient(circle at 35% 28%, #fff, var(--kfc1) 18%, var(--kfc2) 52%, var(--kfc3) 92%); box-shadow:inset 0 0 18px rgba(0,0,0,.35); }
+.ko-fx-icon{ font-size:26px; filter:drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
+.ko-fx-info{ display:flex; flex-direction:column; gap:3px; min-height:64px; }
+.ko-fx-name{ font-family:var(--f-head); font-size:15px; color:#ffe9b0; display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+.ko-fx-desc{ font-size:11px; color:var(--dim); line-height:1.4; word-break:keep-all; }
+.ko-fx-price{ font-size:11.5px; font-weight:800; color:#9fdcff; margin-top:auto; }
+.ko-eq-badge{ font-family:var(--f-body); font-size:10px; font-weight:800; color:#1a1206; background:linear-gradient(180deg,#ffe9a8,#f5c542); border-radius:99px; padding:1px 7px; }
+.ko-own-badge{ font-family:var(--f-body); font-size:10px; font-weight:700; color:#bde8ff; border:1px solid rgba(160,220,255,.45); border-radius:99px; padding:1px 6px; }
+.ko-fx-btns{ display:flex; gap:5px; flex-wrap:wrap; }
+.ko-fx-btns .btn{ flex:1; min-width:0; padding:0 8px; white-space:nowrap; }

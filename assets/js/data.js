@@ -1003,9 +1003,9 @@ window.MD = window.MD || {};
     id: 's_demon_blade', name: '마검', attr: 'D', type: 'spell', rarity: 'epic', spellCat: '하이브리드', castMode: '지정',
     lore: '어둠을 품은 검은 주인을 강하게 만들고, 어둠을 거부하는 자를 미치게 만든다.',
     lv: [
-      { cost: 3, target: 'anyCreature', eff: [{ op: 'demonBlade', atk: 2, def: 1, hp: 2, pierce: true }], text: '적·아군 크리처 1명 지정. 어둠(D): 공격 +2·방어 +1·체력 +2, 관통 부여. 타 속성: 😵 광란 — 매 턴 1씩 커지는 지속 피해와 무작위 타격(영웅·아군·적군, 수호 무시).' },
-      { cost: 4, target: 'anyCreature', eff: [{ op: 'demonBlade', atk: 3, def: 2, hp: 4, pierce: true }], text: '적·아군 크리처 1명 지정. 어둠(D): 공격 +3·방어 +2·체력 +4, 관통 부여. 타 속성: 😵 광란 — 매 턴 1씩 커지는 지속 피해와 무작위 타격(영웅·아군·적군, 수호 무시).' },
-      { cost: 5, target: 'anyCreature', eff: [{ op: 'demonBlade', atk: 4, def: 3, hp: 6, pierce: true, ignoreGuard: true }], text: '적·아군 크리처 1명 지정. 어둠(D): 공격 +4·방어 +3·체력 +6, 관통·수호 무시 부여. 타 속성: 😵 광란 — 매 턴 1씩 커지는 지속 피해와 무작위 타격(수호 무시).' }
+      { cost: 3, target: 'anyCreature', eff: [{ op: 'demonBlade', atk: 2, def: 1, hp: 2, pierce: true }], text: '적·아군 크리처 1명 지정. 어둠(D): 공격 +2·방어 +1·체력 +2, 관통 부여. 타 속성: 공격 +2 + 😵 광란 — 매 턴 1씩 커지는 지속 피해와 무작위 타격(영웅·아군·적군, 수호 무시).' },
+      { cost: 4, target: 'anyCreature', eff: [{ op: 'demonBlade', atk: 3, def: 2, hp: 4, pierce: true }], text: '적·아군 크리처 1명 지정. 어둠(D): 공격 +3·방어 +2·체력 +4, 관통 부여. 타 속성: 공격 +3 + 😵 광란 — 매 턴 1씩 커지는 지속 피해와 무작위 타격(영웅·아군·적군, 수호 무시).' },
+      { cost: 5, target: 'anyCreature', eff: [{ op: 'demonBlade', atk: 4, def: 3, hp: 6, pierce: true, ignoreGuard: true }], text: '적·아군 크리처 1명 지정. 어둠(D): 공격 +4·방어 +3·체력 +6, 관통·수호 무시 부여. 타 속성: 공격 +4 + 😵 광란 — 매 턴 1씩 커지는 지속 피해와 무작위 타격(영웅·아군·적군, 수호 무시).' }
     ]
   });
 
@@ -1963,6 +1963,35 @@ window.MD = window.MD || {};
     { id: 'guardian', name: '원소의 수호자', icon: '🌟', tag: '속성 특화형', short: '수호자',
       desc: '단일 속성 12장 덱으로 출전 시 매 턴 시작 해당 속성 자원 +1', effect: '12장 덱이 모두 한 속성일 때만 발동합니다. 매 턴 시작 시 그 속성 자원을 1 추가로 얻습니다. (다속성 덱에서는 발동하지 않음)' }
   ];
+
+  /* ============ ✨ v25 처치(소멸) 이펙트 카탈로그 — 상점 구매 · 장착 (저장 키 md_ko_fx_owned / md_ko_fx_equipped) ============ */
+  MD.KO_FX = [
+    { id: 'default', name: '기본 소멸', icon: '🌫️', free: true, cost: null,
+      desc: '연기와 어두운 파편으로 사라짐',
+      colors: ['#aab2c4', '#6b7287', '#2c3040'], sound: '기본 소멸' },
+    { id: 'ember', name: '불꽃 재', icon: '🔥', free: false, cost: { gold: 1500 },
+      desc: '불씨가 타오르며 위로 흩어짐 · 지글거리는 화염 소멸음',
+      colors: ['#fff0a8', '#ff8a2a', '#e03a14'], sound: '화염 소멸음' },
+    { id: 'frost', name: '빙결 파편', icon: '🧊', free: false, cost: { gold: 2500 },
+      desc: '얼음 조각으로 산산이 깨지며 반짝임 · 맑은 유리 파쇄음',
+      colors: ['#e8f8ff', '#8fd8ff', '#3f8fd8'], sound: '유리 얼음 파쇄음' },
+    { id: 'lightning', name: '번개 분해', icon: '⚡', free: false, cost: { gold: 3500, gems: 35 },
+      desc: '전기 아크와 함께 파직 분해 · 지지직 스파크 소멸음',
+      colors: ['#eef4ff', '#7fa8ff', '#3f5fff'], sound: '스파크 소멸음' },
+    { id: 'starlight', name: '별빛 승화', icon: '🌌', free: false, cost: { gems: 50, starlight: 120 },
+      desc: '황금·보라 별가루로 하늘로 승화 · 영롱한 차임음',
+      colors: ['#fff3b0', '#c9a8ff', '#7b6bff'], sound: '차임음' },
+    { id: 'sakura', name: '벚꽃 흩날림', icon: '🌸', free: false, cost: { gold: 2000 },
+      desc: '분홍 꽃잎이 회전하며 흩날림 · 부드러운 바람 차임음',
+      colors: ['#ffd6e8', '#ff8fb8', '#ff4f8b'], sound: '바람 차임음' },
+    { id: 'void', name: '심연 균열', icon: '🕳️', free: false, cost: { starlight: 180 },
+      desc: '어둠의 소용돌이로 빨려듦 · 심연의 저음 소멸음',
+      colors: ['#c9a0ff', '#7a2fd1', '#1a0b2e'], sound: '심연 소멸음' }
+  ];
+  MD.KO_FX_BY_ID = {};
+  MD.KO_FX.forEach(function (f) { MD.KO_FX_BY_ID[f.id] = f; });
+  MD.KO_FX_OWNED_KEY = 'md_ko_fx_owned';
+  MD.KO_FX_EQUIPPED_KEY = 'md_ko_fx_equipped';
 
   /* ---------------- 효과 설명(키워드 한 줄) ---------------- */
   MD.keywordList = function (kw) {

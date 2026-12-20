@@ -544,6 +544,8 @@
   S.renderShop = function () {
     const el = document.getElementById('screen-shop');
     const w = Core.wallet;
+    const curKoId = Core.koFxEquipped();
+    const curKo = Core.koFxInfo(curKoId) || MD.KO_FX[0];
     el.innerHTML = subHead('🎁 상점 · 카드 뽑기', '기본 · 프리미엄 · 황실 전설 확정 · 속성 특화 팩') +
       `<div class="sub-body">
         <div class="glass" style="padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -625,6 +627,36 @@
           </div>
           <div class="prim-no-craft">✦ 태초(primordial) 등급은 <b>조합 불가 · 뽑기 전용</b> — 오직 부스터 팩의 초희귀 추첨으로만 등장합니다.</div>
         </div>
+        <div class="glass ko-fx-section" id="ko-fx-section" style="padding:12px;display:flex;flex-direction:column;gap:8px;border-color:rgba(200,170,255,.42)">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <b style="font-family:var(--f-head);font-size:18px;color:#ffe9b0">✨ 처치 이펙트</b>
+            <span style="font-size:11px;color:var(--dim)">크리처가 처치될 때 사라지는 소멸 연출 · 구매 후 장착</span>
+            <span class="chip" id="ko-fx-owned-count" style="margin-left:auto;font-size:11px">보유 ${Core.koFxOwnedList().length}/${MD.KO_FX.length}</span>
+          </div>
+          <div class="ko-preview-stage" id="ko-preview-stage" aria-label="처치 이펙트 미리보기 무대">
+            <span class="ko-preview-card" id="ko-preview-card">${curKo.icon}</span>
+            <span class="ko-preview-label" id="ko-preview-label">장착 중: ${curKo.icon} ${UI.esc(curKo.name)} — 👁 미리보기를 눌러 실제 연출과 소리를 확인하세요</span>
+          </div>
+          <div class="ko-fx-grid">
+            ${MD.KO_FX.map(f => {
+              const owned = Core.ownsKoFx(f.id), equipped = curKoId === f.id, costs = Core.koFxCosts(f.id);
+              const priceTxt = (!costs.length) ? '무료 · 기본 지급' : costs.map(c => c.cur === 'gold' ? ('💰 ' + fmt(c.n) + ' G') : c.cur === 'gems' ? ('💎 ' + fmt(c.n)) : ('✨ ' + fmt(c.n) + ' 별빛')).join(' 또는 ');
+              return `<div class="ko-fx-card ${owned ? 'owned' : ''} ${equipped ? 'equipped' : ''}" data-ko-fx="${f.id}" style="--kfc1:${f.colors[0]};--kfc2:${f.colors[1]};--kfc3:${f.colors[2]}">
+                <div class="ko-fx-thumb"><span class="ko-fx-icon">${f.icon}</span></div>
+                <div class="ko-fx-info">
+                  <div class="ko-fx-name">${UI.esc(f.name)} ${equipped ? '<span class="ko-eq-badge">✓ 장착 중</span>' : (owned ? '<span class="ko-own-badge">보유</span>' : '')}</div>
+                  <div class="ko-fx-desc">${UI.esc(f.desc)}</div>
+                  <div class="ko-fx-price">${priceTxt}</div>
+                </div>
+                <div class="ko-fx-btns">
+                  <button type="button" class="btn ghost sm" data-ko-preview="${f.id}">👁 미리보기</button>
+                  ${equipped ? `<button type="button" class="btn sm" disabled data-ko-equip="${f.id}">✓ 장착 중</button>` : owned ? `<button type="button" class="btn sm" data-ko-equip="${f.id}">장착</button>` : `<button type="button" class="btn sm" data-ko-buy="${f.id}">구매</button>`}
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+          <div style="font-size:11px;color:var(--dim)">👁 미리보기는 보유 여부와 관계없이 실제 연출·소리를 재생합니다. 구매·장착은 이 기기에 저장되며(<code>md_ko_fx_owned</code> · <code>md_ko_fx_equipped</code>) 전투에서 크리처가 처치될 때마다 장착한 이펙트가 적용됩니다.</div>
+        </div>
       </div>`;
     bindBack(el);
     el.querySelectorAll('[data-pack]').forEach(b => { b.onclick = () => S.buyPack(b.dataset.pack); });
@@ -632,7 +664,49 @@
     el.querySelectorAll('[data-open-owned]').forEach(b => { b.onclick = () => S.openOwnedPacks(b.dataset.openOwned, +b.dataset.ownedCount); });
     el.querySelectorAll('[data-star]').forEach(b => { b.onclick = () => S.exchangeStarlight(+b.dataset.star); });
     el.querySelectorAll('[data-craft]').forEach(b => { b.onclick = () => S.craftCard(MD.STARLIGHT.craft[+b.dataset.craft].id); });
+    el.querySelectorAll('[data-ko-preview]').forEach(b => { b.onclick = () => S.previewKoFx(b.dataset.koPreview); });
+    el.querySelectorAll('[data-ko-buy]').forEach(b => { b.onclick = () => S.buyKoFxUI(b.dataset.koBuy); });
+    el.querySelectorAll('[data-ko-equip]').forEach(b => { b.onclick = () => S.equipKoFxUI(b.dataset.koEquip); });
     if (UI.current === 'shop' && el.scrollTop > 0) { /* keep */ }
+  };
+
+  /* ============================================================
+     v25: ✨ 처치 이펙트 상점 — 미리보기 · 구매(재화 차감) · 장착
+     ============================================================ */
+  S.previewKoFx = function (id) {
+    const f = Core.koFxInfo(id); if (!f) return;
+    try { AU.click(); } catch (e) { }
+    const lb = document.getElementById('ko-preview-label');
+    if (lb) lb.textContent = '👁 미리보기: ' + f.icon + ' ' + f.name + ' — ' + f.desc;
+    const card = document.getElementById('ko-preview-card');
+    if (card) { card.textContent = f.icon; card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop'); }
+    if (MD.BattleFX && MD.BattleFX.previewKoFx) { try { MD.BattleFX.previewKoFx(id); } catch (e) { } }
+  };
+  S.buyKoFxUI = function (id) {
+    const f = Core.koFxInfo(id); if (!f) return null;
+    const res = Core.buyKoFx(id);
+    if (!res.ok) {
+      if (res.error === 'owned') UI.toast('이미 보유한 처치 이펙트입니다');
+      else if (res.error === 'insufficient') {
+        const need = (res.costs || []).map(c => c.cur === 'gold' ? ('💰 ' + fmt(c.n) + ' G') : c.cur === 'gems' ? ('💎 ' + fmt(c.n)) : ('✨ ' + fmt(c.n) + ' 별빛')).join(' 또는 ');
+        UI.toast('재화가 부족합니다 — ' + f.name + ' (' + need + ' 필요)', 2800);
+      } else UI.toast('구매할 수 없습니다');
+      return res;
+    }
+    try { if (AU.reveal) AU.reveal('epic'); else AU.chime(); } catch (e) { }
+    const paid = res.currency === 'gold' ? ('💰 ' + fmt(res.cost) + ' G') : res.currency === 'gems' ? ('💎 ' + res.cost) : res.currency === 'starlight' ? ('✨ ' + res.cost + ' 별빛') : '무료';
+    UI.toast('✨ 처치 이펙트 「' + f.name + '」 구매 완료! (' + paid + ') — 장착 버튼으로 적용', 3000);
+    S.renderShop();
+    return res;
+  };
+  S.equipKoFxUI = function (id) {
+    const f = Core.koFxInfo(id); if (!f) return null;
+    const res = Core.equipKoFx(id);
+    if (!res.ok) { UI.toast('아직 보유하지 않은 처치 이펙트입니다 — 먼저 구매하세요'); return res; }
+    try { AU.chime(); } catch (e) { }
+    UI.toast('✨ 처치 이펙트 「' + f.name + '」 장착! 이제 크리처 처치 시 이 연출이 재생됩니다', 2600);
+    S.renderShop();
+    return res;
   };
 
   /* ⚗️ 카드 조합소 — ✨ 별빛을 소모해 상위 등급 카드를 확정 조합 (✦ 태초는 절대 나오지 않음) */
@@ -1040,6 +1114,8 @@
     const curHero = Core.heroClassInfo();
     const profDeckCards = Core.activeDeck().cards;
     const curHeroActive = Core.heroClassActive(curHero.id, profDeckCards);
+    /* v25: ✨ 장착 중인 처치 이펙트 */
+    const pKo = Core.koFxInfo(Core.koFxEquipped()) || MD.KO_FX[0];
     el.innerHTML = subHead('👤 프로필' + (isOwner ? ' · 운영자(GM)' : ''), `닉네임 · 레이팅 · 전적 · 레벨/경험치`) +
       `<div class="sub-body">
         <div class="glass" style="padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
@@ -1108,6 +1184,14 @@
           </div>
           ${MD.BattleFX.profileSwitchHTML('prof-scene-toggle')}
         </div>` : ''}
+        <div class="glass ko-fx-prof-card" id="prof-ko-fx" style="padding:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <div style="width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font-size:24px;flex:0 0 auto;background:radial-gradient(circle at 34% 28%, #fff, ${pKo.colors[0]} 35%, ${pKo.colors[1]} 70%, ${pKo.colors[2]});box-shadow:0 0 14px ${pKo.colors[1]}">${pKo.icon}</div>
+          <div style="flex:1;min-width:150px">
+            <b style="font-family:var(--f-head);font-size:18px;color:#ffe9b0">✨ 처치 이펙트</b>
+            <div id="prof-ko-fx-state" style="font-size:12px;color:var(--dim);line-height:1.5;margin-top:2px">현재 장착: <b style="color:#ffe9b0">${pKo.icon} ${UI.esc(pKo.name)}</b> — ${UI.esc(pKo.desc)}</div>
+          </div>
+          <button type="button" class="btn sm" id="prof-ko-fx-shop">🛒 상점에서 바꾸기</button>
+        </div>
         ${isOwner ? `<div class="glass" style="padding:14px;display:flex;flex-direction:column;gap:8px;border-color:rgba(200,140,255,.6);background:linear-gradient(180deg, rgba(52,30,80,.92), rgba(14,12,28,.95))">
           <b style="font-family:var(--f-head);font-size:19px;color:#e0b3ff">👑 운영자(GM) 탭 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">— 관리자 잠금 해제 전용</span></b>
           <div style="font-size:11.5px;color:var(--dim)">테스트·밸런스 확인용 도구입니다. 아래 지급은 이 계정의 로컬 지갑/보유 카드에만 적용됩니다.</div>
@@ -1167,7 +1251,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v24' : 'app v24'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v25' : 'app v25'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */
@@ -1175,6 +1259,13 @@
     if (profAvatarBtn) profAvatarBtn.onclick = () => { try { AU.click(); } catch (e) { } S.openAvatarPicker(); };
     /* v18: 프로필 사운드 설정 (BGM/SFX 슬라이드 토글 · 볼륨 슬라이더) */
     if (AU.bindControls) AU.bindControls(el);
+    /* v25: ✨ 처치 이펙트 상점 바로가기 */
+    const profKoBtn = el.querySelector('#prof-ko-fx-shop');
+    if (profKoBtn) profKoBtn.onclick = () => {
+      try { AU.click(); } catch (e) { }
+      UI.show('shop');
+      setTimeout(() => { try { const sec = document.getElementById('ko-fx-section'); if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: 'center' }); } catch (e) { } }, 80);
+    };
     el.querySelectorAll('[data-art-style]').forEach(b => {
       b.onclick = () => {
         const st = MD.Art.set(b.dataset.artStyle);

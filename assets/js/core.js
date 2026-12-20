@@ -229,6 +229,83 @@
     return Core.deckAttrSet(cards || []).size === 1;
   };
   Core.isSageHero = function () { return Core.heroClassId() === 'sage'; };
+
+  /* ---------- v25: ✨ 처치(소멸) 이펙트 상점 · 장착 (localStorage['md_ko_fx_owned'] / ['md_ko_fx_equipped']) ----------
+     · md_ko_fx_owned: 보유한 KO_FX id 배열(JSON, 기본 ['default']), md_ko_fx_equipped: 장착한 id(기본 'default')
+     · buyKoFx(id, currency?) → 재화(골드/다이아/별빛) 차감 후 보유 목록에 추가 · 부족 시 { ok:false, error:'insufficient', costs }
+     · equipKoFx(id) → 보유한 이펙트만 장착 · ownsKoFx(id) / koFxEquipped() */
+  Core.KO_FX_OWNED_KEY = 'md_ko_fx_owned';
+  Core.KO_FX_EQUIPPED_KEY = 'md_ko_fx_equipped';
+  Core.koFxCatalog = function () { return MD.KO_FX || []; };
+  Core.koFxInfo = function (id) {
+    const list = MD.KO_FX || [];
+    for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  };
+  Core.koFxOwnedList = function () {
+    let raw = null;
+    try { raw = localStorage.getItem(Core.KO_FX_OWNED_KEY); } catch (e) { raw = null; }
+    let arr = null;
+    if (raw != null) { try { arr = JSON.parse(raw); } catch (e) { arr = null; } }
+    if (!Array.isArray(arr)) arr = ['default'];
+    const out = ['default'];
+    arr.forEach(function (id) { if (id && out.indexOf(id) < 0 && Core.koFxInfo(id)) out.push(id); });
+    return out;
+  };
+  Core.ownsKoFx = function (id) { return !!id && Core.koFxOwnedList().indexOf(id) >= 0; };
+  Core.koFxEquipped = function () {
+    let v = null;
+    try { v = localStorage.getItem(Core.KO_FX_EQUIPPED_KEY); } catch (e) { v = null; }
+    if (v != null) { try { const j = JSON.parse(v); if (typeof j === 'string') v = j; } catch (e) { } }
+    if (typeof v !== 'string') v = '';
+    v = v.replace(/^"/, '').replace(/"$/, '').trim();
+    if (!v || !Core.koFxInfo(v) || !Core.ownsKoFx(v)) v = 'default';
+    return v;
+  };
+  Core.koFxCosts = function (id) {
+    const info = Core.koFxInfo(id);
+    if (!info || !info.cost) return [];
+    const c = info.cost, out = [];
+    if (c.gold) out.push({ cur: 'gold', n: c.gold });
+    if (c.gems) out.push({ cur: 'gems', n: c.gems });
+    if (c.starlight) out.push({ cur: 'starlight', n: c.starlight });
+    return out;
+  };
+  Core.koFxCostText = function (id) {
+    const costs = Core.koFxCosts(id);
+    if (!costs.length) return '무료';
+    return costs.map(function (c) { return c.cur === 'gold' ? ('💰 ' + c.n + ' G') : c.cur === 'gems' ? ('💎 ' + c.n) : ('✨ ' + c.n + ' 별빛'); }).join(' 또는 ');
+  };
+  Core.hasCurrency = function (cur, n) {
+    const w = Core.wallet;
+    if (cur === 'gold') return (w.gold || 0) >= n;
+    if (cur === 'gems') return (w.gems || 0) >= n;
+    return (w.starlight || 0) >= n;
+  };
+  Core.payCurrency = function (cur, n) {
+    if (cur === 'gold') Core.addGold(-n);
+    else if (cur === 'gems') Core.addGems(-n);
+    else Core.addStarlight(-n);
+  };
+  Core.buyKoFx = function (id, currency) {
+    const info = Core.koFxInfo(id);
+    if (!info) return { ok: false, error: 'no_fx' };
+    if (Core.ownsKoFx(id)) return { ok: false, error: 'owned' };
+    const costs = Core.koFxCosts(id);
+    let opt = null;
+    if (currency) { for (let i = 0; i < costs.length; i++) if (costs[i].cur === currency) opt = costs[i]; }
+    else { for (let i = 0; i < costs.length; i++) if (Core.hasCurrency(costs[i].cur, costs[i].n)) { opt = costs[i]; break; } }
+    if (costs.length && (!opt || !Core.hasCurrency(opt.cur, opt.n))) return { ok: false, error: 'insufficient', costs: costs };
+    if (opt) Core.payCurrency(opt.cur, opt.n);
+    const list = Core.koFxOwnedList(); list.push(id);
+    try { localStorage.setItem(Core.KO_FX_OWNED_KEY, JSON.stringify(list)); } catch (e) { }
+    return { ok: true, id: id, currency: opt ? opt.cur : 'free', cost: opt ? opt.n : 0 };
+  };
+  Core.equipKoFx = function (id) {
+    if (!Core.koFxInfo(id) || !Core.ownsKoFx(id)) return { ok: false, error: 'not_owned' };
+    try { localStorage.setItem(Core.KO_FX_EQUIPPED_KEY, id); } catch (e) { }
+    return { ok: true, id: id };
+  };
   Core.saveWallet = function () { S.set('md_wallet', Core.wallet); };
   Core.saveOwned = function () { S.set('md_owned', Core.owned); };
   Core.saveDecks = function () { S.set('md_decks', Core.decks); };

@@ -650,6 +650,10 @@
     const aName = aCardEl ? (aCardEl.dataset.name || '크리처') : '크리처';
     const def = s.players[defP] || {};
     const fast = !!(batch && batch.atkCount >= 3);
+    /* v25: 공격자 무기 계열(칼질/활/마법/발톱) + 관통(관통·방어 무시) 판정 */
+    const atkStateC = (s.players[ev.atkP] && s.players[ev.atkP].lanes) ? s.players[ev.atkP].lanes[ev.atkLane] : null;
+    const atkWeapon = (MD.BattleFX && MD.BattleFX.weaponType) ? MD.BattleFX.weaponType({ id: (atkStateC && atkStateC.cid) || (aCardEl && aCardEl.dataset.id) || '', name: (atkStateC && atkStateC.name) || aName }) : 'slash';
+    const atkPierce = !!(atkStateC && ((atkStateC.kw && atkStateC.kw.pierce) || atkStateC.ignoreDef));
     if (ev.tgtSide === 'hero') {
       const imgEl = document.querySelector('#screen-battle .battle-topbar .hero-portrait img');
       const heroImg = imgEl ? imgEl.getAttribute('src') : ((defP === B.myIdx && MD.Core && MD.Core.avatarUrl) ? MD.Core.avatarUrl() : (def.heroImg && MD.Art ? MD.Art.url(def.heroImg) : ''));
@@ -665,7 +669,8 @@
         amount: amount, blocked: blocked, defLost: 0,
         hpBefore: hpBefore, hpAfter: hpAfter, maxHp: maxHp,
         kill: !!(heroHit && (heroHit.hp <= 0 || s.winner === ev.atkP)),
-        fast: fast, _hitSeq: hit ? hit.seq : null
+        fast: fast, _hitSeq: hit ? hit.seq : null,
+        weapon: atkWeapon, pierce: atkPierce, blockTier: blocked ? 'full' : ''
       };
     }
     const tEl = laneEl(defP, ev.tgtLane);
@@ -685,13 +690,16 @@
     if (hpAfter == null) hpAfter = 0;
     if (hpBefore == null) hpBefore = hpAfter;
     const maxHp = readLaneMaxHp(tEl, hpBefore);
+    /* v25: 완전 방어(full) 또는 DEF가 원시 피해의 40% 이상을 흡수하면 부분 방어(partial) */
+    const blockTier = blocked ? 'full' : (defLost > 0 && defLost >= Math.max(1, Math.floor((amount + defLost) * 0.4)) ? 'partial' : '');
     return {
       atkName: aName, atkAttr: aAttr, atkCardEl: aCardEl,
       tgtSide: 'creature', tgtName: tName, tgtAttr: tAttr, tgtCardEl: tCardEl,
       amount: amount, blocked: blocked, defLost: defLost,
       hpBefore: hpBefore, hpAfter: hpAfter, maxHp: maxHp,
       kill: !!(death && !reborn),
-      fast: fast, _hitSeq: hit ? hit.seq : null
+      fast: fast, _hitSeq: hit ? hit.seq : null,
+      weapon: atkWeapon, pierce: atkPierce, blockTier: blockTier
     };
   }
 
@@ -754,6 +762,20 @@
         if (ev.attr === 'D') FX.vignette('#7a2fd1', false);
         FX.hitstop(60);
         FX.shake(screenEl(), 'screen-shake');
+        /* v25: 아마겟돈 — 적 필드 전체에 연속 낙뢰·폭발 폭격 */
+        if (ev.cid === 's_armageddon' || ev.name === '아마겟돈') {
+          try {
+            const enP = 1 - ev.p;
+            for (let l = 0; l < 5; l++) {
+              const lp = laneCenter(enP, l);
+              FX.bolt(lp.x + (Math.random() * 30 - 15), 0, lp.x, lp.y, '#c6d4ff');
+              FX.ring(lp.x, lp.y, l === 2 ? '#ffffff' : '#9fb8ff', l === 2 ? 190 : 140, l === 2 ? 'thick' : '');
+              FX.burst(lp.x, lp.y, { count: 12, color: ['#c6d4ff', '#ffffff', '#7b8cff'], speed: 6.2, size: 3, life: .72, shape: 'spark' });
+            }
+            FX.vignette('#7b8cff', true); FX.hitstop(70); FX.shake(screenEl(), 'screen-shake strong', 380);
+            if (AU.sfxArmageddon) AU.sfxArmageddon();
+          } catch (e) { }
+        }
         if (spellPlayed !== 'played') { if (AU.spell) AU.spell(ev.attr); else AU.magic(); }
         await sleep(240);
         break;
@@ -809,6 +831,25 @@
           FX.shake(screenEl(), 'screen-shake');
         }
         if (aCard) { setTimeout(() => { if (aCard.isConnected) { aCard.style.transition = 'transform .16s'; aCard.style.transform = ''; aCard.style.zIndex = ''; } }, 330); }
+        /* v25: 컷인 없이 진행되는 레거시 공격에도 무기별 타격 이펙트·사운드(참격/화살/관통/방어) 적용 */
+        {
+          const atkC = (st().players[atkP] && st().players[atkP].lanes) ? st().players[atkP].lanes[ev.atkLane] : null;
+          const wpn = (MD.BattleFX && MD.BattleFX.weaponType) ? MD.BattleFX.weaponType({ id: (atkC && atkC.cid) || (aCard && aCard.dataset.id) || '', name: (atkC && atkC.name) || aName }) : 'slash';
+          const wpPierce = !!(atkC && ((atkC.kw && atkC.kw.pierce) || atkC.ignoreDef));
+          let hitEv = null;
+          for (let j = idx + 1; j < events.length && j <= idx + 4; j++) {
+            const e2 = events[j];
+            if (e2.t === 'dmg' || e2.t === 'blocked' || e2.t === 'heroDmg') { hitEv = e2; break; }
+            if (e2.t === 'attack') break;
+          }
+          const wpBlock = (hitEv && hitEv.t === 'blocked') ? 'full' : ((hitEv && hitEv.t === 'dmg' && hitEv.defLost > 0 && hitEv.defLost >= Math.max(1, Math.floor((hitEv.amount + hitEv.defLost) * 0.4))) ? 'partial' : '');
+          if (MD.BattleFX && MD.BattleFX.attackFx) {
+            try {
+              MD.BattleFX.attackFx({ from: aPos, to: tgtPos, weapon: wpn, pierce: wpPierce, block: wpBlock, color: col });
+              MD.BattleFX.hitSound(wpn, { pierce: wpPierce, block: !!wpBlock });
+            } catch (e) { }
+          }
+        }
         if (ev.tgtSide === 'hero') { if (AU.heroHit) AU.heroHit(); else AU.hit(); } else { if (AU.clash) AU.clash(); else AU.hit(); }
         await sleep(155);
         break;
@@ -938,7 +979,12 @@
         FX.floatNum(pos.x, pos.y - 6, '파괴', 'buff big');
         FX.hitstop(50);
         FX.shake(screenEl(), 'screen-shake');
-        if (AU.shatter) AU.shatter(); else AU.discard();
+        /* v25: 장착된 ✨ 처치 이펙트(KO_FX) 소멸 연출 + 전용 소멸음 (상대·내 크리처 처치 모두 적용) */
+        let koId = 'default';
+        try { koId = (MD.Core && MD.Core.koFxEquipped) ? MD.Core.koFxEquipped() : 'default'; } catch (e) { koId = 'default'; }
+        if (MD.BattleFX && MD.BattleFX.koEffect) {
+          try { MD.BattleFX.koEffect(pos.x, pos.y, koId, { size: 92, attr: ev.attr || 'G' }); } catch (e) { if (AU.shatter) AU.shatter(); }
+        } else if (AU.shatter) AU.shatter();
         await sleep(230);
         break;
       }
@@ -1091,12 +1137,25 @@
       }
       case 'chainZap': {
         if (ev.lanes && ev.lanes.length) {
-          for (const l of ev.lanes) {
-            const pos = laneCenter(ev.p, l);
-            FX.bolt(innerWidth / 2, innerHeight * 0.78, pos.x, pos.y, '#b9c4ff');
-            FX.ring(pos.x, pos.y, '#b9c4ff', 110);
+          /* v25: 체인라이트닝 전용 — 카드에서 카드로 이어지는 Canvas 전기 아크 + 첫 낙뢰음(꽝! 쫘좌좌작) + 칸마다 따다다닥 스파크 */
+          if (MD.BattleFX && MD.BattleFX.chainLightning) {
+            const targets = ev.lanes.map(l => laneEl(ev.p, l)).filter(Boolean);
+            const span = MD.BattleFX.chainLightning(targets.length ? targets : ev.lanes.map(l => laneCenter(ev.p, l)), ev.mode || 'ltr');
+            const step = (span && span.step) ? span.step : 95;
+            if (AU.sfxChainBolt) { try { AU.sfxChainBolt(); } catch (e) { } }
+            for (let k = 1; k < ev.lanes.length; k++) {
+              (function (n) { setTimeout(function () { try { if (AU.sfxThunderCrackle) AU.sfxThunderCrackle(); } catch (e) { } }, n * step); })(k);
+            }
+            for (const l of ev.lanes) { const pos = laneCenter(ev.p, l); FX.ring(pos.x, pos.y, '#b9c4ff', 110); }
+            await sleep(Math.max(240, step * (ev.lanes.length - 1) + 200));
+          } else {
+            for (const l of ev.lanes) {
+              const pos = laneCenter(ev.p, l);
+              FX.bolt(innerWidth / 2, innerHeight * 0.78, pos.x, pos.y, '#b9c4ff');
+              FX.ring(pos.x, pos.y, '#b9c4ff', 110);
+            }
+            await sleep(140);
           }
-          await sleep(140);
         }
         break;
       }

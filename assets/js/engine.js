@@ -514,8 +514,10 @@
               if (op.ignoreGuard) tc.kw.ignoreGuard = true;
               emit(state, { t: 'bladeBuff', p: tOwner, lane: ctx.targetLane, atk: op.atk || 0, def: op.def || 0, hp: op.hp || 0, pierce: !!op.pierce, ignoreGuard: !!op.ignoreGuard, cAtk: tc.atk, cDef: tc.def, cHp: tc.hp });
             } else {
+              /* v25 수정: 타 속성 대상도 공격력(피해량)이 Lv.1 +2 / Lv.2 +3 / Lv.3 +4 상승해야 한다 (atk 이 오르지 않던 오류 수정) */
+              buffCreature(state, tOwner, ctx.targetLane, op.atk || 0, 0);
               tc.bladeFrenzy = { dmg: 1 };
-              emit(state, { t: 'bladeCurse', p: tOwner, lane: ctx.targetLane, name: tc.name });
+              emit(state, { t: 'bladeCurse', p: tOwner, lane: ctx.targetLane, name: tc.name, atk: op.atk || 0, cAtk: tc.atk });
             }
           }
           break;

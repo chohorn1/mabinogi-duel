@@ -3,7 +3,7 @@
    원작 「마비노기 듀얼」 규칙 반영:
      · 행동 횟수 = 영웅 레벨 (Lv.1=1 / Lv.2=2 / Lv.3=3)
      · 경험치로 레벨 업 (Lv.1→2 = 6, Lv.2→3 = 14)
-     · 매 턴 시작 시 덱 속성마다 자원 +1 (선공 첫 턴 제외)
+     · 매 턴 시작 시 덱 속성마다 자원 +1 (선공 첫 턴 제외 · 4~5속성 덱은 무작위 최대 3속성까지만)
      · 자원 얻기 = 덱 속성 중 무작위 +1 / 버리기 = 그 속성 +1
      · 묘지 재생 = 묘지 장수만큼 HP 지불, 묘지 카드 전부 손패로 (+무덤 비용)
      · 전투 = 공격측 일방 공격 (반격 없음), 피해 = 공격력 - 방어력,
@@ -219,8 +219,11 @@
     // 공격 표시 초기화
     for (let pi = 0; pi < 2; pi++) P(state, pi).lanes.forEach(c => { if (c) c.attacked = false; });
     // 턴 시작 자원: 덱 속성마다 +1 (선공 첫 턴 제외)
+    // v27: 4~5속성 덱도 매 턴 자동 지급은 무작위 최대 3속성까지만 (+4~+5 폭주 차단) · 1~3속성 덱은 기존과 100% 동일
     if (!skipRes) {
-      playerAttrs(p).forEach(a => {
+      const attrs = playerAttrs(p).slice();
+      if (attrs.length > 3) { shuffle(state, attrs); attrs.length = 3; }
+      attrs.forEach(a => {
         const d = addRes(p, a, 1);
         if (d) emit(state, { t: 'turnRes', p: idx, attr: a, v: d, total: p.res[a] });
       });

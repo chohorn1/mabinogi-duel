@@ -300,6 +300,20 @@
     /* v24: 특수 크리처 표시 */
     if (c.ignoreDef) kws.push('방무'); if (c.multiHitNum > 1) kws.push('연사' + c.multiHitNum); if (c.doubleStrike) kws.push('2회공격');
     if (c.turnAtkGrow) kws.push('⚔성장'); if (c.turnDefGrow) kws.push('🛡성장'); if (c.turnAoeEnemy) kws.push('광역');
+    /* v37 시너지 확장팩 패시브 배지 */
+    if (c.turnHpGrow) kws.push('♥성장');
+    if (c.turnRes) kws.push(({ G: '골드', M: '마나', L: '빛', D: '어둠', N: '자연' }[c.turnRes.attr] || '자원') + '+');
+    if (c.attackBuff) kws.push('⚔지휘');
+    if (c.spellTrigger) kws.push('주문+');
+    if (c.spellReflect) kws.push('주문반사');
+    if (c.turnHealHero) kws.push('♥치유');
+    if (c.healBuff) kws.push('치유성장');
+    if (c.atkPerGrave) kws.push('묘지+');
+    if (c.onEnemyDeath) kws.push('수확');
+    if (c.poisonStrike) kws.push('독공격');
+    if (c.poisonThorns) kws.push('독가시');
+    if (c.thorns) kws.push('가시');
+    if (c.turnRandomEnemy) kws.push('⚡뇌전');
     if (kws.length) wrap.insertAdjacentHTML('beforeend', `<div class="unit-kws">${kws.map(k => `<span class="k">${k}</span>`).join('')}</div>`);
     if (c.poison > 0) wrap.insertAdjacentHTML('beforeend', `<div class="unit-poison">☠${c.poison}</div>`);
     if (c.silenced) wrap.insertAdjacentHTML('beforeend', `<div class="unit-poison" style="background:linear-gradient(180deg,#ddd,#888);color:#111;left:auto;right:-2px">침묵</div>`);

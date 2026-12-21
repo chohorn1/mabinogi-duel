@@ -847,7 +847,9 @@
     addRes: 3.5, recallRandom: 3.5, recallAttr: 3.5, drainEnemyRes: 4.0, discardRandomEnemy: 3.5,
     silenceChosenEnemy: 6.0, transformChosenEnemy: 8.0, destroyWeakRandomEnemy: 6.0, destroyStrongestEnemy: 8.0, destroyRandomEnemy: 7.0, destroyChosenAlly: 1.0,
     poisonAllEnemy: 2.6, poisonChosenEnemy: 2.0, poisonAdjacentEnemies: 2.0,
-    summonToken: 6.0, reviveFromCemetery: 8.0, cleanseAllAlly: 2.0, purifyChosen: 2.0, mresChosen: 2.0, regenChosen: 2.0, bounceChosenAlly: 1.0
+    summonToken: 6.0, reviveFromCemetery: 8.0, cleanseAllAlly: 2.0, purifyChosen: 2.0, mresChosen: 2.0, regenChosen: 2.0, bounceChosenAlly: 1.0,
+    /* v37 시너지 확장팩 신규 주문 효과 */
+    nextTurnRes: 2.6, shadowBurst: 4.6
   };
   function opsValue(ops) {
     let v = 0;
@@ -857,7 +859,7 @@
       let mag = 1;
       if (o.v != null) mag = Math.min(3, 0.55 + (+o.v || 0) * 0.25);
       if (o.n != null) mag *= Math.min(3, +o.n || 1);
-      if (op === 'buffAllAlly' || op === 'buffChosenAlly' || op === 'buffRandomAlly') mag = Math.max(0.8, ((+o.atk || 0) + (+o.hp || 0)) / 3);
+      if (op === 'buffAllAlly' || op === 'buffChosenAlly' || op === 'buffRandomAlly') mag = Math.max(0.8, ((+o.atk || 0) + (+o.hp || 0) + (+o.def || 0)) / 3);
       if (op === 'summonToken') mag = 2.4;
       if (op === 'reviveFromCemetery') mag = 2.2;
       if (op === 'dmgAllEnemy') mag = 0.5 + (+o.v || 0) * 0.4;
@@ -885,6 +887,20 @@
       Object.keys(kwScore).forEach(k => { if (cardHasKw(c, k)) s += kwScore[k]; });
       const mres = cardKwVal(c, 'mres'); if (mres) s += Math.min(6, 2.5 + mres * 1.2);
       const regen = cardKwVal(c, 'regen'); if (regen) s += Math.min(7, 2 + regen * 1.6);
+      /* v37 시너지 확장팩 크리처 패시브 가산 (스마트 채우기·추천 덱 점수) */
+      if (L.turnRes) s += 5;
+      if (L.turnHealHero) s += 3.5;
+      if (L.attackBuff) s += 3.5;
+      if (L.spellTrigger) s += 4;
+      if (L.spellReflect) s += 2.5;
+      if (L.healBuff) s += 3;
+      if (L.atkPerGrave) s += 3.5;
+      if (L.onEnemyDeath) s += 3.5;
+      if (L.turnHpGrow) s += 3.5;
+      if (L.poisonStrike) s += 2.5;
+      if (L.poisonThorns) s += 1.5;
+      if (L.thorns) s += 2.5;
+      if (L.turnRandomEnemy) s += 3.5;
       const entryDeath = opsValue(L.entry) + opsValue(L.death);
       if (entryDeath > 0) s += Math.min(15, 2.5 + entryDeath * 1.1);
     } else {

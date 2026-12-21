@@ -512,8 +512,9 @@
       if (state.winner != null) break;
       switch (op.op) {
         case 'dmgChosen': {
-          if (ctx.targetLane != null) {
-            damageCreature(state, en, ctx.targetLane, op.v, { magic: true });
+          /* v38: ignoreDef:true — 방어력·방어 감소를 무시하고 피해 (마법 내성은 그대로 적용) */
+          if (ctx.targetLane != null && ctx.targetLane >= 0 && ctx.targetLane < 5) {
+            damageCreature(state, en, ctx.targetLane, op.v, { magic: true, ignoreDef: !!op.ignoreDef });
             cleanupDeaths(state);
           }
           break;
@@ -771,7 +772,40 @@
           break;
         }
         case 'destroyChosenAlly': {
-          if (ctx.targetLane != null) { destroyCreature(state, me, ctx.targetLane); cleanupDeaths(state); }
+          if (ctx.targetLane != null && ctx.targetLane >= 0 && ctx.targetLane < 5) { destroyCreature(state, me, ctx.targetLane); cleanupDeaths(state); }
+          break;
+        }
+        /* ---------- v38 신규 op: 지정 적 파괴 · 적 전체 파괴 · 아군 희생(파르카) ---------- */
+        case 'destroyChosenEnemy': {
+          /* 사망선고: 지정한 적 크리처 1명 파괴 (cleanupDeaths → 유언 발동 · 부활 무시, 기존 destroy 계열과 동일) */
+          const laneDE = ctx.targetLane;
+          if (laneDE != null && laneDE >= 0 && laneDE < 5) {
+            const tcDE = P(state, en).lanes[laneDE];
+            if (tcDE) { destroyCreature(state, en, laneDE); cleanupDeaths(state); }
+          }
+          break;
+        }
+        case 'destroyAllEnemy': {
+          /* 홀리스피어: 모든 적 크리처 파괴 (cleanupDeaths → 유언 발동 · 부활 무시) */
+          const lanesDA = livingEnemies(state, actorIdx);
+          if (lanesDA.length) {
+            lanesDA.forEach(l => destroyCreature(state, en, l));
+            cleanupDeaths(state);
+          }
+          break;
+        }
+        case 'sacrificeOtherAllies': {
+          /* 데몬:파르카의 제왕: 소환된 자신(selfCreature)을 제외한 내 모든 크리처 파괴 */
+          if (selfCreature && selfCreature.iid) {
+            const lanesSA = livingAllies(state, actorIdx).filter(l => {
+              const cSA = P(state, me).lanes[l];
+              return cSA && cSA !== selfCreature && cSA.iid !== selfCreature.iid;
+            });
+            if (lanesSA.length) {
+              lanesSA.forEach(l => destroyCreature(state, me, l));
+              cleanupDeaths(state);
+            }
+          }
           break;
         }
         case 'destroyRandomEnemy': {
@@ -1014,6 +1048,10 @@
       if (L.target === 'allyCreature' && livingEnemies(state, pIdx).length === 0 && (L.eff || []).some(function (o) { return o.op === 'destroyRandomEnemy' || o.op === 'destroyStrongestEnemy' || o.op === 'destroyWeakRandomEnemy'; })) return 'no_target';
       /* v26: 3용사 — 빈 레인이 없으면 시전 불가 */
       if ((L.eff || []).some(function (o) { return o.op === 'summonThreeHeroes'; }) && !p.lanes.some(l => !l)) return 'board_full';
+      /* v38: 홀리스피어(적 전체 파괴) — 적 크리처가 없고, 영웅 피해 같은 다른 독립 효과도 없으면 대상 없음.
+         (Lv.3처럼 destroyAllEnemy + dmgEnemyHero 조합이면 적이 없어도 영웅 피해를 줄 수 있으므로 막지 않는다) */
+      if (L.target === 'none' && (L.eff || []).some(function (o) { return o.op === 'destroyAllEnemy'; }) && livingEnemies(state, pIdx).length === 0
+          && !(L.eff || []).some(function (o) { return o.op === 'dmgEnemyHero' || o.op === 'healHero' || o.op === 'addRes' || o.op === 'summonToken' || o.op === 'buffAllAlly'; })) return 'no_target';
     }
     return '';
   };
@@ -1392,12 +1430,23 @@
       if (!smart) return lanes[Math.floor(Math.random() * lanes.length)];
       const en = P(state, foe(pIdx));
       let best = lanes[0], bs = -99;
+      const destroyOp = L.eff.find(o => o.op === 'destroyChosenEnemy');
+      const transformOp = L.eff.find(o => o.op === 'transformChosenEnemy');
       lanes.forEach(l => {
         const c = en.lanes[l];
         const dOp = L.eff.find(o => o.op === 'dmgChosen' || o.op === 'chain');
-        const dmg = dOp ? Math.max(0, dOp.v - (c.def || 0)) : 0;
         let s = 0;
-        if (dmg >= c.hp) s += 8 + c.atk * 0.5 + (c.def || 0) * 0.3; else s += dmg * 0.6;
+        if (destroyOp) {
+          /* v38: 사망선고 — 어떤 적이든 파괴하므로 가장 위협적인 적(공격력·체력·수호)을 노린다 */
+          s += 9 + c.atk * 0.6 + c.hp * 0.35 + (c.def || 0) * 0.3 + (c.kw.guard ? 0.8 : 0) + ((c.kw.pierce || c.kw.vamp || c.kw.rush) ? 0.6 : 0);
+        } else if (transformOp) {
+          /* v38: 개구리로 바꾸기 — 강한 적일수록 이득 */
+          s += 7 + c.atk * 0.8 + c.hp * 0.4 + (c.def || 0) * 0.3 + (c.kw.guard ? 0.5 : 0);
+        } else if (dOp) {
+          const igDef = dOp.op === 'dmgChosen' && !!dOp.ignoreDef;
+          const dmg = Math.max(0, dOp.v - (igDef ? (c.mres || 0) : (c.def || 0)));
+          if (dmg >= c.hp) s += 8 + c.atk * 0.5 + (c.def || 0) * 0.3 + (igDef ? 0.5 : 0); else s += dmg * 0.6 + (igDef ? 0.2 : 0);
+        }
         if (c.kw.guard) s += 1;
         s += c.atk * 0.5 + (c.def || 0) * 0.2;
         if (s > bs) { bs = s; best = l; }
@@ -1416,7 +1465,7 @@
         const isHeal = L.eff.some(o => o.op === 'healChosenAlly' || o.op === 'buffChosenAlly' && (o.hp || 0) > 0);
         const isSac = L.eff.some(o => o.op === 'destroyChosenAlly');
         const isBounce = L.eff.some(o => o.op === 'bounceChosenAlly');
-        if (isSac) s = -(c.atk + c.hp) * 0.4 + (c.kw.reborn ? 4 : 0);
+        if (isSac) s = -(c.atk + c.hp) * 0.4 + ((c.reborn && !c.rebornUsed) ? 4 : 0) + (c.isToken ? 3 : 0);
         else if (isBounce) s = c.atk * 1.1 + (c.isToken ? 3 : 0) - c.hp * 0.2;
         else if (isHeal) s = (c.maxHp - c.hp) * 1.0 + c.atk * 0.4;
         if (s > bs) { bs = s; best = l; }
@@ -1614,6 +1663,10 @@
         let val = L.atk * 1.15 + L.hp * 0.75 + (L.def || 0) * 0.85 - cost * 0.35;
         (L.kw || []).forEach(k => { if (k.startsWith('guard')) val += 1.2; if (k.startsWith('rush')) val += 1.0; if (k.startsWith('vamp')) val += 1.0; if (k.startsWith('pierce')) val += 0.8; if (k.startsWith('regen')) val += 1.0; if (k.startsWith('mres')) val += 0.5; if (k.startsWith('reborn')) val += 1.0; });
         if (L.entry) val += L.entry.length * 1.1;
+        /* v38: 아군 희생 등장(데몬:파르카의 제왕) — 희생되는 다른 아군 가치만큼 감점 */
+        if (L.entry && L.entry.some(function (o) { return o.op === 'sacrificeOtherAllies'; })) {
+          livingAllies(state, pIdx).forEach(al => { const ac = p.lanes[al]; if (ac) val -= (2.4 + ac.atk * 0.45 + ac.hp * 0.25) * (ac.isToken ? 0.45 : 1); });
+        }
         if (L.death) val += L.death.length * 0.8;
         /* v24 신규 크리처 능력 가치 */
         if (L.doubleStrike) val += 1.8;
@@ -1665,15 +1718,28 @@
           if (o.op === 'dmgChosen' || o.op === 'chain') {
             const tc = tgt === 'enemyCreature' ? enemy.lanes[targetLane] : null;
             if (tc) {
-              const effDmg = Math.max(0, o.v - (tc.def || 0));
-              if (effDmg >= tc.hp) val += (6 + tc.atk * 0.6 + tc.hp * 0.3 + (tc.def || 0) * 0.4); else val += effDmg * 0.9;
+              const igDef = o.op === 'dmgChosen' && !!o.ignoreDef;
+              const effDmg = Math.max(0, o.v - (igDef ? (tc.mres || 0) : (tc.def || 0)));
+              if (effDmg >= tc.hp) val += (6 + tc.atk * 0.6 + tc.hp * 0.3 + (tc.def || 0) * 0.4) + (igDef ? 0.6 : 0); else val += effDmg * 0.9 + (igDef ? 0.3 : 0);
               if (o.op === 'chain') val += 1.5;
             }
+          } else if (o.op === 'destroyChosenEnemy') {
+            /* v38: 사망선고 — 지정 적 1명 즉사 가치 */
+            const tc = tgt === 'enemyCreature' ? enemy.lanes[targetLane] : null;
+            if (tc) val += 7 + tc.atk * 0.6 + tc.hp * 0.35 + (tc.def || 0) * 0.4 + (tc.kw.guard ? 1.0 : 0);
+          } else if (o.op === 'destroyAllEnemy') {
+            /* v38: 홀리스피어 — 적 전체 즉사 가치 합계 */
+            const lDE = livingEnemies(state, pIdx);
+            if (!lDE.length) val -= 1.5;
+            lDE.forEach(l => { const cDE = enemy.lanes[l]; if (cDE) val += 4.2 + cDE.atk * 0.55 + cDE.hp * 0.25 + (cDE.def || 0) * 0.3; });
+          } else if (o.op === 'sacrificeOtherAllies') {
+            livingAllies(state, pIdx).forEach(l => { const cSA = p.lanes[l]; if (cSA) val -= (2.4 + cSA.atk * 0.45 + cSA.hp * 0.25); });
           } else if (o.op === 'dmgRandomEnemy') val += o.v * 0.8 * (livingEnemies(state, pIdx).length ? 1 : 0);
           else if (o.op === 'dmgAllEnemy') val += o.v * 0.9 * livingEnemies(state, pIdx).length;
           else if (o.op === 'dmgEnemyHero') val += o.v * (enemy.hp <= o.v ? 3 : 1.0);
           else if (o.op === 'healHero') val += (p.maxHp - p.hp > 0 ? Math.min(o.v, p.maxHp - p.hp) * 0.45 : 0.2);
           else if (o.op === 'buffChosenAlly') val += (o.atk * 1.1 + o.hp * 0.7);
+          else if (o.op === 'buffRandomAlly') val += (o.atk * 1.1 + o.hp * 0.7) * (o.n || 1);
           else if (o.op === 'buffAllAlly') val += (o.atk * 1.0 + o.hp * 0.6 + (o.def || 0) * 0.8) * Math.max(1, livingAllies(state, pIdx).length);
           else if (o.op === 'healChosenAlly') val += 1.0;
           else if (o.op === 'healAllAllyCreatures') val += Math.min(o.v || 0, 3) * 0.55 * Math.max(1, livingAllies(state, pIdx).length);

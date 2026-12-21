@@ -849,7 +849,9 @@
     poisonAllEnemy: 2.6, poisonChosenEnemy: 2.0, poisonAdjacentEnemies: 2.0,
     summonToken: 6.0, reviveFromCemetery: 8.0, cleanseAllAlly: 2.0, purifyChosen: 2.0, mresChosen: 2.0, regenChosen: 2.0, bounceChosenAlly: 1.0,
     /* v37 시너지 확장팩 신규 주문 효과 */
-    nextTurnRes: 2.6, shadowBurst: 4.6
+    nextTurnRes: 2.6, shadowBurst: 4.6,
+    /* v38 원작 카드 공통 신규 훅 */
+    destroyChosenEnemy: 8.0, destroyAllEnemy: 6.6, sacrificeOtherAllies: 0.6
   };
   function opsValue(ops) {
     let v = 0;
@@ -863,7 +865,7 @@
       if (op === 'summonToken') mag = 2.4;
       if (op === 'reviveFromCemetery') mag = 2.2;
       if (op === 'dmgAllEnemy') mag = 0.5 + (+o.v || 0) * 0.4;
-      if (op === 'dmgChosen') mag = 0.4 + (+o.v || 0) * 0.42;
+      if (op === 'dmgChosen') { mag = 0.4 + (+o.v || 0) * 0.42; if (o.ignoreDef) mag *= 1.15; }
       if (op === 'healHero') mag = 0.4 + (+o.v || 0) * 0.22;
       if (op === 'addRes') mag = 1;
       v += base * mag;

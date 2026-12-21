@@ -1357,6 +1357,240 @@ window.MD = window.MD || {};
     ]
   });
 
+  // ============ 🃏 v38 원작 마비노기 듀얼 1차 25종 (135 → 160장) ============
+  // 원작 「마비노기 듀얼」 실제 카드 100장 설계(v38_original_100.json) 중 1차 배치 — 속성당 5장 (G5·M5·L5·D5·N5)
+  // 희귀도: common 1 · rare 6 · epic 7 · legend 11 · 배치 id 목록은 work/v38_batch1_ids.json (나머지 75장은 v39~v41)
+  // 신규 엔진 훅: destroyChosenEnemy · destroyAllEnemy · sacrificeOtherAllies · dmgChosen.ignoreDef
+  // --- 골드(G) — 폭탄 고블린 · 불사조 · 레드드래곤 · 이프리트 ---
+  C.push({
+    id: 'g_goblin_bomber', name: '고블린 폭탄병', attr: 'G', type: 'creature', rarity: 'rare', pack: 'G1',
+    lore: '안전핀을 뽑아 들고 웃는 얼굴로 달려든다. 저 녀석이 오면 우선 엎드려야 한다.',
+    lv: [
+      {"cost": 2, "atk": 2, "hp": 3, "kw": [], "death": [{"op": "dmgRandomEnemy", "v": 2, "n": 1}], "text": "유언: 무작위 적 크리처 1명에게 2 피해.", "def": 0},
+      {"cost": 3, "atk": 4, "hp": 4, "kw": [], "death": [{"op": "dmgRandomEnemy", "v": 3, "n": 1}], "text": "유언: 무작위 적 크리처 1명에게 3 피해.", "def": 0},
+      {"cost": 4, "atk": 5, "hp": 5, "kw": [], "death": [{"op": "dmgRandomEnemy", "v": 4, "n": 1}], "text": "유언: 무작위 적 크리처 1명에게 4 피해.", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'g_goblin_ten', name: '고블린 십인장', attr: 'G', type: 'creature', rarity: 'rare', pack: 'G1',
+    lore: '열 손가락에 십인장을 끼운 고블린 우두머리. 휘파람 한 번에 졸개들이 쏟아진다.',
+    lv: [
+      {"cost": 3, "atk": 3, "hp": 3, "kw": [], "entry": [{"op": "summonToken", "token": "tok_goblin", "count": 1}], "text": "등장: 빈 칸에 1/1 고블린 1명 소환.", "def": 0},
+      {"cost": 4, "atk": 4, "hp": 4, "kw": [], "entry": [{"op": "summonToken", "token": "tok_goblin", "count": 2}], "text": "등장: 빈 칸에 1/1 고블린 2명 소환.", "def": 0},
+      {"cost": 5, "atk": 5, "hp": 5, "kw": [], "entry": [{"op": "summonToken", "token": "tok_goblin", "count": 3}], "text": "등장: 빈 칸에 1/1 고블린 3명 소환.", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'g_phoenix', name: '불사조', attr: 'G', type: 'creature', rarity: 'rare', pack: 'G1',
+    lore: '불길 속에서 울음소리가 번져 나오면, 잿더미가 다시 날갯짓을 시작한다.',
+    lv: [
+      {"cost": 4, "atk": 3, "hp": 3, "kw": ["reborn:2"], "death": [{"op": "dmgAllEnemy", "v": 1}], "text": "부활 2. 유언: 모든 적 크리처에게 1 피해.", "def": 0},
+      {"cost": 5, "atk": 4, "hp": 4, "kw": ["reborn:3"], "death": [{"op": "dmgAllEnemy", "v": 2}], "text": "부활 3. 유언: 모든 적 크리처에게 2 피해.", "def": 0},
+      {"cost": 6, "atk": 5, "hp": 5, "kw": ["reborn:4"], "death": [{"op": "dmgAllEnemy", "v": 3}], "text": "부활 4. 유언: 모든 적 크리처에게 3 피해.", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'g_red_dragon', name: '레드드래곤', attr: 'G', type: 'creature', rarity: 'epic', pack: 'G1',
+    lore: '하늘을 붉게 물들이는 날개. 숨을 들이쉴 때마다 대지가 타들어 간다.',
+    lv: [
+      {"cost": 5, "atk": 5, "hp": 6, "kw": [], "turnAoeEnemy": 1, "text": "매 내 턴 종료 시 모든 적 크리처에게 1 피해.", "def": 0},
+      {"cost": 6, "atk": 7, "hp": 8, "kw": [], "turnAoeEnemy": 2, "text": "매 내 턴 종료 시 모든 적 크리처에게 2 피해.", "def": 0},
+      {"cost": 8, "atk": 9, "hp": 11, "kw": [], "turnAoeEnemy": 3, "text": "매 내 턴 종료 시 모든 적 크리처에게 3 피해.", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'g_ifrit_paiora', name: '이프리트:파이오라', attr: 'G', type: 'creature', rarity: 'legend', pack: 'G2',
+    lore: '불의 왕좌에 앉은 이프리트. 그녀가 눈을 뜨면 아레나 전체가 용광로가 된다.',
+    lv: [
+      {"cost": 5, "atk": 5, "hp": 5, "kw": [], "turnAoeEnemy": 2, "death": [{"op": "dmgAllEnemy", "v": 3}], "text": "매 내 턴 종료 시 모든 적 크리처에게 2 피해. 유언: 모든 적 크리처에게 3 피해.", "def": 0},
+      {"cost": 6, "atk": 7, "hp": 7, "kw": [], "turnAoeEnemy": 2, "death": [{"op": "dmgAllEnemy", "v": 4}], "text": "매 내 턴 종료 시 모든 적 크리처에게 2 피해. 유언: 모든 적 크리처에게 4 피해.", "def": 0},
+      {"cost": 7, "atk": 9, "hp": 9, "kw": [], "turnAoeEnemy": 3, "death": [{"op": "dmgAllEnemy", "v": 5}], "text": "매 내 턴 종료 시 모든 적 크리처에게 3 피해. 유언: 모든 적 크리처에게 5 피해.", "def": 0}
+    ]
+  });
+  // --- 마나(M) — 페어리 · 매직미사일 · 개구리로 바꾸기 · 마법사:젝스 · 운디네 ---
+  C.push({
+    id: 'm_fairy', name: '페어리', attr: 'M', type: 'creature', rarity: 'rare', pack: 'G1',
+    lore: '장난기 많은 숲의 요정. 공격이 닿기 직전에는 어느새 다른 빈칸으로 폴짝 뛰어간다.',
+    lv: [
+      {"cost": 1, "atk": 2, "hp": 1, "kw": ["rush"], "turnRes": {"attr": "N", "v": 1}, "text": "속공. 매 내 턴 시작 시 자연 +1.", "def": 0},
+      {"cost": 2, "atk": 3, "hp": 1, "kw": ["rush"], "turnRes": {"attr": "N", "v": 1}, "text": "속공. 매 내 턴 시작 시 자연 +1.", "def": 0},
+      {"cost": 3, "atk": 5, "hp": 1, "kw": ["rush", "pierce"], "turnRes": {"attr": "N", "v": 2}, "text": "속공, 관통. 매 내 턴 시작 시 자연 +2.", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'm_magic_missile', name: '매직미사일', attr: 'M', type: 'spell', rarity: 'common', pack: 'G1',
+    lore: '가장 기본이면서 가장 무서운 마법. 빛나는 탄환이 정확히 꽂힌다.',
+    lv: [
+      {"cost": 1, "target": "enemyCreature", "eff": [{"op": "dmgChosen", "v": 2}], "text": "적 크리처 1명에게 2 피해."},
+      {"cost": 1, "target": "enemyCreature", "eff": [{"op": "dmgChosen", "v": 3}], "text": "적 크리처 1명에게 3 피해."},
+      {"cost": 2, "target": "enemyCreature", "eff": [{"op": "dmgChosen", "v": 4}], "text": "적 크리처 1명에게 4 피해."}
+    ]
+  });
+  C.push({
+    id: 'm_frogify', name: '개구리로 바꾸기', attr: 'M', type: 'spell', rarity: 'epic', pack: 'G1',
+    lore: '초록빛 연기가 걷히면, 방금까지 위풍당당하던 녀석이 개굴거리고 있다.',
+    lv: [
+      {"cost": 2, "target": "enemyCreature", "eff": [{"op": "transformChosenEnemy", "token": "tok_frog"}], "text": "적 크리처 1명을 개구리(1/1)로 변신시킨다."},
+      {"cost": 3, "target": "enemyCreature", "eff": [{"op": "transformChosenEnemy", "token": "tok_frog"}], "text": "적 크리처 1명을 개구리(1/1)로 변신시킨다."},
+      {"cost": 4, "target": "enemyCreature", "eff": [{"op": "transformChosenEnemy", "token": "tok_frog"}], "text": "적 크리처 1명을 개구리(1/1)로 변신시킨다."}
+    ]
+  });
+  C.push({
+    id: 'm_mage_zeks', name: '마법사:젝스', attr: 'M', type: 'creature', rarity: 'legend', pack: 'G1',
+    lore: '적의 생기를 빨아들여 마력으로 바꾼다. 그가 웃으면 전장이 메마른다.',
+    lv: [
+      {"cost": 5, "atk": 3, "hp": 6, "kw": [], "turnAoeEnemy": 1, "turnHealHero": 1, "text": "매 내 턴 종료 시 모든 적 크리처에게 1 피해. 매 내 턴 시작 시 내 영웅 1 회복.", "def": 0},
+      {"cost": 6, "atk": 5, "hp": 8, "kw": [], "turnAoeEnemy": 2, "turnHealHero": 1, "text": "매 내 턴 종료 시 모든 적 크리처에게 2 피해. 매 내 턴 시작 시 내 영웅 1 회복.", "def": 0},
+      {"cost": 8, "atk": 7, "hp": 11, "kw": ["mres:2"], "turnAoeEnemy": 2, "turnHealHero": 2, "text": "마법 내성 2. 매 내 턴 종료 시 모든 적 크리처에게 2 피해. 매 내 턴 시작 시 내 영웅 2 회복.", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'm_undine_aquora', name: '운디네:아쿠오라', attr: 'M', type: 'creature', rarity: 'legend', pack: 'G2',
+    lore: '호수 깊은 곳의 물의 정령 여왕. 그녀가 나타나면 전장의 공기가 얼어붙는다.',
+    lv: [
+      {"cost": 4, "atk": 2, "hp": 5, "kw": ["guard", "mres:2"], "text": "수호, 마법 내성 2.", "def": 1},
+      {"cost": 5, "atk": 3, "hp": 7, "kw": ["guard", "mres:2"], "text": "수호, 마법 내성 2.", "def": 1},
+      {"cost": 6, "atk": 4, "hp": 9, "kw": ["guard", "mres:3"], "turnHealHero": 1, "text": "수호, 마법 내성 3. 매 내 턴 시작 시 내 영웅 1 회복.", "def": 2}
+    ]
+  });
+  // --- 빛(L) — 천사:오르페리아 · 궁수 마리 · 홀리스피어 · 팔라딘 · 신검 자르카 ---
+  C.push({
+    id: 'l_angel_orpheia', name: '천사:오르페리아', attr: 'L', type: 'creature', rarity: 'legend', pack: 'G2',
+    lore: '하프 대신 깃털을 켜며 내려온다. 그 노래는 무덤 속에서도 멈추지 않는다.',
+    lv: [
+      {"cost": 4, "atk": 2, "hp": 4, "kw": [], "entry": [{"op": "reviveFromCemetery", "n": 1, "hpPct": 50}], "text": "등장: 내 묘지에서 무작위 아군 크리처 1명을 체력 50%로 부활.", "def": 0},
+      {"cost": 5, "atk": 3, "hp": 5, "kw": [], "entry": [{"op": "reviveFromCemetery", "n": 1, "hpPct": 100}], "text": "등장: 내 묘지에서 무작위 아군 크리처 1명을 체력 100%로 부활.", "def": 0},
+      {"cost": 6, "atk": 4, "hp": 7, "kw": [], "entry": [{"op": "reviveFromCemetery", "n": 1, "hpPct": 100, "kw": ["rush"]}], "text": "등장: 내 묘지에서 무작위 아군 크리처 1명을 체력 100%, 속공 부여로 부활.", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'l_archer_mari', name: '궁수 마리', attr: 'L', type: 'creature', rarity: 'legend', pack: 'G1',
+    lore: '바람을 읽고 화살을 쏜다. 그녀의 화살 앞에서는 어떤 갑옷도 종이처럼 뚫린다.',
+    lv: [
+      {"cost": 4, "atk": 3, "hp": 3, "kw": [], "ignoreDef": true, "doubleStrike": true, "text": "방어 무시. 2회 공격.", "def": 0},
+      {"cost": 5, "atk": 4, "hp": 4, "kw": [], "ignoreDef": true, "doubleStrike": true, "text": "방어 무시. 2회 공격.", "def": 0},
+      {"cost": 6, "atk": 5, "hp": 5, "kw": ["pierce"], "ignoreDef": true, "doubleStrike": true, "text": "방어 무시, 관통. 2회 공격.", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'l_holy_spear', name: '홀리스피어', attr: 'L', type: 'spell', rarity: 'legend', pack: 'G1',
+    lore: '하늘에서 거대한 빛의 창이 내리꽂힌다. 빛이 걷히고 나면 전장은 잿빛만 남는다.',
+    lv: [
+      {"cost": 5, "target": "none", "eff": [{"op": "destroyAllEnemy"}], "text": "모든 적 크리처를 파괴한다."},
+      {"cost": 6, "target": "none", "eff": [{"op": "destroyAllEnemy"}], "text": "모든 적 크리처를 파괴한다."},
+      {"cost": 8, "target": "none", "eff": [{"op": "destroyAllEnemy"}, {"op": "dmgEnemyHero", "v": 2}], "text": "모든 적 크리처를 파괴하고 상대 영웅에게 2 피해."}
+    ]
+  });
+  C.push({
+    id: 'l_paladin_light', name: '팔라딘', attr: 'L', type: 'creature', rarity: 'rare', pack: 'G1',
+    lore: '성스러운 맹세를 한 기사. 그가 방패를 들면 영웅의 상처도 빛으로 메워진다.',
+    lv: [
+      {"cost": 3, "atk": 2, "hp": 4, "kw": ["guard"], "turnHealHero": 1, "text": "수호. 매 내 턴 시작 시 내 영웅 1 회복.", "def": 1},
+      {"cost": 4, "atk": 3, "hp": 5, "kw": ["guard"], "turnHealHero": 2, "text": "수호. 매 내 턴 시작 시 내 영웅 2 회복.", "def": 1},
+      {"cost": 5, "atk": 4, "hp": 7, "kw": ["guard", "mres:1"], "turnHealHero": 2, "text": "수호, 마법 내성 1. 매 내 턴 시작 시 내 영웅 2 회복.", "def": 2}
+    ]
+  });
+  C.push({
+    id: 'l_sword_zarka', name: '신검 자르카', attr: 'L', type: 'spell', rarity: 'epic', pack: 'G1',
+    lore: '전설의 여신이 봉인한 검. 뽑아 든 자의 손에는 축복이, 적에게는 파멸이 깃든다.',
+    lv: [
+      {"cost": 2, "target": "allyCreature", "eff": [{"op": "buffChosenAlly", "atk": 2, "hp": 1}], "text": "아군 크리처 1명 +2/+1."},
+      {"cost": 3, "target": "allyCreature", "eff": [{"op": "buffChosenAlly", "atk": 3, "hp": 2}], "text": "아군 크리처 1명 +3/+2."},
+      {"cost": 4, "target": "allyCreature", "eff": [{"op": "buffChosenAlly", "atk": 4, "hp": 3}, {"op": "grantKeywordChosenAlly", "kw": "pierce"}], "text": "아군 크리처 1명 +4/+3 및 관통 부여."}
+    ]
+  });
+  // --- 어둠(D) — 스켈레톤 기사 · 데몬:파르카의 제왕 · 마녀:제이나 · 암흑의 의식 · 사망선고 ---
+  C.push({
+    id: 'd_skeleton_knight', name: '스켈레톤 기사', attr: 'D', type: 'creature', rarity: 'rare', pack: 'G1',
+    lore: '녹슨 갑옷이 걸음을 옮긴다. 쓰러지는 순간, 흩어진 뼈가 다시 병사로 일어선다.',
+    lv: [
+      {"cost": 3, "atk": 2, "hp": 3, "kw": [], "death": [{"op": "summonToken", "token": "tok_skeleton", "count": 1}], "text": "유언: 빈 칸에 1/1 해골 1명 소환.", "def": 1},
+      {"cost": 4, "atk": 3, "hp": 4, "kw": [], "death": [{"op": "summonToken", "token": "tok_skeleton", "count": 1}], "text": "유언: 빈 칸에 1/1 해골 1명 소환.", "def": 1},
+      {"cost": 5, "atk": 4, "hp": 6, "kw": [], "death": [{"op": "summonToken", "token": "tok_skeleton2", "count": 1}], "text": "유언: 빈 칸에 2/2 해골 1명 소환.", "def": 2}
+    ]
+  });
+  C.push({
+    id: 'd_demon_parka', name: '데몬:파르카의 제왕', attr: 'D', type: 'creature', rarity: 'legend', pack: 'G1',
+    lore: '파르카의 제왕이 강림한다. 대가로 모든 것을 바쳐야 하지만, 그 힘 앞에서는 모두가 무릎을 꿇는다.',
+    lv: [
+      {"cost": 6, "atk": 8, "hp": 7, "kw": [], "entry": [{"op": "sacrificeOtherAllies"}], "text": "등장: 나를 제외한 내 크리처를 모두 파괴한다.", "def": 1},
+      {"cost": 6, "atk": 10, "hp": 8, "kw": [], "entry": [{"op": "sacrificeOtherAllies"}], "text": "등장: 나를 제외한 내 크리처를 모두 파괴한다.", "def": 1},
+      {"cost": 7, "atk": 12, "hp": 9, "kw": [], "entry": [{"op": "sacrificeOtherAllies"}], "text": "등장: 나를 제외한 내 크리처를 모두 파괴한다.", "def": 2}
+    ]
+  });
+  C.push({
+    id: 'd_witch_jaina', name: '마녀:제이나', attr: 'D', type: 'creature', rarity: 'epic', pack: 'G1',
+    lore: '저주받은 인형들을 거느린 마녀. 그녀가 노래를 부르면 전장의 생기가 뭉텅뭉텅 깎인다.',
+    lv: [
+      {"cost": 4, "atk": 1, "hp": 4, "kw": [], "turnAoeEnemy": 1, "turnRes": {"attr": "D", "v": 1}, "text": "매 내 턴 종료 시 모든 적 크리처에게 1 피해. 매 내 턴 시작 시 어둠 +1.", "def": 0},
+      {"cost": 5, "atk": 2, "hp": 6, "kw": [], "turnAoeEnemy": 2, "turnRes": {"attr": "D", "v": 1}, "text": "매 내 턴 종료 시 모든 적 크리처에게 2 피해. 매 내 턴 시작 시 어둠 +1.", "def": 0},
+      {"cost": 6, "atk": 3, "hp": 8, "kw": [], "turnAoeEnemy": 2, "turnRes": {"attr": "D", "v": 2}, "text": "매 내 턴 종료 시 모든 적 크리처에게 2 피해. 매 내 턴 시작 시 어둠 +2.", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'd_dark_ritual', name: '암흑의 의식', attr: 'D', type: 'spell', rarity: 'epic', pack: 'G1',
+    lore: '제물의 피가 어둠의 제단에 스며든다. 어둠은 그 대가를 정확히 계산해 돌려준다.',
+    lv: [
+      {"cost": 1, "target": "allyCreature", "eff": [{"op": "destroyChosenAlly"}, {"op": "addRes", "attr": "D", "v": 2}], "text": "아군 크리처 1명을 파괴하고 어둠 +2."},
+      {"cost": 2, "target": "allyCreature", "eff": [{"op": "destroyChosenAlly"}, {"op": "addRes", "attr": "D", "v": 3}], "text": "아군 크리처 1명을 파괴하고 어둠 +3."},
+      {"cost": 3, "target": "allyCreature", "eff": [{"op": "destroyChosenAlly"}, {"op": "addRes", "attr": "D", "v": 4}, {"op": "buffRandomAlly", "atk": 1, "hp": 1, "n": 1}], "text": "아군 크리처 1명을 파괴하고 어둠 +4, 무작위 아군 1명 +1/+1."}
+    ]
+  });
+  C.push({
+    id: 'd_death_sentence', name: '사망선고', attr: 'D', type: 'spell', rarity: 'epic', pack: 'G1',
+    lore: '“그대의 이름은 이미 적혀 있다.” 검은 두루마리에 불길한 낙서가 번진다.',
+    lv: [
+      {"cost": 3, "target": "enemyCreature", "eff": [{"op": "destroyChosenEnemy"}], "text": "적 크리처 1명을 파괴한다."},
+      {"cost": 4, "target": "enemyCreature", "eff": [{"op": "destroyChosenEnemy"}], "text": "적 크리처 1명을 파괴한다."},
+      {"cost": 5, "target": "enemyCreature", "eff": [{"op": "destroyChosenEnemy"}, {"op": "dmgEnemyHero", "v": 1}], "text": "적 크리처 1명을 파괴하고 상대 영웅에게 1 피해."}
+    ]
+  });
+  // --- 자연(N) — 엘프 영웅 트리스 · 늑대왕 보로 · 자이언트 영웅 토브 · 드루이드 타르라크 · 아라우네 ---
+  C.push({
+    id: 'n_elf_tris', name: '엘프 영웅 트리스', attr: 'N', type: 'creature', rarity: 'legend', pack: 'G1',
+    lore: '숲의 명궁이 활시위를 당긴다. 그녀의 뒤를 이어 엘프 전사들이 하나둘 대열을 갖춘다.',
+    lv: [
+      {"cost": 5, "atk": 3, "hp": 4, "kw": [], "entry": [{"op": "summonToken", "token": "tok_elf_archer", "count": 1}, {"op": "summonToken", "token": "tok_elf", "count": 1}], "text": "등장: 빈 칸에 엘프 궁수(1/2)와 엘프(1/3)를 1명씩 소환.", "def": 0},
+      {"cost": 6, "atk": 4, "hp": 5, "kw": [], "entry": [{"op": "summonToken", "token": "tok_elf_archer", "count": 1}, {"op": "summonToken", "token": "tok_elf", "count": 1}, {"op": "buffAllAlly", "atk": 1, "hp": 0}], "text": "등장: 엘프 궁수와 엘프 소환, 내 크리처 모두 공격력 +1.", "def": 0},
+      {"cost": 7, "atk": 5, "hp": 7, "kw": [], "entry": [{"op": "summonToken", "token": "tok_elf_archer", "count": 2}, {"op": "summonToken", "token": "tok_elf", "count": 2}], "text": "등장: 빈 칸에 엘프 궁수 2명, 엘프 2명 소환.", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'n_wolfking_boro', name: '늑대왕 보로', attr: 'N', type: 'creature', rarity: 'legend', pack: 'G1',
+    lore: '거대한 늑대가 달을 향해 울부짖는다. 숲의 늑대들이 그 울음에 응답한다.',
+    lv: [
+      {"cost": 5, "atk": 3, "hp": 4, "kw": [], "entry": [{"op": "summonToken", "token": "tok_wolf2", "count": 1}], "text": "등장: 빈 칸에 2/2 늑대 1마리 소환.", "def": 0},
+      {"cost": 6, "atk": 5, "hp": 5, "kw": [], "entry": [{"op": "summonToken", "token": "tok_wolf3", "count": 1}], "text": "등장: 빈 칸에 3/3 늑대 1마리 소환.", "def": 0},
+      {"cost": 8, "atk": 7, "hp": 7, "kw": [], "entry": [{"op": "summonToken", "token": "tok_wolf3", "count": 1}, {"op": "summonToken", "token": "tok_wolf4", "count": 1}], "text": "등장: 빈 칸에 3/3 늑대, 4/4 야성 늑대를 1마리씩 소환.", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'n_giant_tob', name: '자이언트 영웅 토브', attr: 'N', type: 'creature', rarity: 'legend', pack: 'G1',
+    lore: '산을 옮기는 거인 전사. 첫 발을 내디딜 때마다 대지가 울리고 적이 쓰러진다.',
+    lv: [
+      {"cost": 5, "atk": 4, "hp": 7, "kw": [], "entry": [{"op": "dmgAllEnemy", "v": 2}], "text": "등장: 모든 적 크리처에게 2 피해.", "def": 0},
+      {"cost": 6, "atk": 6, "hp": 9, "kw": [], "entry": [{"op": "dmgAllEnemy", "v": 3}], "text": "등장: 모든 적 크리처에게 3 피해.", "def": 0},
+      {"cost": 8, "atk": 8, "hp": 11, "kw": [], "entry": [{"op": "dmgAllEnemy", "v": 4}], "text": "등장: 모든 적 크리처에게 4 피해.", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'n_druid_tarlach', name: '드루이드 타르라크', attr: 'N', type: 'creature', rarity: 'legend', pack: 'G1',
+    lore: '숲의 대드루이드. 그가 주문을 외우면 곁의 나무들이 일어나 곰의 형상으로 변한다.',
+    lv: [
+      {"cost": 4, "atk": 3, "hp": 4, "kw": [], "entry": [{"op": "summonToken", "token": "tok_bear", "count": 1}], "text": "등장: 빈 칸에 곰(4/4) 1마리 소환.", "def": 0},
+      {"cost": 5, "atk": 4, "hp": 5, "kw": [], "entry": [{"op": "summonToken", "token": "tok_bear", "count": 1}], "text": "등장: 빈 칸에 곰(4/4) 1마리 소환.", "def": 0},
+      {"cost": 6, "atk": 5, "hp": 6, "kw": [], "entry": [{"op": "summonToken", "token": "tok_bear", "count": 1}, {"op": "buffAllAlly", "atk": 1, "hp": 1}], "text": "등장: 빈 칸에 곰(4/4) 1마리 소환, 내 크리처 모두 +1/+1.", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'n_arachne', name: '아라우네', attr: 'N', type: 'creature', rarity: 'epic', pack: 'G1',
+    lore: '거미줄 사이에서 기다린다. 그녀가 손을 흔들 때마다 덩굴이 자라나 적을 옭아맨다.',
+    lv: [
+      {"cost": 3, "atk": 1, "hp": 2, "kw": [], "entry": [{"op": "summonToken", "token": "tok_vine", "count": 1}], "text": "등장: 빈 칸에 1/1 덩굴 1개 소환.", "def": 0},
+      {"cost": 4, "atk": 2, "hp": 3, "kw": [], "entry": [{"op": "summonToken", "token": "tok_vine", "count": 2}], "text": "등장: 빈 칸에 1/1 덩굴 2개 소환.", "def": 0},
+      {"cost": 5, "atk": 2, "hp": 4, "kw": [], "entry": [{"op": "summonToken", "token": "tok_vine", "count": 2}], "death": [{"op": "summonToken", "token": "tok_vine", "count": 2}], "text": "등장: 빈 칸에 1/1 덩굴 2개 소환. 유언: 1/1 덩굴 2개 소환.", "def": 0}
+    ]
+  });
   // ============ 주문 8종 분류 ============
   MD.SPELL_CATS = ['공격', '광역', '회복', '강화', '약화', '제거', '부활', '자원'];
   const SPELL_CAT_MAP = {
@@ -1380,7 +1614,11 @@ window.MD = window.MD || {};
     m_mana_surge: ['자원', '공격', '광역'], m_spell_echo: ['공격', '광역'],
     l_light_reflect: ['공격', '강화'], l_blessed_hymn: ['강화', '회복'],
     d_soul_offering: ['제거', '자원'], d_shadow_burst: ['광역', '공격'],
-    n_wild_roar: ['강화'], n_vine_bind: ['약화', '공격']
+    n_wild_roar: ['강화'], n_vine_bind: ['약화', '공격'],
+    /* v38 원작 마비노기 듀얼 1차 25장 신규 주문 6종 분류 */
+    m_magic_missile: ['공격'], m_frogify: ['약화', '제거'],
+    l_holy_spear: ['광역', '제거', '공격'], l_sword_zarka: ['강화'],
+    d_dark_ritual: ['제거', '자원'], d_death_sentence: ['제거']
   };
   C.forEach(c => { if (c.type === 'spell') c.spellCats = SPELL_CAT_MAP[c.id] || ['공격']; });
 
@@ -1403,7 +1641,11 @@ window.MD = window.MD || {};
     m_mana_surge: '마법', m_spell_echo: '마법',
     l_light_reflect: '하이브리드', l_blessed_hymn: '강화',
     d_soul_offering: '저주', d_shadow_burst: '저주',
-    n_wild_roar: '강화', n_vine_bind: '약화'
+    n_wild_roar: '강화', n_vine_bind: '약화',
+    /* v38 원작 마비노기 듀얼 1차 25장 신규 주문 6종 발동 방식 */
+    m_magic_missile: '마법', m_frogify: '약화',
+    l_holy_spear: '마법', l_sword_zarka: '강화',
+    d_dark_ritual: '저주', d_death_sentence: '저주'
   };
   C.forEach(c => {
     if (c.type !== 'spell') return;
@@ -1473,7 +1715,14 @@ window.MD = window.MD || {};
     tok_guard3: { id: 'tok_guard3', name: '황금 경비병', attr: 'G', token: true, art: 'assets/cards/g_relic_guardian.webp', atk: 3, hp: 3, def: 0, kw: ['guard'] },
     tok_skeleton: { id: 'tok_skeleton', name: '해골', attr: 'D', token: true, art: 'assets/cards/d_skeleton.webp', atk: 1, hp: 1, def: 0, kw: [] },
     tok_skeleton2: { id: 'tok_skeleton2', name: '해골', attr: 'D', token: true, art: 'assets/cards/d_skeleton.webp', atk: 2, hp: 2, def: 0, kw: [] },
-    tok_wraith: { id: 'tok_wraith', name: '망령', attr: 'D', token: true, art: 'assets/cards/d_wraith.webp', atk: 3, hp: 2, def: 0, kw: [] }
+    tok_wraith: { id: 'tok_wraith', name: '망령', attr: 'D', token: true, art: 'assets/cards/d_wraith.webp', atk: 3, hp: 2, def: 0, kw: [] },
+    /* v38 원작 카드용 신규 토큰 6종: 고블린(G) · 슬라임/덩굴/엘프 궁수/엘프/곰(N) */
+    tok_goblin: { id: 'tok_goblin', name: '고블린', attr: 'G', token: true, art: 'assets/cards/g_goblin_bomber.webp', atk: 1, hp: 1, def: 0, kw: [] },
+    tok_slime: { id: 'tok_slime', name: '슬라임', attr: 'N', token: true, art: 'assets/cards/tok_slime.webp', atk: 1, hp: 1, def: 0, kw: [] },
+    tok_vine: { id: 'tok_vine', name: '덩굴', attr: 'N', token: true, art: 'assets/cards/n_arachne.webp', atk: 1, hp: 1, def: 0, kw: [] },
+    tok_elf_archer: { id: 'tok_elf_archer', name: '엘프 궁수', attr: 'N', token: true, art: 'assets/cards/n_archer.webp', atk: 1, hp: 2, def: 0, kw: [] },
+    tok_elf: { id: 'tok_elf', name: '엘프', attr: 'N', token: true, art: 'assets/cards/n_elf_tris.webp', atk: 1, hp: 3, def: 0, kw: [] },
+    tok_bear: { id: 'tok_bear', name: '곰', attr: 'N', token: true, art: 'assets/cards/tok_bear.webp', atk: 4, hp: 4, def: 0, kw: [] }
   };
 
   /* ---------------- 기본 보유 & 경제 ---------------- */

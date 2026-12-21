@@ -2059,6 +2059,240 @@ window.MD = window.MD || {};
       {"cost": 7, "target": "none", "eff": [{"op": "buffAllAlly", "atk": 3, "hp": 3}], "text": "내 크리처 모두 +3/+3."}
     ]
   });
+  // ============ 🃏 v41 원작 마비노기 듀얼 4차(마지막) 25종 (210 → 235장 · 원작 100장 완주!) ============
+  // 원작 「마비노기 듀얼」 실제 카드 100장 설계(v38_original_100.json) 중 마지막 4차 배치 — 속성당 5장 (G5·M5·L5·D5·N5)
+  // 희귀도: common 20 · rare 4 · epic 1 · legend 0 · 배치 id 목록은 work/v41_batch4_ids.json (v38 25 + v39 25 + v40 25 + v41 25 = 100장 완주)
+  // 신규 엔진 훅·토큰 없음 — 기존 op(dmgChosen·chain·dmgAllEnemy·addRes·drainEnemyRes·summonToken·healAllAllyCreatures·healHero) + v24/v37 패시브 훅(turnRes·death) + 기존 토큰(tok_guard/tok_guard2/tok_guard3) 사용
+  // --- 골드(G) — 고블린 · 새총 · 마나 물약 · 드래곤 폭격-동쪽 · 드래곤 라이더 폭격 ---
+  C.push({
+    id: 'g_goblin', name: '고블린', attr: 'G', type: 'creature', rarity: 'common', pack: 'G1',
+    lore: "에린의 길가 어디서나 굴러다니는 못된 장난꾼. 떼로 몰리면 꽤 성가시다.",
+    lv: [
+      {"cost": 1, "atk": 2, "hp": 2, "kw": [], "text": "—", "def": 0},
+      {"cost": 2, "atk": 3, "hp": 4, "kw": [], "text": "—", "def": 0},
+      {"cost": 3, "atk": 5, "hp": 6, "kw": [], "text": "—", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'g_slingshot', name: '새총', attr: 'G', type: 'spell', rarity: 'common', pack: 'G1',
+    lore: "동전 한 닢짜리 무기지만, 눈에 맞으면 이야기가 달라진다.",
+    lv: [
+      {"cost": 1, "target": "enemyCreature", "eff": [{"op": "dmgChosen", "v": 2}], "text": "적 크리처 1명에게 2 피해."},
+      {"cost": 2, "target": "enemyCreature", "eff": [{"op": "dmgChosen", "v": 3}], "text": "적 크리처 1명에게 3 피해."},
+      {"cost": 3, "target": "enemyCreature", "eff": [{"op": "dmgChosen", "v": 5}], "text": "적 크리처 1명에게 5 피해."}
+    ]
+  });
+  C.push({
+    id: 'g_mana_potion', name: '마나 물약', attr: 'G', type: 'spell', rarity: 'common', pack: 'G1',
+    lore: "골드를 마나로 바꿔 주는 싸구려 약병. 목 넘김이 좀 거칠다.",
+    lv: [
+      {"cost": 1, "target": "none", "eff": [{"op": "addRes", "attr": "M", "v": 1}], "text": "마나 +1."},
+      {"cost": 2, "target": "none", "eff": [{"op": "addRes", "attr": "M", "v": 2}], "text": "마나 +2."},
+      {"cost": 2, "target": "none", "eff": [{"op": "addRes", "attr": "M", "v": 3}], "text": "마나 +3."}
+    ]
+  });
+  C.push({
+    id: 'g_dragon_bombing', name: '드래곤 폭격-동쪽', attr: 'G', type: 'spell', rarity: 'rare', pack: 'G1',
+    lore: "하늘에서 그림자가 드리우면, 오른쪽부터 차례로 불길이 번진다.",
+    lv: [
+      {"cost": 4, "target": "enemyCreature", "eff": [{"op": "chain", "v": 4, "v2": 2}], "text": "지정 적 크리처에게 4 피해, 양옆 적 크리처에게 2 피해."},
+      {"cost": 5, "target": "enemyCreature", "eff": [{"op": "chain", "v": 6, "v2": 3}], "text": "지정 적 크리처에게 6 피해, 양옆 적 크리처에게 3 피해."},
+      {"cost": 6, "target": "enemyCreature", "eff": [{"op": "chain", "v": 8, "v2": 4}], "text": "지정 적 크리처에게 8 피해, 양옆 적 크리처에게 4 피해."}
+    ]
+  });
+  C.push({
+    id: 'g_dragon_rider_bombing', name: '드래곤 라이더 폭격', attr: 'G', type: 'spell', rarity: 'epic', pack: 'G2',
+    lore: "드래곤 기수들이 하늘을 가로지르며 불화살을 쏟아 붓는다. 쏟아내는 것은 금화만이 아니다.",
+    lv: [
+      {"cost": 5, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 3}], "text": "모든 적 크리처에게 3 피해."},
+      {"cost": 6, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 4}], "text": "모든 적 크리처에게 4 피해."},
+      {"cost": 7, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 5}], "text": "모든 적 크리처에게 5 피해."}
+    ]
+  });
+  // --- 마나(M) — 블랙 스피리트 · 푸른 달빛 우물 · 골렘 · 파이어볼트 · 파이어월 ---
+  C.push({
+    id: 'm_black_spirit', name: '블랙 스피리트', attr: 'M', type: 'creature', rarity: 'common', pack: 'G1',
+    lore: "그림자에 깃든 작은 악령. 얕보면 한 방에 무언가를 잃는다.",
+    lv: [
+      {"cost": 1, "atk": 2, "hp": 1, "kw": [], "text": "—", "def": 0},
+      {"cost": 2, "atk": 3, "hp": 2, "kw": [], "text": "—", "def": 0},
+      {"cost": 3, "atk": 4, "hp": 4, "kw": [], "text": "—", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'm_blue_moon_well', name: '푸른 달빛 우물', attr: 'M', type: 'creature', rarity: 'common', pack: 'G1',
+    lore: "밤마다 푸른 달빛이 고여 오른다. 한 모금 마시면 마력이 샘솟는다.",
+    lv: [
+      {"cost": 2, "atk": 0, "hp": 3, "kw": [], "turnRes": {"attr": "M", "v": 1}, "text": "매 내 턴 시작 시 마나 +1.", "def": 0},
+      {"cost": 3, "atk": 0, "hp": 4, "kw": [], "turnRes": {"attr": "M", "v": 1}, "text": "매 내 턴 시작 시 마나 +1.", "def": 0},
+      {"cost": 4, "atk": 0, "hp": 5, "kw": [], "turnRes": {"attr": "M", "v": 2}, "text": "매 내 턴 시작 시 마나 +2.", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'm_golem', name: '골렘', attr: 'M', type: 'creature', rarity: 'common', pack: 'G2',
+    lore: "돌과 흙이 스스로 일어선 것이다. 느리지만 묵직하게 길을 막아선다.",
+    lv: [
+      {"cost": 4, "atk": 2, "hp": 6, "kw": [], "text": "—", "def": 1},
+      {"cost": 5, "atk": 3, "hp": 8, "kw": [], "text": "—", "def": 1},
+      {"cost": 6, "atk": 4, "hp": 10, "kw": [], "text": "—", "def": 2}
+    ]
+  });
+  C.push({
+    id: 'm_firebolt', name: '파이어볼트', attr: 'M', type: 'spell', rarity: 'common', pack: 'G1',
+    lore: "손끝에서 튀어나온 작은 불덩이. 크기는 작아도 화상은 깊다.",
+    lv: [
+      {"cost": 2, "target": "enemyCreature", "eff": [{"op": "dmgChosen", "v": 3}], "text": "적 크리처 1명에게 3 피해."},
+      {"cost": 2, "target": "enemyCreature", "eff": [{"op": "dmgChosen", "v": 4}], "text": "적 크리처 1명에게 4 피해."},
+      {"cost": 3, "target": "enemyCreature", "eff": [{"op": "dmgChosen", "v": 5}], "text": "적 크리처 1명에게 5 피해."}
+    ]
+  });
+  C.push({
+    id: 'm_firewall', name: '파이어월', attr: 'M', type: 'spell', rarity: 'rare', pack: 'G1',
+    lore: "불길이 전장을 가로질러 벽이 된다. 넘으려는 자는 먼저 타야 한다.",
+    lv: [
+      {"cost": 3, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 2}], "text": "모든 적 크리처에게 2 피해."},
+      {"cost": 4, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 3}], "text": "모든 적 크리처에게 3 피해."},
+      {"cost": 5, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 4}], "text": "모든 적 크리처에게 4 피해."}
+    ]
+  });
+  // --- 빛(L) — 시민 · 천사 · 홀리 미사일 · 세금 · 방벽 건설 ---
+  C.push({
+    id: 'l_citizen', name: '시민', attr: 'L', type: 'creature', rarity: 'common', pack: 'G1',
+    lore: "평범한 마을 사람. 마지막 숨이 떨어지는 순간에도 손에 든 횃불을 놓지 않는다.",
+    lv: [
+      {"cost": 1, "atk": 1, "hp": 2, "kw": [], "death": [{"op": "addRes", "attr": "L", "v": 1}], "text": "유언: 빛 +1.", "def": 0},
+      {"cost": 2, "atk": 2, "hp": 3, "kw": [], "death": [{"op": "addRes", "attr": "L", "v": 1}], "text": "유언: 빛 +1.", "def": 0},
+      {"cost": 3, "atk": 3, "hp": 4, "kw": [], "death": [{"op": "addRes", "attr": "L", "v": 2}], "text": "유언: 빛 +2.", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'l_angel_basic', name: '천사', attr: 'L', type: 'creature', rarity: 'common', pack: 'G2',
+    lore: "하늘에서 내려온 작은 사자. 그가 지나간 자리에는 따뜻한 바람이 남는다.",
+    lv: [
+      {"cost": 2, "atk": 1, "hp": 3, "kw": [], "entry": [{"op": "healAllAllyCreatures", "v": 1}], "text": "등장: 내 크리처 모두 1 회복.", "def": 0},
+      {"cost": 3, "atk": 2, "hp": 4, "kw": [], "entry": [{"op": "healAllAllyCreatures", "v": 2}], "text": "등장: 내 크리처 모두 2 회복.", "def": 0},
+      {"cost": 4, "atk": 2, "hp": 5, "kw": [], "entry": [{"op": "healAllAllyCreatures", "v": 2}, {"op": "healHero", "v": 1}], "text": "등장: 내 크리처 모두 2 회복, 내 영웅 1 회복.", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'l_holy_missile', name: '홀리 미사일', attr: 'L', type: 'spell', rarity: 'common', pack: 'G1',
+    lore: "축복이 담긴 빛줄기가 날아간다. 어둠에 깃든 자에게는 더 아프게 스민다.",
+    lv: [
+      {"cost": 1, "target": "enemyCreature", "eff": [{"op": "dmgChosen", "v": 2}], "text": "적 크리처 1명에게 2 피해."},
+      {"cost": 2, "target": "enemyCreature", "eff": [{"op": "dmgChosen", "v": 3}], "text": "적 크리처 1명에게 3 피해."},
+      {"cost": 2, "target": "enemyCreature", "eff": [{"op": "dmgChosen", "v": 4}], "text": "적 크리처 1명에게 4 피해."}
+    ]
+  });
+  C.push({
+    id: 'l_tax', name: '세금', attr: 'L', type: 'spell', rarity: 'common', pack: 'G1',
+    lore: "왕국이 세금을 걷는다. 조금은 영주에게, 조금은 수도원으로.",
+    lv: [
+      {"cost": 1, "target": "none", "eff": [{"op": "drainEnemyRes", "v": 1}, {"op": "addRes", "attr": "G", "v": 1}, {"op": "addRes", "attr": "L", "v": 1}], "text": "상대 자원 1 감소, 골드 +1, 빛 +1."},
+      {"cost": 2, "target": "none", "eff": [{"op": "drainEnemyRes", "v": 1}, {"op": "addRes", "attr": "G", "v": 1}, {"op": "addRes", "attr": "L", "v": 2}], "text": "상대 자원 1 감소, 골드 +1, 빛 +2."},
+      {"cost": 3, "target": "none", "eff": [{"op": "drainEnemyRes", "v": 2}, {"op": "addRes", "attr": "G", "v": 1}, {"op": "addRes", "attr": "L", "v": 2}], "text": "상대 자원 2 감소, 골드 +1, 빛 +2."}
+    ]
+  });
+  C.push({
+    id: 'l_barricade', name: '방벽 건설', attr: 'L', type: 'spell', rarity: 'rare', pack: 'G1',
+    lore: "망치 소리가 잦아들면 단단한 방벽이 전장을 가른다.",
+    lv: [
+      {"cost": 1, "target": "none", "eff": [{"op": "summonToken", "token": "tok_guard", "count": 1}], "text": "빈 칸에 1/2 경비병 1명 소환."},
+      {"cost": 2, "target": "none", "eff": [{"op": "summonToken", "token": "tok_guard2", "count": 1}], "text": "빈 칸에 2/2 경비병 1명 소환."},
+      {"cost": 3, "target": "none", "eff": [{"op": "summonToken", "token": "tok_guard3", "count": 1}], "text": "빈 칸에 3/3 황금 경비병 1명 소환."}
+    ]
+  });
+  // --- 어둠(D) — 스켈레톤 · 검은 고양이 · 공동묘지 · 리자드맨 · 죽음의 구름 ---
+  C.push({
+    id: 'd_skeleton_unit', name: '스켈레톤', attr: 'D', type: 'creature', rarity: 'common', pack: 'G1',
+    lore: "저장고에서 굴러나온 뼈가 스스로 일어섰다. 묻지도 따지지도 않고 검을 든다.",
+    lv: [
+      {"cost": 1, "atk": 2, "hp": 2, "kw": [], "text": "—", "def": 0},
+      {"cost": 2, "atk": 3, "hp": 3, "kw": [], "text": "—", "def": 0},
+      {"cost": 3, "atk": 4, "hp": 4, "kw": [], "text": "—", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'd_black_cat', name: '검은 고양이', attr: 'D', type: 'creature', rarity: 'common', pack: 'G1',
+    lore: "공동묘지를 어슬렁거린다. 높은 곳에서 내려다보는 노란 눈빛이 묘하게 어둠을 부른다.",
+    lv: [
+      {"cost": 1, "atk": 1, "hp": 2, "kw": [], "turnRes": {"attr": "D", "v": 1}, "text": "매 내 턴 시작 시 어둠 +1.", "def": 0},
+      {"cost": 2, "atk": 2, "hp": 3, "kw": [], "turnRes": {"attr": "D", "v": 1}, "text": "매 내 턴 시작 시 어둠 +1.", "def": 0},
+      {"cost": 3, "atk": 3, "hp": 4, "kw": [], "turnRes": {"attr": "D", "v": 2}, "text": "매 내 턴 시작 시 어둠 +2.", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'd_graveyard', name: '공동묘지', attr: 'D', type: 'creature', rarity: 'common', pack: 'G1',
+    lore: "십자가가 빼곡한 언덕. 밤이 깊을수록 흙 밑에서 속삭임이 잦아든다.",
+    lv: [
+      {"cost": 2, "atk": 0, "hp": 4, "kw": [], "turnRes": {"attr": "D", "v": 1}, "text": "매 내 턴 시작 시 어둠 +1.", "def": 0},
+      {"cost": 3, "atk": 0, "hp": 6, "kw": [], "turnRes": {"attr": "D", "v": 1}, "text": "매 내 턴 시작 시 어둠 +1.", "def": 0},
+      {"cost": 4, "atk": 0, "hp": 8, "kw": [], "turnRes": {"attr": "D", "v": 2}, "text": "매 내 턴 시작 시 어둠 +2.", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'd_lizardman', name: '리자드맨', attr: 'D', type: 'creature', rarity: 'common', pack: 'G3',
+    lore: "늪지대의 비늘 인간. 무리 지어 몰려오면 대열이 순식간에 무너진다.",
+    lv: [
+      {"cost": 2, "atk": 2, "hp": 2, "kw": [], "text": "—", "def": 0},
+      {"cost": 3, "atk": 3, "hp": 3, "kw": [], "text": "—", "def": 0},
+      {"cost": 4, "atk": 4, "hp": 5, "kw": [], "text": "—", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'd_death_cloud', name: '죽음의 구름', attr: 'D', type: 'spell', rarity: 'common', pack: 'G1',
+    lore: "검은 안개가 전장을 뒤덮는다. 숨을 쉴 때마다 생기가 빠져나간다.",
+    lv: [
+      {"cost": 2, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 2}], "text": "모든 적 크리처에게 2 피해."},
+      {"cost": 3, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 3}], "text": "모든 적 크리처에게 3 피해."},
+      {"cost": 4, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 4}], "text": "모든 적 크리처에게 4 피해."}
+    ]
+  });
+  // --- 자연(N) — 여우 · 엘프 · 사냥개 · 통나무 함정 · 사냥 ---
+  C.push({
+    id: 'n_fox', name: '여우', attr: 'N', type: 'creature', rarity: 'common', pack: 'G1',
+    lore: "눈보다 빠르게 숲을 가른다. 가만히 있어도 꼬리 끝이 아른거린다.",
+    lv: [
+      {"cost": 1, "atk": 2, "hp": 2, "kw": [], "text": "—", "def": 0},
+      {"cost": 2, "atk": 3, "hp": 3, "kw": [], "text": "—", "def": 0},
+      {"cost": 3, "atk": 4, "hp": 5, "kw": [], "text": "—", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'n_elf', name: '엘프', attr: 'N', type: 'creature', rarity: 'common', pack: 'G1',
+    lore: "숲의 가호를 받은 종족. 겉보기보다 훨씬 질기다.",
+    lv: [
+      {"cost": 1, "atk": 1, "hp": 3, "kw": [], "text": "—", "def": 0},
+      {"cost": 2, "atk": 2, "hp": 5, "kw": [], "text": "—", "def": 0},
+      {"cost": 3, "atk": 3, "hp": 7, "kw": [], "text": "—", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'n_hound', name: '사냥개', attr: 'N', type: 'creature', rarity: 'common', pack: 'G2',
+    lore: "주인의 한마디에 곧바로 달려 나간다. 사냥감의 앞자리를 노리는 영리한 사냥개.",
+    lv: [
+      {"cost": 1, "atk": 2, "hp": 2, "kw": [], "text": "—", "def": 0},
+      {"cost": 2, "atk": 3, "hp": 4, "kw": [], "text": "—", "def": 0},
+      {"cost": 3, "atk": 4, "hp": 5, "kw": [], "text": "—", "def": 0}
+    ]
+  });
+  C.push({
+    id: 'n_logtrap', name: '통나무 함정', attr: 'N', type: 'spell', rarity: 'common', pack: 'G1',
+    lore: "숲길에 쌓아 둔 통나무 한 줌. 한 번 굴러가면 멈추지 않는다.",
+    lv: [
+      {"cost": 1, "target": "enemyCreature", "eff": [{"op": "dmgChosen", "v": 2}], "text": "적 크리처 1명에게 2 피해."},
+      {"cost": 2, "target": "enemyCreature", "eff": [{"op": "dmgChosen", "v": 3}], "text": "적 크리처 1명에게 3 피해."},
+      {"cost": 3, "target": "enemyCreature", "eff": [{"op": "dmgChosen", "v": 5}], "text": "적 크리처 1명에게 5 피해."}
+    ]
+  });
+  C.push({
+    id: 'n_hunt', name: '사냥', attr: 'N', type: 'spell', rarity: 'rare', pack: 'G1',
+    lore: "날카로운 화살 한 발로 끝낸다. 고립된 먹잇감에게는 더 치명적이다.",
+    lv: [
+      {"cost": 2, "target": "enemyCreature", "eff": [{"op": "dmgChosen", "v": 3}], "text": "적 크리처 1명에게 3 피해."},
+      {"cost": 3, "target": "enemyCreature", "eff": [{"op": "dmgChosen", "v": 4}], "text": "적 크리처 1명에게 4 피해."},
+      {"cost": 4, "target": "enemyCreature", "eff": [{"op": "dmgChosen", "v": 6}], "text": "적 크리처 1명에게 6 피해."}
+    ]
+  });
   // ============ 주문 8종 분류 ============
   MD.SPELL_CATS = ['공격', '광역', '회복', '강화', '약화', '제거', '부활', '자원'];
   const SPELL_CAT_MAP = {
@@ -2092,7 +2326,12 @@ window.MD = window.MD || {};
     l_aegis: ['강화'], d_hell_gate: ['부활'], n_rain_of_life: ['회복'], n_giantize: ['강화'],
     /* v40 원작 마비노기 듀얼 3차 25장 신규 주문 6종 분류 */
     g_blood_aurora: ['강화'], m_thunder: ['공격', '광역'], d_ghost_summon: ['강화'],
-    d_arrow_revenge: ['공격'], n_earthquake: ['광역', '공격'], n_nature_fury: ['강화']
+    d_arrow_revenge: ['공격'], n_earthquake: ['광역', '공격'], n_nature_fury: ['강화'],
+    /* v41 원작 마비노기 듀얼 4차(마지막) 25장 신규 주문 12종 분류 */
+    g_slingshot: ['공격'], g_mana_potion: ['자원'], g_dragon_bombing: ['공격', '광역'], g_dragon_rider_bombing: ['공격', '광역'],
+    m_firebolt: ['공격'], m_firewall: ['광역', '공격'],
+    l_holy_missile: ['공격'], l_tax: ['자원', '약화'], l_barricade: ['강화'],
+    d_death_cloud: ['광역', '약화'], n_logtrap: ['공격', '약화'], n_hunt: ['공격']
   };
   C.forEach(c => { if (c.type === 'spell') c.spellCats = SPELL_CAT_MAP[c.id] || ['공격']; });
 
@@ -2125,7 +2364,12 @@ window.MD = window.MD || {};
     l_aegis: '강화', d_hell_gate: '저주', n_rain_of_life: '강화', n_giantize: '강화',
     /* v40 원작 마비노기 듀얼 3차 25장 신규 주문 6종 발동 방식 */
     g_blood_aurora: '강화', m_thunder: '마법', d_ghost_summon: '저주',
-    d_arrow_revenge: '저주', n_earthquake: '마법', n_nature_fury: '강화'
+    d_arrow_revenge: '저주', n_earthquake: '마법', n_nature_fury: '강화',
+    /* v41 원작 마비노기 듀얼 4차(마지막) 25장 신규 주문 12종 발동 방식 */
+    g_slingshot: '마법', g_mana_potion: '강화', g_dragon_bombing: '마법', g_dragon_rider_bombing: '마법',
+    m_firebolt: '마법', m_firewall: '마법',
+    l_holy_missile: '마법', l_tax: '강화', l_barricade: '강화',
+    d_death_cloud: '저주', n_logtrap: '약화', n_hunt: '마법'
   };
   C.forEach(c => {
     if (c.type !== 'spell') return;

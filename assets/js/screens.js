@@ -21,6 +21,8 @@
     if (id !== 'battle') { if (MD.Battle && MD.Battle.pvpTimer) { clearInterval(MD.Battle.pvpTimer); MD.Battle.pvpTimer = null; } if (MD.Battle && MD.Battle.cancelAuto) { try { MD.Battle.cancelAuto(); } catch (e) { } } }   /* v30: 전투 화면을 떠나면 GM 자동 전투 루프도 중단 */
     if (renderers[id]) renderers[id]();
     UI.closeModal();
+    /* v46: 원작풍 하단 5탭·햄버거 시트 크롬 동기화 (전투 화면에서는 5탭 자동 숨김) */
+    try { if (MD.Orig && MD.Orig.onShow) MD.Orig.onShow(id); } catch (e) { }
   };
   UI.refresh = function () { if (UI.current && renderers[UI.current]) renderers[UI.current](); };
 
@@ -42,6 +44,8 @@
 
   /* ================= 로비 ================= */
   renderers.lobby = function () {
+    /* v46: 원작풍 메인 로비(상단 상태 바 · G1 시즌 배너 · 추천 카드 3장 · 하단 5탭 · 햄버거 시트) */
+    if (MD.Orig && MD.Orig.renderLobby) { MD.Orig.renderLobby(document.getElementById('screen-lobby')); return; }
     const el = document.getElementById('screen-lobby');
     const deck = Core.activeDeck();
     const mlist = Core.missionList();

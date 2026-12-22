@@ -327,7 +327,7 @@
     var UI = MD.UI, Core = MD.Core;
     /* 게임 초기화(Core.boot → 로비 렌더)가 끝날 때까지 잠깐 대기 */
     for (var i = 0; i < 200; i++) {
-      if (UI && Core && UI.current === 'lobby' && document.querySelector('#screen-lobby .wallet')) break;
+      if (UI && Core && UI.current === 'lobby' && document.querySelector('#screen-lobby .orig-wallet, #screen-lobby .wallet')) break;
       await sleep(50);
     }
     var res = redeemGiftCode(code);

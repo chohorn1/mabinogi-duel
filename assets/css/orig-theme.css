@@ -1,0 +1,199 @@
+/* ============================================================
+   마비노기 듀얼: 에린 아레나 — v46 원작풍 테마 (orig-theme.css)
+   · 원작 「마비노기 듀얼」(2015) 로비 디자인 토큰:
+     양피지/크림(#e9e2d2) · 짙은 남색(#141b2e) · 금박(#d8b25a)
+   · 상단 상태 바 · 시즌 배너 · 공지 티커 · 추천 카드 3장 · 캡슐 버튼
+     · 하단 고정 5탭 내비게이션 · 햄버거 슬라이드 시트 · 렌탈 랜덤덱 모달
+   · 모든 신규 선택자는 .orig-* / #orig-* 접두사 → 기존 화면 CSS 와 충돌 없음
+   · 기존 화면(story · battle · deck · collection · shop · arena · pvp · profile)은
+     기능/스타일을 건드리지 않고, 하단 5탭이 보이는 동안에만 화면 하단 여백을 준다.
+   ============================================================ */
+:root{
+  --orig-paper:#e9e2d2;
+  --orig-paper-hi:#f3ede1;
+  --orig-paper-lo:#d8cfba;
+  --orig-ink:#2a2318;
+  --orig-ink-dim:#6f6450;
+  --orig-navy:#141b2e;
+  --orig-navy-2:#1d263e;
+  --orig-gold:#d8b25a;
+  --orig-gold-hi:#ffe9a8;
+  --orig-cyan:#1b9cc4;
+  --orig-pink:#e2336b;
+  --orig-tab-h:66px;
+}
+
+/* 하단 5탭이 보이는 화면(전투 제외)은 탭 높이만큼 아래 여백을 확보 → 콘텐츠 가림 0 */
+#app.orig-tabs-on .screen{padding-bottom:calc(var(--orig-tab-h) + env(safe-area-inset-bottom, 0px));}
+#app.orig-tabs-on .screen.battle{padding-bottom:0;}
+
+/* ============================================================
+   로비 — 전체 골격
+   ============================================================ */
+.orig-lobby{position:relative; flex:1 1 auto; min-width:0; display:flex; flex-direction:column; background:var(--orig-paper); color:var(--orig-ink);}
+
+/* ---- 상단(어두운 키아트 영역): 상태 바 + G1 시즌 배너 ---- */
+.orig-hero{position:relative; overflow:hidden; background:#0e1424; padding:calc(6px + env(safe-area-inset-top, 0px)) 10px 12px; display:flex; flex-direction:column; gap:9px; border-bottom:3px solid #bda86e;}
+.orig-hero-bg{position:absolute; inset:0; background-position:center 30%; background-size:cover; background-repeat:no-repeat; opacity:.55;}
+.orig-hero::after{content:''; position:absolute; inset:0; z-index:0; pointer-events:none; background:linear-gradient(180deg, rgba(6,10,20,.86) 0%, rgba(10,15,28,.5) 42%, rgba(14,20,36,.9) 100%);}
+.orig-hero > *{position:relative; z-index:1;}
+
+/* ---- 상단 상태 바 ---- */
+.orig-topbar{display:flex; flex-direction:column; gap:7px; min-width:0;}
+.orig-tb-row{display:flex; align-items:center; gap:8px; min-width:0;}
+.orig-tb-sub{gap:6px;}
+
+.orig-avatar{position:relative; flex:0 0 auto; width:46px; height:46px; border-radius:50%; padding:0; background:#1a2238; border:2.5px solid #e8547a; box-shadow:0 0 0 2px rgba(0,0,0,.4), 0 2px 8px rgba(0,0,0,.55);}
+.orig-avatar img{width:100%; height:100%; border-radius:50%; object-fit:cover; display:block;}
+.orig-lv-badge{position:absolute; right:-6px; bottom:-5px; min-width:21px; height:21px; padding:0 5px; border-radius:99px; display:grid; place-items:center; background:linear-gradient(180deg,#ff6b8a,#c92650); border:1.5px solid #ffd9a0; color:#fff; font:800 11.5px/1 var(--f-num); box-shadow:0 1px 4px rgba(0,0,0,.6);}
+
+.orig-id{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px;}
+.orig-name-row{display:flex; align-items:center; gap:6px; min-width:0;}
+.orig-name{flex:0 1 auto; min-width:0; font-weight:800; font-size:15px; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.85); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-rank{flex:0 0 auto; font-family:var(--f-num); font-size:11px; font-weight:700; letter-spacing:.02em; color:var(--orig-gold-hi); background:rgba(0,0,0,.42); border:1px solid rgba(216,178,90,.55); border-radius:99px; padding:1px 6px; white-space:nowrap;}
+.orig-rating{flex:0 0 auto; font-family:var(--f-num); font-size:11px; color:#d9d2c0; white-space:nowrap;}
+
+.orig-menu-btn{flex:0 0 auto; width:42px; height:42px; border-radius:11px; display:grid; place-items:center; color:#fff; font-size:22px; line-height:1; background:linear-gradient(180deg, rgba(66,80,118,.95), rgba(24,32,54,.95)); border:1px solid rgba(216,178,90,.62); box-shadow:0 2px 0 rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.18);}
+.orig-menu-btn:active{transform:translateY(1px);}
+
+/* 경험치 게이지 */
+.orig-exp{flex:1 1 56px; min-width:0; display:flex; flex-direction:column; gap:2px;}
+.orig-exp-top{display:flex; align-items:baseline; justify-content:space-between; gap:4px; font-family:var(--f-num); font-size:10px; line-height:1; color:#cfd6e6; white-space:nowrap; overflow:hidden;}
+.orig-exp-top b{color:var(--orig-gold-hi); font-weight:700;}
+.orig-exp-track{position:relative; height:8px; border-radius:99px; background:rgba(4,8,16,.72); border:1px solid rgba(255,255,255,.16); overflow:hidden;}
+.orig-exp-track i{position:absolute; left:0; top:0; bottom:0; border-radius:99px; background:linear-gradient(90deg,#5fa8ff,#9fe0ff); box-shadow:0 0 6px rgba(120,190,255,.7);}
+
+/* 스태미나(원작 붉은 캡슐 바 — Phase 1 임시 표시 · GM은 ∞) */
+.orig-stamina{flex:0 0 auto; width:72px;}
+.orig-stamina-bar{position:relative; height:22px; border-radius:99px; background:rgba(6,8,16,.72); border:1px solid rgba(255,120,150,.55); overflow:hidden; display:flex; align-items:center; justify-content:center;}
+.orig-stamina-bar i{position:absolute; left:0; top:0; bottom:0; background:linear-gradient(90deg,#ff5c8c,#ff9ab8); opacity:.92;}
+.orig-stamina-bar span{position:relative; z-index:1; font-family:var(--f-num); font-weight:800; font-size:11px; color:#fff; text-shadow:0 1px 2px rgba(80,0,20,.9); white-space:nowrap; letter-spacing:.01em;}
+
+/* 재화 3종 (골드 · 보석 · 별빛) */
+.orig-wallet{flex:0 0 auto; display:flex; align-items:center; gap:4px;}
+.orig-coin{display:inline-flex; align-items:center; gap:3px; height:23px; padding:0 6px 0 3px; border-radius:99px; background:rgba(4,8,18,.62); border:1px solid rgba(216,178,90,.35); font-family:var(--f-num); font-weight:700; font-size:12px; color:#fff; white-space:nowrap;}
+.orig-coin .ci{flex:0 0 auto; width:16px; height:16px; border-radius:50%; display:grid; place-items:center; font-size:9px; font-weight:800; font-family:var(--f-num); color:#231603;}
+.orig-coin.gold .ci{background:radial-gradient(circle at 32% 28%,#fff6cc,#f4c964 45%,#9a6c1c);}
+.orig-coin.gem .ci{background:radial-gradient(circle at 32% 28%,#fff,#7dd0ff 40%,#3b5bff); color:#fff;}
+.orig-coin.star .ci{background:radial-gradient(circle at 32% 28%,#fff,#d9b6ff 45%,#7a3bc4); color:#2a1148;}
+
+/* ---- G1 시즌 배너 (보유 카드 아트 배경) ---- */
+.orig-season{position:relative; display:block; width:100%; height:152px; padding:0; border-radius:12px; overflow:hidden; text-align:left; color:#fff; background:#101827; border:2px solid rgba(216,178,90,.85); box-shadow:0 6px 18px rgba(0,0,0,.55);}
+.orig-season-art{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 28%; filter:saturate(1.08) brightness(.84);}
+.orig-season-shade{position:absolute; inset:0; background:linear-gradient(90deg, rgba(6,10,20,.9) 0%, rgba(6,10,20,.56) 46%, rgba(6,10,20,.1) 100%), linear-gradient(180deg, rgba(0,0,0,.08) 0%, rgba(4,7,14,.74) 100%);}
+.orig-season-txt{position:absolute; left:12px; right:88px; bottom:10px; display:flex; flex-direction:column; gap:1px; min-width:0;}
+.orig-season-g{font-family:var(--f-num); font-weight:800; font-size:38px; line-height:.88; letter-spacing:.02em; color:var(--orig-gold-hi); text-shadow:0 2px 0 #2a1c05, 0 0 16px rgba(255,200,90,.55);}
+.orig-season-title{font-family:var(--f-head); font-size:21px; line-height:1.12; color:#fff; text-shadow:0 2px 4px rgba(0,0,0,.9); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-season-sub{font-size:11px; color:#d8d2c4; margin-top:2px; text-shadow:0 1px 2px #000; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-season-go{position:absolute; right:10px; bottom:12px; padding:5px 10px; border-radius:99px; font-size:12px; font-weight:800; color:#221605; background:linear-gradient(180deg,#ffe7a0,#f4c964 42%,#b9852a); border:1px solid #7c5a18; box-shadow:0 2px 0 #4a3410; white-space:nowrap;}
+
+/* ---- 양피지 패널 ---- */
+.orig-paper{flex:1 1 auto; display:flex; flex-direction:column; padding:10px 10px 14px; background:linear-gradient(180deg, var(--orig-paper-hi) 0%, var(--orig-paper) 42%, #e2dac7 100%);}
+.orig-paper-inner{display:flex; flex-direction:column; gap:9px; width:100%; min-width:0;}
+
+/* 공지 티커 (1줄) */
+.orig-ticker{display:flex; align-items:center; gap:6px; min-width:0; height:30px; padding:0 8px 0 4px; border-radius:8px; background:var(--orig-navy-2); color:#f2ead6; border:1px solid rgba(216,178,90,.55); font-size:11.5px; overflow:hidden;}
+.orig-ticker-tag{flex:0 0 auto; font-weight:800; font-size:10.5px; color:#1d263e; background:linear-gradient(180deg,#ffe7a0,var(--orig-gold)); padding:2px 6px; border-radius:99px;}
+.orig-ticker-track{flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+
+/* 이벤트 배너 1줄 */
+.orig-event{display:flex; align-items:center; gap:8px; width:100%; height:44px; padding:0 10px; border-radius:10px; background:linear-gradient(90deg, #2a1f18 0%, #3a2418 55%, #1c1620 100%); border:1px solid rgba(216,178,90,.5); color:#ffe9c4; text-align:left; box-shadow:0 2px 6px rgba(0,0,0,.25);}
+.orig-event .oe-tag{flex:0 0 auto; font-size:10px; font-weight:800; color:#fff; background:linear-gradient(180deg,#e5566b,#a9203a); border-radius:99px; padding:2px 6px;}
+.orig-event .oe-txt{flex:1 1 auto; min-width:0; font-size:12px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-event .oe-go{flex:0 0 auto; font-size:11px; color:#ffd76a;}
+
+/* 섹션 헤더 */
+.orig-sec-head{display:flex; align-items:center; gap:8px; min-width:0;}
+.orig-sec-title{font-family:var(--f-head); font-size:16px; color:var(--orig-ink); letter-spacing:.01em;}
+.orig-sec-more{margin-left:auto; flex:0 0 auto; font-size:11.5px; font-weight:800; color:#7a5a18; padding:5px 9px; border-radius:99px; border:1px solid #b99b55; background:#fff7e2; min-height:32px;}
+
+/* 추천/화제 카드 3장 */
+.orig-featured{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:7px;}
+.orig-feature{position:relative; display:flex; flex-direction:column; min-width:0; border-radius:10px; overflow:hidden; background:linear-gradient(180deg,#fffaf0,#e8dfca); border:1.5px solid #b99b55; box-shadow:0 2px 6px rgba(60,40,10,.22); text-align:left; padding:0; color:var(--orig-ink);}
+.orig-feature-img{position:relative; display:block; width:100%; aspect-ratio:4/3; overflow:hidden; background:#1a2238;}
+.orig-feature-img img{width:100%; height:100%; object-fit:cover; display:block;}
+.orig-feature-rar{position:absolute; left:4px; top:4px; max-width:calc(100% - 8px); font-size:9.5px; font-weight:800; padding:1px 5px; border-radius:99px; color:#1a1206; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-feature-body{display:flex; flex-direction:column; gap:1px; padding:5px 6px 6px; min-width:0;}
+.orig-feature-name{font-size:11.5px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-feature-sub{font-size:10px; color:#7a6a4e; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+
+/* 빠른 진입 / 렌탈 랜덤덱 — 원작풍 캡슐 버튼 */
+.orig-quick{display:grid; grid-template-columns:1.12fr 1fr; gap:8px;}
+.orig-btn{display:inline-flex; align-items:center; justify-content:center; gap:5px; min-width:0; min-height:44px; padding:6px 10px; border-radius:99px; font-weight:800; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-btn-blue{color:#fff; background:linear-gradient(180deg,#8fd0ff 0%,#3f8ee8 45%,#1f5fb8 100%); border:1px solid #163e7c; box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 3px 0 #12325f, 0 5px 12px rgba(0,0,0,.35); text-shadow:0 1px 1px rgba(0,20,60,.6);}
+.orig-btn-gray{color:#f4efe2; background:linear-gradient(180deg,#7d8798 0%,#4d5668 45%,#333b4c 100%); border:1px solid #232a3a; box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 3px 0 #1b2130, 0 5px 12px rgba(0,0,0,.35);}
+.orig-btn:active{transform:translateY(1px);}
+
+/* ============================================================
+   하단 고정 5탭 내비게이션 (전투 화면에서는 자동 숨김)
+   ============================================================ */
+#orig-tabbar{position:fixed; left:0; right:0; bottom:0; z-index:90; display:flex; align-items:stretch; justify-content:center; gap:4px; padding:5px 6px calc(5px + env(safe-area-inset-bottom, 0px)); background:linear-gradient(180deg, rgba(16,21,34,.86), rgba(8,11,20,.98)); border-top:1px solid rgba(216,178,90,.55); box-shadow:0 -4px 14px rgba(0,0,0,.55); backdrop-filter:blur(6px);}
+#orig-tabbar.hidden{display:none !important;}
+.orig-tab{position:relative; flex:1 1 0; min-width:0; height:54px; border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; color:#e8e2d2; background:linear-gradient(180deg, rgba(124,134,150,.42), rgba(52,60,78,.42)); border:1px solid rgba(255,255,255,.12); box-shadow:inset 0 1px 0 rgba(255,255,255,.12);}
+.orig-tab svg{width:22px; height:22px; display:block; flex:0 0 auto;}
+.orig-tab .orig-tab-lb{font-size:10.5px; font-weight:700; letter-spacing:-.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; line-height:1.1;}
+.orig-tab.active{color:var(--orig-gold-hi); border-color:#e8c673; background:linear-gradient(180deg, rgba(120,96,36,.78), rgba(58,44,14,.88)); box-shadow:0 0 0 1px rgba(232,198,115,.5), 0 0 12px rgba(232,198,115,.35), inset 0 1px 0 rgba(255,240,200,.35);}
+.orig-tab-home{flex:0 0 46px; width:46px;}
+.orig-tab-home svg{width:20px; height:20px;}
+.orig-tab-dot{position:absolute; right:5px; top:4px; width:7px; height:7px; border-radius:50%; background:#ff5d6e; box-shadow:0 0 6px rgba(255,93,110,.9);}
+
+/* ============================================================
+   햄버거 슬라이드 시트 (☰) — 원작처럼 오른쪽 흰 패널
+   ============================================================ */
+.orig-sheet-backdrop{position:fixed; inset:0; z-index:180; display:none; background:rgba(4,6,12,.6);}
+.orig-sheet-backdrop.open{display:block;}
+.orig-sheet{position:fixed; top:0; right:0; bottom:0; z-index:185; width:min(86vw, 344px); display:none; flex-direction:column; background:linear-gradient(180deg,#f8f5ee,#ece7db); color:#2f3340; box-shadow:-8px 0 24px rgba(0,0,0,.55); border-left:1px solid #cfc6b2; padding-top:calc(6px + env(safe-area-inset-top, 0px));}
+.orig-sheet.open{display:flex;}
+.orig-sheet-head{display:flex; align-items:center; gap:8px; padding:4px 12px 8px; border-bottom:1px solid #d6cdb9;}
+.orig-sheet-title{font-family:var(--f-head); font-size:17px; color:var(--orig-navy-2);}
+.orig-sheet-close{margin-left:auto; width:38px; height:38px; border-radius:50%; display:grid; place-items:center; background:#e4decf; border:1px solid #c7bda6; font-size:15px; font-weight:800; color:#3a3f4d;}
+.orig-sheet-list{flex:1 1 auto; min-height:0; overflow-y:auto; padding:4px 6px 10px; display:flex; flex-direction:column;}
+.orig-sheet-item{display:flex; align-items:center; gap:10px; width:100%; min-width:0; min-height:46px; padding:7px 10px; border-radius:8px; text-align:left; color:#2f3340; font-size:13.5px; font-weight:700; border-bottom:1px solid #ddd5c4;}
+.orig-sheet-item:active{background:#e2dccb;}
+.orig-sheet-ico{flex:0 0 24px; width:24px; height:24px; display:grid; place-items:center; color:var(--orig-cyan);}
+.orig-sheet-ico svg{width:21px; height:21px; display:block;}
+.orig-sheet-lb{flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-sheet-val{flex:0 0 auto; max-width:46%; font-size:11px; font-weight:800; color:#8a5a12; background:#fff3d4; border:1px solid #d9bc7c; border-radius:99px; padding:2px 7px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-sheet-sep{height:1px; background:#d6cdb9; margin:4px 8px; flex:0 0 auto;}
+.orig-sheet-foot{padding:8px 14px calc(10px + env(safe-area-inset-bottom, 0px)); border-top:1px solid #d6cdb9; font-size:10.5px; color:#857c6a; line-height:1.55;}
+
+/* ============================================================
+   렌탈 랜덤덱 모달 (기존 .modal 다크 패널 위에 얹는 카드 그리드)
+   ============================================================ */
+.orig-rental-grid{display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; margin:8px 0;}
+.orig-rental-card{position:relative; min-width:0; border-radius:8px; overflow:hidden; border:1px solid rgba(216,178,90,.55); background:var(--orig-navy);}
+.orig-rental-card img{width:100%; aspect-ratio:4/3; object-fit:cover; display:block;}
+.orig-rental-card b{display:block; padding:3px 4px 4px; font-size:9.5px; font-weight:700; color:#ffe9c4; background:rgba(8,12,22,.92); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-rental-meta{font-size:11.5px; color:#cfd6e6; line-height:1.5; margin-top:4px;}
+.orig-diff-row{display:flex; gap:6px; flex-wrap:wrap; margin:6px 0 2px;}
+.orig-diff-btn{min-height:38px; padding:4px 11px; border-radius:99px; font-size:12px; font-weight:800; color:#e9e2d2; border:1px solid rgba(216,178,90,.4); background:rgba(30,38,62,.9);}
+.orig-diff-btn.active{color:#221605; background:linear-gradient(180deg,#ffe7a0,var(--orig-gold)); border-color:#ffe9a8;}
+
+/* ============================================================
+   태블릿 / 갤럭시 폴드 펼침(≥600px) 대응
+   ============================================================ */
+@media (min-width:600px){
+  #orig-tabbar{gap:8px;}
+  .orig-tab{flex:0 1 116px;}
+  .orig-tab-home{flex:0 0 56px; width:56px;}
+  .orig-hero{padding:calc(8px + env(safe-area-inset-top, 0px)) 24px 16px;}
+  .orig-topbar, .orig-season{max-width:640px; width:100%; align-self:center;}
+  .orig-season{height:152px;}
+  .orig-season-g{font-size:44px;}
+  .orig-season-title{font-size:25px;}
+  .orig-season-sub{font-size:12px;}
+  .orig-paper{padding:14px 24px 18px;}
+  .orig-paper-inner{max-width:640px; margin:0 auto;}
+  .orig-feature-name{font-size:13px;}
+  .orig-feature-sub{font-size:11px;}
+  .orig-sheet{width:min(70vw, 380px);}
+}
+@media (min-width:600px) and (max-height:760px){
+  .orig-hero{padding-top:calc(6px + env(safe-area-inset-top, 0px)); padding-bottom:10px; gap:7px;}
+  .orig-season{height:116px;}
+  .orig-season-g{font-size:34px;}
+  .orig-season-title{font-size:21px;}
+  .orig-paper{padding-top:10px; padding-bottom:12px;}
+  .orig-paper-inner{gap:7px;}
+  .orig-feature-img{aspect-ratio:16/9;}
+}

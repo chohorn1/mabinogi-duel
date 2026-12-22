@@ -257,7 +257,164 @@
     return `<div class="sort-row"><span class="sort-lbl">정렬</span>${SORT_MODES.map(([k, n]) => `<button class="fchip sort-chip ${cur === k ? 'active' : ''}" data-${dataAttr}="${k}">${n}</button>`).join('')}</div>`;
   }
 
-  const DK = S.deckState = { slot: 0, viewingPreset: null, fAttr: 'ALL', fType: 'ALL', fCat: 'ALL', fRarity: 'ALL', fBoss: false, ownedOnly: false, editing: 0, sort: 'rarity' };
+  /* ============================================================
+     🔍 v45 카드 조회 — LIKE 부분 일치 검색 (도감 · 덱 빌더)
+     · 대소문자 무시 %검색어% 부분 일치 · 공백 다중 단어 AND
+     · 카드명 / 효과(각 레벨 텍스트) / 키워드 / 주문 분류 / 속성 / 등급 / 타입 / 팩·시즌
+     · 한국어 초성(ㄱㅂㄹ → 고블린) · 기존 속성·등급·타입 필터와 AND 결합
+     ============================================================ */
+  const CHOSEONG_JAMO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  const CHOSEONG_FOLD = { 'ㄲ': 'ㄱ', 'ㄸ': 'ㄷ', 'ㅃ': 'ㅂ', 'ㅆ': 'ㅅ', 'ㅉ': 'ㅈ' };
+  function foldChoseong(s) { let out = ''; for (const ch of String(s || '')) out += (CHOSEONG_FOLD[ch] || ch); return out; }
+  function toChoseong(text) {
+    let out = '';
+    for (const ch of String(text || '')) {
+      const code = ch.charCodeAt(0);
+      if (code >= 0xAC00 && code <= 0xD7A3) out += CHOSEONG_JAMO[Math.floor((code - 0xAC00) / 588)];
+      else if (/[a-zA-Z0-9]/.test(ch)) out += ch.toLowerCase();
+    }
+    return foldChoseong(out);
+  }
+  const SEARCH_INDEX_CACHE = Object.create(null);
+  function cardSearchIndex(c) {
+    let ix = SEARCH_INDEX_CACHE[c.id];
+    if (ix) return ix;
+    const kwNames = [];
+    (c.lv || []).forEach(l => (l.kw || []).forEach(k => {
+      const key = String(k).split(':')[0];
+      kwNames.push(key);
+      const info = MD.KW_INFO && MD.KW_INFO[key];
+      if (info && info.name) kwNames.push(info.name);
+    }));
+    const attr = MD.ATTRS[c.attr] || {};
+    const rar = MD.RARITY[c.rarity] || {};
+    const parts = [
+      c.name, c.lore || '',
+      ...((c.lv || []).map(l => (l.text && l.text !== '—') ? l.text : '')),
+      ...kwNames,
+      c.spellCat || '', c.castMode || '', ...(c.spellCats || []),
+      c.attr || '', attr.name || '',
+      c.rarity || '', rar.name || '',
+      c.type === 'spell' ? '주문 spell' : '크리처 creature',
+      c.pack || ''
+    ];
+    ix = { text: parts.join(' \n ').toLowerCase(), nameChoseong: toChoseong(c.name) };
+    SEARCH_INDEX_CACHE[c.id] = ix;
+    return ix;
+  }
+  const CONSONANT_ONLY = /^[ㄱ-ㅎ]+$/;
+  const ATTR_KEY_ONLY = { g: 1, m: 1, l: 1, d: 1, n: 1 };
+  /* 다중 단어 AND — 각 단어가 검색 대상 필드 어딘가에 부분 일치(LIKE %단어%)해야 한다.
+     일반 텍스트 일치를 먼저 보고, 단어가 자음(초성)뿐일 때만 카드명 초성과 비교한다.
+     한 글자 영문 속성키(G/M/L/D/N)는 다른 글자(팩 코드 G1~G4 등)에 묻히지 않게 속성과 정확히 비교한다. */
+  function cardMatchesQuery(c, query) {
+    const terms = String(query == null ? '' : query).trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (!terms.length) return true;
+    const ix = cardSearchIndex(c);
+    for (const term of terms) {
+      if (term.length === 1 && ATTR_KEY_ONLY[term]) { if (String(c.attr || '').toLowerCase() === term) continue; return false; }
+      if (ix.text.indexOf(term) >= 0) continue;
+      if (CONSONANT_ONLY.test(term) && ix.nameChoseong.indexOf(foldChoseong(term)) >= 0) continue;
+      return false;
+    }
+    return true;
+  }
+  S.cardMatchesQuery = cardMatchesQuery;
+
+  function searchBarHTML(kind, q, count) {
+    const has = !!(q && String(q).trim());
+    return `<div class="md-search-row">
+        <div class="md-search-box">
+          <span class="md-search-ico" aria-hidden="true">🔍</span>
+          <input class="input-dark md-search-input" id="${kind}-search" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="카드 검색 — 이름·효과·속성·등급·팩 · 초성 ㄱㅂㄹ" aria-label="카드 검색" value="${UI.esc(q || '')}">
+          <button type="button" class="md-search-clear" id="${kind}-search-clear" aria-label="검색어 초기화" title="검색어 초기화"${has ? '' : ' hidden'}>✕</button>
+        </div>
+        <span class="md-search-count${has ? ' on' : ''}" id="${kind}-search-count" aria-live="polite">${count}장</span>
+      </div>`;
+  }
+
+  /* 입력 중에는 화면 전체를 다시 그리지 않고 결과 그리드·건수만 갱신한다.
+     (한글 IME 조합 · 포커스 · 커서 · 모바일 키보드 유지) */
+  function bindSearchInput(el, kind, state, apply) {
+    const inp = el.querySelector('#' + kind + '-search');
+    if (!inp) return;
+    const clr = el.querySelector('#' + kind + '-search-clear');
+    let composing = false, timer = null;
+    const syncClear = () => { if (clr) clr.hidden = !inp.value; };
+    const commit = () => { state.q = inp.value; syncClear(); apply(); };
+    const schedule = (ms) => { if (timer) clearTimeout(timer); timer = setTimeout(() => { timer = null; commit(); }, ms); };
+    inp.addEventListener('compositionstart', () => { composing = true; });
+    inp.addEventListener('compositionend', () => { composing = false; state.q = inp.value; schedule(0); });
+    inp.addEventListener('input', () => { syncClear(); if (composing) return; state.q = inp.value; schedule(120); });
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); if (timer) { clearTimeout(timer); timer = null; } commit(); }
+      else if (e.key === 'Escape') { inp.value = ''; syncClear(); if (timer) { clearTimeout(timer); timer = null; } commit(); }
+    });
+    if (clr) {
+      clr.addEventListener('mousedown', (e) => { e.preventDefault(); });
+      clr.addEventListener('click', (e) => { e.preventDefault(); inp.value = ''; syncClear(); if (timer) { clearTimeout(timer); timer = null; } commit(); try { inp.focus(); } catch (err) { } });
+    }
+  }
+
+  function deckGridHTML(gridCards, deckCards) {
+    if (!gridCards.length) return `<div class="search-empty" id="search-empty">🔍 검색 결과가 없습니다<br><span>다른 검색어로 찾거나 ✕ 를 눌러 초기화하세요</span></div>`;
+    return gridCards.map(c => `<div class="grid-cell" data-add="${c.id}" style="position:relative">${UI.cardEl(c.id, { lv: 1, noText: true, cls: (Core.hasCard(c.id) ? '' : 'locked') + (deckCards.includes(c.id) ? ' in-deck' : '') }).outerHTML}${Core.ownCount(c.id) > 1 ? `<span class="own-cnt">×${Core.ownCount(c.id)}</span>` : ''}</div>`).join('');
+  }
+  function collectionGridHTML(list) {
+    if (!list.length) return `<div class="search-empty" id="search-empty">🔍 검색 결과가 없습니다<br><span>다른 검색어로 찾거나 ✕ 를 눌러 초기화하세요</span></div>`;
+    return list.map(c => { const masked = Core.isCardMasked(c.id); return `<div class="grid-cell${masked ? ' hidden-mask-cell' : ''}" data-codex="${c.id}"${masked ? ' data-hidden-mask="1"' : ''} style="position:relative">${UI.cardEl(c.id, { lv: 1, noText: true, cls: (Core.hasCard(c.id) ? '' : 'locked') + (masked ? ' card-hidden-mask' : '') }).outerHTML}${masked ? '<span class="hidden-mask-lbl">???</span>' : ''}${Core.ownCount(c.id) > 1 ? `<span class="own-cnt">×${Core.ownCount(c.id)}</span>` : ''}</div>`; }).join('');
+  }
+
+  function deckFilteredCards() {
+    return sortCards(MD.CARDS.filter(c => {
+      if (DK.fAttr !== 'ALL' && c.attr !== DK.fAttr) return false;
+      if (DK.fType !== 'ALL' && c.type !== DK.fType) return false;
+      if (DK.fCat !== 'ALL' && !(c.spellCats || []).includes(DK.fCat)) return false;
+      if (DK.fRarity && DK.fRarity !== 'ALL' && c.rarity !== DK.fRarity) return false;
+      if (DK.fBoss && !c.storyOnly) return false;
+      if (DK.ownedOnly && !Core.hasCard(c.id)) return false;
+      if (!cardMatchesQuery(c, DK.q)) return false;
+      return true;
+    }), DK.sort);
+  }
+  function updateDeckGrid() {
+    const el = document.getElementById('screen-deck'); if (!el) return;
+    const grid = el.querySelector('#deck-grid'); if (!grid) return;
+    const slot = Core.decks.slots[DK.editing] || { cards: [] };
+    const gridCards = deckFilteredCards();
+    grid.innerHTML = deckGridHTML(gridCards, slot.cards || []);
+    const has = !!(DK.q && DK.q.trim());
+    const cnt = el.querySelector('#deck-search-count');
+    if (cnt) { cnt.textContent = gridCards.length + '장'; cnt.classList.toggle('on', has); }
+    const meta = el.querySelector('#deck-list-meta');
+    if (meta) meta.textContent = '보유 ' + Core.collectionCount() + '/' + MD.CARDS.length + ' · ' + gridCards.length + '장 표시';
+    UI.bindTilt(grid);
+  }
+
+  function collectionFilteredCards() {
+    return sortCards(MD.CARDS.filter(c => {
+      if (CD.fAttr !== 'ALL' && c.attr !== CD.fAttr) return false;
+      if (CD.fRarity !== 'ALL' && c.rarity !== CD.fRarity) return false;
+      if (CD.fType !== 'ALL' && c.type !== CD.fType) return false;
+      if (CD.fCat !== 'ALL' && !(c.spellCats || []).includes(CD.fCat)) return false;
+      if (CD.fBoss && !c.storyOnly) return false;
+      if (CD.fOwn === 'owned' && !Core.hasCard(c.id)) return false;
+      if (CD.fOwn === 'locked' && Core.hasCard(c.id)) return false;
+      if (!cardMatchesQuery(c, CD.q)) return false;
+      return true;
+    }), CD.sort);   // v9: 기본 등급순 정렬 (v13: 태초 → 👑 보스 → 신화 → 전설 → 영웅급 → 희귀 → 일반)
+  }
+  function updateCollectionGrid() {
+    const el = document.getElementById('screen-collection'); if (!el) return;
+    const grid = el.querySelector('#collection-grid'); if (!grid) return;
+    const list = collectionFilteredCards();
+    grid.innerHTML = collectionGridHTML(list);
+    const cnt = el.querySelector('#collection-search-count');
+    if (cnt) { cnt.textContent = list.length + '장'; cnt.classList.toggle('on', !!(CD.q && CD.q.trim())); }
+    UI.bindTilt(grid);
+  }
+
+  const DK = S.deckState = { slot: 0, viewingPreset: null, fAttr: 'ALL', fType: 'ALL', fCat: 'ALL', fRarity: 'ALL', fBoss: false, ownedOnly: false, editing: 0, q: '', sort: 'rarity' };
 
   S.renderDeck = function () {
     const el = document.getElementById('screen-deck');
@@ -327,16 +484,8 @@
     const heroInfo = Core.heroClassInfo();
     const heroActive = Core.heroClassActive(heroInfo.id, cards);
 
-    // filters & grid (v9: 기본 등급순 정렬)
-    const gridCards = sortCards(MD.CARDS.filter(c => {
-      if (DK.fAttr !== 'ALL' && c.attr !== DK.fAttr) return false;
-      if (DK.fType !== 'ALL' && c.type !== DK.fType) return false;
-      if (DK.fCat !== 'ALL' && !(c.spellCats || []).includes(DK.fCat)) return false;
-      if (DK.fRarity && DK.fRarity !== 'ALL' && c.rarity !== DK.fRarity) return false;
-      if (DK.fBoss && !c.storyOnly) return false;
-      if (DK.ownedOnly && !Core.hasCard(c.id)) return false;
-      return true;
-    }), DK.sort);
+    // filters & grid (v9: 기본 등급순 정렬 · v45: LIKE 부분 일치 검색 AND 결합)
+    const gridCards = deckFilteredCards();
 
     el.innerHTML = subHead('🃏 덱 빌더', `5슬롯 저장 · 12장 · 최대 3속성 · 카드 보호(HOLD)`) +
       `<div class="sub-body">
@@ -375,16 +524,17 @@
         <div class="preset-row">${MD.PRESETS.map(p => `<button class="preset-chip" data-preset="${p.id}"><b>${UI.esc(p.name)}</b><span>${attrDots(p.cards)} ${p.cards.length}장 · 추천</span></button>`).join('')}</div>
         <div class="glass" style="padding:10px 12px;display:flex;flex-direction:column;gap:8px">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">
-            <b style="font-family:var(--f-head);font-size:17px;color:#ffe9b0">카드 목록 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">보유 ${Core.collectionCount()}/${MD.CARDS.length} · ${gridCards.length}장 표시</span></b>
+            <b style="font-family:var(--f-head);font-size:17px;color:#ffe9b0">카드 목록 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)" id="deck-list-meta">보유 ${Core.collectionCount()}/${MD.CARDS.length} · ${gridCards.length}장 표시</span></b>
             <label style="font-size:12px;display:flex;align-items:center;gap:4px"><input type="checkbox" id="f-owned" ${DK.ownedOnly ? 'checked' : ''}> 보유 카드만</label>
           </div>
+          ${searchBarHTML('deck', DK.q, gridCards.length)}
           ${sortChipsHTML('dksort', DK.sort)}
           <div class="filter-row">${[['ALL', '전체 속성']].concat(MD.ATTR_ORDER.map(a => [a, MD.ATTRS[a].name + ' ' + a])).map(([k, n]) => `<button class="fchip ${DK.fAttr === k ? 'active' : ''}" data-fattr="${k}">${n}</button>`).join('')}</div>
           <div class="filter-row">${[['ALL', '전체 등급']].concat(RARITY_FILTER.map(r => [r, (r === 'boss' ? '👑 ' : '') + MD.RARITY[r].name])).map(([k, n]) => `<button class="fchip ${DK.fRarity === k ? 'active' : ''} ${k === 'boss' ? 'boss-chip' : ''}" data-dkrar="${k}">${n}</button>`).join('')}
             <button class="fchip boss-chip ${DK.fBoss ? 'active' : ''}" data-dkboss>👑 보스 한정</button></div>
           <div class="filter-row">${[['ALL', '전체'], ['creature', '크리처'], ['spell', '주문']].map(([k, n]) => `<button class="fchip ${DK.fType === k ? 'active' : ''}" data-ftype="${k}">${n}</button>`).join('')}
             ${DK.fType === 'spell' ? MD.SPELL_CATS.map(c => `<button class="fchip ${DK.fCat === c ? 'active' : ''}" data-fcat="${c}">${c} 주문</button>`).join('') : ''}</div>
-          <div class="collection-grid" id="deck-grid">${gridCards.map(c => `<div class="grid-cell" data-add="${c.id}" style="position:relative">${UI.cardEl(c.id, { lv: 1, noText: true, cls: (Core.hasCard(c.id) ? '' : 'locked') + (cards.includes(c.id) ? ' in-deck' : '') }).outerHTML}${Core.ownCount(c.id) > 1 ? `<span class="own-cnt">×${Core.ownCount(c.id)}</span>` : ''}</div>`).join('')}</div>
+          <div class="collection-grid" id="deck-grid">${deckGridHTML(gridCards, cards)}</div>
         </div>
       </div>`;
     bindBack(el);
@@ -430,12 +580,14 @@
     el.querySelectorAll('[data-ftype]').forEach(b => { b.onclick = () => { DK.fType = b.dataset.ftype; DK.fCat = 'ALL'; S.renderDeck(); }; });
     el.querySelectorAll('[data-fcat]').forEach(b => { b.onclick = () => { DK.fCat = DK.fCat === b.dataset.fcat ? 'ALL' : b.dataset.fcat; S.renderDeck(); }; });
     el.querySelector('#f-owned').onchange = (e) => { DK.ownedOnly = e.target.checked; S.renderDeck(); };
-    el.querySelectorAll('[data-add]').forEach(c => {
-      c.onclick = () => {
-        const id = c.dataset.add; const def = MD.CARD[id];
-        UI.showCardDetail(id, { curLv: 1, actions: Core.hasCard(id) ? [{ label: cards.includes(id) ? '덱에서 제거' : '➕ 덱에 추가', cls: cards.includes(id) ? 'red' : '', onClick: () => { UI.closeModal(); cards.includes(id) ? S.deckRemove(id) : S.deckAdd(id); } }] : [] });
-      };
-    });
+    bindSearchInput(el, 'deck', DK, updateDeckGrid);
+    /* v45: 검색으로 그리드만 부분 갱신되므로 카드 클릭은 그리드에 위임한다 */
+    const deckGrid = el.querySelector('#deck-grid');
+    if (deckGrid) deckGrid.onclick = (e) => {
+      const cell = e.target.closest('[data-add]'); if (!cell) return;
+      const id = cell.dataset.add; const def = MD.CARD[id];
+      UI.showCardDetail(id, { curLv: 1, actions: Core.hasCard(id) ? [{ label: cards.includes(id) ? '덱에서 제거' : '➕ 덱에 추가', cls: cards.includes(id) ? 'red' : '', onClick: () => { UI.closeModal(); cards.includes(id) ? S.deckRemove(id) : S.deckAdd(id); } }] : [] });
+    };
   }
 
   /* ================= 🎭 v24 영웅 선택 시스템 ================= */
@@ -815,20 +967,11 @@
   /* ============================================================
      카드 도감
      ============================================================ */
-  const CD = S.codexState = { fAttr: 'ALL', fRarity: 'ALL', fType: 'ALL', fCat: 'ALL', fOwn: 'ALL', fBoss: false, sort: 'rarity' };
+  const CD = S.codexState = { fAttr: 'ALL', fRarity: 'ALL', fType: 'ALL', fCat: 'ALL', fOwn: 'ALL', fBoss: false, q: '', sort: 'rarity' };
   S.renderCollection = function () {
     const el = document.getElementById('screen-collection');
     const owned = Core.collectionCount(), total = MD.CARDS.length, pct = Math.round(owned / total * 100);
-    const list = sortCards(MD.CARDS.filter(c => {
-      if (CD.fAttr !== 'ALL' && c.attr !== CD.fAttr) return false;
-      if (CD.fRarity !== 'ALL' && c.rarity !== CD.fRarity) return false;
-      if (CD.fType !== 'ALL' && c.type !== CD.fType) return false;
-      if (CD.fCat !== 'ALL' && !(c.spellCats || []).includes(CD.fCat)) return false;
-      if (CD.fBoss && !c.storyOnly) return false;
-      if (CD.fOwn === 'owned' && !Core.hasCard(c.id)) return false;
-      if (CD.fOwn === 'locked' && Core.hasCard(c.id)) return false;
-      return true;
-    }), CD.sort);   // v9: 기본 등급순 정렬 (v13: 태초 → 👑 보스 → 신화 → 전설 → 영웅급 → 희귀 → 일반)
+    const list = collectionFilteredCards();
     /* v13·v19: 등급별 카운터 — 👑 보스 N/12 별도 강조 */
     const byRarity = RARITY_FILTER.map(r => ({ r, n: MD.CARDS.filter(c => c.rarity === r && Core.hasCard(c.id)).length, t: MD.CARDS.filter(c => c.rarity === r).length }));
     const bossR = byRarity.find(x => x.r === 'boss');
@@ -840,6 +983,7 @@
           <div style="display:flex;gap:5px;flex-wrap:wrap">${bossR ? `<span class="chip boss-excl" id="codex-boss-count">👑 보스 ${bossR.n}/${bossR.t}</span>` : ''}${byRarity.filter(x => x.r !== 'boss').map(x => `<span class="chip" style="color:${MD.RARITY[x.r].color}">${MD.RARITY[x.r].name} ${x.n}/${x.t}</span>`).join('')}</div>
         </div>
         <div class="glass" style="padding:10px 12px;display:flex;flex-direction:column;gap:6px">
+          ${searchBarHTML('collection', CD.q, list.length)}
           ${sortChipsHTML('cdsort', CD.sort)}
           <div class="filter-row">${[['ALL', '전체 속성']].concat(MD.ATTR_ORDER.map(a => [a, MD.ATTRS[a].name])).map(([k, n]) => `<button class="fchip ${CD.fAttr === k ? 'active' : ''}" data-cattr="${k}">${n}</button>`).join('')}</div>
           <div class="filter-row">${[['ALL', '전체 등급']].concat(RARITY_FILTER.map(r => [r, (r === 'boss' ? '👑 ' : '') + MD.RARITY[r].name])).map(([k, n]) => `<button class="fchip ${CD.fRarity === k ? 'active' : ''} ${k === 'boss' ? 'boss-chip' : ''}" data-crar="${k}">${n}</button>`).join('')}</div>
@@ -848,7 +992,7 @@
             <button class="fchip boss-chip ${CD.fBoss ? 'active' : ''}" data-cboss>👑 보스 한정</button></div>
           ${CD.fType === 'spell' || CD.fType === 'ALL' ? `<div class="filter-row"><span style="font-size:11px;color:var(--dim);align-self:center">주문 분류</span>${[['ALL', '전체']].concat(MD.SPELL_CATS.map(c => [c, c])).map(([k, n]) => `<button class="fchip ${CD.fCat === k ? 'active' : ''}" data-ccat="${k}">${n}</button>`).join('')}</div>` : ''}
         </div>
-        <div class="collection-grid">${list.map(c => { const masked = Core.isCardMasked(c.id); return `<div class="grid-cell${masked ? ' hidden-mask-cell' : ''}" data-codex="${c.id}"${masked ? ' data-hidden-mask="1"' : ''} style="position:relative">${UI.cardEl(c.id, { lv: 1, noText: true, cls: (Core.hasCard(c.id) ? '' : 'locked') + (masked ? ' card-hidden-mask' : '') }).outerHTML}${masked ? '<span class="hidden-mask-lbl">???</span>' : ''}${Core.ownCount(c.id) > 1 ? `<span class="own-cnt">×${Core.ownCount(c.id)}</span>` : ''}</div>`; }).join('')}</div>
+        <div class="collection-grid" id="collection-grid">${collectionGridHTML(list)}</div>
       </div>`;
     bindBack(el); UI.bindTilt(el);
     el.querySelectorAll('[data-cdsort]').forEach(b => { b.onclick = () => { CD.sort = b.dataset.cdsort; S.renderCollection(); }; });
@@ -858,7 +1002,10 @@
     el.querySelectorAll('[data-ctype]').forEach(b => { b.onclick = () => { CD.fType = b.dataset.ctype; CD.fCat = 'ALL'; S.renderCollection(); }; });
     el.querySelectorAll('[data-cown]').forEach(b => { b.onclick = () => { CD.fOwn = b.dataset.cown; S.renderCollection(); }; });
     el.querySelectorAll('[data-ccat]').forEach(b => { b.onclick = () => { CD.fCat = CD.fCat === b.dataset.ccat ? 'ALL' : b.dataset.ccat; S.renderCollection(); }; });
-    el.querySelectorAll('[data-codex]').forEach(c => { c.onclick = () => UI.showCardDetail(c.dataset.codex, { curLv: 1 }); });
+    bindSearchInput(el, 'collection', CD, updateCollectionGrid);
+    /* v45: 검색으로 그리드만 부분 갱신되므로 카드 클릭은 그리드에 위임한다 */
+    const colGrid = el.querySelector('#collection-grid');
+    if (colGrid) colGrid.onclick = (e) => { const cell = e.target.closest('[data-codex]'); if (!cell) return; UI.showCardDetail(cell.dataset.codex, { curLv: 1 }); };
   };
 
   /* ============================================================
@@ -1569,7 +1716,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v44' : 'app v44'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v45' : 'app v45'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */

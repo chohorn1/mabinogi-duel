@@ -2445,3 +2445,20 @@ img{display:block; -webkit-user-drag:none;}
 @media (max-width:340px){
   .backup-card .backup-actions .btn{ font-size:10.5px; }
 }
+
+/* ============================================================
+   🔍 v45 카드 검색 (도감 · 덱 빌더)
+   ============================================================ */
+.md-search-row{display:flex; align-items:center; gap:8px; min-width:0;}
+.md-search-box{position:relative; flex:1 1 auto; min-width:0; display:flex; align-items:center;}
+.md-search-ico{position:absolute; left:11px; top:50%; transform:translateY(-50%); font-size:14px; line-height:1; pointer-events:none; opacity:.85; z-index:2;}
+.md-search-input.input-dark{width:100%; min-width:0; padding:10px 38px 10px 33px; font-size:16px; font-weight:700; letter-spacing:0; border-radius:12px; background:rgba(6,8,16,.72); border:1px solid rgba(244,201,100,.32); color:#fff4d6; -webkit-appearance:none; appearance:none;}
+.md-search-input.input-dark::placeholder{color:var(--dim); font-weight:600; font-size:12.5px; opacity:1;}
+.md-search-input.input-dark:focus{outline:none; border-color:#ffd76e; box-shadow:0 0 0 3px rgba(244,201,100,.2), 0 0 16px rgba(255,200,90,.18);}
+.md-search-clear{position:absolute; right:5px; top:50%; transform:translateY(-50%); width:32px; height:32px; border-radius:50%; display:grid; place-items:center; font-size:13px; font-weight:800; line-height:1; color:#ffe9b0; background:rgba(255,255,255,.1); border:1px solid rgba(244,201,100,.42); z-index:3;}
+.md-search-clear[hidden]{display:none;}
+.md-search-clear:active{transform:translateY(-50%) scale(.9); background:rgba(244,201,100,.3);}
+.md-search-count{flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; min-width:58px; padding:6px 9px; border-radius:99px; font-family:var(--f-num); font-weight:800; font-size:12.5px; line-height:1.1; white-space:nowrap; color:#ffe9b0; background:linear-gradient(180deg, rgba(80,66,30,.9), rgba(34,28,14,.9)); border:1px solid var(--edge);}
+.md-search-count.on{background:linear-gradient(180deg,#ffe7a0,#d9a538); color:#221605; border-color:#fff2c2; box-shadow:0 0 10px rgba(255,200,90,.3);}
+.collection-grid .search-empty{grid-column:1/-1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:36px 14px; text-align:center; font-weight:800; font-size:14px; line-height:1.5; color:#ffe9b0; font-family:var(--f-body);}
+.collection-grid .search-empty span{font-weight:600; font-size:11.5px; color:var(--dim);}

@@ -19,7 +19,34 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v46';
+  O.VERSION = 'v47';
+
+  /* ---------------- v47: 원작 요일 효과 옵션 토글 (기본 OFF · 스토리/PvP 제외) ---------------- */
+  O.DAY_KEY = 'md_orig_dayeffect';
+  O.dayEffectEnabled = function () {
+    try { return (MD.Store && MD.Store.get(O.DAY_KEY, '0')) === '1'; } catch (e) { return false; }
+  };
+  O.setDayEffectEnabled = function (on) {
+    try { if (MD.Store && MD.Store.set) MD.Store.set(O.DAY_KEY, on ? '1' : '0'); } catch (e) { }
+    return !!on;
+  };
+  O.toggleDayEffect = function () { return O.setDayEffectEnabled(!O.dayEffectEnabled()); };
+  O.todayDayEffect = function () {
+    const idx = MD.dayEffectToday ? MD.dayEffectToday() : new Date().getDay();
+    const d = MD.dayEffectFor ? MD.dayEffectFor(idx) : (MD.DAY_EFFECTS || [])[idx];
+    return { index: idx, info: d };
+  };
+  O.dayBadgeHTML = function () {
+    const t = O.todayDayEffect(); if (!t.info) return '';
+    const on = O.dayEffectEnabled();
+    return `<span class="orig-day-badge ${on ? 'on' : ''}" data-day="${t.index}" data-on="${on ? '1' : '0'}" title="${esc(t.info.name + ' — ' + t.info.desc)}"><span class="odb-ico">${t.info.icon}</span>${t.info.dow}요일 · ${esc(t.info.short)}</span>`;
+  };
+  /* 전투 meta.dayEffect 값 — 토글 OFF / 스토리 / PvP 이면 null(적용 안 함) */
+  O.metaDayEffect = function (mode) {
+    if (!O.dayEffectEnabled()) return null;
+    if (mode === 'story' || mode === 'pvp') return null;
+    return MD.dayEffectToday ? MD.dayEffectToday() : new Date().getDay();
+  };
 
   const fmt = (n) => (Number(n) || 0).toLocaleString('ko-KR');
   const esc = (s) => (MD.UI && MD.UI.esc) ? MD.UI.esc(s) : String(s == null ? '' : s);
@@ -513,12 +540,13 @@
     else aiDeck = MD.AI_DECKS.master[rnd(MD.AI_DECKS.master.length)];
     const state = E.newGame({
       seed: rnd(1e9) + 1, mode: 'quick',
+      meta: { dayEffect: O.metaDayEffect('quick') },
       p0: { uid: C.me.uid, name: C.me.name, heroImg: C.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: cards.slice(), deckName: '렌탈 랜덤덱', heroClass: C.heroClassId() },
       p1: { uid: 'ai', name: aiDeck.name, heroImg: 'assets/bg/portraits/boss' + (1 + rnd(6)) + '.webp', heroName: 'AI', deck: aiDeck.cards, deckName: aiDeck.name, isAI: true, ai: diffId }
     });
     MD.Battle.start({
       state: state, myIdx: 0, mode: 'quick',
-      meta: { difficulty: diffId, aiLevel: diffId, reward: mode.reward, modeName: mode.name, deckRef: 'rental', deckCards: cards.slice() },
+      meta: { difficulty: diffId, aiLevel: diffId, reward: mode.reward, modeName: mode.name, deckRef: 'rental', deckCards: cards.slice(), dayEffect: O.metaDayEffect('quick') },
       onFinish: function (win, s) {
         if (S && S.finishBattle) S.finishBattle('quick', win, s, { diffId: diffId, reward: mode.reward, modeName: mode.name, deckRef: 'rental', deckCards: cards.slice() });
       },

@@ -272,6 +272,40 @@
     return `<div class="xp-wrap" title="레벨 업까지 경험치 ${xp}/${req}"><span class="xp-lbl">EXP ${xp}/${req}</span><div class="xp-bar"><i style="width:${pct}%"></i></div></div>`;
   }
 
+  /* v47: 원작풍 배틀 HUD 헬퍼 — 초록 Level/EXP 원형 링 · 특수 조건 배너 · 요일 배지 · 묘지 */
+  function expRingHTML(p, isMe) {
+    const req = E.levelReq(p.lv);
+    const xp = req == null ? 1 : Math.max(0, Math.min(req, p.xp || 0));
+    const pct = req == null ? 100 : Math.round(xp / req * 100);
+    const canLvl = isMe && E.canLevelUp(st(), B.myIdx);
+    const id = isMe ? 'lv-ring-me' : 'lv-ring-enemy';
+    const title = req == null ? '최대 레벨 Lv.3' : ('Lv.' + p.lv + ' · 경험치 ' + xp + '/' + req + (isMe ? ' — 탭하면 레벨 업' : ''));
+    return `<div class="orig-lv-ring ${canLvl ? 'ready' : ''} ${req == null ? 'max' : ''}" id="${id}" ${isMe ? 'role="button" tabindex="0"' : ''} style="--xp:${Math.round(pct * 3.6)}deg" data-lv="${p.lv}" data-xp="${xp}" data-req="${req == null ? 0 : req}" data-pct="${pct}" data-canlvl="${canLvl ? 1 : 0}" title="${UI.esc(title)}"><span class="lv-n">${p.lv}</span><span class="lv-word">Level</span></div>`;
+  }
+  function enemyResBeads(p) {
+    const at = p.attrs || MD.ATTR_ORDER;
+    return MD.ATTR_ORDER.map(a => `<span class="res-mini r${a} ${p.res[a] === 0 ? 'zero' : ''} ${at.includes(a) ? '' : 'offdeck'}" data-attr="${a}" title="${MD.ATTRS[a].name} 자원"><i></i>${p.res[a]}</span>`).join('');
+  }
+  function graveHTML(p, isMe) {
+    if (isMe) return `<span class="grave-chip orig-grave clickable" id="grave-me" role="button" tabindex="0" title="내 묘지 ${p.cemetery.length}장 — 탭하면 묘지 재생">☠ <b>${p.cemetery.length}</b></span>`;
+    return `<span class="grave-chip orig-grave" id="grave-enemy" title="상대 묘지 ${p.cemetery.length}장">☠ <b>${p.cemetery.length}</b></span>`;
+  }
+  function objectiveBannerHTML(s) {
+    const ob = s.obj; if (!ob || !ob.def) return '';
+    const label = E.objectiveLabel ? E.objectiveLabel(ob) : ob.type;
+    const stt = ob.done ? 'done' : (ob.failed ? 'failed' : 'active');
+    const pct = ob.goal > 0 ? Math.max(0, Math.min(100, Math.round(ob.progress / ob.goal * 100))) : 0;
+    return `<div class="orig-obj-banner ${stt}" id="orig-obj-banner" data-type="${UI.esc(ob.type)}" data-progress="${ob.progress}" data-goal="${ob.goal}" data-state="${stt}" role="status" aria-live="polite"><span class="oob-ico">🎯</span> <span class="oob-txt">${UI.esc(label)}</span><span class="oob-bar"><i style="width:${pct}%"></i></span></div>`;
+  }
+  function dayEffectBadgeHTML(s) {
+    if (!MD.dayEffectToday) return '';
+    const idx = MD.dayEffectToday();
+    const d = MD.dayEffectFor ? MD.dayEffectFor(idx) : (MD.DAY_EFFECTS && MD.DAY_EFFECTS[idx]);
+    if (!d) return '';
+    const on = s.dayEffect != null && s.dayEffect === idx;
+    return `<span class="orig-day-badge ${on ? 'on' : ''}" id="orig-day-badge" data-day="${idx}" data-on="${on ? '1' : '0'}" role="button" tabindex="0" title="${UI.esc(d.name + ' — ' + d.desc)} (탭하면 설명)"><span class="odb-ico">${d.icon}</span>${d.dow}요일 · ${UI.esc(d.short)}</span>`;
+  }
+
   function boardCardHTML(c) {
     // creature on board — compact card with live stats
     const id = c.cid;
@@ -454,37 +488,62 @@
     const enLeftN = Math.max(0, op.actionsLeft || 0);
     const turnLabel = s.winner != null ? '전투 종료' : (myActive ? (leftN <= 0 ? '행동 완료 — 턴 종료!' : '내 턴 — 행동 ' + leftN + '회 남음') : '상대 턴… (행동 ' + enLeftN + '/' + op.lv + ')');
 
+    screen.classList.add('orig-battle');
+    const enReq = E.levelReq(op.lv);
+    const enXp = Math.min(enReq || 0, op.xp || 0);
     screen.innerHTML =
       `<div class="battle-bg" style="background-image:url('${MD.Art.url('assets/bg/bg_arena.webp')}')"></div>` +
-      `<div class="battle-grid">` +
-        // ---- enemy top ----
-        `<div class="battle-topbar">` +
-          `<div class="hp-orb side-enemy" id="hero-orb-enemy" style="--p:${Math.max(0, op.hp / op.maxHp).toFixed(3)}"><div class="hp-n">${op.hp}<small>/${op.maxHp}</small></div><div class="lv-tag">Lv.${op.lv}</div></div>` +
-          `<div class="hero-portrait"><img src="${MD.Art.url(op.heroImg)}" data-art-path="${UI.esc(op.heroImg || '')}" alt=""></div>` +
+      `<div class="battle-grid orig-battle-grid">` +
+        /* v47: 특수 승리 조건 배너 (목표가 있는 스테이지일 때만) */
+        objectiveBannerHTML(s) +
+        /* ---- 상대 영웅 (좌상단): HP 구체 + 초록 Level/EXP 링 · 자원 구슬 5종 · 묘지 · 닉네임 ---- */
+        `<div class="battle-topbar orig-enemy-zone">` +
+          `<div class="orig-orb-wrap enemy" id="orb-wrap-enemy">` +
+            expRingHTML(op, false) +
+            `<div class="hp-orb side-enemy" id="hero-orb-enemy" style="--p:${Math.max(0, op.hp / op.maxHp).toFixed(3)}"><div class="hp-n">${op.hp}<small>/${op.maxHp}</small></div></div>` +
+          `</div>` +
+          `<div class="hero-portrait orig-enemy-portrait"><img src="${MD.Art.url(op.heroImg)}" data-art-path="${UI.esc(op.heroImg || '')}" alt=""></div>` +
           `<div class="hero-info">` +
             `<div class="hero-name-row"><span class="hero-name">${UI.esc(op.name)}${op.deckName && op.deckName !== op.name ? `<small>${UI.esc(op.deckName)}</small>` : ''}</span>${orderBadge(op)}${op.passive ? `<span class="passive-chip" title="${UI.esc(stage ? stage.passiveText : '')}">✦ ${UI.esc(op.passiveText || (stage && stage.passiveText) || '보스 기믹')}</span>` : ''}<span class="top-ctrls">${AU.muteBtnHTML ? AU.muteBtnHTML('battle-mute') : ''}${MD.BattleFX ? MD.BattleFX.battlePillHTML() : ''}</span></div>` +
-            `<div class="hero-sub-row">${actionPips(op, s.active === en)}${xpBar(op)}<span class="grave-chip" title="상대 묘지">🪦 ${op.cemetery.length}</span></div>` +
-            `<div style="display:flex;gap:6px;align-items:center;min-width:0;flex-wrap:nowrap;overflow:hidden"><div class="enemy-res">${resMini(op)}</div><div class="enemy-hand" title="상대 손패"><i></i><i></i><i></i><span>×${op.hand.length}</span></div></div>` +
+            `<div class="orig-enemy-stats"><div class="enemy-res">${enemyResBeads(op)}</div>${graveHTML(op, false)}<div class="enemy-hand" title="상대 손패"><i></i><i></i><i></i><span>×${op.hand.length}</span></div></div>` +
+            `<div class="orig-enemy-sub">${actionPips(op, s.active === en)}<span class="orig-exp-mini" title="상대 경험치">EXP ${enReq == null ? 'MAX' : enXp + '/' + enReq}</span></div>` +
           `</div>` +
           `<button class="menu-fab" id="battle-menu" title="메뉴">⋯</button>` +
         `</div>` +
-        // ---- board ----
+        /* ---- 상태 표시줄: 턴 표시 · 난이도 배지 · 🤖 GM 자동 토글 · 오늘의 요일 효과 배지 ---- */
+        `<div class="orig-status-row">` +
+          `<div class="turn-chip" id="turn-chip"><span class="tc-label">${UI.esc(turnLabel)}${pvpTag}</span>${(() => {
+            /* v26: 스토리 전투에서 GM 난이도가 기본값(6단계)과 다르면 작은 배지로 표시 */
+            try {
+              if (B.mode !== 'story' || !MD.Core || !MD.Core.storyDiffLevel) return '';
+              const dl = MD.Core.storyDiffLevel();
+              if (dl === (MD.STORY_DIFF_DEFAULT || 6)) return '';
+              const dm = MD.Core.storyDiffMult();
+              return `<span class="chip diff-lv-chip battle-diff-badge" id="battle-diff-badge" title="스토리 난이도 Lv.${dl} · 배율 ×${dm.toFixed(2)}">🎚️ 난이도 Lv.${dl} ×${dm.toFixed(2)}</span>`;
+            } catch (e) { return ''; }
+          })()}${gmAutoMiniHTML()}</div>` +
+          dayEffectBadgeHTML(s) +
+        `</div>` +
+        // ---- board (5×2) ----
         `<div class="battle-board">` +
           `<div class="lanes-row enemy-row">${enemyLanes}</div>` +
           `<div class="board-center-line"><div class="rune">⚔</div></div>` +
           `<div class="lanes-row player-row">${myLanes}</div>` +
         `</div>` +
-        // ---- player bottom ----
-        `<div class="battle-bottom-v2">` +
-          `<div class="mybar">` +
+        /* ---- 내 영웅 (좌하단 초상화 · 우하단 HP 구체+EXP 링 · 자원 획득 버튼) ---- */
+        `<div class="battle-bottom-v2 orig-my-zone">` +
+          `<div class="mybar orig-my-row">` +
             `<div class="hero-portrait my-hero-portrait"><img src="${MD.Core && MD.Core.avatarUrl ? MD.Core.avatarUrl() : MD.Art.url(me.heroImg)}" data-art-path="${MD.Core && MD.Core.avatarImgPath ? MD.Core.avatarImgPath() : (me.heroImg || '')}" alt="내 영웅 초상화"></div>` +
             `<div class="my-ident">` +
-              `<div class="my-name">${UI.esc(me.name)}<small>${UI.esc(me.deckName || '')}</small>${orderBadge(me)}${myHeroChip}</div>` +
-              `<div class="res-bar">` + MD.ATTR_ORDER.map(a => `<div class="res-orb r${a} ${(!me.attrs || me.attrs.includes(a)) ? '' : 'offdeck'} ${me.res[a] === 0 ? 'zero' : ''}" id="orb-me-${a}" data-attr="${a}" title="${MD.ATTRS[a].name} 자원"><div class="gem"></div><span class="gn">${me.res[a]}</span></div>`).join('') + `</div>` +
-              `<div class="my-sub-row">${actionPips(me, myActive)}${xpBar(me)}<span class="grave-chip" title="내 묘지">🪦 ${me.cemetery.length}</span></div>` +
+              `<div class="my-name">${UI.esc(me.name)}${orderBadge(me)}${myHeroChip}</div>` +
+              `<div class="my-sub-row">${actionPips(me, myActive)}${graveHTML(me, true)}</div>` +
             `</div>` +
-            `<div class="hp-orb side-ally" id="hero-orb-me" style="--p:${Math.max(0, me.hp / me.maxHp).toFixed(3)}"><div class="hp-n">${me.hp}<small>/${me.maxHp}</small></div><div class="lv-tag">Lv.${me.lv}</div></div>` +
-            `<button class="gather-fab ${!act ? 'dis' : 'ready'}" id="btn-gather" title="덱 속성 중 무작위 자원 +1 (행동 1회)"><span class="gi">✋</span>자원 얻기<small>무작위 +1</small></button>` +
+            `<div class="res-bar orig-my-res">` + MD.ATTR_ORDER.map(a => `<div class="res-orb r${a} ${(!me.attrs || me.attrs.includes(a)) ? '' : 'offdeck'} ${me.res[a] === 0 ? 'zero' : ''}" id="orb-me-${a}" data-attr="${a}" title="${MD.ATTRS[a].name} 자원"><div class="gem"></div><span class="gn">${me.res[a]}</span></div>`).join('') + `</div>` +
+            `<div class="orig-orb-wrap me" id="orb-wrap-me">` +
+              expRingHTML(me, true) +
+              `<div class="hp-orb side-ally" id="hero-orb-me" style="--p:${Math.max(0, me.hp / me.maxHp).toFixed(3)}"><div class="hp-n">${me.hp}<small>/${me.maxHp}</small></div></div>` +
+            `</div>` +
+            `<button class="gather-fab orig-gather ${!act ? 'dis' : 'ready'}" id="btn-gather" title="자원 획득 — 덱 속성 중 무작위 +1 (행동 1회)"><span class="gi">💧</span><span class="gl">자원 획득</span></button>` +
           `</div>` +
           `<div class="hand-zone">` +
             selBar +
@@ -497,18 +556,8 @@
           `</div>` +
         `</div>` +
       `</div>` +
-      `<div class="battle-subtitle" id="battle-subtitle"></div>` +
-      /* v31: 390px 모바일에서 턴 표시줄이 오른쪽으로 잘리지 않게 — 라벨·난이도 배지·🤖 자동을 각각 flex 항목으로 두고 2줄 자동 줄바꿈 */
-      `<div class="turn-chip" style="top:calc(env(safe-area-inset-top,0px) + 66px)"><span class="tc-label">${UI.esc(turnLabel)}${pvpTag}</span>${(() => {
-        /* v26: 스토리 전투에서 GM 난이도가 기본값(6단계)과 다르면 작은 배지로 표시 */
-        try {
-          if (B.mode !== 'story' || !MD.Core || !MD.Core.storyDiffLevel) return '';
-          const dl = MD.Core.storyDiffLevel();
-          if (dl === (MD.STORY_DIFF_DEFAULT || 6)) return '';
-          const dm = MD.Core.storyDiffMult();
-          return `<span class="chip diff-lv-chip battle-diff-badge" id="battle-diff-badge" title="스토리 난이도 Lv.${dl} · 배율 ×${dm.toFixed(2)}">🎚️ 난이도 Lv.${dl} ×${dm.toFixed(2)}</span>`;
-        } catch (e) { return ''; }
-      })()}${gmAutoMiniHTML()}</div>`;
+      `<div class="battle-subtitle" id="battle-subtitle"></div>`;
+
 
     // bindings
     const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
@@ -535,6 +584,17 @@
       try { sceneTog.blur(); } catch (err) { }
     };
     bind('btn-gather', onGatherFab);
+    /* v47: 원작 문맥 행동 — 초록 EXP 링(내 것) 탭 → 레벨 업 · 묘지 ☠ 탭 → 묘지 재생 */
+    bind('lv-ring-me', (e) => { if (e) e.stopPropagation(); onLevel(); });
+    bind('grave-me', (e) => { if (e) e.stopPropagation(); onRecall(); });
+    bind('orig-day-badge', (e) => {
+      if (e) e.stopPropagation();
+      try {
+        const idx = MD.dayEffectToday ? MD.dayEffectToday() : new Date().getDay();
+        const d = MD.dayEffectFor ? MD.dayEffectFor(idx) : (MD.DAY_EFFECTS || [])[idx];
+        if (d) UI.toast(d.icon + ' 오늘은 ' + d.name + ' — ' + d.desc + (s.dayEffect === idx ? '' : ' (전투 메뉴에서 켜기)'), 3600);
+      } catch (err) { }
+    });
     bind('btn-level', onLevel);
     bind('btn-recall', onRecall);
     bind('btn-end', onEnd);
@@ -1538,6 +1598,32 @@
         await sleep(55);
         break;
       }
+      case 'objective': {
+        /* v47: 특수 승리 조건 진행/달성 연출 */
+        if (ev.failed) subtitle('❌ 조건 실패 — ' + (ev.text || ''));
+        else if (ev.done) subtitle('🎯 조건 달성! ' + (ev.text || ''));
+        else subtitle('🎯 ' + (ev.text || ''));
+        await sleep(60);
+        break;
+      }
+      case 'dayEffect': {
+        /* v47: 요일 효과 연출 (수·월·화·목·금·토) */
+        const dn = (MD.dayEffectFor && MD.dayEffectFor(ev.kind === 'lightDeath' || ev.kind === 'goldDeath' ? 1 : 3) || {}).short || '요일 효과';
+        if (ev.kind === 'manaXp') subtitle('🔮 마나의 날 — 추가 경험치 +' + (ev.amount || 0));
+        else if (ev.kind === 'lightSummon') subtitle('⚔️ 빛나는 검의 날 — 빛 소환수 방어력 +1');
+        else if (ev.kind === 'lightDeath' && ev.p === B.myIdx) subtitle('⚔️ 빛나는 검의 날 — 빛 소환수 소멸, 영웅 최대 체력 −1');
+        else if (ev.kind === 'goldDeath') subtitle('🪙 골드의 날 — 골드 소환수 소멸, 골드 +' + (ev.v || 1));
+        else if (ev.kind === 'gatherGold') subtitle('🪙 골드의 날 — 추가 골드 +' + (ev.v || 1) + ' · 상대 영웅 1 피해');
+        else if (ev.kind === 'recallMana') subtitle('🔮 마나의 날 — 묘지의 마나 카드 ' + (ev.amount || 0) + '장만큼 추가 피해');
+        else if (ev.kind === 'gatherDark') subtitle('🌑 어둠의 날 — 어둠 자원 획득, 상대 영웅 1 피해');
+        else if (ev.kind === 'recallDark') subtitle('🌑 어둠의 날 — 묘지 재생 시 어둠 자원 +1');
+        else if (ev.kind === 'natureSummon' || ev.kind === 'natureSpell') subtitle('🌿 위대한 자연의 날 — ' + (ev.name || '소환수') + ' 최대 체력 +1');
+        else if (ev.kind === 'satRes') subtitle('🔥 불멸자의 날 — 영웅 HP≤3 공격, 랜덤 자원 +1');
+        else if (ev.kind === 'satHeal') subtitle('🔥 불멸자의 날 — 영웅 HP≤5 공격, 영웅 3 회복');
+        else if (ev.kind === 'gatherGold') subtitle('🪙 골드의 날');
+        await sleep(40);
+        break;
+      }
       default: await sleep(20);
     }
   }
@@ -1632,14 +1718,32 @@
   }
 
   function openMenu() {
+    const deOn = !!(MD.Orig && MD.Orig.dayEffectEnabled && MD.Orig.dayEffectEnabled());
+    let deRow = '';
+    try {
+      const idx = MD.dayEffectToday ? MD.dayEffectToday() : new Date().getDay();
+      const d = MD.dayEffectFor ? MD.dayEffectFor(idx) : (MD.DAY_EFFECTS || [])[idx];
+      if (d) deRow = `<button class="btn ghost" id="m-dayeffect">${d.icon} 오늘의 요일 효과: ${d.dow}요일 · ${UI.esc(d.short)} — ${deOn ? '켜짐' : '꺼짐'}</button>` +
+        `<div style="font-size:11px;color:var(--dim);line-height:1.5">${UI.esc(d.desc)}<br>${deOn ? '다음 전투부터 적용됩니다 (스토리·PvP 제외 — 원작 규칙)' : '눌러서 켜면 다음 전투부터 적용됩니다 (스토리·PvP 제외 — 원작 규칙)'}</div>`;
+    } catch (e) { }
     UI.modal(`<h3>전투 메뉴</h3>
       <div style="display:flex;flex-direction:column;gap:8px">
         ${AU.audioCardHTML ? AU.audioCardHTML('menu-audio') : ''}
+        ${deRow}
         <button class="btn ghost" id="m-help">📖 전투 규칙 보기</button>
         <button class="btn red" id="m-forfeit">🏳 전투 포기</button>
         <button class="btn dark" id="m-close">계속하기</button>
       </div>`, { onMount: (m) => {
         if (AU.bindControls) AU.bindControls(m);
+        const dbtn = m.querySelector('#m-dayeffect');
+        if (dbtn) dbtn.onclick = () => {
+          if (MD.Orig && MD.Orig.toggleDayEffect) {
+            const now = MD.Orig.toggleDayEffect();
+            UI.closeModal();
+            UI.toast(now ? '📅 요일 효과 ON — 다음 전투부터 적용됩니다' : '📅 요일 효과 OFF', 2600);
+            try { render(); } catch (e) { }
+          }
+        };
         m.querySelector('#m-help').onclick = () => { UI.closeModal(); MD.UI.showRules(); };
         m.querySelector('#m-close').onclick = () => UI.closeModal();
         m.querySelector('#m-forfeit').onclick = async () => {
@@ -1648,8 +1752,8 @@
           const ok = await UI.confirm('전투 포기', '이번 전투를 포기하고 패배로 처리할까요?', '포기하기');
           if (!ok) return;
           const s = st(); if (s.winner != null) return;
-          s.winner = 1 - B.myIdx;
-          s.seq = (s.seq || 0) + 1; s.events.push({ t: 'win', p: s.winner, seq: s.seq });
+          if (E.finishWith) E.finishWith(s, 1 - B.myIdx, 'forfeit');
+          else { s.winner = 1 - B.myIdx; s.seq = (s.seq || 0) + 1; s.events.push({ t: 'win', p: s.winner, seq: s.seq }); }
           if (B.mode === 'pvp') pushPvp();
           if (B.config && B.config.onForfeit) B.config.onForfeit();
           finish();

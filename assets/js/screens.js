@@ -172,13 +172,14 @@
     if (diffId === 'beginner') aiDeck = MD.AI_DECKS.beginner[0];
     else if (diffId === 'intermediate') aiDeck = MD.AI_DECKS.intermediate[rndInt(MD.AI_DECKS.intermediate.length)];
     else aiDeck = MD.AI_DECKS.master[rndInt(MD.AI_DECKS.master.length)];
+    const qMeta = { difficulty: diffId, aiLevel: diffId, reward: mode.reward, modeName: mode.name, deckRef: deck.key, deckCards: deck.cards.slice(), dayEffect: (MD.Orig && MD.Orig.metaDayEffect) ? MD.Orig.metaDayEffect('quick') : null };
     const state = E.newGame({
-      seed: rndInt(1e9) + 1, mode: 'quick',
+      seed: rndInt(1e9) + 1, mode: 'quick', meta: qMeta,
       p0: { uid: Core.me.uid, name: Core.me.name, heroImg: Core.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: deck.cards, deckName: deck.name, heroClass: Core.heroClassId() },
       p1: { uid: 'ai', name: aiDeck.name, heroImg: 'assets/bg/portraits/boss' + (1 + rndInt(6)) + '.webp', heroName: 'AI', deck: aiDeck.cards, deckName: aiDeck.name, isAI: true, ai: diffId }
     });
     MD.Battle.start({
-      state, myIdx: 0, mode: 'quick', meta: { difficulty: diffId, aiLevel: diffId, reward: mode.reward, modeName: mode.name, deckRef: deck.key, deckCards: deck.cards.slice() },
+      state, myIdx: 0, mode: 'quick', meta: qMeta,
       onFinish: (win, s) => S.finishBattle('quick', win, s, { diffId, reward: mode.reward, modeName: mode.name, deckRef: deck.key, deckCards: deck.cards.slice() }),
       onForfeit: () => { }
     });
@@ -592,13 +593,16 @@
     const deck = Core.activeDeck();
     const errs = Core.validateDeck(deck.cards); if (errs.length) { UI.toast(errs[0]); return; }
     const sv = storyStageView(st, isHard);
+    /* v47: 특수 승리 조건(objective) · 시작 배치(setup) · scriptedAi 훅 전달 (Phase 3 G1 데이터 대비) */
+    const stMeta = { stage: sv, hard: isHard, aiLevel: sv.ai, deckRef: deck.key, deckCards: deck.cards.slice(),
+      objective: st.objective || null, setup: st.setup || null, scriptedAi: st.scriptedAi || null, dayEffect: null };
     const state = E.newGame({
-      seed: rndInt(1e9) + 1, mode: 'story',
+      seed: rndInt(1e9) + 1, mode: 'story', meta: stMeta,
       p0: { uid: Core.me.uid, name: Core.me.name, heroImg: Core.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: deck.cards, deckName: deck.name, heroClass: Core.heroClassId() },
       p1: { uid: 'boss' + no, name: st.bossName, heroImg: st.bossImg, heroName: st.title, deck: sv.deck, deckName: isHard ? '🔥 최고 난이도 보스 덱' : '보스 덱', isAI: true, ai: sv.ai, passive: sv.passive, boardBuff: sv.passive && sv.passive.boardBuff, bossHp: sv.bossHp }
     });
     MD.Battle.start({
-      state, myIdx: 0, mode: 'story', meta: { stage: sv, hard: isHard, aiLevel: sv.ai, deckRef: deck.key, deckCards: deck.cards.slice() },
+      state, myIdx: 0, mode: 'story', meta: stMeta,
       onFinish: (win, s) => S.finishStoryBattle(no, win, s, { deckRef: deck.key, deckCards: deck.cards.slice(), hard: isHard }),
       onForfeit: () => { }
     });
@@ -687,7 +691,7 @@
       Packs.showResult({
         win: true,
         title: 'VICTORY',
-        sub: (isHard ? '🔥 최고 난이도 · ' : '') + `“${st.winQuote}” — ${st.bossName} 격파!` + (first && next ? ` · 🔓 ${next.sub} 「${next.title}」 해금!` : '') + (hiddenJustUnlocked ? ' · 🌌 히든 시즌 5 해금!' : ''),
+        sub: (isHard ? '🔥 최고 난이도 · ' : '') + (st.objective && s && (s.winReason === 'objective' || s.winReason === 'fatigue') ? '🎯 ' + (st.objective.winText || '특수 조건 달성!') + ' · ' : '') + `“${st.winQuote}” — ${st.bossName} 격파!` + (first && next ? ` · 🔓 ${next.sub} 「${next.title}」 해금!` : '') + (hiddenJustUnlocked ? ' · 🌌 히든 시즌 5 해금!' : ''),
         bossBanner: newBoss ? (mysteryOn ? '??? 숨은 한정 카드 획득! — 🎁 숨은 보상 개봉에서 확인!' : '최고 난이도 보스 한정 카드 획득! — ' + bossReward.card.name) : '',
         cardShow: (newBoss && !mysteryOn) ? UI.cardEl(bossReward.card.id, { lv: 1, w: 'clamp(140px, 36vw, 185px)', cls: 'res-boss-card' }).outerHTML : '',
         rewards: overlayRewards, buttons
@@ -708,7 +712,7 @@
     } else {
       Core.addGold(20); Core.addStarlight(5);
       Packs.showResult({
-        win: false, title: 'DEFEAT', sub: (isHard ? '🔥 최고 난이도 · ' : '') + `“${st.loseQuote}” — ${st.bossName}에게 패배했습니다`,
+        win: false, title: 'DEFEAT', sub: (isHard ? '🔥 최고 난이도 · ' : '') + (st.objective && s && (s.winReason === 'objectiveFail' || s.winReason === 'turnLimit') ? '🎯 ' + (st.objective.loseText || '특수 조건 실패…') + ' · ' : '') + `“${st.loseQuote}” — ${st.bossName}에게 패배했습니다`,
         rewards: [{ txt: '💰 +20 G (위로금)' }, { txt: '✨ +5' }, { txt: '⭐ EXP +15' }],
         buttons: [
           { label: '다시 도전', cls: 'lg', onClick: () => { S.startStoryBattle(no, isHard); } },
@@ -962,13 +966,14 @@
   S.startArenaBattle = function () {
     const run = Core.arena.run; if (!run || run.cards.length !== 12) return;
     const ai = arenaAiDeck(run);
+    const arenaMeta = { aiLevel: ai.diff, deckRef: null, deckCards: run.cards.slice(), arena: true, dayEffect: (MD.Orig && MD.Orig.metaDayEffect) ? MD.Orig.metaDayEffect('arena') : null };
     const state = E.newGame({
-      seed: rndInt(1e9) + 1, mode: 'arena',
+      seed: rndInt(1e9) + 1, mode: 'arena', meta: arenaMeta,
       p0: { uid: Core.me.uid, name: Core.me.name, heroImg: Core.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: run.cards, deckName: '아레나 덱', heroClass: Core.heroClassId() },
       p1: { uid: 'arena', name: ai.name, heroImg: 'assets/bg/portraits/boss' + (1 + rndInt(6)) + '.webp', heroName: '아레나', deck: ai.deck, deckName: '아레나 덱', isAI: true, ai: ai.diff }
     });
     MD.Battle.start({
-      state, myIdx: 0, mode: 'arena', meta: { aiLevel: ai.diff, deckRef: null, deckCards: run.cards.slice(), arena: true },
+      state, myIdx: 0, mode: 'arena', meta: arenaMeta,
       onFinish: (win, s) => S.finishArenaBattle(win, s), onForfeit: () => { S.arenaEnd(); }
     });
   };

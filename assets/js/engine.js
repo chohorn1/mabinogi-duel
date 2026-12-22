@@ -92,7 +92,7 @@
       /* v37 시너지 확장팩 크리처 패시브 */
       turnRes: null, attackBuff: null, spellTrigger: null, spellReflect: 0, turnHealHero: 0, healBuff: null,
       atkPerGrave: null, graveBonus: 0, onEnemyDeath: null, turnHpGrow: 0, poisonStrike: 0, poisonThorns: 0, thorns: 0, turnRandomEnemy: 0,
-      summonedTurn: state.turn, fresh: true, attacked: false
+      summonedTurn: state.turn, fresh: true, attacked: false, tag: opts.tag || ''
     };
     if (isTok) {
       c.atk = def.atk; c.hp = def.hp; c.maxHp = def.hp; c.def = def.def || 0;
@@ -203,14 +203,280 @@
     return gained;
   }
 
+  /* ============================================================
+     v47: 특수 승리/패배 조건 훅 (H1~H15) · setup · scriptedAi · 요일 효과
+     · objective / setup / scriptedAi / dayEffect 가 없으면 기존 동작 100% 동일
+     ============================================================ */
+  function resolveDayEffect(v) {
+    if (v == null || v === false) return null;
+    if (v === true || v === 'today') return (MD.dayEffectToday ? MD.dayEffectToday() : new Date().getDay());
+    if (typeof v === 'number' && v >= 0 && v <= 6) return Math.floor(v);
+    if (typeof v === 'string' && v !== '') { const n = Number(v); if (!isNaN(n) && n >= 0 && n <= 6) return Math.floor(n); }
+    return null;
+  }
+  E.resolveDayEffect = resolveDayEffect;
+
+  /* H15: 승패 확정 단일화 — 이유 코드 hp / fatigue / objective / objectiveFail / turnLimit / forfeit */
+  function finishWith(state, winner, reason, extra) {
+    if (!state || state.winner != null) return false;
+    state.winner = winner;
+    state.winReason = reason || 'hp';
+    if (extra) state.winExtra = extra;
+    emit(state, { t: 'win', p: winner, reason: state.winReason });
+    const wp = P(state, winner);
+    log(state, (wp ? wp.name : '') + ' 승리!' + (state.winReason && state.winReason !== 'hp' ? ' [' + state.winReason + ']' : ''));
+    return true;
+  }
+  E.finishWith = finishWith;
+
+  function scriptedCfg(state) { return (state && state.meta && state.meta.scriptedAi) ? state.meta.scriptedAi : null; }
+  function scriptedIdx(state) {
+    const sa = scriptedCfg(state); if (!sa) return -1;
+    if (sa.for != null) return sa.for;
+    if (state.obj) return state.obj.owner ^ 1;
+    return 1;
+  }
+  function scriptedSkipAttack(state, pIdx) {
+    const sa = scriptedCfg(state); if (!sa) return false;
+    if (scriptedIdx(state) !== pIdx) return false;
+    if (sa.mode === 'passive' || sa.skipAttack) return true;
+    if (Array.isArray(sa.skipAttackTurns) && sa.skipAttackTurns.indexOf(state.aiTurns || 0) >= 0) return true;
+    const tl = sa.turns && (sa.turns[state.aiTurns || 0] || sa.turns[String(state.aiTurns || 0)]);
+    if (tl && !Array.isArray(tl) && tl.skipAttack) return true;
+    return false;
+  }
+
+  function objGoal(def) {
+    switch (def.type) {
+      case 'surviveTurns': return Math.max(1, def.turns || def.count || 5);
+      case 'killTarget': return Math.max(1, def.count || 1);
+      case 'playCard': return Math.max(1, def.count || 1);
+      case 'noHeroDamage': return Math.max(1, def.turns || def.count || 3);
+      case 'heroHpAtLeast': return Math.max(1, def.turns || def.count || 3);
+      case 'clearBoard': return 1;
+      case 'turnLimitWin': return Math.max(1, def.turns || def.count || 10);
+      case 'protectUnit': return Math.max(1, def.turns || def.count || 5);
+      case 'reachLevel': return Math.max(2, def.lv || def.level || def.count || 2);
+      case 'reachResource': return Math.max(1, def.total != null ? def.total : (def.count != null ? def.count : (def.amount != null ? def.amount : 10)));
+      case 'summonCount': return Math.max(1, def.count || 1);
+      case 'spellCount': return Math.max(1, def.count || 1);
+      default: return 1;
+    }
+  }
+
+  function initObjective(state, def, owner) {
+    if (!def || !def.type) return null;
+    const ob = {
+      def: def, type: def.type, owner: (owner == null ? 0 : owner),
+      done: false, failed: false, progress: 0, goal: objGoal(def),
+      dmgTaken: 0, kills: 0, cardsPlayed: 0, playedIds: [],
+      summons: 0, spells: 0, enemyHadCreatures: false, enemyBoardCleared: false,
+      protectedIid: null, protectDef: def.unit || def.target || (def.lane != null ? { lane: def.lane } : null),
+      ownerTurns: 0, rounds: 0, minHp: null, _last: ''
+    };
+    state.obj = ob;
+    return ob;
+  }
+
+  function objTargetMatches(c, target, lane) {
+    if (!target) return true;
+    if (target.iid && c.iid === target.iid) return true;
+    if (target.cid && c.cid === target.cid) return true;
+    if (target.name && c.name === target.name) return true;
+    if (target.tag && c.tag && c.tag === target.tag) return true;
+    if (target.lane != null && lane === target.lane) return true;
+    return false;
+  }
+
+  function objTrackPlay(state, def, card) {
+    const ob = state.obj; if (!ob || ob.type !== 'playCard') return;
+    const d = ob.def; let match = true;
+    if (d.card) match = match && ([].concat(d.card).indexOf(card.id) >= 0);
+    if (d.ids) match = match && ([].concat(d.ids).indexOf(card.id) >= 0);
+    if (d.attr) match = match && def.attr === d.attr;
+    if (d.kind || d.cardType) match = match && def.type === (d.kind || d.cardType);
+    if (match) { ob.cardsPlayed += 1; ob.playedIds.push(card.id); }
+  }
+
+  function resolveProtected(ob, me) {
+    if (ob.protectedIid) return ob.protectedIid;
+    const pd = ob.protectDef; if (!pd || !me) return null;
+    if (pd.iid) { ob.protectedIid = pd.iid; return pd.iid; }
+    if (pd.lane != null && me.lanes[pd.lane]) { ob.protectedIid = me.lanes[pd.lane].iid; return ob.protectedIid; }
+    const f = me.lanes.find(c => c && ((pd.name && c.name === pd.name) || (pd.tag && c.tag === pd.tag) || (pd.cid && c.cid === pd.cid)));
+    if (f) ob.protectedIid = f.iid;
+    return ob.protectedIid;
+  }
+
+  function emitObjective(state, ob) {
+    const key = [ob.type, ob.done ? 1 : 0, ob.failed ? 1 : 0, ob.progress, ob.goal].join('|');
+    if (key === ob._last) return;
+    ob._last = key;
+    emit(state, { t: 'objective', p: ob.owner, type: ob.type, done: ob.done, failed: ob.failed, progress: ob.progress, goal: ob.goal, text: E.objectiveLabel(ob) });
+  }
+
+  E.objectiveLabel = function (ob) {
+    if (!ob) return '';
+    const d = ob.def || {};
+    const withP = (t) => t + ' (' + ob.progress + '/' + ob.goal + ')';
+    let t = '';
+    switch (ob.type) {
+      case 'surviveTurns': t = withP((d.turns || ob.goal) + '턴 버티기'); break;
+      case 'killTarget': t = '목표 격파: ' + ((d.target && (d.target.name || d.target.tag || d.target.cid)) || d.name || '적 크리처') + (ob.goal > 1 ? ' (' + ob.progress + '/' + ob.goal + ')' : ''); break;
+      case 'playCard': t = withP(((d.card && MD.CARD[d.card] && MD.CARD[d.card].name) || (d.attr ? (MD.ATTRS[d.attr] ? MD.ATTRS[d.attr].name : d.attr) : '') || (d.kind === 'spell' ? '주문' : '카드')) + ' ' + ob.goal + '회 사용'); break;
+      case 'noHeroDamage': t = withP('영웅 무피해 ' + ob.goal + '턴 버티기'); break;
+      case 'heroHpAtLeast': t = withP('영웅 HP ' + (d.hp != null ? d.hp : d.minHp || 0) + ' 이상 유지'); break;
+      case 'clearBoard': t = '상대 필드 비우기'; break;
+      case 'turnLimitWin': t = withP(ob.goal + '턴 안에 적 격파'); break;
+      case 'protectUnit': t = withP((d.name || '아군') + ' 보호'); break;
+      case 'reachLevel': t = withP('영웅 Lv.' + ob.goal + ' 달성'); break;
+      case 'reachResource': t = withP((d.attr ? (MD.ATTRS[d.attr] ? MD.ATTRS[d.attr].name : d.attr) + ' ' : '') + '자원 ' + ob.goal + ' 달성'); break;
+      case 'summonCount': t = withP('소환 ' + ob.goal + '회'); break;
+      case 'spellCount': t = withP('주문 ' + ob.goal + '회'); break;
+      default: t = String(ob.type); break;
+    }
+    return t + (ob.done ? ' ✅' : (ob.failed ? ' ❌' : ''));
+  };
+
+  function checkObjective(state) {
+    const ob = state.obj; if (!ob || state.winner != null) return;
+    const def = ob.def || {}, me = P(state, ob.owner), en = P(state, ob.owner ^ 1);
+    let win = false, fail = false, failReason = 'objectiveFail';
+    const aliveEnemy = en.lanes.filter(Boolean).length;
+    if (aliveEnemy > 0) ob.enemyHadCreatures = true;
+    switch (ob.type) {
+      case 'surviveTurns':
+        ob.progress = Math.min(ob.goal, ob.rounds);
+        if (ob.rounds >= ob.goal) win = true;
+        break;
+      case 'killTarget':
+        ob.progress = Math.min(ob.goal, ob.kills);
+        if (ob.kills >= ob.goal) win = true;
+        if (!win && def.withinTurns) { if (ob.ownerTurns > Math.max(1, def.withinTurns)) { fail = true; failReason = 'turnLimit'; } }
+        break;
+      case 'playCard':
+        ob.progress = Math.min(ob.goal, ob.cardsPlayed);
+        if (ob.cardsPlayed >= ob.goal) win = true;
+        break;
+      case 'noHeroDamage':
+        ob.progress = Math.min(ob.goal, ob.rounds);
+        if (ob.dmgTaken > 0) fail = true;
+        else if (ob.rounds >= ob.goal) win = true;
+        break;
+      case 'heroHpAtLeast': {
+        const need = (def.hp != null ? def.hp : (def.minHp != null ? def.minHp : 0));
+        ob.minHp = ob.minHp == null ? me.hp : Math.min(ob.minHp, me.hp);
+        ob.progress = Math.min(ob.goal, ob.rounds);
+        if (me.hp < need) fail = true;
+        else if (ob.rounds >= ob.goal) win = true;
+        break;
+      }
+      case 'clearBoard':
+        ob.progress = ob.enemyBoardCleared ? 1 : 0;
+        if (ob.enemyHadCreatures && aliveEnemy === 0) { ob.enemyBoardCleared = true; ob.progress = 1; win = true; }
+        break;
+      case 'turnLimitWin':
+        ob.progress = Math.min(ob.goal, ob.ownerTurns);
+        if (ob.ownerTurns > ob.goal) { fail = true; failReason = 'turnLimit'; }
+        break;
+      case 'protectUnit': {
+        const iid = resolveProtected(ob, me);
+        const alive = iid ? me.lanes.some(c => c && c.iid === iid) : false;
+        if (!alive) fail = true;
+        else { ob.progress = Math.min(ob.goal, ob.rounds); if (ob.rounds >= ob.goal) win = true; }
+        break;
+      }
+      case 'reachLevel':
+        ob.progress = Math.min(ob.goal, me.lv);
+        if (me.lv >= ob.goal) win = true;
+        break;
+      case 'reachResource': {
+        const cur = def.attr ? (me.res[def.attr] || 0) : totalRes(me);
+        ob.progress = Math.min(ob.goal, cur);
+        if (cur >= ob.goal) win = true;
+        break;
+      }
+      case 'summonCount':
+        ob.progress = Math.min(ob.goal, ob.summons);
+        if (ob.summons >= ob.goal) win = true;
+        break;
+      case 'spellCount':
+        ob.progress = Math.min(ob.goal, ob.spells);
+        if (ob.spells >= ob.goal) win = true;
+        break;
+      default: break;
+    }
+    if (ob.done || ob.failed) return;
+    if (win && !fail) {
+      ob.done = true; ob.progress = ob.goal;
+      emitObjective(state, ob);
+      finishWith(state, ob.owner, 'objective', { type: ob.type });
+    } else if (fail) {
+      ob.failed = true;
+      emitObjective(state, ob);
+      finishWith(state, ob.owner ^ 1, failReason, { type: ob.type });
+    } else {
+      emitObjective(state, ob);
+    }
+  }
+  E.checkObjective = checkObjective;
+
+  /* H13: setup — 시작 필드/자원/턴/HP/레벨/경험치/손패 커스텀 */
+  function applySetup(state, setup, owner) {
+    if (!setup) return;
+    const me = P(state, owner), en = P(state, owner ^ 1);
+    if (setup.myHp != null) { me.hp = setup.myHp; me.maxHp = (setup.myMaxHp != null) ? setup.myMaxHp : Math.max(me.maxHp, me.hp); }
+    else if (setup.myMaxHp != null) { me.maxHp = setup.myMaxHp; me.hp = Math.min(me.hp, me.maxHp); }
+    if (setup.enemyHp != null) { en.hp = setup.enemyHp; en.maxHp = (setup.enemyMaxHp != null) ? setup.enemyMaxHp : Math.max(en.maxHp, en.hp); }
+    else if (setup.enemyMaxHp != null) { en.maxHp = setup.enemyMaxHp; en.hp = Math.min(en.hp, en.maxHp); }
+    if (setup.myXp != null) me.xp = setup.myXp;
+    if (setup.enemyXp != null) en.xp = setup.enemyXp;
+    if (setup.myLv != null) me.lv = Math.max(1, Math.min(3, setup.myLv));
+    if (setup.enemyLv != null) en.lv = Math.max(1, Math.min(3, setup.enemyLv));
+    if (setup.myRes) { ['G', 'M', 'L', 'D', 'N'].forEach(a => { if (setup.myRes[a] != null) me.res[a] = Math.max(0, Math.min(MAX_RES, setup.myRes[a])); }); }
+    if (setup.enemyRes) { ['G', 'M', 'L', 'D', 'N'].forEach(a => { if (setup.enemyRes[a] != null) en.res[a] = Math.max(0, Math.min(MAX_RES, setup.enemyRes[a])); }); }
+    if (setup.myHand) { me.hand = setup.myHand.filter(id => MD.CARD[id]).map(id => mkHandCard(state, id, 0)); }
+    if (setup.enemyHand) { en.hand = setup.enemyHand.filter(id => MD.CARD[id]).map(id => mkHandCard(state, id, 0)); }
+    const place = (pIdx, list) => {
+      (list || []).forEach(it => {
+        if (!it) return;
+        const id = (typeof it === 'string') ? it : (it.card || it.id);
+        if (!id || !(MD.CARD[id] || MD.TOKENS[id])) return;
+        const p = P(state, pIdx);
+        let lane = (it && it.lane != null) ? it.lane : p.lanes.findIndex(l => !l);
+        if (lane < 0 || lane > 4 || p.lanes[lane]) { lane = p.lanes.findIndex(l => !l); if (lane < 0) return; }
+        const c = mkCreature(state, pIdx, id, (it && it.lv) || 1, { kw: it && it.kw, tag: (it && it.tag) || '' });
+        if (it && typeof it === 'object') {
+          if (it.hp != null) { c.hp = it.hp; c.maxHp = Math.max(it.maxHp != null ? it.maxHp : it.hp, it.hp); }
+          if (it.atk != null) c.atk = it.atk;
+          if (it.def != null) c.def = it.def;
+          if (it.name) c.name = it.name;
+        }
+        c.summonedTurn = 0; c.fresh = false; c.attacked = false;
+        p.lanes[lane] = c;
+        emit(state, { t: 'setupSummon', p: pIdx, lane, cid: c.cid, name: c.name, atk: c.atk, hp: c.hp, def: c.def, tag: c.tag || '' });
+        if (state.obj && pIdx === state.obj.owner && it && (it.protected || c.tag === 'protect')) state.obj.protectedIid = c.iid;
+      });
+    };
+    place(owner, setup.myField);
+    place(owner ^ 1, setup.enemyField);
+    if (state.obj) {
+      state.obj.enemyHadCreatures = state.obj.enemyHadCreatures || !!en.lanes.some(Boolean);
+      resolveProtected(state.obj, me);
+    }
+  }
+
   /* ---------- game creation ---------- */
   E.newGame = function (opts) {
     const firstActive = opts.firstActive != null ? opts.firstActive : 0;
+    const meta = opts.meta || {};
+    if (opts.scriptedAi && !meta.scriptedAi) meta.scriptedAi = opts.scriptedAi;
     const state = {
       v: 2, seed: opts.seed || 12345, rng: (opts.seed || 12345) | 0,
       turn: 1, active: firstActive, firstActive: firstActive, winner: null, seq: 0,
+      winReason: null, obj: null, dayEffect: null, aiTurns: 0,
       iid: 1, events: [], log: [],
-      mode: opts.mode || 'quick', meta: opts.meta || {},
+      mode: opts.mode || 'quick', meta: meta,
       players: []
     };
     state.players = [
@@ -225,9 +491,18 @@
       grantInitialResources(state, p, i === firstActive);
       if (i !== firstActive) p.xp = 1;
     }
+    // v47: 특수 조건/시작 배치/요일 효과 (없으면 기존과 100% 동일)
+    const objDef = meta.objective || opts.objective || null;
+    const setupDef = meta.setup || opts.setup || null;
+    const objOwner = (objDef && objDef.owner != null) ? objDef.owner : ((meta.objectiveOwner != null) ? meta.objectiveOwner : ((opts.objectiveOwner != null) ? opts.objectiveOwner : 0));
+    const de = resolveDayEffect(meta.dayEffect != null ? meta.dayEffect : opts.dayEffect);
+    if (de != null) state.dayEffect = de;
+    if (objDef) initObjective(state, objDef, objOwner);
+    if (setupDef) applySetup(state, setupDef, objOwner);
     // 선공의 첫 턴은 자원 페이즈 생략
     applyTurnStart(state, state.active, true);
     log(state, '전투 시작! ' + P(state, 0).name + ' vs ' + P(state, 1).name);
+    if (state.obj) checkObjective(state);
     return state;
   };
 
@@ -261,8 +536,8 @@
       p.hp -= fat;
       emit(state, { t: 'fatigue', p: idx, amount: fat, hp: p.hp });
       if (p.hp <= 0) {
-        p.hp = 0; state.winner = idx ^ 1;
-        emit(state, { t: 'win', p: state.winner });
+        p.hp = 0;
+        finishWith(state, idx ^ 1, 'fatigue');
         log(state, '심판의 시간 — ' + p.name + ' 패배');
       }
     }
@@ -326,6 +601,18 @@
         }
       }
     }
+    /* v47: 특수 조건 — 내 턴 수 증가 + scriptedAi AI 턴 수 증가/고정 카드 지급 */
+    if (state.obj && idx === state.obj.owner) state.obj.ownerTurns += 1;
+    if (scriptedCfg(state) && scriptedIdx(state) === idx) {
+      state.aiTurns = (state.aiTurns || 0) + 1;
+      const sa = scriptedCfg(state);
+      if (sa.mode === 'script' && sa.turns) {
+        const list = sa.turns[state.aiTurns] || sa.turns[String(state.aiTurns)];
+        if (Array.isArray(list)) list.forEach(id => { if (typeof id === 'string' && MD.CARD[id]) p.hand.push(mkHandCard(state, id, 0)); });
+      }
+    }
+    /* v47: 특수 조건 평가 (턴 시작 시점) */
+    if (state.obj) checkObjective(state);
   }
 
   /* ---------- 경험치 ---------- */
@@ -382,11 +669,13 @@
     emit(state, { t: 'heroDmg', p: ownerIdx, amount: amt, hp: p.hp });
     // 상대 영웅이 피격당할 때마다(피해량 무관) 공격자 쪽 영웅 경험치 +1
     if (!opts.noXp) gainXp(state, ownerIdx ^ 1, 1, 'heroHit');
+    /* v47: 특수 조건 — 내 영웅 피격 추적 */
+    if (state.obj && ownerIdx === state.obj.owner) state.obj.dmgTaken += amt;
     if (p.hp <= 0) {
       p.hp = 0;
-      state.winner = ownerIdx ^ 1;
-      emit(state, { t: 'win', p: state.winner });
-      log(state, P(state, state.winner).name + ' 승리!');
+      finishWith(state, ownerIdx ^ 1, 'hp');
+    } else if (state.obj) {
+      checkObjective(state);
     }
     return amt;
   }
@@ -447,9 +736,22 @@
           // die
           p.lanes[lane] = null;
           if (!c.isToken) p.cemetery.push({ iid: c.iid, id: c.cid, graveCost: (c.graveCost || 0) + 1 });
-          emit(state, { t: 'death', p: pi, lane, cid: c.cid, name: c.name, isToken: c.isToken, attr: c.attr });
+          emit(state, { t: 'death', p: pi, lane, cid: c.cid, name: c.name, isToken: c.isToken, attr: c.attr, tag: c.tag || '' });
           died = true;
           log(state, c.name + ' 파괴 (' + p.name + ')');
+          /* v47: 특수 조건 — 목표 격파 추적 */
+          if (state.obj && pi !== state.obj.owner) {
+            const ob = state.obj;
+            if (ob.type === 'killTarget' && objTargetMatches(c, ob.def.target, lane)) ob.kills += 1;
+          }
+          /* v47: 요일 효과 — 빛/골드 소환수 사망 훅 */
+          if (state.dayEffect === 1 && c.attr === 'L') {
+            p.maxHp = Math.max(1, p.maxHp - 1); if (p.hp > p.maxHp) p.hp = p.maxHp;
+            emit(state, { t: 'dayEffect', kind: 'lightDeath', p: pi, name: c.name, amount: 1, maxHp: p.maxHp });
+          }
+          if (state.dayEffect === 2 && c.attr === 'G') {
+            if (rand(state) < 0.3) { const dG = addRes(p, 'G', 1); if (dG) emit(state, { t: 'dayEffect', kind: 'goldDeath', p: pi, attr: 'G', v: dG }); }
+          }
           // 처치 경험치: 근접 공격 처치 +2 / 원거리·주문 처치 +1
           if (killCtx && killCtx.killer != null && killCtx.killer !== pi) {
             gainXp(state, killCtx.killer, killCtx.via === 'melee' ? 2 : 1, 'kill');
@@ -485,6 +787,8 @@
       }
       if (!died) break;
     }
+    /* v47: 특수 조건 — 보드 비움/보호 유닛/목표 격파 등 반영 */
+    if (state.obj && state.winner == null) checkObjective(state);
   }
 
   /* ---------- effect interpreter ---------- */
@@ -1077,6 +1381,18 @@
         emit(state, { t: 'gather', p: pIdx, attr, total: p.res[attr], gain: d, left: p.actionsLeft });
         log(state, p.name + ': ' + MD.ATTRS[attr].name + ' 자원 획득 (+' + (d || 0) + ')');
         gainXp(state, pIdx, 2, 'action');
+        /* v47: 요일 효과 — 화(골드)/금(어둠) 자원 얻기 훅 */
+        if (state.dayEffect === 2 && attr === 'G' && state.winner == null) {
+          if (rand(state) < 0.2) {
+            const dg2 = addRes(p, 'G', 1);
+            emit(state, { t: 'dayEffect', kind: 'gatherGold', p: pIdx, attr: 'G', v: dg2, bonus: true });
+            damageHero(state, pIdx ^ 1, 1, { magic: true });
+          }
+        }
+        if (state.dayEffect === 5 && attr === 'D' && state.winner == null) {
+          emit(state, { t: 'dayEffect', kind: 'gatherDark', p: pIdx, attr: 'D' });
+          damageHero(state, pIdx ^ 1, 1, { magic: true });
+        }
         break;
       }
       case 'discard': {
@@ -1113,11 +1429,21 @@
         // 원작: 묘지의 모든 카드를 손패로. 묘지 장수만큼 HP를 지불(1 미만으로는 내려가지 않음)
         const n = p.cemetery.length;
         const hpCost = Math.min(n, Math.max(0, p.hp - 1));
+        /* v47: 요일 효과 — 수(마나의 날) 묘지 재생 시 묘지의 마나 카드 수만큼 추가 피해 */
+        const recallManaN = (state.dayEffect === 3) ? p.cemetery.filter(c => MD.CARD[c.id] && MD.CARD[c.id].attr === 'M').length : 0;
         p.hp -= hpCost;
         emit(state, { t: 'recall', p: pIdx, n, hpCost, hp: p.hp });
         if (hpCost > 0) {
           gainXp(state, foe(pIdx), 1, 'recallHit'); // 상대 영웅 피격으로 처리 → 상대 경험치 +1
           log(state, p.name + ': 묘지 재생 — 카드 ' + n + '장, HP -' + hpCost);
+        }
+        if (recallManaN > 0 && state.winner == null) {
+          emit(state, { t: 'dayEffect', kind: 'recallMana', p: pIdx, attr: 'M', amount: recallManaN });
+          damageHero(state, pIdx ^ 1, recallManaN, { magic: true });
+        }
+        if (state.dayEffect === 5 && state.winner == null) {
+          const dFri = addRes(p, 'D', 1);
+          if (dFri) emit(state, { t: 'dayEffect', kind: 'recallDark', p: pIdx, attr: 'D', v: dFri });
         }
         p.cemetery.forEach(c => p.hand.push(mkHandCard(state, c.id, c.graveCost || 0)));
         p.cemetery = [];
@@ -1145,6 +1471,21 @@
           emit(state, { t: 'summon', p: pIdx, lane: action.lane, iid: c.iid, cid: card.id, lv: p.lv, name: def.name, atk: c.atk, hp: c.hp, def: c.def, cost, attr: def.attr, left: p.actionsLeft });
           log(state, p.name + ': ' + def.name + ' Lv.' + p.lv + ' 소환 (' + (action.lane + 1) + '번 레인)');
           gainXp(state, pIdx, 2, 'action');
+          /* v47: 요일 효과 — 수(마나 추가 경험치) / 월(빛 소환수 방어 +1) / 목(자연 소환수 → 랜덤 최대 체력 +1) */
+          if (state.dayEffect === 3 && def.attr === 'M') {
+            const bx = p.lv === 1 ? 1 : 4;
+            gainXp(state, pIdx, bx, 'dayEffect');
+            emit(state, { t: 'dayEffect', kind: 'manaXp', p: pIdx, amount: bx });
+          }
+          if (state.dayEffect === 1 && def.attr === 'L') {
+            buffCreature(state, pIdx, action.lane, 0, 0, 1);
+            emit(state, { t: 'dayEffect', kind: 'lightSummon', p: pIdx, lane: action.lane, def: 1 });
+          }
+          if (state.dayEffect === 4 && def.attr === 'N') {
+            const allC = [];
+            for (let pi4 = 0; pi4 < 2; pi4++) for (let l4 = 0; l4 < 5; l4++) { const cc4 = P(state, pi4).lanes[l4]; if (cc4) allC.push({ p: pi4, lane: l4, c: cc4 }); }
+            if (allC.length) { const pk4 = pickRand(state, allC); pk4.c.maxHp += 1; emit(state, { t: 'dayEffect', kind: 'natureSummon', p: pIdx, tgtP: pk4.p, tgtLane: pk4.lane, name: pk4.c.name, maxHp: pk4.c.maxHp }); }
+          }
           if (L.entry && L.entry.length) {
             applyOps(state, pIdx, L.entry, { cid: card.id, attr: def.attr, self: c }, c);
             cleanupDeaths(state);
@@ -1183,10 +1524,24 @@
             chainMode: (tgt === 'chain') ? action.mode : undefined, chainStart: (tgt === 'chain') ? action.startLane : undefined, chainEnd: (tgt === 'chain' && action.mode === 'range') ? action.endLane : undefined });
           log(state, p.name + ': ' + def.name + ' Lv.' + p.lv + ' 주문' + ((tgt === 'chain') ? ' (' + action.mode + ' ' + (action.startLane + 1) + (action.mode === 'range' ? '~' + (action.endLane + 1) : '') + '번 칸)' : ''));
           gainXp(state, pIdx, 2, 'action');
+          /* v47: 요일 효과 — 수(마나 카드 추가 경험치) */
+          if (state.dayEffect === 3 && def.attr === 'M') {
+            const bxS = p.lv === 1 ? 1 : 4;
+            gainXp(state, pIdx, bxS, 'dayEffect');
+            emit(state, { t: 'dayEffect', kind: 'manaXp', p: pIdx, amount: bxS });
+          }
           const prevKill = killCtx; killCtx = { killer: pIdx, via: 'spell' };
           applyOps(state, pIdx, L.eff, { cid: card.id, attr: def.attr, targetLane, targetSide: sideOut, targetOwner,
             chainMode: (tgt === 'chain') ? action.mode : null, chainStart: action.startLane, chainEnd: action.endLane }, null);
           cleanupDeaths(state);
+          /* v47: 요일 효과 — 목(자연 주문 → 상대 랜덤 소환수 최대 체력 +1) */
+          if (state.dayEffect === 4 && def.attr === 'N' && state.winner == null) {
+            const les4 = livingEnemies(state, pIdx);
+            if (les4.length) {
+              const le4 = pickRand(state, les4); const ec4 = P(state, foe(pIdx)).lanes[le4];
+              if (ec4) { ec4.maxHp += 1; emit(state, { t: 'dayEffect', kind: 'natureSpell', p: pIdx, tgtP: foe(pIdx), tgtLane: le4, name: ec4.name, maxHp: ec4.maxHp }); }
+            }
+          }
           /* v37: 주문학자 등 — 주문 시전 시 아군 크리처의 발동 효과 */
           if (state.winner == null) {
             for (let sl = 0; sl < 5; sl++) {
@@ -1210,9 +1565,21 @@
           killCtx = prevKill;
           p.cemetery.push({ iid: card.iid, id: card.id, graveCost: (card.graveCost || 0) + 1 });
         }
+        /* v47: 특수 조건 — 카드 사용 지정 횟수 */
+        if (state.obj && pIdx === state.obj.owner) objTrackPlay(state, def, card);
         break;
       }
       default: return { ok: false, error: 'unknown_action' };
+    }
+    /* v47: 특수 조건 평가 + 소환/주문 카운터 반영 (objective 없으면 no-op) */
+    if (state.obj) {
+      const ob = state.obj;
+      if (pIdx === ob.owner) {
+        const evsN = state.events.filter(e => e.seq > eventsBefore);
+        ob.summons += evsN.filter(e => e.t === 'summon' && e.p === pIdx).length;
+        ob.spells += evsN.filter(e => e.t === 'spell' && e.p === pIdx).length;
+      }
+      checkObjective(state);
     }
     return { ok: true, events: state.events.filter(e => e.seq > eventsBefore) };
   };
@@ -1252,7 +1619,9 @@
     // 1) 전투 페이즈: 내 크리처가 왼쪽부터 공격 (공격측 일방 공격 · 반격 없음)
     //    v24: 2회 공격(doubleStrike) · 연사(multiHit) · 방어 무시(ignoreDef) · 수호 무시(ignoreGuard) · 광란(frenzy)
     const prevKill = killCtx; killCtx = { killer: atkP, via: 'melee' };
-    for (let lane = 0; lane < 5; lane++) {
+    /* v47: scriptedAi — passive / skipAttack 턴이면 공격하지 않는다 */
+    const scriptedSkip = scriptedSkipAttack(state, atkP);
+    for (let lane = 0; lane < 5 && !scriptedSkip; lane++) {
       if (state.winner != null) break;
       const c = me.lanes[lane];
       if (!c || !E.canAttackNow(state, atkP, c) || c.atk <= 0) continue;
@@ -1290,6 +1659,14 @@
           }
         }
         if (target.kind === 'hero') {
+          /* v47: 요일 효과 — 토(삼하인): 영웅 HP≤3에서 상대 영웅 공격 시 랜덤 자원 +1 / HP≤5이면 영웅 3 회복 */
+          if (state.dayEffect === 6) {
+            if (me.hp <= 3) {
+              const aa6 = playerAttrs(me);
+              if (aa6.length) { const ra6 = pickRand(state, aa6); const d6 = addRes(me, ra6, 1); if (d6) emit(state, { t: 'dayEffect', kind: 'satRes', p: atkP, attr: ra6, v: d6 }); }
+            }
+            if (me.hp <= 5) { const h6 = healHero(state, atkP, 3); if (h6) emit(state, { t: 'dayEffect', kind: 'satHeal', p: atkP, amount: h6 }); }
+          }
           emit(state, { t: 'attack', atkP, atkLane: lane, tgtSide: 'hero', tgtLane: -1, atk: c.atk, defAtk: 0, hit: hit, hits, frenzy: frenzied });
           damageHero(state, defP, c.atk, { phys: true });
           if (c.kw.vamp) healHero(state, atkP, c.atk);
@@ -1344,14 +1721,14 @@
         }
       }
       /* v24: 용사: 마법사 — 턴 종료 시 모든 적 크리처에게 1 피해 (마법) */
-      for (let lane = 0; lane < 5; lane++) {
+      for (let lane = 0; lane < 5 && !scriptedSkip; lane++) {
         const c = me.lanes[lane];
         if (!c || !c.turnAoeEnemy || c.silenced) continue;
         emit(state, { t: 'aoeTick', p: atkP, lane, amount: c.turnAoeEnemy });
         livingEnemies(state, atkP).forEach(l => { if (P(state, defP).lanes[l]) damageCreature(state, defP, l, c.turnAoeEnemy, { magic: true }); });
       }
       /* v24: 마검 — 타 속성 광란: 매 턴 +1씩 커지는 지속 피해(1→2→3…) + 무작위 타격(영웅·아군·적군, 수호 무시) */
-      for (let lane = 0; lane < 5; lane++) {
+      for (let lane = 0; lane < 5 && !scriptedSkip; lane++) {
         const c = me.lanes[lane];
         if (!c || !c.bladeFrenzy || c.silenced) continue;
         const amt = c.bladeFrenzy.dmg || 1;
@@ -1390,8 +1767,11 @@
       emit(state, { t: 'turnEnd', p: atkP });
       state.active = defP;
       state.turn += 1;
+      /* v47: 특수 조건 — 상대(적) 턴 종료로 1라운드 경과 */
+      if (state.obj && atkP === (state.obj.owner ^ 1)) state.obj.rounds += 1;
       applyTurnStart(state, state.active, false);
       emit(state, { t: 'turnStart', p: state.active, turn: state.turn, actions: P(state, state.active).actionsLeft });
+      if (state.obj && state.winner == null) checkObjective(state);
     }
     return { ok: true, events: state.events.filter(e => e.seq > eventsBefore) };
   };
@@ -1592,6 +1972,35 @@
   E.aiChoose = function (state, pIdx, difficulty) {
     const p = P(state, pIdx), enemy = P(state, foe(pIdx));
     if (state.winner != null || state.active !== pIdx || p.actionsLeft <= 0) return null;
+    /* v47: scriptedAi — passive(행동·공격 안 함) / script(지정 턴 고정 카드 소환) */
+    const saTop = state.meta && state.meta.scriptedAi;
+    if (saTop && scriptedIdx(state) === pIdx) {
+      const sm = saTop.mode || 'script';
+      if (sm === 'passive') return null;
+      if (sm === 'script' && saTop.turns) {
+        const tl = saTop.turns[state.aiTurns] || saTop.turns[String(state.aiTurns)];
+        const list = Array.isArray(tl) ? tl : (tl && Array.isArray(tl.play) ? tl.play : []);
+        for (let ti = 0; ti < list.length; ti++) {
+          const want = list[ti];
+          if (!want || typeof want !== 'string') continue;
+          const h = p.hand.find(x => x.id === want && E.canPlay(state, pIdx, x.iid));
+          if (!h) continue;
+          const df = MD.CARD[h.id]; const Lw = df.lv[p.lv - 1];
+          if (df.type === 'creature') {
+            const lane = [0, 1, 2, 3, 4].find(l => !p.lanes[l]);
+            if (lane != null) return { type: 'play', iid: h.iid, lane: lane };
+          } else {
+            const tg = Lw.target || 'none';
+            if (tg === 'none') return { type: 'play', iid: h.iid, targetLane: null };
+            const ec = livingEnemies(state, pIdx), ac = livingAllies(state, pIdx);
+            if (tg === 'enemyCreature' && ec.length) return { type: 'play', iid: h.iid, targetLane: ec[0] };
+            if (tg === 'allyCreature' && ac.length) return { type: 'play', iid: h.iid, targetLane: ac[0] };
+            if (tg === 'anyCreature' && ec.length) return { type: 'play', iid: h.iid, targetLane: ec[0] };
+          }
+        }
+      }
+      if (saTop.fallback !== 'normal') return null;
+    }
     const diff = difficulty || p.aiLevel || 'master';
     const lv = p.lv;
     const cands = [];

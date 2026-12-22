@@ -319,6 +319,12 @@
   }
 
   renderers.story = function () {
+    /* v48: 원작 퀘스트 허브 (MD.Orig.Quest — G1 파르카의 제왕 · 랜덤 드래프트 챌린지 · 오늘의 미션)
+       기존 에린 연대기 30장은 renderers.classicStory 로 그대로 보존한다(허브의 "클래식 스토리" 버튼으로 진입). */
+    if (MD.Orig && MD.Orig.Quest && MD.Orig.Quest.renderStoryTab) { MD.Orig.Quest.renderStoryTab(); return; }
+    renderers.classicStory();
+  };
+  renderers.classicStory = function () {
     /* v33: 스토리 탭 진입 시 원격 난이도 제어를 확인 (웹 빌드 전용 web-stats.js · 15초 쿨다운 · 미니앱은 없어도 안전) */
     try { if (MD.Stats && MD.Stats.checkRemoteDiff) MD.Stats.checkRemoteDiff(); } catch (e) { }
     const el = document.getElementById('screen-story');

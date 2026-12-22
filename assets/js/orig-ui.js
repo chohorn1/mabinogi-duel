@@ -19,7 +19,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v47';
+  O.VERSION = 'v48';
 
   /* ---------------- v47: 원작 요일 효과 옵션 토글 (기본 OFF · 스토리/PvP 제외) ---------------- */
   O.DAY_KEY = 'md_orig_dayeffect';
@@ -252,7 +252,7 @@
         row('market', IC.market, '거래소', '') +
         row('craft', IC.craft, '카드 조합소', '✦ ' + fmt(w.starlight)) +
       '</div>' +
-      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 로비 v46<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
+      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v48<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
   };
 
   function handleSheetAction(act) {
@@ -333,7 +333,16 @@
     const expPct = Math.max(0, Math.min(100, expIn));
     const w = (C && C.wallet) || { gold: 0, gems: 0, starlight: 0 };
     const isGM = !!(C && C.isOwner && C.isOwner());
-    const stMax = 58 + lv * 2;
+    /* v48: 원작 스태미나 — max = 58 + Lv×2 · 5분마다 +1 · 보석 7개 즉시 충전 · GM ∞ */
+    const stInfo = (O.Stamina && O.Stamina.info) ? O.Stamina.info() : null;
+    const stMax = stInfo ? stInfo.max : (58 + lv * 2);
+    const stInf = stInfo ? stInfo.unlimited : isGM;
+    const stCur = stInfo ? stInfo.cur : stMax;
+    const stTxt = stInf ? '∞' : (stCur + '/' + stMax);
+    const stPct = stInf ? 100 : Math.round((stInfo ? stInfo.ratio : 1) * 100);
+    const stSub = stInf ? 'GM 무제한' : (stCur >= stMax ? '가득 참' : ('+1 · ' + O.Stamina.fmtMs(stInfo.nextInMs)));
+    const stNextMs = stInfo ? (stInfo.nextInMs || 0) : 0;
+    const g1Clr = (MD.Orig.G1 && MD.Orig.G1.cleared) ? MD.Orig.G1.cleared().length : 0;
     const attSt = (C && C.attendanceState) ? C.attendanceState() : { day: 0 };
     const mlist = (C && C.missionList) ? C.missionList() : [];
     const claimable = mlist.filter(function (m) { return !m.claimed && m.progress >= m.goal; }).length;
@@ -386,9 +395,10 @@
                 '<div class="orig-exp-top"><span>EXP</span><b>' + expIn + '/100</b></div>' +
                 '<div class="orig-exp-track"><i style="width:' + expPct + '%"></i></div>' +
               '</div>' +
-              '<div class="orig-stamina" id="orig-stamina" data-stamina="' + (isGM ? 'inf' : (stMax + '/' + stMax)) + '" data-gm="' + (isGM ? '1' : '0') + '" title="스태미나 (임시 표시 — 추후 실제 회복 연동)">' +
-                '<div class="orig-stamina-bar"><i style="width:100%"></i><span>⚡ ' + (isGM ? '∞' : (stMax + '/' + stMax)) + '</span></div>' +
-              '</div>' +
+              '<button type="button" class="orig-stamina" id="orig-stamina" data-stamina="' + (stInf ? 'inf' : (stCur + '/' + stMax)) + '" data-gm="' + (stInf ? '1' : '0') + '" data-next-ms="' + stNextMs + '" title="스태미나 ' + (stInf ? '∞ (GM)' : (stCur + '/' + stMax)) + ' — 탭하면 보석 7개로 즉시 충전">' +
+                '<span class="orig-stamina-bar"><i id="orig-stamina-fill" style="width:' + stPct + '%"></i><span id="orig-stamina-txt">⚡ ' + stTxt + '</span></span>' +
+                '<span class="orig-stamina-sub" id="orig-stamina-next">' + esc(stSub) + '</span>' +
+              '</button>' +
               '<div class="orig-wallet" id="orig-wallet">' +
                 '<span class="orig-coin gold" data-coin="gold" title="골드"><span class="ci">G</span>' + fmt(w.gold) + '</span>' +
                 '<span class="orig-coin gem" data-coin="gems" title="보석"><span class="ci">◆</span>' + fmt(w.gems) + '</span>' +
@@ -402,7 +412,7 @@
             '<span class="orig-season-txt">' +
               '<span class="orig-season-g">G1</span>' +
               '<span class="orig-season-title">파르카의 제왕</span>' +
-              '<span class="orig-season-sub">에린 연대기 · ' + cleared + '/' + total + ' 클리어 · 퀘스트 ▶</span>' +
+              '<span class="orig-season-sub">G1 ' + g1Clr + '/20 · 에린 연대기 ' + cleared + '/' + total + ' 클리어 · 퀘스트 ▶</span>' +
             '</span>' +
             '<span class="orig-season-go">입장 ▶</span>' +
           '</button>' +
@@ -432,6 +442,7 @@
     const bind = function (id, fn) { const b = q('#' + id); if (b) b.onclick = fn; };
 
     bind('orig-profile-btn', function () { clickSfx(); UI().show('profile'); });
+    bind('orig-stamina', function () { clickSfx(); if (O.Quest && O.Quest.openStaminaModal) O.Quest.openStaminaModal(); });
     bind('orig-menu-btn', function () { clickSfx(); O.openSheet(); });
     bind('orig-season-banner', function () { clickSfx(); UI().show('story'); });
     bind('orig-event-banner', function () { clickSfx(); UI().show('missions'); });

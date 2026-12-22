@@ -905,7 +905,12 @@
     const diff = ['beginner', 'beginner', 'intermediate', 'intermediate', 'intermediate', 'master', 'master'][Math.min(6, run.wins)] || 'master';
     return { deck, diff, name: ['','',''][0] || ('아레나 도전자 ' + (run.wins + run.losses + 1) + '호') };
   }
+  /* v49: 원작 아레나 허브(MD.Orig.Arena)로 진입 — 기존 7승 3패 드래프트는 renderers.classicArena 로 그대로 보존 */
   renderers.arena = function () {
+    if (MD.Orig && MD.Orig.Arena && MD.Orig.Arena.renderArenaTab) { MD.Orig.Arena.renderArenaTab(); return; }
+    renderers.classicArena();
+  };
+  renderers.classicArena = function () {
     const el = document.getElementById('screen-arena');
     const arena = Core.arena;
     const run = arena.run;

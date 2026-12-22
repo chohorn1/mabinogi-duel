@@ -628,3 +628,129 @@ button.orig-stamina:active{transform:translateY(1px);}
   .orig-g1-dlg-deck-card span{font-size:9px;}
   .orig-daily-de-txt b{font-size:14px;}
 }
+
+/* ============================================================
+   v49 Phase 4 — 원작 아레나 허브 · 연승 체력 패널티 · 정산 · 혼자서 듀얼 특훈
+   (모든 선택자는 .orig-* / #orig-* 접두사 — 기존 화면 CSS 와 충돌 없음)
+   ============================================================ */
+.orig-arena{position:relative; z-index:1; flex:1 1 auto; display:flex; flex-direction:column; gap:9px; width:100%; max-width:760px; margin:0 auto; padding:calc(10px + env(safe-area-inset-top,0px)) 12px 20px; min-width:0; box-sizing:border-box; background:linear-gradient(180deg,#f3ede1 0%,#e9e2d2 46%,#e0d8c4 100%); color:var(--orig-ink);}
+
+/* ---- 오늘의 요일 효과 스트립 (AI 아레나 자동 · PvP 제외 · 토글) ---- */
+.orig-arena-dayeffect{display:flex; align-items:center; gap:8px; min-width:0; padding:8px 9px; border-radius:11px; background:linear-gradient(90deg,#1d2745 0%,#2a3b66 55%,#141b2e 100%); border:1.5px solid rgba(216,178,90,.85); color:#fff; box-shadow:0 3px 9px rgba(0,0,0,.28);}
+.orig-arena-dayeffect .orig-daily-de-txt{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px;}
+.orig-arena-dayeffect .orig-daily-de-txt b{font-size:11.5px; color:#fff0c8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-arena-dayeffect .orig-daily-de-txt > span:nth-child(2){font-size:9.5px; line-height:1.35; color:#d8d2c4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}
+.orig-arena-dayeffect .orig-daily-de-txt span.oade-note{color:#ffe08a; font-weight:800; font-size:9px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-arena-de-toggle{flex:0 0 auto; min-height:32px; padding:3px 9px; border-radius:99px; font-size:10px; font-weight:800; color:#221605; background:linear-gradient(180deg,#ffe7a0,#f4c964); border:1px solid #7c5a18; white-space:nowrap;}
+.orig-arena-de-toggle:not(.on){color:#e2d9c4; background:rgba(10,14,28,.75); border-color:rgba(216,178,90,.45);}
+
+/* ---- 허브: 아레나 모드 카드 그리드 (뉴비·루키·베테랑·드래프트) ---- */
+.orig-arena-grid{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; min-width:0;}
+.orig-arena-card{position:relative; display:flex; flex-direction:column; align-items:stretch; gap:4px; min-width:0; text-align:left; padding:9px 9px 10px; border-radius:12px; overflow:hidden; color:var(--orig-ink); background:linear-gradient(180deg,#fffaf0,#e8dfca); border:1.5px solid #b99b55; box-shadow:0 3px 9px rgba(40,26,8,.22); cursor:pointer;}
+.orig-arena-card:active{transform:translateY(1px);}
+.orig-arena-card.running{border-color:#e0a020; box-shadow:0 0 0 2px rgba(255,215,120,.55), 0 3px 9px rgba(120,80,10,.3); background:linear-gradient(180deg,#fff7dc,#f4e6bc);}
+.orig-arena-card.locked{opacity:.72; filter:grayscale(.35);}
+.oac-top{display:flex; align-items:center; flex-wrap:wrap; gap:3px 5px; min-width:0;}
+.oac-ico{flex:0 0 auto; width:26px; height:26px; border-radius:8px; display:grid; place-items:center; font-size:15px; background:#243055; border:1px solid rgba(216,178,90,.65);}
+.oac-name{flex:0 1 auto; min-width:0; font-family:var(--f-head); font-size:14px; line-height:1.15; color:#241c10; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.oac-tag{flex:0 0 auto; margin-left:auto; max-width:100%; font-size:8.5px; font-weight:800; color:#5c3d09; background:#fff1c2; border:1px solid #c79a2a; border-radius:99px; padding:1px 5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.oac-desc{font-size:10px; line-height:1.4; color:#5c4e36; word-break:keep-all;}
+.oac-chips{display:flex; flex-wrap:wrap; gap:3px; min-width:0;}
+.oac-chip{font-family:var(--f-num); font-size:8.5px; font-weight:700; color:#5c4e36; background:#fff7e2; border:1px solid #c7ad74; border-radius:99px; padding:1px 5px; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis;}
+.oac-chip.pen{color:#8a2a12; background:#ffe6d8; border-color:#d17a5a;}
+.oac-chip.good{color:#235c2c; background:#e3f4dd; border-color:#6aa96f;}
+.oac-record{font-family:var(--f-num); font-size:9px; font-weight:700; color:#7a5a18; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+
+/* ---- 허브: 혼자서 듀얼 특훈 (고양이 상인 · 거울유령) ---- */
+.orig-arena-train{display:flex; flex-direction:column; gap:6px; min-width:0; padding:9px 10px 10px; border-radius:12px; background:linear-gradient(180deg,#232c48,#141b2e); border:1.5px solid rgba(216,178,90,.8); box-shadow:0 3px 10px rgba(0,0,0,.3); color:#f2ead6;}
+.oat-head{display:flex; align-items:center; gap:6px; min-width:0;}
+.oat-title{flex:1 1 auto; min-width:0; font-family:var(--f-head); font-size:14px; color:#ffe9a8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.oat-free{flex:0 0 auto; font-size:9px; font-weight:800; color:#221605; background:linear-gradient(180deg,#ffe7a0,#f4c964); border-radius:99px; padding:1px 6px; white-space:nowrap;}
+.oat-btns{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px;}
+.oat-btn{display:flex; align-items:center; gap:7px; min-width:0; min-height:48px; padding:6px 8px; border-radius:10px; background:linear-gradient(180deg,#3a4a78,#243055); border:1px solid rgba(216,178,90,.65); color:#fff; text-align:left; box-shadow:inset 0 1px 0 rgba(255,255,255,.18), 0 2px 5px rgba(0,0,0,.3); cursor:pointer;}
+.oat-btn:active{transform:translateY(1px);}
+.oat-ico{flex:0 0 auto; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-size:17px; background:rgba(255,225,150,.14); border:1px solid rgba(216,178,90,.6);}
+.oat-txt{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px;}
+.oat-txt b{font-size:12px; color:#fff0c8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.oat-txt small{font-size:9px; color:#d8d2c4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+
+/* ---- 허브: 클래식 아레나(기존 7승 3패 드래프트) 보존 버튼 ---- */
+.orig-arena-classic{display:flex; align-items:center; gap:8px; width:100%; min-width:0; padding:10px 11px; border-radius:11px; background:linear-gradient(180deg,#fff7e2,#eadfc6); border:1.5px solid #b99b55; box-shadow:0 2px 6px rgba(40,26,8,.18); text-align:left; color:var(--orig-ink); cursor:pointer;}
+.orig-arena-classic:active{transform:translateY(1px);}
+
+/* ---- 모드 상세: 정보 · 규칙 · 슬롯 · 연승 도전 · 등급 컷 ---- */
+.orig-arena-info{display:flex; flex-direction:column; gap:3px; min-width:0; padding:8px 10px; border-radius:11px; background:linear-gradient(180deg,#fffaf0,#eadfc6); border:1.5px solid #b99b55;}
+.oai-tag{align-self:flex-start; max-width:100%; font-size:9.5px; font-weight:800; color:#221605; background:linear-gradient(180deg,#ffe7a0,#f4c964); border:1px solid #7c5a18; border-radius:99px; padding:1px 7px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.oai-desc{font-size:11px; line-height:1.45; color:#4c3f28; word-break:keep-all;}
+.orig-arena-rule{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px 8px; min-width:0; padding:8px 9px; border-radius:11px; background:rgba(42,35,24,.06); border:1px solid #c7b98f;}
+.oarow{display:flex; flex-direction:column; gap:1px; min-width:0;}
+.oarow span{font-size:9px; font-weight:800; color:#7a6a4e; letter-spacing:.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.oarow b{font-family:var(--f-num); font-size:11px; font-weight:800; color:#241c10; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-arena-run{display:flex; flex-direction:column; gap:6px; min-width:0; padding:9px 10px 10px; border-radius:12px; background:linear-gradient(180deg,#232c48,#141b2e); border:1.5px solid #ffd76a; box-shadow:0 4px 12px rgba(0,0,0,.35), 0 0 14px rgba(255,200,90,.2); color:#fff;}
+.oar-top{display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0;}
+.oar-streak{font-family:var(--f-num); font-weight:800; font-size:15px; color:#ffe08a; white-space:nowrap;}
+.oar-score{font-family:var(--f-num); font-weight:800; font-size:14px; color:#fff; white-space:nowrap;}
+.oar-wl{margin-left:auto; font-family:var(--f-num); font-size:10px; color:#d8d2c4; white-space:nowrap;}
+.oar-deck{font-size:10px; line-height:1.4; color:#ffe9b8; background:rgba(0,0,0,.3); border:1px dashed rgba(216,178,90,.55); border-radius:8px; padding:4px 7px; word-break:keep-all;}
+.oar-next{font-size:10.5px; color:#d8d2c4; line-height:1.4; word-break:keep-all;}
+.oar-next b{color:#fff0c8; font-family:var(--f-num);}
+.oar-hp{font-size:11px; color:#d8d2c4; line-height:1.25; word-break:keep-all;}
+.oar-hp b{font-family:var(--f-num); font-size:20px; color:#ffd76a; text-shadow:0 2px 0 #000;}
+.oar-hp span{font-size:9.5px; color:#bfc6d8;}
+.oar-note{font-size:10px; line-height:1.45; color:#ffe08a; text-align:center; word-break:keep-all;}
+.orig-arena-slots{display:flex; flex-direction:column; gap:6px; min-width:0;}
+.orig-arena-slot{display:flex; align-items:center; gap:6px; min-width:0; min-height:46px; padding:7px 9px; border-radius:11px; background:linear-gradient(180deg,#fffaf0,#ede4d0); border:1.5px solid #b99b55; text-align:left; color:var(--orig-ink); box-shadow:0 2px 5px rgba(40,26,8,.15); cursor:pointer;}
+.orig-arena-slot.primary{border-color:#e0a020; background:linear-gradient(180deg,#fff7dc,#f4e6bc);}
+.orig-arena-slot:disabled{opacity:.55; filter:grayscale(.4); cursor:not-allowed;}
+.oas-no{flex:0 0 auto; font-family:var(--f-num); font-size:9.5px; font-weight:800; color:#221605; background:linear-gradient(180deg,#ffe7a0,#f4c964); border:1px solid #7c5a18; border-radius:99px; padding:1px 6px; white-space:nowrap;}
+.oas-deck{flex:1 1 auto; min-width:0; font-size:12px; font-weight:800; color:#241c10; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.oas-meta{flex:0 0 auto; max-width:42%; font-family:var(--f-num); font-size:9px; color:#6f6450; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.oas-go{flex:0 0 auto; font-size:10px; font-weight:800; color:#3a2c14; padding:3px 7px; border-radius:99px; background:#fff7e2; border:1px solid #b99b55; white-space:nowrap;}
+.orig-arena-ctrls{display:flex; flex-direction:column; gap:7px; min-width:0;}
+.orig-arena-ctrls .btn{min-height:44px; font-size:13px; padding:6px 10px; line-height:1.25; word-break:keep-all;}
+.orig-arena-ctrls .btn:disabled{opacity:.5; filter:grayscale(.6);}
+.orig-arena-grades-wrap{display:flex; flex-direction:column; gap:5px; min-width:0;}
+.orig-arena-grades{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; min-width:0;}
+.orig-arena-grade{display:flex; flex-direction:column; gap:1px; min-width:0; padding:6px 8px; border-radius:9px; background:linear-gradient(180deg,#fffaf0,#ede4d0); border:1px solid #c7b98f;}
+.orig-arena-grade b{font-size:11.5px; color:#241c10; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-arena-grade span{font-family:var(--f-num); font-size:9px; color:#6f6450; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-arena-grade.active{background:linear-gradient(180deg,#ffe7a0,#e7bb58); border-color:#7c5a18; box-shadow:0 0 0 2px rgba(255,215,120,.55);}
+.orig-arena-grade.active span{color:#5c3d09;}
+
+/* ---- 360px 이하 소형 ---- */
+@media (max-width:380px){
+  .orig-arena{padding-left:9px; padding-right:9px; gap:8px;}
+  .orig-arena-card{padding:8px 8px 9px;}
+  .oac-name{font-size:13px;}
+  .oac-desc{font-size:9.5px;}
+  .oac-tag{font-size:8px; padding:1px 4px;}
+  .oas-meta{display:none;}
+  .orig-arena-rule{gap:4px 6px; padding:7px 8px;}
+  .oarow b{font-size:10.5px;}
+  .oat-btn{padding:5px 6px; gap:5px;}
+  .oat-ico{width:26px; height:26px; font-size:15px;}
+  .oat-txt b{font-size:11px;}
+  .orig-arena-grade span{font-size:8.5px;}
+}
+
+/* ---- 태블릿 / 폴드 펼침(≥600px) ---- */
+@media (min-width:600px){
+  .orig-arena{max-width:760px; padding:16px 20px 24px; gap:11px;}
+  .orig-arena-grid{grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px;}
+  .oac-name{font-size:15px;}
+  .oac-desc{font-size:10.5px;}
+  .orig-arena-train{padding:11px 12px 12px;}
+  .oat-title{font-size:15px;}
+  .oat-btn{min-height:54px; padding:8px 10px;}
+  .oat-txt b{font-size:13px;}
+  .orig-arena-rule{grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px 10px; padding:10px 12px;}
+  .oarow b{font-size:12px;}
+  .oar-hp b{font-size:24px;}
+  .orig-arena-grades{grid-template-columns:repeat(5,minmax(0,1fr));}
+  .orig-arena-ctrls{flex-direction:row;}
+  .orig-arena-ctrls .btn{flex:1 1 0; min-width:0;}
+  .orig-arena-ctrls .btn:only-child{flex:0 1 auto;}
+  .oar-streak{font-size:18px;}
+  .oar-score{font-size:16px;}
+  .oar-next{font-size:12px;}
+}

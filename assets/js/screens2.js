@@ -362,7 +362,16 @@
   }
   function collectionGridHTML(list) {
     if (!list.length) return `<div class="search-empty" id="search-empty">🔍 검색 결과가 없습니다<br><span>다른 검색어로 찾거나 ✕ 를 눌러 초기화하세요</span></div>`;
-    return list.map(c => { const masked = Core.isCardMasked(c.id); return `<div class="grid-cell${masked ? ' hidden-mask-cell' : ''}" data-codex="${c.id}"${masked ? ' data-hidden-mask="1"' : ''} style="position:relative">${UI.cardEl(c.id, { lv: 1, noText: true, cls: (Core.hasCard(c.id) ? '' : 'locked') + (masked ? ' card-hidden-mask' : '') }).outerHTML}${masked ? '<span class="hidden-mask-lbl">???</span>' : ''}${Core.ownCount(c.id) > 1 ? `<span class="own-cnt">×${Core.ownCount(c.id)}</span>` : ''}</div>`; }).join('');
+    const durTool = (MD.Orig && MD.Orig.Durability) ? MD.Orig.Durability : null;
+    return list.map(c => {
+      const masked = Core.isCardMasked(c.id);
+      const own = Core.hasCard(c.id);
+      /* v50: 내구도 4/4 배지 (md_orig_dur · 0/4 = 낡음 거래 잠금) */
+      const dur = durTool ? durTool.get(c.id) : 4;
+      const worn = own && dur <= 0;
+      const durBadge = own ? `<span class="orig-dur-badge${worn ? ' worn' : ''}" data-dur="${dur}" title="내구도 ${worn ? '낡음 0/4 — 거래 잠금' : dur + '/4'}">${worn ? '낡음 0/4' : dur + '/4'}</span>` : '';
+      return `<div class="grid-cell${masked ? ' hidden-mask-cell' : ''}${worn ? ' orig-worn' : ''}" data-codex="${c.id}"${masked ? ' data-hidden-mask="1"' : ''} data-dur="${own ? dur : ''}" style="position:relative">${UI.cardEl(c.id, { lv: 1, noText: true, cls: (own ? '' : 'locked') + (masked ? ' card-hidden-mask' : '') }).outerHTML}${masked ? '<span class="hidden-mask-lbl">???</span>' : ''}${Core.ownCount(c.id) > 1 ? `<span class="own-cnt">×${Core.ownCount(c.id)}</span>` : ''}${durBadge}</div>`;
+    }).join('');
   }
 
   function deckFilteredCards() {
@@ -1716,7 +1725,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v49' : 'app v49'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v50' : 'app v50'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */
@@ -2067,13 +2076,16 @@
     Core.boot();
     MD.FX.init();
     // register sub-screen renderers
-    UI.renderers.pvp = () => S.renderPvp();
+    /* v50: 소울링크 허브(MD.Orig.Soul) · 카드샵 도구(MD.Orig.Shop) — 기존 S.renderPvp / S.renderShop 은 클래식 PvP · 상점 코어로 그대로 보존 */
+    UI.renderers.pvp = () => { if (MD.Orig && MD.Orig.Soul && MD.Orig.Soul.renderSoulTab) MD.Orig.Soul.renderSoulTab(); else S.renderPvp(); };
     UI.renderers.deck = () => S.renderDeck();
-    UI.renderers.shop = () => S.renderShop();
+    UI.renderers.shop = () => { if (MD.Orig && MD.Orig.Shop && MD.Orig.Shop.renderShopTab) MD.Orig.Shop.renderShopTab(); else S.renderShop(); };
     UI.renderers.collection = () => S.renderCollection();
     UI.renderers.missions = () => S.renderMissions();
     UI.renderers.market = () => S.renderMarket();
     UI.renderers.profile = () => S.renderProfile();
+    /* v50: S.renderShop 내부의 모든 재렌더(구매·개봉·조합·장착)에도 원작 카드샵 도구 스트립이 유지되도록 래핑 */
+    try { if (MD.Orig && MD.Orig.Shop && MD.Orig.Shop.install) MD.Orig.Shop.install(); } catch (e) { }
     UI.show('lobby');
     /* v20: 첫 접속 닉네임(아이디) 입력 모달 — 이름을 정하기 전까지 다른 모달·닫기를 막는다 */
     try { S.maybeAskNickname(); } catch (e) { }

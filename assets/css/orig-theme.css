@@ -754,3 +754,582 @@ button.orig-stamina:active{transform:translateY(1px);}
   .oar-score{font-size:16px;}
   .oar-next{font-size:12px;}
 }
+
+/* ============================================================
+   v50 Phase 5 — 전 페이지 원작 양피지/남색/금박 UI 통일 + 소울링크/개인상점/퍼거스/고양이 상인
+   · deck · collection · shop · pvp(소울링크) · market · profile(GM/백업) · missions
+   · 모든 선택자는 .orig-* / #orig-* 접두사 또는 기존 화면 ID 스코프 안에서만 덮어쓴다
+   ============================================================ */
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions){
+  --dim:#6f6450; --dim2:#8a7e68;
+  --panel:linear-gradient(180deg,#fffaf0 0%,#ece3d0 100%);
+  --edge:#b99b55;
+  background:linear-gradient(180deg,#f3ede1 0%,#e9e2d2 46%,#e0d8c4 100%) !important;
+  color:#2a2318;
+}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions)::before{display:none !important;}
+
+/* ---- 서브 화면 헤더 (양피지 + 남색 뒤로가기 + 금박) ---- */
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) > .sub-head{
+  background:linear-gradient(180deg,#f3ede1 0%,#e9e2d2 78%,rgba(233,226,210,0) 100%);
+  backdrop-filter:none; border-bottom:1px solid rgba(185,155,85,.45);
+}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .sub-title{color:#241c10; text-shadow:0 1px 0 rgba(255,250,235,.8);}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .sub-sub{color:#6f6450;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .back-btn{
+  background:linear-gradient(180deg,#3b4a70,#1a2238); color:#ffe9a8; border:1px solid rgba(216,178,90,.75); box-shadow:0 2px 0 rgba(0,0,0,.35);
+}
+
+/* ---- 공용 패널: 양피지 카드 + 금박 테두리 ---- */
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .glass{
+  background:linear-gradient(180deg,#fffaf0 0%,#ece3d0 100%) !important;
+  border:1.5px solid #b99b55 !important;
+  box-shadow:0 3px 10px rgba(40,26,8,.18) !important;
+  backdrop-filter:none !important; color:#2a2318;
+}
+
+/* ---- 공용 버튼/칩/입력 (양피지 위 대비 확보) ---- */
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .btn.ghost,
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .btn.dark{
+  color:#3a2c14; background:linear-gradient(180deg,#fff7e2,#e0d5b8); border:1px solid #b99b55;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7), 0 2px 0 #b8a26a, 0 3px 8px rgba(40,26,8,.18); text-shadow:none;
+}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .chip{
+  background:#fff7e2; border-color:#c7ad74; color:#4c3f28;
+}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .chip.gold{
+  color:#2a1c04; background:linear-gradient(180deg,#ffe190,#d9a538); border-color:#fff2c2;
+}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .chip.ok{color:#1f5a3a; background:#e3f4dd; border-color:#6aa96f;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .chip.bad{color:#8a2a12; background:#ffe6d8; border-color:#d17a5a;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .chip.attr-G{color:#7a5200; background:#fff1c2; border-color:#c79a2a;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .chip.attr-M{color:#3743a8; background:#e3e7ff; border-color:#6f7de0;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .chip.attr-L{color:#7a6410; background:#fffbe0; border-color:#c9a640;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .chip.attr-D{color:#6a2ca0; background:#f0e0ff; border-color:#9b5ad8;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .chip.attr-N{color:#1f6b3a; background:#dff6e4; border-color:#4ba567;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .chip.boss-excl{color:#6a3a0c; background:linear-gradient(90deg,#fff0d0,#f2e4ff); border-color:#c79a2a;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .chip.boss-chip{color:#8a1f33; background:#ffe6ea; border-color:#d17a8a;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .chip.cast-cat-chip{color:#4a3f9a; background:#e8e3ff; border-color:#9b8ae0;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .ok{color:#1f6b3a !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .bad{color:#b0283a !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .input-dark{
+  background:#1a2238; border:1px solid #8a6a26; color:#fff4d6;
+}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .input-dark::placeholder{color:#c9c1ae;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .hp-bar-wrap{
+  background:linear-gradient(180deg,#d8cfba,#c7bda4); border:1px solid #b99b55;
+}
+
+/* ---- 인라인 색상(어두운 배경 전제) → 양피지 위 어두운 잉크로 ---- */
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#ffe9b0"]{color:#241c10 !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#9fefff"]{color:#0e6474 !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#9fdcff"]{color:#1b5a86 !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#e2c4ff"]{color:#5a2f86 !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#ffcf8a"]{color:#8a5212 !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#ff8a95"]{color:#a82538 !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#e2dac8"]{color:#4c3f28 !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#d9ecff"]{color:#1b4a72 !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#d9d0c0"]{color:#4c3f28 !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#bfe0ff"]{color:#1d4a70 !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#bdf5d2"]{color:#1f5a3a !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#ffd76a"]{color:#7a5210 !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#e0b3ff"]{color:#5a2f86 !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#c8f3ff"]{color:#0e5a66 !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#e6dcff"]{color:#4a3f9a !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#ffd0d8"]{color:#a82538 !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#ffcf6a"]{color:#7a5210 !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#dff0ff"]{color:#1d4a70 !important;}
+:is(#screen-deck,#screen-collection,#screen-collection,#screen-deck,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#d9e6f5"]{color:#2a3f55 !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#fff"]{color:#241c10 !important;}
+
+/* ---- 덱 빌더 ---- */
+#screen-deck .deck-tab{background:#f3ead6; border:1px solid #c7ad74; border-bottom:0; color:#6f6450;}
+#screen-deck .deck-tab.active{background:linear-gradient(180deg,#3b4a70,#1a2238); color:#ffe9b0; border-color:#8a6a26;}
+#screen-deck .deck-name-input{background:#1a2238; border:1px solid #8a6a26; color:#fff0c8;}
+#screen-deck .preset-chip{background:linear-gradient(180deg,#fffaf0,#ece3d0); border:1px solid #c7ad74;}
+#screen-deck .preset-chip b{color:#241c10;} #screen-deck .preset-chip span{color:#6f6450;}
+#screen-deck .empty-slot{border:1.5px dashed #b99b55; color:#8a7e68; background:rgba(255,250,240,.55);}
+#screen-deck .fchip, #screen-collection .fchip, #screen-market .fchip{background:#fff7e2; border-color:#c7ad74; color:#4c3f28;}
+#screen-deck .fchip.active, #screen-collection .fchip.active, #screen-market .fchip.active{background:linear-gradient(180deg,#ffe7a0,#d9a538); color:#221605; border-color:#fff2c2;}
+#screen-deck .fchip.boss-chip, #screen-collection .fchip.boss-chip{color:#8a1f33; border-color:#d17a8a;}
+#screen-deck .fchip.boss-chip.active, #screen-collection .fchip.boss-chip.active{background:linear-gradient(180deg,#ff8a9a,#b21f3a); color:#fff6e0; border-color:#ffd6a0;}
+#screen-deck .sort-row .sort-lbl, #screen-collection .sort-row .sort-lbl{color:#7a5a18;}
+#screen-deck .sort-row .sort-chip, #screen-collection .sort-row .sort-chip{background:#fff7e2; border-color:#c7ad74; color:#7a5a18;}
+#screen-deck .sort-row .sort-chip.active, #screen-collection .sort-row .sort-chip.active{background:linear-gradient(180deg,#ffe27a,#d9a538); color:#231705; border-color:#fff2c2;}
+#screen-deck .md-search-input.input-dark, #screen-collection .md-search-input.input-dark{background:#1a2238; border-color:#8a6a26; color:#fff4d6;}
+#screen-deck .md-search-input.input-dark::placeholder, #screen-collection .md-search-input.input-dark::placeholder{color:#c9c1ae;}
+#screen-deck .md-search-clear, #screen-collection .md-search-clear{background:#243055; border-color:#d8b25a; color:#ffe9b0;}
+#screen-deck .md-search-count, #screen-collection .md-search-count{background:linear-gradient(180deg,#3b4a70,#1a2238); color:#ffe9b0; border-color:#8a6a26;}
+#screen-deck .md-search-count.on, #screen-collection .md-search-count.on{background:linear-gradient(180deg,#ffe7a0,#d9a538); color:#221605; border-color:#fff2c2;}
+
+/* ---- 바인더/도감: 남색 바인더 페이지 + 내구도 4/4 배지 ---- */
+#screen-collection .collection-grid{
+  --dim:#a9a2b8;
+  border:1.5px solid rgba(216,178,90,.65); box-shadow:0 6px 16px rgba(40,26,8,.25), inset 0 0 26px rgba(0,0,0,.5);
+}
+#screen-collection .collection-grid .search-empty{color:#ffe9b0;}
+#screen-collection .collection-grid .search-empty span{color:#b8b0c4;}
+#screen-collection .chip.boss-excl{color:#6a3a0c; background:linear-gradient(90deg,#fff0d0,#f2e4ff); border-color:#c79a2a;}
+#screen-collection .glass .chip{background:#fff7e2;}
+#screen-collection .glass .chip.gold{background:linear-gradient(180deg,#ffe190,#d9a538);}
+.orig-dur-badge{
+  position:absolute; right:4px; top:4px; z-index:21; font-family:var(--f-num); font-weight:800; font-size:10px; line-height:1.15;
+  padding:1px 5px; border-radius:99px; background:rgba(20,27,46,.9); border:1px solid rgba(216,178,90,.75); color:#ffe9b0;
+  pointer-events:none; white-space:nowrap; box-shadow:0 1px 3px rgba(0,0,0,.5);
+}
+.orig-dur-badge.worn{background:#7c1222; border-color:#ff8a95; color:#fff0f0; font-size:9px;}
+#screen-collection .grid-cell.orig-worn .card{filter:grayscale(.55) brightness(.72);}
+#screen-collection .grid-cell.orig-worn::after{content:'낡음'; position:absolute; left:50%; bottom:8px; transform:translateX(-50%); z-index:22; font-size:9.5px; font-weight:800; color:#fff0f0; background:rgba(124,18,34,.92); border:1px solid #ff8a95; border-radius:99px; padding:0 6px; pointer-events:none;}
+
+/* ---- 상점: 카드샵 도구 스트립 + 남색 강조 패널 (내부 텍스트 가독성 유지) ---- */
+.orig-shop-hub{display:flex; flex-direction:column; gap:7px; min-width:0; padding:9px 10px 10px; border-radius:12px; background:linear-gradient(180deg,#232c48,#141b2e); border:1.5px solid rgba(216,178,90,.85); box-shadow:0 3px 10px rgba(0,0,0,.3); color:#f2ead6;}
+.orig-shop-hub-head{display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0;}
+.orig-shop-eyebrow{font-family:var(--f-num); font-size:9.5px; font-weight:800; letter-spacing:.06em; color:#ffe08a; text-transform:uppercase; white-space:nowrap;}
+.orig-shop-dur{margin-left:auto; font-size:10px; font-weight:700; color:#e2d9c4; background:rgba(0,0,0,.32); border:1px solid rgba(216,178,90,.45); border-radius:99px; padding:1px 7px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;}
+.orig-shop-tools{display:grid; grid-template-columns:1fr; gap:6px; min-width:0;}
+.orig-tool-btn{display:flex; align-items:center; gap:8px; min-width:0; min-height:46px; padding:6px 9px; border-radius:10px; background:linear-gradient(180deg,#3a4a78,#243055); border:1px solid rgba(216,178,90,.6); color:#fff; text-align:left; box-shadow:inset 0 1px 0 rgba(255,255,255,.16), 0 2px 5px rgba(0,0,0,.3); cursor:pointer;}
+.orig-tool-btn:active{transform:translateY(1px);}
+.orig-tool-btn .otb-ico{flex:0 0 auto; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-size:17px; background:rgba(255,225,150,.14); border:1px solid rgba(216,178,90,.6);}
+.orig-tool-btn .otb-txt{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px;}
+.orig-tool-btn .otb-txt b{font-size:12.5px; color:#fff0c8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-tool-btn .otb-txt small{font-size:9.5px; color:#d8d2c4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-tool-btn .otb-go{flex:0 0 auto; font-size:11px; color:#ffd76a;}
+
+/* 상점 내부 남색 패널 — --dim 원복 + 인라인 밝은 색 원복 */
+#screen-shop .pack-card{--dim:#cfd6e6;}
+#screen-shop .pack-card .pk-d{color:#cfd6e6;}
+#screen-shop .prim-odds-note{background:linear-gradient(135deg,#1d2745,#141b2e) !important; border-color:rgba(159,239,255,.45) !important; --dim:#cfd6e6; color:#e6f7ff;}
+#screen-shop .prim-odds-note [style*="color:#9fefff"]{color:#9fefff !important;}
+#screen-shop .prim-odds-note [style*="color:var(--dim)"]{color:#cfd6e6 !important;}
+#screen-shop .craft-box{background:linear-gradient(180deg,#232c48,#141b2e) !important; border-color:rgba(159,239,255,.4) !important; --dim:#cfd6e6;}
+#screen-shop .craft-box [style*="color:#ffe9b0"]{color:#ffe9b0 !important;}
+#screen-shop .craft-box [style*="color:#c8f3ff"]{color:#c8f3ff !important;}
+#screen-shop .craft-box [style*="color:var(--dim)"]{color:#cfd6e6 !important;}
+#screen-shop .attr-pack-tile{--dim:#cfd6e6;}
+#screen-shop .attr-pack-tile [style*="color:#ffe9b0"]{color:#ffe9b0 !important;}
+#screen-shop .attr-pack-tile [style*="color:var(--dim)"]{color:#cfd6e6 !important;}
+#screen-shop .ko-fx-card{--dim:#cfd6e6;}
+#screen-shop .ko-fx-card .ko-fx-desc{color:#cfd6e6;}
+#screen-shop .ko-fx-section [style*="color:var(--dim)"]{color:#6f6450 !important;}
+#screen-shop .owned-pack-row{background:#fff7e2 !important; border-color:#c7ad74 !important;}
+#screen-shop .owned-pack-row [style*="color:#ffe9b0"]{color:#241c10 !important;}
+#screen-shop .owned-pack-row [style*="color:#9fdcff"]{color:#1b5a86 !important;}
+
+
+/* v50: 등급 인라인 색상 (양피지 위 어두운 등급색) + 남색 패널 안에서는 밝은 등급색 유지 */
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#ffc63d"]{color:#8a5a10 !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#c27bff"]{color:#6a2ca0 !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#57b8ff"]{color:#1b5a86 !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#ff7ad9"]{color:#8a2a6a !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#b8bcc8"]{color:#5c5e66 !important;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) [style*="color:#ff4d6d"]{color:#a82538 !important;}
+#screen-shop .pack-card [style*="color:#ffc63d"]{color:#ffc63d !important;}
+#screen-shop .pack-card [style*="color:#c27bff"]{color:#c27bff !important;}
+#screen-shop .pack-card [style*="color:#57b8ff"]{color:#57b8ff !important;}
+#screen-shop .pack-card [style*="color:#ff7ad9"]{color:#ff7ad9 !important;}
+#screen-shop .pack-card [style*="color:#b8bcc8"]{color:#b8bcc8 !important;}
+#screen-shop .pack-card [style*="color:#ff4d6d"]{color:#ff4d6d !important;}
+#screen-shop .pack-card [style*="color:#9fefff"]{color:#9fefff !important;}
+#screen-shop .craft-box [style*="color:#ffc63d"]{color:#ffc63d !important;}
+#screen-shop .craft-box [style*="color:#c27bff"]{color:#c27bff !important;}
+#screen-shop .craft-box [style*="color:#57b8ff"]{color:#57b8ff !important;}
+#screen-shop .craft-box [style*="color:#ff7ad9"]{color:#ff7ad9 !important;}
+#screen-shop .craft-box [style*="color:#b8bcc8"]{color:#b8bcc8 !important;}
+#screen-shop .craft-box [style*="color:#ff4d6d"]{color:#ff4d6d !important;}
+#screen-shop .craft-box [style*="color:#9fefff"]{color:#9fefff !important;}
+
+/* v50: 프로필 운영자(GM) 패널 — .glass !important 양피지 덮어쓰기 위에 남색/보라 강조 패널 유지 */
+#screen-profile .glass[style*="rgba(52,30,80"]{
+  --dim:#c4bdd4; --dim2:#928ba6; color:#f2ead6;
+  background:linear-gradient(180deg,#2c1c4a 0%,#181226 58%,#0d0c1a 100%) !important;
+  border-color:rgba(200,140,255,.62) !important;
+  box-shadow:0 4px 14px rgba(20,10,30,.4) !important;
+}
+
+/* ---- 거래소 ---- */
+#screen-market .share-deck-row, #screen-market .rank-row{background:#fffaf0; border:1px solid #d8c9a6;}
+#screen-market .share-deck-row b, #screen-market .rank-row .rr{color:#241c10;}
+#screen-market .rank-row .rk{color:#8a5a12;}
+#screen-market .rank-row.me{background:#fff3d4; border-color:#c79a2a;}
+
+/* ---- 프로필 · GM · 백업 (남색 강조 카드 2종은 어두운 배경 + 밝은 글자 유지) ---- */
+#screen-profile .prof-footer{color:#857c6a;}
+#screen-profile .prof-footer:active{color:#5c5344;}
+#screen-profile .art-opt{background:#fff7e2; color:#2a2318; border-color:#c7ad74;}
+#screen-profile .art-opt .ao-t{color:#241c10;}
+#screen-profile .art-opt .ao-s{color:#6f6450;}
+#screen-profile .art-opt.active{background:linear-gradient(180deg,#ffefc0,#f4e0a8); border-color:#7c5a18; box-shadow:0 0 0 1px rgba(216,178,90,.55), 0 2px 8px rgba(120,80,10,.2);}
+#screen-profile .art-opt .ao-check{color:#7a5a18;}
+#screen-profile .hero-class-state{color:#3a2c14; background:#fff7e2; border:1px solid #c7ad74;}
+#screen-profile .hero-class-state .inactive{color:#a82538;}
+#screen-profile .title-badge{color:#fff3c9;}
+
+#screen-profile .backup-card{
+  --dim:#cfd6e6; --dim2:#9aa3b8;
+  background:linear-gradient(180deg,#22304e,#101830) !important;
+  border-color:rgba(216,178,90,.82) !important; color:#f2ead6;
+  box-shadow:0 4px 14px rgba(20,14,4,.3) !important;
+}
+#screen-profile .backup-card [style*="color:#ffe9b0"]{color:#ffe08a !important;}
+#screen-profile .backup-card [style*="color:#d9ecff"]{color:#bfe0ff !important;}
+#screen-profile .backup-card [style*="color:var(--dim)"]{color:#cfd6e6 !important;}
+#screen-profile .backup-card .backup-summary{color:#d9ecff; background:rgba(90,150,255,.12); border-color:rgba(140,190,255,.35);}
+#screen-profile .backup-card .backup-state{color:#cfd6e6;}
+#screen-profile .backup-card .backup-state b{color:#bfe0ff;}
+#screen-profile .backup-card .backup-gm-chip{color:#1d102e; background:linear-gradient(180deg,#f0d4ff,#c08cff 60%,#8a54e0); border:none;}
+
+#screen-profile .glass[style*="rgba(52,30,80"]{
+  --dim:#c4bdd4; --dim2:#928ba6;
+  color:#f2ead6;
+}
+#screen-profile .glass[style*="rgba(52,30,80"] [style*="color:#ffe9b0"]{color:#ffe9b0 !important;}
+#screen-profile .glass[style*="rgba(52,30,80"] [style*="color:#bfe0ff"]{color:#bfe0ff !important;}
+#screen-profile .glass[style*="rgba(52,30,80"] [style*="color:#bdf5d2"]{color:#bdf5d2 !important;}
+#screen-profile .glass[style*="rgba(52,30,80"] [style*="color:#e0b3ff"]{color:#e0b3ff !important;}
+#screen-profile .glass[style*="rgba(52,30,80"] [style*="color:#ffe08a"]{color:#ffe08a !important;}
+#screen-profile .glass[style*="rgba(52,30,80"] [style*="color:var(--dim)"]{color:#c4bdd4 !important;}
+
+/* ---- 일일 미션 ---- */
+#screen-missions .glass .chip.gold{color:#2a1c04;}
+
+/* ============================================================
+   v50 — 소울링크 허브 · 친선전/승단전 · 트레이드 · 개인상점 코드 (양피지/남색/금박)
+   ============================================================ */
+.orig-soul{position:relative; z-index:1; flex:1 1 auto; display:flex; flex-direction:column; gap:9px; width:100%; max-width:760px; margin:0 auto; padding:calc(10px + env(safe-area-inset-top,0px)) 12px 20px; min-width:0; box-sizing:border-box; background:linear-gradient(180deg,#f3ede1 0%,#e9e2d2 46%,#e0d8c4 100%); color:var(--orig-ink);}
+.orig-soul-hero{display:flex; align-items:center; gap:9px; min-width:0; padding:10px 11px; border-radius:12px; background:linear-gradient(90deg,#1d2745 0%,#2a3b66 55%,#141b2e 100%); border:1.5px solid rgba(216,178,90,.85); color:#fff; box-shadow:0 3px 10px rgba(0,0,0,.28);}
+.orig-soul-hero-ico{flex:0 0 auto; width:38px; height:38px; border-radius:50%; display:grid; place-items:center; font-size:20px; background:rgba(255,225,150,.16); border:1px solid rgba(216,178,90,.65);}
+.orig-soul-hero-txt{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px;}
+.orig-soul-hero-txt b{font-family:var(--f-head); font-size:14px; color:#fff0c8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-soul-hero-txt span{font-size:10px; line-height:1.4; color:#e2d9c4; word-break:keep-all;}
+.orig-soul-hero-txt span.osh-me{color:#ffe08a; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-soul-sec{display:flex; align-items:center; min-width:0;}
+.orig-soul-sec-lb{font-family:var(--f-num); font-size:10px; font-weight:800; letter-spacing:.03em; color:#7a5a18; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-soul-grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; min-width:0;}
+.orig-soul-card{position:relative; display:flex; flex-direction:column; align-items:stretch; gap:4px; min-width:0; text-align:left; padding:9px 9px 10px; border-radius:12px; overflow:hidden; color:var(--orig-ink); background:linear-gradient(180deg,#fffaf0,#e8dfca); border:1.5px solid #b99b55; box-shadow:0 3px 9px rgba(40,26,8,.22); cursor:pointer;}
+.orig-soul-card:active{transform:translateY(1px);}
+.osc-top{display:flex; align-items:center; flex-wrap:wrap; gap:3px 5px; min-width:0;}
+.osc-ico{flex:0 0 auto; width:27px; height:27px; border-radius:8px; display:grid; place-items:center; font-size:15px; background:#243055; border:1px solid rgba(216,178,90,.65);}
+.osc-name{flex:0 1 auto; min-width:0; font-family:var(--f-head); font-size:14px; line-height:1.15; color:#241c10; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.osc-tag{flex:0 0 auto; margin-left:auto; max-width:100%; font-size:8.5px; font-weight:800; color:#5c3d09; background:#fff1c2; border:1px solid #c79a2a; border-radius:99px; padding:1px 5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.osc-desc{font-size:10px; line-height:1.4; color:#5c4e36; word-break:keep-all;}
+.osc-meta{font-family:var(--f-num); font-size:9px; font-weight:700; color:#7a5a18; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-soul-dur{display:flex; align-items:center; gap:7px; min-width:0; padding:7px 9px; border-radius:11px; background:linear-gradient(180deg,#fff7e2,#eadfc6); border:1.5px solid #b99b55; box-shadow:0 2px 6px rgba(40,26,8,.14);}
+.orig-soul-dur .osd-ico{flex:0 0 auto; font-size:15px;}
+.orig-soul-dur .osd-txt{flex:1 1 auto; min-width:0; font-size:10.5px; font-weight:800; color:#3a2c14; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-soul-dur .btn{flex:0 0 auto; white-space:nowrap;}
+.orig-soul-classic{display:flex; align-items:center; gap:8px; width:100%; min-width:0; padding:10px 11px; border-radius:11px; background:linear-gradient(180deg,#fff7e2,#eadfc6); border:1.5px solid #b99b55; box-shadow:0 2px 6px rgba(40,26,8,.18); text-align:left; color:var(--orig-ink); cursor:pointer;}
+.orig-soul-classic:active{transform:translateY(1px);}
+.orig-soul-classic .osc-ico{width:32px; height:32px; font-size:17px;}
+.orig-soul-info{display:flex; flex-direction:column; gap:3px; min-width:0; padding:8px 10px; border-radius:11px; background:linear-gradient(180deg,#fffaf0,#eadfc6); border:1.5px solid #b99b55;}
+.orig-soul-info .osi-tag{align-self:flex-start; max-width:100%; font-size:9.5px; font-weight:800; color:#221605; background:linear-gradient(180deg,#ffe7a0,#f4c964); border:1px solid #7c5a18; border-radius:99px; padding:1px 7px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-soul-info .osi-desc{font-size:11px; line-height:1.45; color:#4c3f28; word-break:keep-all;}
+.orig-soul-info .osi-desc b{color:#241c10;}
+.orig-soul-info .osi-rule{font-size:10px; line-height:1.4; color:#7a2d12; font-weight:700; word-break:keep-all;}
+.orig-promo-info{display:flex; flex-direction:column; gap:5px; min-width:0; padding:9px 10px; border-radius:12px; background:linear-gradient(180deg,#232c48,#141b2e); border:1.5px solid rgba(216,178,90,.85); color:#fff; box-shadow:0 3px 10px rgba(0,0,0,.28);}
+.opi-top{display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0;}
+.opi-rank{font-family:var(--f-head); font-size:16px; color:#ffe08a; white-space:nowrap;}
+.opi-crown{font-family:var(--f-num); font-size:12px; font-weight:800; color:#fff; white-space:nowrap;}
+.opi-best{margin-left:auto; font-family:var(--f-num); font-size:10px; font-weight:700; color:#d8d2c4; white-space:nowrap;}
+.opi-bar{height:8px; border-radius:99px; background:rgba(0,0,0,.45); border:1px solid rgba(216,178,90,.45); overflow:hidden;}
+.opi-bar i{display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#e6b733,#ffe07a);}
+.opi-sub{font-size:10px; line-height:1.4; color:#d8d2c4; word-break:keep-all;}
+.orig-soul-panel{display:flex; flex-direction:column; gap:7px; min-width:0; padding:9px 10px 10px; border-radius:12px; background:linear-gradient(180deg,#fffaf0,#ece3d0); border:1.5px solid #b99b55; box-shadow:0 2px 7px rgba(40,26,8,.16);}
+.orig-soul-panel .osp-title{display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0; font-family:var(--f-head); font-size:14px; color:#241c10;}
+.orig-soul-panel .osp-badge{margin-left:auto; max-width:100%; font-family:var(--f-num); font-size:9px; font-weight:800; color:#5c3d09; background:#fff1c2; border:1px solid #c79a2a; border-radius:99px; padding:1px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-field{display:flex; flex-direction:column; gap:3px; min-width:0; font-size:10.5px; font-weight:800; color:#5c4e36;}
+.orig-select{width:100%; min-height:42px; font-size:12.5px; font-weight:700;}
+.orig-soul-deck-grid{display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px; min-width:0;}
+.osd-card{position:relative; min-width:0; border-radius:6px; overflow:hidden; background:#141b2e; border:1px solid #b99b55; display:flex; flex-direction:column;}
+.osd-card img{width:100%; aspect-ratio:4/3; object-fit:cover; display:block;}
+.osd-card b{display:block; padding:2px 3px 3px; font-size:7.5px; line-height:1.15; color:#e8e1cf; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center;}
+.orig-code-row{display:flex; align-items:center; gap:6px; min-width:0;}
+.orig-code-row .orig-code-input{flex:1 1 auto; min-width:0; min-height:40px; font-family:var(--f-num); font-size:11px; letter-spacing:0; font-weight:700; padding:8px 9px; background:#1a2238; border:1px solid #8a6a26; color:#fff4d6;}
+.orig-code-row .btn{flex:0 0 auto; white-space:nowrap;}
+.orig-soul-issued{display:flex; flex-direction:column; gap:4px; min-width:0; padding:8px 9px; border-radius:10px; background:#fff7e2; border:1.5px dashed #b99b55;}
+.orig-soul-issued[hidden]{display:none !important;}
+.orig-soul-issued .osi-lb{font-size:10.5px; font-weight:800; color:#3a2c14;}
+.orig-soul-issued .osi-hint{font-size:9.5px; line-height:1.4; color:#6f6450; word-break:keep-all;}
+.orig-soul-error{font-size:10.5px; font-weight:800; color:#a82538; line-height:1.4; min-height:0; word-break:keep-all;}
+.orig-soul-error:empty{display:none;}
+.orig-soul-preview{display:flex; flex-direction:column; gap:7px; min-width:0; padding:8px 9px 9px; border-radius:10px; background:#fff7e2; border:1.5px solid #c79a2a;}
+.orig-soul-preview[hidden]{display:none !important;}
+.orig-soul-preview-card{display:flex; align-items:center; gap:9px; min-width:0;}
+.orig-thumb{flex:0 0 auto; width:44px; height:60px; border-radius:6px; overflow:hidden; border:1.5px solid #8a6a26; background:#101827; display:block;}
+.orig-thumb img{width:100%; height:100%; object-fit:cover; display:block;}
+.ospc-thumb{width:54px; height:72px;}
+.ospc-info{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px;}
+.ospc-info b{font-size:13px; color:#241c10; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.ospc-info span{font-size:10.5px; line-height:1.4; color:#5c4e36; word-break:keep-all;}
+.ospc-info span.ospc-note{font-size:9.5px; color:#7a5a18; font-weight:700;}
+.ospc-rar{font-size:9px; font-weight:800; color:#5c3d09; background:#fff1c2; border:1px solid #c79a2a; border-radius:99px; padding:1px 5px; white-space:nowrap;}
+.orig-soul-empty{font-size:11px; line-height:1.45; color:#6f6450; text-align:center; padding:10px 6px; word-break:keep-all; background:rgba(42,35,24,.05); border:1px dashed #c7b98f; border-radius:9px;}
+.orig-soul-panel .btn.lg, .orig-soul-preview .btn.lg{min-height:44px; font-size:13px; padding:6px 10px; line-height:1.25; word-break:keep-all;}
+.orig-soul-panel .btn.lg:disabled, .orig-soul-preview .btn.lg:disabled{opacity:.5; filter:grayscale(.6);}
+
+/* 개인상점 코드: 수수료 미리보기 · 등록 카드 목록 */
+.orig-shop-fee{font-size:11px; font-weight:800; color:#3a2c14; background:#fff1c2; border:1px solid #c79a2a; border-radius:9px; padding:6px 8px; line-height:1.4; word-break:keep-all;}
+.orig-shop-listings{display:flex; flex-direction:column; gap:6px; min-width:0;}
+.orig-shop-listing{display:flex; align-items:center; gap:8px; min-width:0; padding:7px 8px; border-radius:10px; background:#fffaf0; border:1px solid #d8c9a6;}
+.orig-shop-listing.closed{opacity:.72;}
+.osl-thumb{width:36px; height:49px;}
+.osl-info{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px;}
+.osl-info b{font-size:11.5px; color:#241c10; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:4px; flex-wrap:wrap;}
+.osl-info span{font-family:var(--f-num); font-size:9.5px; color:#5c4e36; line-height:1.35; word-break:keep-all;}
+.osl-info span.osl-meta{font-family:var(--f-body); font-size:9.5px; color:#7a5a18; font-weight:700;}
+.osl-cancel{flex:0 0 auto; white-space:nowrap;}
+
+/* ---- 퍼거스 수리 · 고양이 상인 모달 (남색/금박) ---- */
+.modal.orig-fergus-modal-wrap, .modal.orig-cat-modal-wrap{width:min(520px,100%); max-width:520px; border:2px solid rgba(216,178,90,.85); background:linear-gradient(180deg,#232c48 0%,#141b2e 60%,#0d1322 100%);}
+.orig-fergus-modal, .orig-cat-modal{display:flex; flex-direction:column; gap:8px; min-width:0; padding:2px 0 0;}
+.orig-fergus-modal h3, .orig-cat-modal h3{font-size:19px; color:#ffe9b0; display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:0 0 2px;}
+.ofm-sub, .ocm-sub{font-family:var(--f-body); font-size:10.5px; font-weight:600; color:#cfd6e6;}
+.orig-fergus-note, .orig-cat-note{font-size:11px; line-height:1.5; color:#d8d2c4; word-break:keep-all;}
+.orig-fergus-note b, .orig-cat-note b{color:#ffe08a;}
+.orig-fergus-gems{font-size:12px; color:#e2dac8;}
+.orig-fergus-gems b{font-family:var(--f-num); font-size:15px; color:#9fe0ff;}
+.orig-fergus-list, .orig-cat-list{display:flex; flex-direction:column; gap:6px; max-height:46vh; overflow-y:auto; min-width:0;}
+.orig-fergus-row, .orig-cat-row{display:flex; align-items:center; gap:8px; min-width:0; padding:7px 8px; border-radius:10px; background:rgba(255,255,255,.06); border:1px solid rgba(216,178,90,.35);}
+.orig-fergus-row.worn{border-color:rgba(255,120,140,.6); background:rgba(255,90,110,.1);}
+.ofr-thumb, .ocr-thumb{width:36px; height:49px;}
+.ofr-info, .ocr-info{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px;}
+.ofr-info b, .ocr-info b{font-size:12px; color:#ffe9b0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.ofr-info span, .ocr-info span{font-size:9.5px; color:#cfd6e6; line-height:1.35; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.ofr-info b.ofr-dur{display:inline; font-family:var(--f-num); color:#ffd76a;}
+.orig-fergus-row.worn .ofr-dur{color:#ff9aa5;}
+.ofr-fix, .ocr-sell{flex:0 0 auto; white-space:nowrap; font-size:11px; padding:4px 8px;}
+.orig-fergus-empty, .orig-cat-empty{font-size:11.5px; line-height:1.5; color:#d8d2c4; text-align:center; padding:12px 8px; background:rgba(0,0,0,.25); border:1px dashed rgba(216,178,90,.45); border-radius:10px; word-break:keep-all;}
+.orig-cat-say{font-size:12px; font-weight:700; color:#ffe9b0; background:rgba(255,225,150,.1); border:1px solid rgba(216,178,90,.45); border-radius:10px; padding:7px 9px; line-height:1.4; word-break:keep-all;}
+.orig-cat-log{display:flex; flex-direction:column; gap:3px; padding:6px 8px; border-radius:9px; background:rgba(0,0,0,.22);}
+.orig-cat-log b{font-size:10px; color:#ffe08a;}
+.orig-cat-log-row{font-size:10px; color:#d8d2c4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+
+/* ---- 360px 이하 소형 ---- */
+@media (max-width:380px){
+  .orig-soul{padding-left:9px; padding-right:9px; gap:8px;}
+  .orig-soul-card{padding:8px 8px 9px;}
+  .osc-name{font-size:13px;} .osc-desc{font-size:9.5px;}
+  .orig-soul-panel{padding:8px 8px 9px;}
+  .orig-soul-deck-grid{gap:3px;}
+  .osd-card b{font-size:7px;}
+  .orig-shop-dur{font-size:9px; padding:1px 5px;}
+  .orig-tool-btn .otb-txt b{font-size:11.5px;}
+  .orig-soul-dur{flex-wrap:wrap;}
+  .orig-soul-dur .osd-txt{flex-basis:calc(100% - 24px);}
+  .orig-soul-dur .btn{margin-left:auto;}
+  .osl-info span{font-size:9px;}
+  .orig-shop-listing{flex-wrap:wrap;}
+  .osl-cancel{margin-left:auto;}
+}
+
+/* ---- 태블릿 / 폴드 펼침(≥600px) ---- */
+@media (min-width:600px){
+  :is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .sub-body{max-width:760px; width:100%; margin:0 auto;}
+  .orig-soul{max-width:760px; padding:16px 20px 24px; gap:11px;}
+  .orig-soul-grid{grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px;}
+  .osc-name{font-size:15px;} .osc-desc{font-size:10.5px;}
+  .orig-shop-tools{grid-template-columns:repeat(3,minmax(0,1fr));}
+  .orig-soul-deck-grid{grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px;}
+  .osd-card b{font-size:9px;}
+}
+
+/* ============================================================
+   v50 강화 — (1) 카드샵 전면 양피지/남색/금박 리뉴얼 (부스터 카드·조합소·처치 이펙트·구매 버튼)
+                (2) 카드 상세 모달(UI.showCardDetail) 원작 양피지/남색/금박 + 내구도·퍼거스·고양이 상인
+   ※ 이 블록은 위 v50 기본 블록 뒤에 와서 동일 선택자(남색 강조)를 양피지 테마로 덮어쓴다.
+   ============================================================ */
+
+/* ---- 소울링크 허브 · 클래식 PvP 복귀 바 ---- */
+.orig-soul-hub{position:relative;}
+.orig-soul-classicbar{background:rgba(20,27,46,.97); border-bottom:1px solid rgba(216,178,90,.65);}
+
+/* ---- 프로필 GM 패널 밝은 인라인 색상 원복 (가독성) ---- */
+#screen-profile .glass[style*="rgba(52,30,80"] [style*="color:#d9e6f5"]{color:#d9e6f5 !important;}
+#screen-profile .glass[style*="rgba(52,30,80"] [style*="color:#dff0ff"]{color:#dff0ff !important;}
+#screen-profile .glass[style*="rgba(52,30,80"] [style*="color:#e8dcff"]{color:#e8dcff !important;}
+
+/* ============================================================
+   카드샵 전면 리뉴얼 — 양피지 카드 + 남색/금박 강조 + 높은 대비
+   ============================================================ */
+/* 부스터 팩 카드 (기본·프리미엄·황실·속성 특화 공통) */
+#screen-shop .shop-grid .pack-card,
+#screen-shop .pack-card,
+#screen-shop .pack-card.premium,
+#screen-shop .pack-card.royal{
+  background:linear-gradient(180deg,#fffaf0 0%,#ece3d0 100%) !important;
+  border:1.5px solid #b99b55 !important;
+  box-shadow:0 3px 10px rgba(40,26,8,.2) !important;
+  --dim:#5c4e36; --dim2:#8a7e68;
+}
+#screen-shop .pack-img{border-radius:12px; box-shadow:0 0 0 1.5px #b99b55, 0 3px 10px rgba(40,26,8,.28);}
+#screen-shop .pack-info .pk-n{color:#241c10; text-shadow:none;}
+#screen-shop .pack-info .pk-d{color:#5c4e36; font-weight:600;}
+#screen-shop .pack-odds .o{background:#fff7e2; border-color:#c7ad74; font-weight:800; color:#3a2c14;}
+#screen-shop .pack-odds .o.prim{text-shadow:none;}
+#screen-shop .pack-odds .o [style*="color:#ffc63d"], #screen-shop .pack-card [style*="color:#ffc63d"]{color:#8a5a10 !important;}
+#screen-shop .pack-card [style*="color:#c27bff"]{color:#6a2ca0 !important;}
+#screen-shop .pack-card [style*="color:#57b8ff"]{color:#1b5a86 !important;}
+#screen-shop .pack-card [style*="color:#ff7ad9"]{color:#8a2a6a !important;}
+#screen-shop .pack-card [style*="color:#b8bcc8"]{color:#5c5e66 !important;}
+#screen-shop .pack-card [style*="color:#ff4d6d"]{color:#a82538 !important;}
+#screen-shop .pack-card [style*="color:#9fefff"]{color:#0e6474 !important;}
+#screen-shop .pack-card .buy-pack, #screen-shop .pack-card .buy-pack10{min-height:40px; font-size:12px; white-space:normal; line-height:1.2; word-break:keep-all;}
+
+/* 태초 확률 안내 — 양피지 + 청록 강조 */
+#screen-shop .prim-odds-note{
+  background:linear-gradient(180deg,#fff7e2 0%,#eadfc6 100%) !important;
+  border:1.5px solid #b99b55 !important; color:#3a2c14 !important; --dim:#6f6450 !important;
+}
+#screen-shop .prim-odds-note [style*="color:#9fefff"]{color:#0e6474 !important;}
+#screen-shop .prim-odds-note [style*="color:var(--dim)"]{color:#6f6450 !important;}
+#screen-shop .prim-odds-note .pon{background:#fffaf0; border-color:#c7ad74; color:#3a2c14;}
+#screen-shop .prim-odds-note .pon b{font-family:var(--f-num);}
+
+/* 속성 특화 팩 타일 — 양피지 타일 + 속성 원형 아이콘 */
+#screen-shop .attr-pack-tile{
+  background:linear-gradient(180deg,#fffaf0 0%,#ece3d0 100%) !important;
+  border:1.5px solid #b99b55 !important; --dim:#5c4e36 !important;
+}
+#screen-shop .attr-pack-tile [style*="color:#ffe9b0"]{color:#241c10 !important;}
+#screen-shop .attr-pack-tile [style*="color:var(--dim)"]{color:#5c4e36 !important;}
+
+/* 보유 팩 · 별빛 교환소 */
+#screen-shop .owned-pack-row{background:#fffaf0 !important; border:1px solid #d8c9a6 !important;}
+#screen-shop .owned-pack-row [style*="color:#ffe9b0"]{color:#241c10 !important;}
+#screen-shop .owned-pack-row [style*="color:#9fdcff"]{color:#1b5a86 !important;}
+
+/* ⚗️ 카드 조합소 — 양피지/금박 패널 */
+#screen-shop .craft-box{
+  background:linear-gradient(180deg,#fff7e2 0%,#e9dcc0 100%) !important;
+  border:1.5px solid #b99b55 !important; --dim:#5c4e36 !important;
+  box-shadow:0 3px 10px rgba(40,26,8,.18) !important;
+}
+#screen-shop .craft-box [style*="color:#ffe9b0"]{color:#241c10 !important;}
+#screen-shop .craft-box [style*="color:#c8f3ff"]{color:#0e5a66 !important;}
+#screen-shop .craft-box [style*="color:#e2c4ff"]{color:#5a2f86 !important;}
+#screen-shop .craft-box [style*="color:var(--dim)"]{color:#5c4e36 !important;}
+#screen-shop .craft-btn{
+  background:linear-gradient(180deg,#fffaf0 0%,#e6d8b8 100%);
+  border:1.5px solid #b99b55;
+  box-shadow:0 2px 0 #c9b57e, inset 0 1px 0 #fff;
+}
+#screen-shop .craft-btn:hover{border-color:#7c5a18; box-shadow:0 2px 0 #b8a26a, 0 0 10px rgba(255,200,90,.4);}
+#screen-shop .craft-btn .cb-label{text-shadow:none;}
+#screen-shop .craft-btn [style*="color:#ffc63d"]{color:#8a5a10 !important;}
+#screen-shop .craft-btn [style*="color:#c27bff"]{color:#6a2ca0 !important;}
+#screen-shop .craft-btn [style*="color:#57b8ff"]{color:#1b5a86 !important;}
+#screen-shop .craft-btn [style*="color:#ff7ad9"]{color:#8a2a6a !important;}
+#screen-shop .craft-btn [style*="color:#b8bcc8"]{color:#5c5e66 !important;}
+#screen-shop .craft-btn [style*="color:#ff4d6d"]{color:#a82538 !important;}
+#screen-shop .craft-btn [style*="color:#9fefff"]{color:#0e6474 !important;}
+#screen-shop .craft-btn .cb-need{color:#5a2f86; font-weight:800;}
+#screen-shop .prim-no-craft{background:#fff7e2; border:1px dashed #c79a2a; color:#7a2d12;}
+#screen-shop .prim-no-craft b{color:#241c10;}
+
+/* ✨ 처치 이펙트 — 양피지 카드 + 남색 미리보기 무대 */
+#screen-shop .ko-fx-section .ko-preview-stage{
+  background:linear-gradient(180deg,#243055 0%,#141b2e 100%); border:1.5px solid rgba(216,178,90,.8);
+  box-shadow:inset 0 0 18px rgba(0,0,0,.35);
+}
+#screen-shop .ko-fx-section .ko-preview-label{color:#f2ead6;}
+#screen-shop .ko-fx-card{
+  background:linear-gradient(180deg,#fffaf0 0%,#ece3d0 100%) !important;
+  border:1.5px solid #b99b55 !important; --dim:#5c4e36 !important;
+  box-shadow:0 2px 6px rgba(40,26,8,.14) !important;
+}
+#screen-shop .ko-fx-card.owned{border-color:#6aa96f !important;}
+#screen-shop .ko-fx-card.equipped{border-color:#7c5a18 !important; box-shadow:0 0 0 1px rgba(216,178,90,.6), 0 3px 10px rgba(120,80,10,.25) !important;}
+#screen-shop .ko-fx-name{color:#241c10;}
+#screen-shop .ko-fx-card .ko-fx-desc{color:#5c4e36 !important;}
+#screen-shop .ko-fx-price{color:#1b5a86;}
+#screen-shop .ko-own-badge{color:#1f5a3a; border-color:#6aa96f; background:#e3f4dd;}
+
+/* ============================================================
+   카드 상세 모달 — 원작 양피지(#e9e2d2)/남색(#141b2e)/금박(#d8b25a)
+   ============================================================ */
+#modal-root:has(.modal.orig-card-detail){background:rgba(6,8,16,.72);}
+.modal.card-detail.orig-card-detail{
+  --dim:#6f6450; --dim2:#8a7e68;
+  background:linear-gradient(180deg,#f5efe3 0%,#e9e2d2 52%,#dcd2bb 100%);
+  border:2px solid #b99b55; color:#2a2318;
+  box-shadow:0 20px 60px rgba(0,0,0,.82), 0 0 0 2px rgba(216,178,90,.35), inset 0 1px 0 rgba(255,250,235,.85);
+}
+.modal.orig-card-detail .close-x{background:#243055; border:1px solid #d8b25a; color:#ffe9a8;}
+.modal.orig-card-detail h3{color:#241c10; text-shadow:0 1px 0 rgba(255,250,235,.85);}
+.modal.orig-card-detail h3 > span[style*="color:"]{color:#8a5a12 !important;}
+.modal.orig-card-detail .lv-tabs{background:#243055; border:1px solid #d8b25a; box-shadow:0 2px 6px rgba(40,26,8,.25), inset 0 1px 0 rgba(255,255,255,.15);}
+.modal.orig-card-detail .lv-tab{color:#e2d9c4;}
+.modal.orig-card-detail .lv-tab:hover{color:#ffe9b0;}
+.modal.orig-card-detail .lv-tab.active{color:#231705; background:linear-gradient(180deg,#ffe98a,#e0a83a); border-color:#fff2c2; box-shadow:0 0 10px rgba(255,200,90,.4), inset 0 1px 0 rgba(255,255,255,.6);}
+.modal.orig-card-detail .lv-tab[data-lv="2"].active{background:linear-gradient(180deg,#fffbe0,#f0c35a);}
+.modal.orig-card-detail .lv-tab[data-lv="3"].active{color:#241a3a; background:linear-gradient(180deg,#f3e6ff,#c7a6ff); border-color:#f3e9ff;}
+.modal.orig-card-detail .detail-stage{
+  background:radial-gradient(ellipse at 50% 44%, rgba(255,214,110,.38) 0%, rgba(200,180,140,.4) 72%);
+  border:1.5px solid #c7ad74; box-shadow:inset 0 1px 0 rgba(255,250,235,.7);
+}
+.modal.orig-card-detail .detail-lv-note{color:#6f6450;}
+.modal.orig-card-detail .detail-lv-note b{color:#8a5a12;}
+.modal.orig-card-detail .detail-name{color:#241c10;}
+.modal.orig-card-detail .detail-lore{color:#4c3f28; border-left:2px solid #b9852a;}
+.modal.orig-card-detail .detail-meta .chip{background:#fff7e2; border-color:#c7ad74; color:#4c3f28;}
+.modal.orig-card-detail .detail-meta .chip.gold{color:#2a1c04; background:linear-gradient(180deg,#ffe190,#d9a538); border-color:#fff2c2;}
+.modal.orig-card-detail .detail-meta .chip.attr-G{color:#7a5200; background:#fff1c2; border-color:#c79a2a;}
+.modal.orig-card-detail .detail-meta .chip.attr-M{color:#3743a8; background:#e3e7ff; border-color:#6f7de0;}
+.modal.orig-card-detail .detail-meta .chip.attr-L{color:#7a6410; background:#fffbe0; border-color:#c9a640;}
+.modal.orig-card-detail .detail-meta .chip.attr-D{color:#6a2ca0; background:#f0e0ff; border-color:#9b5ad8;}
+.modal.orig-card-detail .detail-meta .chip.attr-N{color:#1f6b3a; background:#dff6e4; border-color:#4ba567;}
+.modal.orig-card-detail .detail-meta .chip.cast-cat-chip{color:#4a3f9a; background:#e8e3ff; border-color:#9b8ae0;}
+.modal.orig-card-detail .detail-meta .chip.orig-detail-dur{background:#243055; border-color:#d8b25a; color:#ffe9b0; font-weight:800;}
+.modal.orig-card-detail .detail-meta .chip.orig-detail-dur.worn{background:#7c1222; border-color:#ff8a95; color:#fff0f0;}
+.modal.orig-card-detail .lv-table{margin-top:10px;}
+.modal.orig-card-detail .lv-table th{color:#7a5a18; border-bottom:1.5px solid #b99b55; font-weight:800;}
+.modal.orig-card-detail .lv-table td{border-bottom:1px solid #d8c9a6; color:#2a2318;}
+.modal.orig-card-detail .lv-table td.tl{color:#2a2318; font-size:12px; line-height:1.45;}
+.modal.orig-card-detail .lv-table .badge-I{color:#4c5a78;}
+.modal.orig-card-detail .lv-table .badge-II{color:#8a5a12;}
+.modal.orig-card-detail .lv-table .badge-III{color:#5a2f86;}
+.modal.orig-card-detail .lv-table tr.lv2 td{background:rgba(185,155,85,.12);}
+.modal.orig-card-detail .lv-table tr.lv3 td{background:rgba(150,110,200,.12);}
+.modal.orig-card-detail .lv-table tr.lv1.cur-lv td{background:#fff3d4;}
+.modal.orig-card-detail .lv-table tr.lv2.cur-lv td{background:#fff0c4;}
+.modal.orig-card-detail .lv-table tr.lv3.cur-lv td{background:#efe2ff;}
+.modal.orig-card-detail .lv-table tr.cur-lv td{box-shadow:inset 0 0 0 1.5px #c79a2a; color:#241c10; font-weight:800;}
+.modal.orig-card-detail .kw-legend .kw{background:#fff7e2; border-color:#c7ad74; color:#4c3f28;}
+.modal.orig-card-detail .detail-excl-box{background:#fff1e2; border-color:#d17a5a; box-shadow:none;}
+.modal.orig-card-detail .detail-excl-box .dex-main{color:#5a2a10;}
+.modal.orig-card-detail .detail-excl-box .dex-note{color:#6f4a3a;}
+.modal.orig-card-detail .detail-excl-box .dex-note b{color:#a82538;}
+.modal.orig-card-detail .detail-excl-box.att-excl-box{background:#f2e8ff; border-color:#9b6ad8;}
+.modal.orig-card-detail .detail-excl-box.att-excl-box .dex-note b{color:#5a2f86;}
+.modal.orig-card-detail .boss-excl-badge{background:linear-gradient(90deg,#ffe7a0,#ffb0b8); color:#4a1208; border:1px solid #d17a5a; box-shadow:none;}
+.modal.orig-card-detail .att-badge{box-shadow:none;}
+.modal.orig-card-detail .btn.ghost{color:#3a2c14; background:linear-gradient(180deg,#fff7e2,#e0d5b8); border:1px solid #b99b55; box-shadow:0 2px 0 #b8a26a; text-shadow:none;}
+.modal.orig-card-detail .modal-actions .btn{min-height:42px;}
+.modal.orig-card-detail > div[style*="color:var(--dim)"]{color:#6f6450 !important;}
+
+/* 카드 상세 — 카드 관리 도구 (퍼거스 수리 · 고양이 상인 매입) */
+.orig-cd-tools{
+  display:flex; flex-direction:column; gap:6px; margin-top:10px; padding:9px 10px 10px; border-radius:12px;
+  background:linear-gradient(180deg,#243055 0%,#141b2e 100%); border:1.5px solid rgba(216,178,90,.85);
+  color:#f2ead6; box-shadow:0 3px 8px rgba(40,26,8,.22);
+}
+.ocd-t-head{display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0;}
+.ocd-t-head > span:first-child{font-family:var(--f-head); font-size:14px; color:#ffe9b0; white-space:nowrap;}
+.ocd-t-sub{font-size:9.5px; font-weight:600; color:#d8d2c4; line-height:1.35; word-break:keep-all;}
+.ocd-t-btns{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px;}
+.ocd-t-btns .btn{width:100%; min-height:40px; font-size:11.5px; padding:4px 6px; white-space:normal; line-height:1.25; word-break:keep-all;}
+.ocd-t-btns .btn:disabled, .ocd-t-btns .btn.dis{opacity:.55; filter:grayscale(.65);}
+.ocd-t-note{font-size:10px; line-height:1.45; color:#e2d9c4; word-break:keep-all;}
+
+/* ---- 360px 이하 소형 ---- */
+@media (max-width:380px){
+  .orig-cd-tools{padding:8px 8px 9px;}
+  .ocd-t-btns{grid-template-columns:1fr;}
+  .modal.orig-card-detail .lv-table td.tl{font-size:11px;}
+}
+@media (min-width:600px){
+  .orig-cd-tools{padding:11px 12px 12px;}
+  .ocd-t-btns .btn{font-size:12.5px; min-height:44px;}
+}
+
+/* 카드 상세 도구 버튼 (퍼거스 수리 · 고양이 상인 매입) */
+#orig-cd-fergus-btn, #orig-cd-cat-btn{font-weight:800; letter-spacing:0;}

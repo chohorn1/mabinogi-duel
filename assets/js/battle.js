@@ -1737,6 +1737,34 @@
         await sleep(40);
         break;
       }
+      case 'immortal': {
+        /* v56: 마녀: 스카하 — 불사(체력 1 하한) */
+        const pos = laneCenter(ev.p, ev.lane);
+        FX.floatNum(pos.x, pos.y - 18, '불사!', 'magic big');
+        FX.ring(pos.x, pos.y, '#c9a8ff', 145);
+        FX.burst(pos.x, pos.y, { count: 12, color: ['#c9a8ff', '#7ef2ff', '#fff'], speed: 4.2, size: 2.8, life: .6, shape: 'star' });
+        AU.magic();
+        await sleep(150);
+        break;
+      }
+      case 'witchHarvest': {
+        /* v56: 마녀: 스카하 — 정면 적 수확 → 망자 소환 */
+        const pos = laneCenter(ev.p, ev.lane);
+        const tp = laneCenter(ev.p ^ 1, ev.tgtLane != null ? ev.tgtLane : ev.lane);
+        FX.floatNum(tp.x, tp.y - 14, '수확', 'magic');
+        FX.ring(tp.x, tp.y, '#b56bff', 130);
+        FX.floatNum(pos.x, pos.y - 18, '망자 소환', 'heal');
+        AU.magic();
+        await sleep(180);
+        break;
+      }
+      case 'move': {
+        /* v56: 마녀: 스카하 — 빈 칸 이동 */
+        const pos = laneCenter(ev.p, ev.from != null ? ev.from : ev.to);
+        FX.floatNum(pos.x, pos.y - 12, '이동', 'buff');
+        await sleep(90);
+        break;
+      }
       default: await sleep(20);
     }
   }

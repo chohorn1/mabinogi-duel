@@ -1597,12 +1597,12 @@ window.MD = window.MD || {};
     ]
   });
   C.push({
-    id: 'n_druid_tarlach', name: '드루이드 타르라크', attr: 'N', type: 'creature', rarity: 'legend', pack: 'G1',
-    lore: '숲의 대드루이드. 그가 주문을 외우면 곁의 나무들이 일어나 곰의 형상으로 변한다.',
+    id: 'n_druid_tarlach', name: '드루이드: 타르라크', attr: 'N', type: 'creature', rarity: 'legend', pack: 'V56',
+    lore: "숲의 대드루이드. 그의 주문이 완성되는 순간, 곁의 나무들이 일어나 곰의 형상으로 변한다.",
     lv: [
-      {"cost": 4, "atk": 3, "hp": 4, "kw": [], "entry": [{"op": "summonToken", "token": "tok_bear", "count": 1}], "text": "등장: 빈 칸에 곰(4/4) 1마리 소환.", "def": 0},
-      {"cost": 5, "atk": 4, "hp": 5, "kw": [], "entry": [{"op": "summonToken", "token": "tok_bear", "count": 1}], "text": "등장: 빈 칸에 곰(4/4) 1마리 소환.", "def": 0},
-      {"cost": 6, "atk": 5, "hp": 6, "kw": [], "entry": [{"op": "summonToken", "token": "tok_bear", "count": 1}, {"op": "buffAllAlly", "atk": 1, "hp": 1}], "text": "등장: 빈 칸에 곰(4/4) 1마리 소환, 내 크리처 모두 +1/+1.", "def": 0}
+      {"cost": 4, "atk": 2, "hp": 10, "def": 0, "kw": [], "transformAfterTurns": {"turns": 2, "when": "ownTurnEnd", "to": "tok_tarlach_bear", "healOnTransform": 4}, "text": "2턴 뒤 내 턴 끝에 「곰: 타르라크」(5/14, 방어 1)로 변신하며 체력 4 회복."},
+      {"cost": 5, "atk": 3, "hp": 13, "def": 0, "kw": [], "transformAfterTurns": {"turns": 2, "when": "ownTurnEnd", "to": "tok_tarlach_bear", "healOnTransform": 6}, "text": "2턴 뒤 내 턴 끝에 「곰: 타르라크」(7/18, 방어 1)로 변신하며 체력 6 회복."},
+      {"cost": 6, "atk": 4, "hp": 16, "def": 0, "kw": [], "transformAfterTurns": {"turns": 2, "when": "ownTurnEnd", "to": "tok_tarlach_bear", "healOnTransform": 8}, "text": "2턴 뒤 내 턴 끝에 「곰: 타르라크」(9/22, 방어 1)로 변신하며 체력 8 회복."}
     ]
   });
   C.push({
@@ -3117,12 +3117,12 @@ window.MD = window.MD || {};
     ]
   });
   C.push({
-    id: 'm_ninja_hanzo', name: '닌자:한조', attr: 'M', type: 'creature', rarity: 'hero', pack: 'G2',
+    id: 'm_ninja_hanzo', name: '닌자: 한조', attr: 'M', type: 'creature', rarity: 'hero', pack: 'V56',
     lore: "달빛 아래 그림자처럼 움직이는 닌자. 그가 진짜인지 분신인지 알아챈 자는 아직 없다.",
     lv: [
-      {"cost": 2, "atk": 4, "hp": 2, "def": 0, "kw": ["rush"], "text": "속공."},
-      {"cost": 4, "atk": 6, "hp": 4, "def": 0, "kw": ["rush", "ignoreGuard", "pierce"], "spellTrigger": {"res": 1, "dmgRandom": 1}, "text": "속공, 수호 무시, 관통. 내가 주문을 시전할 때마다 마나 +1, 무작위 적 크리처 1명에게 1 피해."},
-      {"cost": 5, "atk": 9, "hp": 6, "def": 1, "kw": ["rush", "ignoreGuard", "pierce"], "spellTrigger": {"res": 1, "dmgRandom": 2}, "death": [{"op": "dmgRandomEnemy", "v": 2, "n": 1}], "text": "속공, 수호 무시, 관통. 내가 주문을 시전할 때마다 마나 +1, 무작위 적 크리처 1명에게 2 피해. 유언: 무작위 적 크리처 1명에게 2 피해."}
+      {"cost": 5, "atk": 7, "hp": 5, "def": 2, "kw": [], "onSpellTargetSwapLog": {"log": "tok_hanzo_log", "clone": "tok_hanzo_clone"}, "text": "주문의 타겟이 될 때 빈 아군 칸에 분신(7/5, 방어 2)을 소환하고, 자신은 통나무로 변신한다."},
+      {"cost": 6, "atk": 9, "hp": 6, "def": 2, "kw": [], "onSpellTargetSwapLog": {"log": "tok_hanzo_log", "clone": "tok_hanzo_clone"}, "text": "주문의 타겟이 될 때 빈 아군 칸에 분신(9/6, 방어 2)을 소환하고, 자신은 통나무로 변신한다."},
+      {"cost": 7, "atk": 11, "hp": 7, "def": 2, "kw": [], "onSpellTargetSwapLog": {"log": "tok_hanzo_log", "clone": "tok_hanzo_clone"}, "text": "주문의 타겟이 될 때 빈 아군 칸에 분신(11/7, 방어 2)을 소환하고, 자신은 통나무로 변신한다."}
     ]
   });
   C.push({
@@ -3364,12 +3364,12 @@ window.MD = window.MD || {};
   });
   // --- 어둠(D) — 야수인:유르겐 · 피의 갑주 · 파멸기계:막 · 리자드맨 궁수 · 메두사 · 석화소환 · 뱀파이어 영웅:세이라 · 뱀파이어 · 마녀:제제노아 · 망령 소환 · 흡혈박쥐 · 다크엘프 · 데몬:파르녹 · 틴타르카의 단검 · 마녀:요르제라 · 유령 추적자 · 무덤 골렘 · 데몬:피요젠요르 · 궁극:사신 소환 · 스켈레톤 킹 ---
   C.push({
-    id: 'd_beastman_jurgen', name: '야수인:유르겐', attr: 'D', type: 'creature', rarity: 'hero', pack: 'WNB',
-    lore: "달빛 아래 거대한 늑대인간으로 변하는 사나이. 흡혈의 발톱은 매 턴 더 날카로워진다.",
+    id: 'd_beastman_jurgen', name: '야수인: 유르겐', attr: 'D', type: 'creature', rarity: 'hero', pack: 'V56',
+    lore: "달빛 아래 거대한 늑대인간으로 변하는 사나이. 죽음의 문턱에서 그는 더 사나운 야수로 일어난다.",
     lv: [
-      {"cost": 2, "atk": 3, "hp": 3, "def": 0, "kw": ["rush"], "turnAtkGrow": 1, "text": "속공. 매 내 턴 시작 시 공격력 +1."},
-      {"cost": 4, "atk": 5, "hp": 5, "def": 1, "kw": ["rush", "vamp"], "turnAtkGrow": 1, "text": "속공, 흡혈. 매 내 턴 시작 시 공격력 +1."},
-      {"cost": 5, "atk": 8, "hp": 8, "def": 1, "kw": ["rush", "vamp", "pierce"], "turnAtkGrow": 2, "text": "속공, 흡혈, 관통. 매 내 턴 시작 시 공격력 +2."}
+      {"cost": 7, "atk": 5, "hp": 10, "def": 2, "kw": [], "turnRes": {"attr": "D", "v": 1}, "onFatalTransform": {"to": "tok_beast_jurgen", "gainRes": {"attr": "D", "v": 1}}, "text": "매 내 턴 시작 시 어둠 +1. 죽기 직전에 어둠 +1을 얻고 「야수: 유르겐」(6/12, 방어 2)으로 변신한다."},
+      {"cost": 8, "atk": 6, "hp": 12, "def": 2, "kw": [], "turnRes": {"attr": "D", "v": 1}, "onFatalTransform": {"to": "tok_beast_jurgen", "gainRes": {"attr": "D", "v": 1}}, "text": "매 내 턴 시작 시 어둠 +1. 죽기 직전에 어둠 +1을 얻고 「야수: 유르겐」(8/14, 방어 2)으로 변신한다."},
+      {"cost": 9, "atk": 7, "hp": 14, "def": 2, "kw": [], "turnRes": {"attr": "D", "v": 1}, "onFatalTransform": {"to": "tok_beast_jurgen", "gainRes": {"attr": "D", "v": 1}}, "text": "매 내 턴 시작 시 어둠 +1. 죽기 직전에 어둠 +1을 얻고 「야수: 유르겐」(10/16, 방어 2)으로 변신한다."}
     ]
   });
   C.push({
@@ -3781,6 +3781,28 @@ window.MD = window.MD || {};
       {"cost": 5, "target": "anyCreature", "eff": [{"op": "obsidianScythe", "atk": 6, "def": 2, "hp": 3, "pierce": true, "ignoreGuard": true, "killHeal": 3, "killRes": 2, "atkBad": 4, "bleed": 2, "rage": true}], "text": "적·아군 크리처 1명 지정. 어둠(D): 공격 +6·방어 +2·체력 +3, 관통·수호 무시 부여 · 적 크리처를 처치할 때마다 체력 +3 회복 및 어둠 자원 +2. 타 속성: 공격 +4 + 흑요석 광기 — 소유자 턴 종료 시 2 피해(방어 무시), 공격 대상은 적 크리처·적 영웅 중 무작위(수호 무시)."}
     ]
   });
+  /* ============ 🌙 v56 원작 순환·조건부 변신 카드팩 2종 추가 (390 → 392장)
+     기존 n_druid_tarlach · d_beastman_jurgen · m_ninja_hanzo 3장은 v56 변신 리워크(ID 유지).
+     변신 폼 4종(tok_scathach_witch · tok_tarlach_bear · tok_beast_david · tok_beast_jurgen)과
+     토큰 5종(tok_undead1~3 · tok_hanzo_log · tok_hanzo_clone)은 MD.TOKENS에 정의. */
+  C.push({
+    id: 'd_scathach_persona', name: '페르소나: 스카하', attr: 'D', type: 'creature', rarity: 'hero', pack: 'V56',
+    lore: "달빛 아래에서 진짜 얼굴을 감추는 여인. 가면이 벗겨질 때마다, 그녀는 영원히 죽지 않는 마녀의 모습으로 돌아간다.",
+    lv: [
+      {"cost": 5, "atk": 3, "hp": 12, "def": 0, "kw": [], "transformAfterTurns": {"turns": 1, "when": "ownTurnEnd", "to": "tok_scathach_witch"}, "text": "내 턴 끝에 「마녀: 스카하」(4/8)로 변신한다."},
+      {"cost": 6, "atk": 4, "hp": 14, "def": 0, "kw": [], "transformAfterTurns": {"turns": 1, "when": "ownTurnEnd", "to": "tok_scathach_witch"}, "text": "내 턴 끝에 「마녀: 스카하」(6/12)로 변신한다."},
+      {"cost": 7, "atk": 4, "hp": 16, "def": 0, "kw": [], "transformAfterTurns": {"turns": 1, "when": "ownTurnEnd", "to": "tok_scathach_witch"}, "text": "내 턴 끝에 「마녀: 스카하」(8/16)로 변신한다."}
+    ]
+  });
+  C.push({
+    id: 'l_beast_david', name: '야수인: 데이빗', attr: 'L', type: 'creature', rarity: 'rare', pack: 'V56',
+    lore: "달빛 아래에서 짐승의 피가 깨어나는 청년. 싸울수록 몸집이 커지고, 마침내 빛나는 야수로 변한다.",
+    lv: [
+      {"cost": 3, "atk": 3, "hp": 10, "def": 0, "kw": [], "onAttackMaxHpGrow": 2, "turnHeal": 2, "transformAfterTurns": {"turns": 2, "when": "ownTurnEnd", "to": "tok_beast_david"}, "text": "공격할 때마다 최대 체력 +2. 매 내 턴 시작 시 체력 2 회복. 2턴 뒤 내 턴 끝에 「야수: 데이빗」(5/14)으로 변신한다."},
+      {"cost": 4, "atk": 5, "hp": 12, "def": 0, "kw": [], "onAttackMaxHpGrow": 2, "turnHeal": 2, "transformAfterTurns": {"turns": 2, "when": "ownTurnEnd", "to": "tok_beast_david"}, "text": "공격할 때마다 최대 체력 +2. 매 내 턴 시작 시 체력 2 회복. 2턴 뒤 내 턴 끝에 「야수: 데이빗」(7/16)으로 변신한다."},
+      {"cost": 5, "atk": 6, "hp": 14, "def": 0, "kw": [], "onAttackMaxHpGrow": 2, "turnHeal": 2, "transformAfterTurns": {"turns": 2, "when": "ownTurnEnd", "to": "tok_beast_david"}, "text": "공격할 때마다 최대 체력 +2. 매 내 턴 시작 시 체력 2 회복. 2턴 뒤 내 턴 끝에 「야수: 데이빗」(9/18)으로 변신한다."}
+    ]
+  });
   // ============ 주문 8종 분류 ============
   MD.SPELL_CATS = ['공격', '광역', '회복', '강화', '약화', '제거', '부활', '자원'];
   const SPELL_CAT_MAP = {
@@ -3958,7 +3980,57 @@ window.MD = window.MD || {};
     tok_vine: { id: 'tok_vine', name: '덩굴', attr: 'N', token: true, art: 'assets/cards/n_arachne.webp', atk: 1, hp: 1, def: 0, kw: [] },
     tok_elf_archer: { id: 'tok_elf_archer', name: '엘프 궁수', attr: 'N', token: true, art: 'assets/cards/n_archer.webp', atk: 1, hp: 2, def: 0, kw: [] },
     tok_elf: { id: 'tok_elf', name: '엘프', attr: 'N', token: true, art: 'assets/cards/n_elf_tris.webp', atk: 1, hp: 3, def: 0, kw: [] },
-    tok_bear: { id: 'tok_bear', name: '곰', attr: 'N', token: true, art: 'assets/cards/tok_bear.webp', atk: 4, hp: 4, def: 0, kw: [] }
+    tok_bear: { id: 'tok_bear', name: '곰', attr: 'N', token: true, art: 'assets/cards/tok_bear.webp', atk: 4, hp: 4, def: 0, kw: [] },
+    /* v56 변신 폼: 마녀: 스카하 (d_scathach_persona → 마녀: 스카하) — 레벨 스케일 토큰 */
+    tok_scathach_witch: {
+      id: 'tok_scathach_witch', name: '마녀: 스카하', attr: 'D', token: true, formOf: 'd_scathach_persona', art: 'assets/cards/tok_scathach_witch.webp',
+      atk: 4, hp: 8, def: 0, kw: [],
+      lv: [
+        {"atk": 4, "hp": 8, "def": 0, "kw": [], "immortalMin1": true, "witchHarvest": {"when": "ownTurnEnd", "killFrontEnemy": true, "summonToken": "tok_undead1", "moveToEmptyLane": true}, "transformAfterTurns": {"turns": 2, "when": "ownTurnEnd", "to": "d_scathach_persona"}, "text": "불사 — 체력이 1 이하로 내려가지 않는다. 매 내 턴 끝에 정면 적을 처치하고 빈 아군 칸에 망자(3/3)를 소환한 뒤 빈 아군 칸으로 이동한다. 2턴 뒤 내 턴 끝에 「페르소나: 스카하」로 복귀한다."},
+        {"atk": 6, "hp": 12, "def": 0, "kw": [], "immortalMin1": true, "witchHarvest": {"when": "ownTurnEnd", "killFrontEnemy": true, "summonToken": "tok_undead2", "moveToEmptyLane": true}, "transformAfterTurns": {"turns": 2, "when": "ownTurnEnd", "to": "d_scathach_persona"}, "text": "불사 — 체력이 1 이하로 내려가지 않는다. 매 내 턴 끝에 정면 적을 처치하고 빈 아군 칸에 망자(4/4)를 소환한 뒤 빈 아군 칸으로 이동한다. 2턴 뒤 내 턴 끝에 「페르소나: 스카하」로 복귀한다."},
+        {"atk": 8, "hp": 16, "def": 0, "kw": [], "immortalMin1": true, "witchHarvest": {"when": "ownTurnEnd", "killFrontEnemy": true, "summonToken": "tok_undead3", "moveToEmptyLane": true}, "transformAfterTurns": {"turns": 2, "when": "ownTurnEnd", "to": "d_scathach_persona"}, "text": "불사 — 체력이 1 이하로 내려가지 않는다. 매 내 턴 끝에 정면 적을 처치하고 빈 아군 칸에 망자(5/5)를 소환한 뒤 빈 아군 칸으로 이동한다. 2턴 뒤 내 턴 끝에 「페르소나: 스카하」로 복귀한다."}
+      ]
+    },
+    /* v56 변신 폼: 곰: 타르라크 (n_druid_tarlach → 곰: 타르라크) — 레벨 스케일 토큰 */
+    tok_tarlach_bear: {
+      id: 'tok_tarlach_bear', name: '곰: 타르라크', attr: 'N', token: true, formOf: 'n_druid_tarlach', art: 'assets/cards/tok_tarlach_bear.webp',
+      atk: 5, hp: 14, def: 1, kw: [],
+      lv: [
+        {"atk": 5, "hp": 14, "def": 1, "kw": [], "transformAfterTurns": {"turns": 2, "when": "ownTurnEnd", "to": "n_druid_tarlach"}, "text": "2턴 뒤 내 턴 끝에 「드루이드: 타르라크」(2/10)로 복귀한다."},
+        {"atk": 7, "hp": 18, "def": 1, "kw": [], "transformAfterTurns": {"turns": 2, "when": "ownTurnEnd", "to": "n_druid_tarlach"}, "text": "2턴 뒤 내 턴 끝에 「드루이드: 타르라크」(3/13)로 복귀한다."},
+        {"atk": 9, "hp": 22, "def": 1, "kw": [], "transformAfterTurns": {"turns": 2, "when": "ownTurnEnd", "to": "n_druid_tarlach"}, "text": "2턴 뒤 내 턴 끝에 「드루이드: 타르라크」(4/16)로 복귀한다."}
+      ]
+    },
+    /* v56 변신 폼: 야수: 데이빗 (l_beast_david → 야수: 데이빗) — 레벨 스케일 토큰 */
+    tok_beast_david: {
+      id: 'tok_beast_david', name: '야수: 데이빗', attr: 'L', token: true, formOf: 'l_beast_david', art: 'assets/cards/tok_beast_david.webp',
+      atk: 5, hp: 14, def: 0, kw: [],
+      lv: [
+        {"atk": 5, "hp": 14, "def": 0, "kw": [], "turnHealFull": true, "transformAfterTurns": {"turns": 2, "when": "ownTurnEnd", "to": "l_beast_david"}, "text": "매 내 턴 시작 시 체력 완전 회복. 2턴 뒤 내 턴 끝에 「야수인: 데이빗」(3/10)으로 복귀한다."},
+        {"atk": 7, "hp": 16, "def": 0, "kw": [], "turnHealFull": true, "transformAfterTurns": {"turns": 2, "when": "ownTurnEnd", "to": "l_beast_david"}, "text": "매 내 턴 시작 시 체력 완전 회복. 2턴 뒤 내 턴 끝에 「야수인: 데이빗」(5/12)으로 복귀한다."},
+        {"atk": 9, "hp": 18, "def": 0, "kw": [], "turnHealFull": true, "transformAfterTurns": {"turns": 2, "when": "ownTurnEnd", "to": "l_beast_david"}, "text": "매 내 턴 시작 시 체력 완전 회복. 2턴 뒤 내 턴 끝에 「야수인: 데이빗」(6/14)으로 복귀한다."}
+      ]
+    },
+    /* v56 변신 폼: 야수: 유르겐 (d_beastman_jurgen → 야수: 유르겐) — 레벨 스케일 토큰 */
+    tok_beast_jurgen: {
+      id: 'tok_beast_jurgen', name: '야수: 유르겐', attr: 'D', token: true, formOf: 'd_beastman_jurgen', art: 'assets/cards/tok_beast_jurgen.webp',
+      atk: 6, hp: 12, def: 2, kw: [],
+      lv: [
+        {"atk": 6, "hp": 12, "def": 2, "kw": [], "turnEndFrontDmg": 6, "onFatalTransform": {"to": "d_beastman_jurgen", "aoeEnemy": 4}, "text": "매 내 턴 끝에 정면 적에게 6 피해(정면에 적 크리처가 없으면 적 영웅). 죽기 직전 모든 적 크리처에게 4 피해를 준 뒤 「야수인: 유르겐」(5/10, 방어 2)으로 복귀한다."},
+        {"atk": 8, "hp": 14, "def": 2, "kw": [], "turnEndFrontDmg": 8, "onFatalTransform": {"to": "d_beastman_jurgen", "aoeEnemy": 5}, "text": "매 내 턴 끝에 정면 적에게 8 피해(정면에 적 크리처가 없으면 적 영웅). 죽기 직전 모든 적 크리처에게 5 피해를 준 뒤 「야수인: 유르겐」(6/12, 방어 2)으로 복귀한다."},
+        {"atk": 10, "hp": 16, "def": 2, "kw": [], "turnEndFrontDmg": 10, "onFatalTransform": {"to": "d_beastman_jurgen", "aoeEnemy": 6}, "text": "매 내 턴 끝에 정면 적에게 10 피해(정면에 적 크리처가 없으면 적 영웅). 죽기 직전 모든 적 크리처에게 6 피해를 준 뒤 「야수인: 유르겐」(7/14, 방어 2)으로 복귀한다."}
+      ]
+    },
+    /* v56 토큰: 망자 */
+    tok_undead1: { id: 'tok_undead1', name: '망자', attr: 'D', token: true, art: 'assets/cards/d_wraith.webp', atk: 3, hp: 3, def: 0, kw: [] },
+    /* v56 토큰: 망자 */
+    tok_undead2: { id: 'tok_undead2', name: '망자', attr: 'D', token: true, art: 'assets/cards/d_wraith.webp', atk: 4, hp: 4, def: 0, kw: [] },
+    /* v56 토큰: 망자 */
+    tok_undead3: { id: 'tok_undead3', name: '망자', attr: 'D', token: true, art: 'assets/cards/d_wraith.webp', atk: 5, hp: 5, def: 0, kw: [] },
+    /* v56 토큰: 통나무 */
+    tok_hanzo_log: { id: 'tok_hanzo_log', name: '통나무', attr: 'M', token: true, art: 'assets/cards/n_logtrap.webp', atk: 0, hp: 2, def: 0, kw: [], silencedOnSummon: true },
+    /* v56 한조 분신 토큰 — 소환 시 한조의 현재 스탯을 복사(기본값 Lv.별 7/5·9/6·11/7, 방어 2) */
+    tok_hanzo_clone: { id: 'tok_hanzo_clone', name: '분신', attr: 'M', token: true, art: 'assets/cards/m_ninja_hanzo.webp', atk: 7, hp: 5, def: 2, kw: [], silencedOnSummon: true }
   };
 
   /* ---------------- 기본 보유 & 경제 ---------------- */

@@ -158,13 +158,19 @@
       atkPerGrave: null, graveBonus: 0, onEnemyDeath: null, turnHpGrow: 0, poisonStrike: 0, poisonThorns: 0, thorns: 0, turnRandomEnemy: 0,
       /* v55: 5속성 장착형 장비 상태 (성검 · 아크 마도서 · 용의 갑옷 · 세계수의 방패 · 흑요석 낫) */
       holySword: null, holyJudgment: null, manaOverload: null, attackDelay: 0, rootRot: null, killHarvest: null, obsidianRage: false, obsidianBleed: null,
+      /* v56: 순환·조건부 변신 패시브 (스카하 · 타르라크 · 데이빗 · 유르겐 · 한조) */
+      transformAfterTurns: null, transformTurns: 0, transformJustSet: false, fatalUsed: false, immortalMin1: false,
+      onAttackMaxHpGrow: 0, turnHeal: 0, turnHealFull: false, turnEndFrontDmg: 0,
+      witchHarvest: null, onFatalTransform: null, onSpellTargetSwapLog: null, formOf: null,
       summonedTurn: state.turn, fresh: true, attacked: false, tag: opts.tag || ''
     };
+    /* v56: 레벨 스케일 토큰(변신 폼) 지원 — 토큰 def.lv 가 있으면 레벨로 스탯을 읽는다 */
+    const Lt = isTok ? ((def.lv && def.lv[Math.max(1, Math.min(3, lv || 1)) - 1]) || def) : def.lv[(lv || 1) - 1];
     if (isTok) {
-      c.atk = def.atk; c.hp = def.hp; c.maxHp = def.hp; c.def = def.def || 0;
-      (def.kw || []).forEach(k => parseKw(c, k));
+      c.atk = Lt.atk; c.hp = Lt.hp; c.maxHp = Lt.hp; c.def = Lt.def || 0;
+      (Lt.kw || []).forEach(k => parseKw(c, k));
     } else {
-      const L = def.lv[(lv || 1) - 1];
+      const L = Lt;
       c.atk = L.atk; c.hp = L.hp; c.maxHp = L.hp; c.def = L.def || 0;
       (L.kw || []).forEach(k => parseKw(c, k));
     }
@@ -192,6 +198,23 @@
       c.poisonThorns = Lc.poisonThorns || 0;
       c.thorns = Lc.thorns || 0;
       c.turnRandomEnemy = Lc.turnRandomEnemy || 0;
+    }
+    /* v56: 순환·조건부 변신 패시브 — 본체 카드·변신 폼 토큰 모두 Lc(카드 레벨 정의 또는 토큰 def.lv[k]/def)에서 복사 */
+    {
+      const Lc = isTok ? ((def.lv && def.lv[Math.max(1, Math.min(3, lv || 1)) - 1]) || def) : (def.lv[(lv || 1) - 1] || {});
+      c.immortalMin1 = !!Lc.immortalMin1;
+      c.onAttackMaxHpGrow = Lc.onAttackMaxHpGrow || 0;
+      c.turnHeal = Lc.turnHeal || 0;
+      c.turnHealFull = !!Lc.turnHealFull;
+      c.turnEndFrontDmg = Lc.turnEndFrontDmg || 0;
+      c.witchHarvest = Lc.witchHarvest ? Object.assign({}, Lc.witchHarvest) : null;
+      c.onFatalTransform = Lc.onFatalTransform ? Object.assign({}, Lc.onFatalTransform) : null;
+      c.onSpellTargetSwapLog = Lc.onSpellTargetSwapLog ? Object.assign({}, Lc.onSpellTargetSwapLog) : null;
+      c.formOf = def.formOf || null;
+      if (Lc.transformAfterTurns) {
+        c.transformAfterTurns = Object.assign({}, Lc.transformAfterTurns);
+        c.transformTurns = c.transformAfterTurns.turns || 1;
+      }
     }
     // boss passive board buff
     if (p.passive && p.passive.boardBuff) {
@@ -643,6 +666,17 @@
         const dTR = addRes(p, aTR, c.turnRes.v);
         if (dTR) emit(state, { t: 'creatureRes', p: idx, lane, attr: aTR, v: dTR, total: p.res[aTR], name: c.name });
       }
+      /* v56: 야수인: 데이빗 — 매 내 턴 시작 시 체력 2 회복 / 야수: 데이빗 — 체력 완전 회복 */
+      if (c.turnHeal > 0 && c.hp > 0 && c.hp < c.maxHp) {
+        const bTH = c.hp; c.hp = Math.min(c.maxHp, c.hp + c.turnHeal);
+        emit(state, { t: 'heal', p: idx, lane, amount: c.hp - bTH, hp: c.hp });
+        if (c.hp > bTH) applyHealBuff(state, idx, lane);
+      }
+      if (c.turnHealFull && c.hp > 0 && c.hp < c.maxHp) {
+        const bTHF = c.hp; c.hp = c.maxHp;
+        emit(state, { t: 'heal', p: idx, lane, amount: c.hp - bTHF, hp: c.hp });
+        if (c.hp > bTHF) applyHealBuff(state, idx, lane);
+      }
       /* v37: 성역의 파수꾼 — 턴 시작 시 영웅 치유 */
       if (c.turnHealHero) healHero(state, idx, c.turnHealHero);
       /* v37: 묘지 파수꾼 — 묘지의 크리처 수에 비례해 공격력 변화 */
@@ -694,6 +728,49 @@
   /* ---------- damage / heal / death ---------- */
   // 원작: 피해 = 공격력(또는 주문 수치) - 방어력. 0 미만은 0.
   // 맞은 크리처의 방어력은 1 ~ 피해값(원래 수치) 사이의 무작위 수만큼 감소한다.
+  /* v56: 불사(체력 1 하한) — 피해·독 틱 등으로 0 이하가 되면 1로 막아 준다 (마녀: 스카하) */
+  function clampImmortal(state, ownerIdx, lane) {
+    const c = P(state, ownerIdx).lanes[lane];
+    if (c && c.hp <= 0 && c.immortalMin1 && !c.silenced) {
+      c.hp = 1;
+      emit(state, { t: 'immortal', p: ownerIdx, lane, name: c.name, hp: 1 });
+      return true;
+    }
+    return false;
+  }
+
+  /* v56: 공통 변신 헬퍼 — 같은 레벨·같은 칸·공격 권한 승계 (transformChosenEnemy의 토큰 교체와 달리 순환 변신용) */
+  function transformCreature(state, ownerIdx, lane, toId, opts) {
+    opts = opts || {};
+    const p = P(state, ownerIdx);
+    const old = p.lanes[lane];
+    if (!old) return null;
+    const def = MD.TOKENS[toId] || MD.CARD[toId];
+    if (!def) return null;
+    const lv = Math.max(1, Math.min(3, old.lv || 1));
+    const nc = mkCreature(state, ownerIdx, toId, lv, {});
+    /* 공격 권한 승계: 이번 턴에 이미 공격했으면 유지, 소환된 턴이면 그대로 공격 불가 */
+    nc.summonedTurn = old.summonedTurn;
+    nc.attacked = old.attacked;
+    nc.fresh = false;
+    /* 체력 정책 */
+    if (opts.hpMode === 'full') {
+      nc.hp = nc.maxHp;
+    } else {
+      nc.hp = Math.max(1, Math.min(nc.maxHp, old.hp + (opts.heal || 0)));
+    }
+    /* 폼 진입 카운터: 이번 턴 끝 루프에서 곧바르 다시 집계되지 않게 한다 */
+    if (nc.transformAfterTurns) {
+      nc.transformTurns = nc.transformAfterTurns.turns || 1;
+      nc.transformJustSet = true;
+    }
+    p.lanes[lane] = nc;
+    emit(state, { t: 'transform', p: ownerIdx, lane, cid: toId, fromCid: old.cid, name: nc.name,
+                  atk: nc.atk, hp: nc.hp, def: nc.def, maxHp: nc.maxHp, lv: nc.lv,
+                  prevIid: old.iid, iid: nc.iid });
+    return nc;
+  }
+
   function damageCreature(state, ownerIdx, lane, amount, opts) {
     opts = opts || {};
     const p = P(state, ownerIdx), c = p.lanes[lane];
@@ -715,6 +792,11 @@
     const before = c.hp;
     c.hp -= amt;
     emit(state, { t: 'dmg', p: ownerIdx, lane, amount: amt, hp: c.hp, kind: opts.magic ? 'magic' : 'phys', def: c.def, defLost });
+    /* v56: 마녀: 스카하 — 불사(체력 1 미만으로 내려가지 않음 · 파괴 효과 destroyCreature 는 막지 않는다) */
+    if (c.hp <= 0 && c.immortalMin1 && !c.silenced) {
+      c.hp = 1;
+      emit(state, { t: 'immortal', p: ownerIdx, lane, name: c.name, hp: 1 });
+    }
     /* v37: 비전 수호령 — 주문(마법) 피해를 받고 살아 있으면 상대 영웅에게 반사 피해 */
     if (opts.magic && c.spellReflect && c.hp > 0 && !c.silenced) {
       emit(state, { t: 'spellReflect', p: ownerIdx, lane, amount: c.spellReflect, name: c.name });
@@ -780,6 +862,7 @@
     const c = P(state, ownerIdx).lanes[lane];
     if (!c) return;
     c.rebornUsed = true; c.reborn = 0;
+    c.fatalUsed = true;   /* v56: 즉시 파괴 주문/효과는 죽기 직전 변신(onFatalTransform)을 막는다 */
     c.hp = 0;
     emit(state, { t: 'destroy', p: ownerIdx, lane, name: c.name });
   }
@@ -793,6 +876,26 @@
         for (let lane = 0; lane < 5; lane++) {
           const c = p.lanes[lane];
           if (!c || c.hp > 0) continue;
+          /* v56: 죽기 직전 변신 (reborn보다 먼저, 폼당 1회) — 유르겐 ↔ 야수: 유르겐 */
+          if (c.onFatalTransform && !c.silenced && !c.fatalUsed && !c.wipeKill) {
+            c.fatalUsed = true;
+            const ft = c.onFatalTransform;
+            if (ft.gainRes) {
+              const g = addRes(p, ft.gainRes.attr || 'D', ft.gainRes.v || 0);
+              if (g) emit(state, { t: 'res', p: pi, attr: ft.gainRes.attr || 'D', v: g });
+            }
+            if (ft.aoeEnemy) {
+              const foeIdx = pi ^ 1;
+              for (let l = 0; l < 5; l++) {
+                const ec = P(state, foeIdx).lanes[l];
+                if (ec) damageCreature(state, foeIdx, l, ft.aoeEnemy, { magic: true, ignoreDef: true });
+              }
+              emit(state, { t: 'aoeTick', p: pi, lane, amount: ft.aoeEnemy, name: c.name });
+              died = true;   /* aoe 로 쓰러진 적 크리처가 다음 while 순회에서 정리되도록 */
+            }
+            const nc = transformCreature(state, pi, lane, ft.to, { hpMode: 'full' });
+            if (nc) { log(state, c.name + ' 죽기 직전 변신 → ' + nc.name); if (state.winner != null) return; continue; }
+          }
           // reborn
           if (c.reborn > 0 && !c.rebornUsed && !c.silenced) {
             c.rebornUsed = true; c.hp = c.reborn;
@@ -1338,6 +1441,10 @@
               c.atkPerGrave = null; c.graveBonus = 0; c.onEnemyDeath = null; c.turnHpGrow = 0; c.poisonStrike = 0; c.poisonThorns = 0; c.thorns = 0; c.turnRandomEnemy = 0;
               /* v55: 장착형 장비 효과도 침묵으로 해제 */
               c.holySword = null; c.holyJudgment = null; c.manaOverload = null; c.attackDelay = 0; c.rootRot = null; c.killHarvest = null; c.obsidianRage = false; c.obsidianBleed = null;
+              /* v56: 순환·조건부 변신 패시브도 침묵으로 해제 */
+              c.transformAfterTurns = null; c.transformTurns = 0; c.transformJustSet = false;
+              c.immortalMin1 = false; c.onAttackMaxHpGrow = 0; c.turnHeal = 0; c.turnHealFull = false; c.turnEndFrontDmg = 0;
+              c.witchHarvest = null; c.onFatalTransform = null; c.onSpellTargetSwapLog = null;
               emit(state, { t: 'silence', p: en, lane: ctx.targetLane });
             }
           }
@@ -1739,6 +1846,29 @@
             emit(state, { t: 'dayEffect', kind: 'manaXp', p: pIdx, amount: bxS });
           }
           const prevKill = killCtx; killCtx = { killer: pIdx, via: 'spell' };
+          /* v56: 닌자: 한조 — 주문 타겟이 될 때 분신 소환 + 통나무 변신 (주문은 같은 좌표의 통나무에 해결된다) */
+          if (targetLane != null) {
+            const swOwner = (targetOwner != null) ? targetOwner : ((tgt === 'enemyCreature') ? foe(pIdx) : (tgt === 'allyCreature' ? pIdx : null));
+            if (swOwner != null) {
+              const tcSW = P(state, swOwner).lanes[targetLane];
+              if (tcSW && !tcSW.isToken && !tcSW.silenced && tcSW.onSpellTargetSwapLog) {
+                const sw = tcSW.onSpellTargetSwapLog;
+                const opSW = P(state, swOwner);
+                const orderSW = [2, 1, 3, 0, 4].filter(l => l !== targetLane && !opSW.lanes[l]);
+                if (orderSW.length) {
+                  const slSW = orderSW[0];
+                  const cl = mkCreature(state, swOwner, sw.clone, tcSW.lv, {});
+                  cl.atk = tcSW.atk; cl.hp = tcSW.hp; cl.maxHp = tcSW.maxHp; cl.def = tcSW.def;   /* 현재 스탯 스냅샷 복사 */
+                  cl.silenced = true; cl.summonedTurn = state.turn; cl.onSpellTargetSwapLog = null;
+                  opSW.lanes[slSW] = cl;
+                  emit(state, { t: 'summon', p: swOwner, lane: slSW, iid: cl.iid, cid: cl.cid, lv: cl.lv, name: cl.name, isToken: true, atk: cl.atk, hp: cl.hp, kw: [] });
+                  log(state, tcSW.name + ' 분신 소환');
+                }
+                const lg = transformCreature(state, swOwner, targetLane, sw.log, { hpMode: 'full' });
+                if (lg) { lg.silenced = true; lg.summonedTurn = tcSW.summonedTurn; log(state, tcSW.name + ' → 통나무 변신'); }
+              }
+            }
+          }
           applyOps(state, pIdx, L.eff, { cid: card.id, attr: def.attr, targetLane, targetSide: sideOut, targetOwner,
             chainMode: (tgt === 'chain') ? action.mode : null, chainStart: action.startLane, chainEnd: action.endLane }, null);
           cleanupDeaths(state);
@@ -1865,6 +1995,11 @@
         }
         emit(state, { t: 'attackBuff', p: atkP, lane, atk: c.attackBuff.atk || 0, name: c.name });
       }
+      /* v56: 야수인: 데이빗 — 공격할 때마다 최대 체력 +2 (현재 체력도 +2, buffCreature 가 buff 이벤트 출력) */
+      if (!c.silenced && c.onAttackMaxHpGrow) {
+        buffCreature(state, atkP, lane, 0, c.onAttackMaxHpGrow, 0);
+        emit(state, { t: 'attackBuff', p: atkP, lane, atk: 0, hp: c.onAttackMaxHpGrow, name: c.name });
+      }
       for (let hit = 0; hit < hits; hit++) {
         if (state.winner != null) break;
         if (me.lanes[lane] !== c || c.hp <= 0) break;
@@ -1947,6 +2082,7 @@
         if (c.poison > 0) {
           c.hp -= c.poison;
           emit(state, { t: 'poisonTick', p: atkP, lane, amount: c.poison, hp: c.hp });
+          clampImmortal(state, atkP, lane);   /* v56: 불사 — 독 틱으로 0 이하가 되면 체력 1로 막는다 */
         }
         if (c.regen > 0 && c.hp > 0 && c.hp < c.maxHp) {
           const b = c.hp; c.hp = Math.min(c.maxHp, c.hp + c.regen);
@@ -2006,6 +2142,82 @@
           if (me.lanes[lane] !== c || c.hp <= 0) break;
         }
         if (state.winner != null) break;
+      }
+      /* v56: 순환·조건부 변신 — ① 변신 카운트다운 ② 정면 턴 종료 피해(야수: 유르겐) ③ 마녀 수확(마녀: 스카하) */
+      {
+        const v56Done = {};
+        for (let lane = 0; lane < 5 && state.winner == null; lane++) {
+          let c = me.lanes[lane];
+          if (!c || v56Done[c.iid]) continue;
+          v56Done[c.iid] = true;
+          let transformedNow = false;
+          /* transformJustSet = 직전 턴 끝 패스에서 변신해 왔다는 표시 → 이번 패스에서 해제하고 정상 처리
+             (같은 패스 안에서 변신한 폼은 아래 transformedNow 로 이번 패스의 다른 훅을 건너뛰어 왕복 변신을 막는다) */
+          if (c.transformJustSet) c.transformJustSet = false;
+          /* ① transformAfterTurns — 매 내 턴 끝 카운트다운 → 변신 (변신한 폼은 이번 턴 끝 훅을 건너뛴다) */
+          if (!c.silenced && c.transformAfterTurns) {
+            if (c.transformTurns > 0) c.transformTurns -= 1;
+            if (c.transformTurns <= 0) {
+              const tta = c.transformAfterTurns;
+              const nc = transformCreature(state, atkP, lane, tta.to, {
+                hpMode: tta.hpMode || 'clamp',
+                heal: tta.healOnTransform || 0
+              });
+              if (nc) {
+                log(state, c.name + ' → ' + nc.name + ' 변신');
+                v56Done[nc.iid] = true;
+                transformedNow = true;
+                c = nc;
+              }
+            }
+          }
+          if (transformedNow) continue;
+          if (c.silenced) continue;
+          /* ② turnEndFrontDmg — 야수: 유르겐: 정면 적 크리처(없으면 적 영웅)에게 6/8/10 마법 피해 */
+          if (c.turnEndFrontDmg > 0 && !scriptedSkip) {
+            const dmgFE = c.turnEndFrontDmg;
+            const tcFE = P(state, defP).lanes[lane];
+            if (tcFE) damageCreature(state, defP, lane, dmgFE, { magic: true });
+            else damageHero(state, defP, dmgFE, { magic: true });
+            emit(state, { t: 'aoeTick', p: atkP, lane, amount: dmgFE, name: c.name, tgtSide: tcFE ? 'creature' : 'hero', frontEnd: true });
+            cleanupDeaths(state);
+            if (state.winner != null) break;
+            if (me.lanes[lane] !== c || c.hp <= 0) continue;
+          }
+          /* ③ witchHarvest — 마녀: 스카하: 정면 적 처치 → 빈 아군 칸에 망자 소환 → 빈 아군 칸으로 이동 */
+          if (c.witchHarvest) {
+            const wh = c.witchHarvest;
+            const frontWH = P(state, defP).lanes[lane];
+            let killedWH = false;
+            if (frontWH && wh.killFrontEnemy !== false) {
+              const fname = frontWH.name;
+              destroyCreature(state, defP, lane);
+              cleanupDeaths(state);
+              killedWH = true;
+              emit(state, { t: 'witchHarvest', p: atkP, lane, name: c.name, tgtLane: lane, killed: fname });
+              if (state.winner != null) break;
+            }
+            if (me.lanes[lane] !== c || c.hp <= 0) continue;
+            if (killedWH && wh.summonToken) {
+              const orderWH = [2, 1, 3, 0, 4].filter(l => l !== lane && !me.lanes[l]);
+              if (orderWH.length) {
+                const slWH = orderWH[0];
+                const tokWH = mkCreature(state, atkP, wh.summonToken, 1, {});
+                tokWH.summonedTurn = state.turn;
+                me.lanes[slWH] = tokWH;
+                emit(state, { t: 'summon', p: atkP, lane: slWH, iid: tokWH.iid, cid: wh.summonToken, lv: 1, name: tokWH.name, isToken: true, atk: tokWH.atk, hp: tokWH.hp, kw: [] });
+              }
+            }
+            if (killedWH || wh.moveToEmptyLane) {
+              const emptiesWH = [0, 1, 2, 3, 4].filter(l => l !== lane && !me.lanes[l]);
+              if (emptiesWH.length) {
+                const mvWH = emptiesWH[randInt(state, emptiesWH.length)];
+                me.lanes[lane] = null; me.lanes[mvWH] = c;
+                emit(state, { t: 'move', p: atkP, from: lane, to: mvWH, name: c.name });
+              }
+            }
+          }
+        }
       }
       killCtx = { killer: atkP, via: 'spell' };
       cleanupDeaths(state);
@@ -2068,6 +2280,8 @@
         const c = en.lanes[l];
         const dOp = L.eff.find(o => o.op === 'dmgChosen' || o.op === 'chain');
         let s = 0;
+        /* v56: 한조처럼 주문 타겟 시 분신·통나무로 바뀌는 적은 주문 대상 가치를 낮춘다 */
+        if (c.onSpellTargetSwapLog && !c.silenced && !c.isToken) s -= 3;
         if (destroyOp) {
           /* v38: 사망선고 — 어떤 적이든 파괴하므로 가장 위협적인 적(공격력·체력·수호)을 노린다 */
           s += 9 + c.atk * 0.6 + c.hp * 0.35 + (c.def || 0) * 0.3 + (c.kw.guard ? 0.8 : 0) + ((c.kw.pierce || c.kw.vamp || c.kw.rush) ? 0.6 : 0);

@@ -1458,3 +1458,57 @@ button.orig-stamina:active{transform:translateY(1px);}
   .forge-title{font-size:13px;}
   .forge-go{min-width:116px; min-height:38px; font-size:13px;}
 }
+
+/* ============================================================
+   v57 영구 합성·진화 하드코어 확률제 — 확률 배지 · 실패 경고 · 결과 확대 오버레이
+   ============================================================ */
+.forge-meta{display:flex; align-items:center; gap:5px; flex-wrap:wrap; min-height:18px;}
+.forge-rate{display:inline-flex; align-items:center; font-family:var(--f-num); font-size:10.5px; font-weight:900; line-height:1.2; padding:2px 7px; border-radius:99px; white-space:nowrap; border:1px solid transparent; box-shadow:inset 0 1px 0 rgba(255,255,255,.35);}
+.forge-rate.rate-80{background:#e2f6df; border-color:#7bbf74; color:#145a1c;}
+.forge-rate.rate-65{background:#e4eefc; border-color:#7fa6dc; color:#123f7a;}
+.forge-rate.rate-50{background:#f1e4ff; border-color:#a57cd6; color:#4a1c7a;}
+.forge-rate.rate-35{background:#ffe3e3; border-color:#dd8a8a; color:#8a1f2c;}
+.forge-warn{font-size:10px; font-weight:700; line-height:1.3; color:#9a2a2a; word-break:keep-all;}
+.ocd-f-meta{display:flex; align-items:center; gap:4px; flex-wrap:wrap;}
+.ocd-f-meta .forge-rate{font-size:9px; padding:1px 5px;}
+.ocd-f-meta .forge-warn{font-size:9px; color:#ffb3a8;}
+.forge-cf-risk{width:100%; display:flex; align-items:flex-start; gap:6px; flex-wrap:wrap; font-size:11px; font-weight:700; line-height:1.45; color:#6a3a0c; background:#fff3d8; border:1px solid #d8b25a; border-radius:8px; padding:6px 8px; word-break:keep-all;}
+.forge-cf-risk > span:last-child{flex:1 1 180px; min-width:0;}
+.forge-cf-risk.danger{background:#ffe9e9; border-color:#e0a0a0; color:#8a1f2c;}
+.forge-cf-risk .forge-rate{font-size:11px;}
+
+.forge-result-overlay{position:fixed; inset:0; z-index:290; display:none; align-items:center; justify-content:center; padding:18px; overflow:hidden; -webkit-tap-highlight-color:transparent; touch-action:manipulation;}
+.forge-result-overlay.show{display:flex;}
+.forge-result-overlay.success{background:radial-gradient(circle at 50% 42%, rgba(78,52,10,.92), rgba(4,5,12,.975) 70%), #05060c;}
+.forge-result-overlay.fail{background:radial-gradient(circle at 50% 42%, rgba(74,12,18,.92), rgba(5,4,10,.985) 70%), #05060c;}
+.forge-res-glow{position:absolute; left:50%; top:42%; width:150vmax; height:150vmax; transform:translate(-50%,-50%); pointer-events:none; background:radial-gradient(circle, rgba(255,206,96,.30) 0%, rgba(255,170,50,.12) 26%, transparent 55%); animation:forgeGlowPulse 2.2s ease-in-out infinite;}
+.forge-res-flash{position:absolute; inset:0; pointer-events:none; background:radial-gradient(circle at 50% 45%, rgba(255,60,60,.75), rgba(160,0,20,.35) 42%, transparent 72%); animation:forgeRedFlash .6s ease-out both;}
+.forge-res-panel{position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center; max-width:100%;}
+.forge-res-banner{font-family:var(--f-head); font-size:20px; font-weight:900; line-height:1.25; letter-spacing:.01em; white-space:nowrap;}
+.forge-result-overlay.success .forge-res-banner{color:#ffe9a0; text-shadow:0 0 14px rgba(255,200,80,.85), 0 2px 0 #6a3a06;}
+.forge-result-overlay.fail .forge-res-banner{color:#ff9a9a; text-shadow:0 0 14px rgba(255,60,60,.8), 0 2px 0 #4a080e;}
+.forge-res-cardpop{position:relative; perspective:800px;}
+.forge-res-frame{position:relative; display:inline-block; border-radius:16px; overflow:hidden; box-shadow:0 14px 40px rgba(0,0,0,.75);}
+.forge-res-frame .card{cursor:default; pointer-events:none;}
+.forge-result-overlay.success .forge-res-frame{box-shadow:0 0 0 2px rgba(255,224,130,.85), 0 0 34px rgba(255,196,80,.75), 0 16px 44px rgba(0,0,0,.78); animation:forgePopIn .52s cubic-bezier(.2,1.45,.4,1) both;}
+.forge-result-overlay.fail .forge-res-frame{animation:forgePopIn .32s ease-out both, forgeShake .56s .14s cubic-bezier(.36,.07,.19,.97) both; filter:grayscale(.9) brightness(.82) contrast(1.08); box-shadow:0 0 0 2px rgba(255,90,90,.8), 0 0 30px rgba(255,40,40,.55), 0 16px 44px rgba(0,0,0,.8);}
+.forge-res-crack{position:absolute; inset:0; z-index:40; pointer-events:none; opacity:.85; mix-blend-mode:screen;
+  background:
+    linear-gradient(118deg, transparent 47.4%, rgba(255,245,245,.92) 47.9%, rgba(120,10,20,.7) 48.4%, transparent 49.1%) 12% 0/70% 62% no-repeat,
+    linear-gradient(64deg, transparent 46.8%, rgba(255,245,245,.85) 47.4%, rgba(120,10,20,.65) 48%, transparent 48.8%) 88% 100%/78% 68% no-repeat,
+    linear-gradient(100deg, transparent 48.2%, rgba(255,255,255,.7) 48.8%, transparent 49.6%) 40% 100%/60% 55% no-repeat;}
+.forge-res-name{font-family:var(--f-head); font-size:17px; font-weight:900; color:#fff3d0; text-shadow:0 2px 0 rgba(0,0,0,.6); line-height:1.3; word-break:keep-all;}
+.forge-result-overlay.fail .forge-res-name{color:#ffc0c0;}
+.forge-res-sub{font-size:12.5px; font-weight:800; color:#b9e7b4; line-height:1.3;}
+.forge-res-detail{max-width:330px; font-size:10.5px; font-weight:600; line-height:1.45; color:#d6cdb8; word-break:keep-all;}
+.forge-res-ok{min-width:128px; min-height:42px; font-weight:900; font-size:14px; margin-top:2px;}
+@keyframes forgePopIn{0%{opacity:0; transform:scale(.62) translateY(18px);} 62%{opacity:1; transform:scale(1.06) translateY(-2px);} 100%{opacity:1; transform:scale(1) translateY(0);}}
+@keyframes forgeGlowPulse{0%,100%{opacity:.72;} 50%{opacity:1;}}
+@keyframes forgeRedFlash{0%{opacity:0;} 12%{opacity:1;} 100%{opacity:0;}}
+@keyframes forgeShake{0%,100%{transform:translateX(0) rotate(0);} 16%{transform:translateX(-9px) rotate(-1.4deg);} 32%{transform:translateX(8px) rotate(1.2deg);} 48%{transform:translateX(-6px) rotate(-.9deg);} 64%{transform:translateX(5px) rotate(.6deg);} 80%{transform:translateX(-3px) rotate(-.3deg);}}
+@media (prefers-reduced-motion: reduce){
+  .forge-result-overlay .forge-res-glow,
+  .forge-result-overlay .forge-res-flash,
+  .forge-result-overlay .forge-res-frame{animation:none !important;}
+  .forge-res-flash{opacity:.25;}
+}

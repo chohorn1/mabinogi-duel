@@ -1020,9 +1020,9 @@ window.MD = window.MD || {};
     id: 's_dormammu', name: '도르마무', attr: 'D', type: 'spell', rarity: 'mythic', spellCat: '필드마법·저주', castMode: '즉시', attendanceOnly: true,
     lore: '차원의 균열이 활짝 열리며 보라빛과 황금빛 파동이 전장을 삼킨다. 아군도 적군도 가릴 것 없이 모든 크리처가 차원 너머로 사라지고, 오직 두 영웅만이 남는다. — 그러나 그 균열이 다시 열리면, 차원 너머로 삼켜졌던 내 크리처가 광채와 함께 이쪽 세계로 걸어 돌아오고, 찢어진 차원의 여파가 상대 영웅을 강타한다.',
     lv: [
-      { cost: 5, target: 'none', eff: [{ op: 'wipeAll' }], text: '내 필드와 상대 필드의 모든 크리처를 일괄 즉사시킵니다. (양측 전멸 · 부활·유언 무시 · 영웅 피해 없음)' },
-      { cost: 6, target: 'none', eff: [{ op: 'wipeAll', reviveOwn: 1 }], text: '양측 모든 크리처를 즉사시킵니다(부활·유언 무시). 이후 내 묘지의 크리처 1장을 무작위로 필드에 부활시킵니다.' },
-      { cost: 7, target: 'none', eff: [{ op: 'wipeAll', reviveOwn: 2, heroDmg: 5 }], text: '양측 모든 크리처를 즉사시킵니다(부활·유언 무시). 이후 내 묘지의 크리처 2장을 무작위로 필드에 부활시키고 상대 영웅에게 5 피해를 줍니다.' }
+      { cost: 1, target: 'none', eff: [{ op: 'wipeAll' }], text: '내 필드와 상대 필드의 모든 크리처를 일괄 즉사시킵니다. (양측 전멸 · 부활·유언 무시 · 영웅 피해 없음)' },
+      { cost: 1, target: 'none', eff: [{ op: 'wipeAll', reviveOwn: 1 }], text: '양측 모든 크리처를 즉사시킵니다(부활·유언 무시). 이후 내 묘지의 크리처 1장을 무작위로 필드에 부활시킵니다.' },
+      { cost: 1, target: 'none', eff: [{ op: 'wipeAll', reviveOwn: 2, heroDmg: 5 }], text: '양측 모든 크리처를 즉사시킵니다(부활·유언 무시). 이후 내 묘지의 크리처 2장을 무작위로 필드에 부활시키고 상대 영웅에게 5 피해를 줍니다.' }
     ]
   });
   /* s_three_heroes: 아군 빈 칸(0~4번)에 용사: 궁수 → 전사 → 마법사 3명을 현재 영웅 레벨로 한꺼번에 소환 */

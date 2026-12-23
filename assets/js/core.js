@@ -659,15 +659,23 @@
     return true;
   };
 
+
   /* ============================================================
      ⚗️ v54 영구 합성·진화 공방 — Core 순수 로직 (state.owned · wallet.gold · decks · localStorage 호환)
-     · Core.fusePermanent(aId, bId) : MD.FUSIONS 33레시피 · 재료 2장 각 -1 + 골드 200G → 결과 카드 +1 영구 획득
-     · Core.evolvePermanent(cardId) : evolveTo 58종 · 원본 -1 + 골드(Lv.2 각성 300G · Lv.3 각성 600G) → 상위 카드 +1 영구 변환 (연쇄 a→b→c 지원)
-     · Core.getFuseEvoInfo(cardId) : 해당 카드가 속한 융합 레시피 목록 + 진화 대상
+     · Core.fusePermanent(aId, bId) : MD.FUSIONS 38레시피 · 재료 2장 각 -1 + 골드 200G → 결과 카드 +1 영구 획득
+     · Core.evolvePermanent(cardId, opts) : evolveTo 63종 · 원본 1장 + 같은 속성 재료 카드 N장 + 골드(Lv.2 각성 300G · Lv.3 각성 600G) → 상위 카드 +1 영구 변환
+     · Core.getFuseEvoInfo(cardId) : 해당 카드가 속한 융합 레시피 목록 + 진화 대상(+ v59 highTier · matCount)
+     · v59: 🔥 하드코어 공방 개편 — 진화 재료 카드 · 고등급 합성 실패 2장 전소 · 합성/진화 게이지
+       - 고등급(forgeIsHighTier): 결과 카드 등급 legend · hero(신화) · primordial(태초) · mythic(초월) · boss(보스) 또는 forgeOnly
+       - 합성 실패: 일반~영웅급(common/rare/epic) → 재료 1장만 소모(1장 보존) · 고등급 → 재료 2장 모두 소모(bothConsumed)
+       - 진화 실패: 일반~영웅급 → 추가 재료 전체 소모 · 원본 보존 · 고등급 → 원본 1장 + 추가 재료 전체 소모
+       - 진화 재료: 결과 카드(toId) 등급 기준 같은 속성(attr) 아무 카드 N장 — 일반~영웅급 1 · 전설 2 · 신화/태초/초월/보스/공방 전용 3
+       - 게이지(localStorage md_forge_gauge {fuse,evo}): 실패 누적 — 합성 일반 +10%p/고등급 +15%p · 진화 일반 +10%p/전설 +15%p/신화 이상 +20%p
+         실효 확률 = Math.min(100, 기본 확률 + 게이지) · 100% 는 확정 성공 · 성공 시 해당 게이지 0% 초기화
      · GM(isOwner)도 동일 규칙(골드 차감) — 별도 할인 없음
      · 소모 후 보유 0장이 되는 카드가 편성된 덱(slots)에 있으면 자동 조정:
        합성 → 덱에서 제외 · 진화 → 상위 카드로 자동 치환(같은 속성 3속성 규칙을 지킬 때), 불가하면 제외
-     · 새 localStorage 키 없음(md_owned · md_wallet · md_decks 만 사용) → v34 백업·복원 100% 호환
+     · md_forge_gauge 는 md_ 접두사라 v34 백업·복원(Core.exportSaveData/importSaveData)에 자동 포함
      · v53 전투 중 융합·진화(engine.js/battle.js)는 그대로 유지
      ============================================================ */
   Core.FORGE_FUSE_COST = 200;
@@ -677,11 +685,77 @@
   /* v57: 영구 합성·진화 하드코어 확률제 — 결과 카드 rarity 기준 성공 확률(%) */
   Core.FORGE_RATES = { common: 80, rare: 65, epic: 65, legend: 50, hero: 35, primordial: 35, mythic: 35, boss: 35 };
   Core.FORGE_DEFAULT_RATE = 65;
+  /* v59: 게이지 · 진화 재료 · 고등급 2장 전소 */
+  Core.FORGE_GAUGE_KEY = 'md_forge_gauge';
+  Core.FORGE_GAUGE_MAX = 100;
+  Core.FORGE_HIGH_TIERS = ['legend', 'hero', 'primordial', 'mythic', 'boss'];
+  Core.FORGE_FUSE_GAUGE_LOW = 10;
+  Core.FORGE_FUSE_GAUGE_HIGH = 15;
+  Core.FORGE_EVO_GAUGE_LOW = 10;
+  Core.FORGE_EVO_GAUGE_LEGEND = 15;
+  Core.FORGE_EVO_GAUGE_HIGH = 20;
   Core.forgeSuccessRate = function (targetCardId) {
     const def = (MD.CARD && targetCardId) ? MD.CARD[targetCardId] : null;
     const rar = def ? def.rarity : null;
     if (rar && Object.prototype.hasOwnProperty.call(Core.FORGE_RATES, rar)) return Core.FORGE_RATES[rar];
     return Core.FORGE_DEFAULT_RATE;
+  };
+  /* v59: 결과 카드가 고등급(전설·신화·태초·초월·보스·공방 전용)인가 — 합성 실패 2장 전소·진화 실패 원본 소모 기준 */
+  Core.forgeIsHighTier = function (targetCardId) {
+    const def = (MD.CARD && targetCardId) ? MD.CARD[targetCardId] : null;
+    if (!def) return false;
+    if (def.forgeOnly === true) return true;
+    return Core.FORGE_HIGH_TIERS.indexOf(def.rarity) >= 0;
+  };
+  /* v59: 영구 진화에 필요한 같은 속성 추가 재료 카드 장수 (결과 카드 toId 기준) */
+  Core.forgeEvolveMatCount = function (toId) {
+    const def = (MD.CARD && toId) ? MD.CARD[toId] : null;
+    if (!def) return 1;
+    if (def.forgeOnly === true) return 3;
+    const r = def.rarity;
+    if (r === 'legend') return 2;
+    if (r === 'hero' || r === 'primordial' || r === 'mythic' || r === 'boss') return 3;
+    return 1;   /* common · rare · epic(영웅급) */
+  };
+  /* ---------- v59 게이지 (localStorage md_forge_gauge) ---------- */
+  function forgeGaugeClamp(n) { n = Math.round(Number(n) || 0); return Math.max(0, Math.min(Core.FORGE_GAUGE_MAX, n)); }
+  Core.forgeGauge = function () {
+    let raw = S.get(Core.FORGE_GAUGE_KEY, null);
+    if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = null; } }
+    if (!raw || typeof raw !== 'object') raw = {};
+    return { fuse: forgeGaugeClamp(raw.fuse), evo: forgeGaugeClamp(raw.evo) };
+  };
+  Core.saveForgeGauge = function (g) {
+    const cur = Core.forgeGauge();
+    const src = (g && typeof g === 'object') ? g : cur;
+    const out = {
+      fuse: forgeGaugeClamp(src.fuse != null ? src.fuse : cur.fuse),
+      evo: forgeGaugeClamp(src.evo != null ? src.evo : cur.evo)
+    };
+    S.set(Core.FORGE_GAUGE_KEY, out);
+    return out;
+  };
+  Core.forgeGaugeBonus = function (kind) {
+    const g = Core.forgeGauge();
+    return (kind === 'evolve' || kind === 'evo') ? g.evo : g.fuse;
+  };
+  Core.forgeGaugeGain = function (kind, targetCardId) {
+    if (kind === 'evolve') {
+      const def = (MD.CARD && targetCardId) ? MD.CARD[targetCardId] : null;
+      if (!def) return Core.FORGE_EVO_GAUGE_LOW;
+      if (def.forgeOnly === true || ['hero', 'primordial', 'mythic', 'boss'].indexOf(def.rarity) >= 0) return Core.FORGE_EVO_GAUGE_HIGH;
+      if (def.rarity === 'legend') return Core.FORGE_EVO_GAUGE_LEGEND;
+      return Core.FORGE_EVO_GAUGE_LOW;
+    }
+    return Core.forgeIsHighTier(targetCardId) ? Core.FORGE_FUSE_GAUGE_HIGH : Core.FORGE_FUSE_GAUGE_LOW;
+  };
+  Core.forgeEffectiveRate = function (kind, targetCardId) {
+    const base = Core.forgeSuccessRate(targetCardId);
+    const bonus = Core.forgeGaugeBonus(kind);
+    return Math.max(0, Math.min(100, base + bonus));
+  };
+  Core.forgeGaugeGuaranteed = function (kind, targetCardId) {
+    return Core.forgeEffectiveRate(kind, targetCardId) >= 100;
   };
   /* 테스트/검증용 고정 난수 — opts.roll 은 0~100(백분율) 또는 1 미만(0~1 비율) */
   Core._forgeRoll = function (opts) {
@@ -710,7 +784,7 @@
         partnerDef: partner ? (MD.CARD[partner] || null) : null,
         resultDef: MD.CARD[r.result] || null,
         aDef: MD.CARD[r.a] || null, bDef: MD.CARD[r.b] || null, cost: Core.FORGE_FUSE_COST,
-        rate: Core.forgeSuccessRate(r.result) };
+        rate: Core.forgeSuccessRate(r.result), highTier: Core.forgeIsHighTier(r.result) };
     };
     const fusions = [], fusionsAsResult = [];
     list.forEach(function (r, idx) {
@@ -719,7 +793,8 @@
     });
     let evolve = null;
     if (def && def.evolveTo && def.evolveOnHeroLevel && MD.CARD[def.evolveTo]) {
-      evolve = { toId: def.evolveTo, toDef: MD.CARD[def.evolveTo], onHeroLevel: def.evolveOnHeroLevel, cost: Core.forgeEvolveCost(id), rate: Core.forgeSuccessRate(def.evolveTo) };
+      evolve = { toId: def.evolveTo, toDef: MD.CARD[def.evolveTo], onHeroLevel: def.evolveOnHeroLevel, cost: Core.forgeEvolveCost(id),
+        rate: Core.forgeSuccessRate(def.evolveTo), highTier: Core.forgeIsHighTier(def.evolveTo), matCount: Core.forgeEvolveMatCount(def.evolveTo) };
     }
     const evolvedFrom = (MD.CARDS || []).filter(function (c) { return c && c.evolveTo === id && MD.CARD[id]; }).map(function (c) {
       return { id: c.id, name: c.name, onHeroLevel: c.evolveOnHeroLevel, cost: Core.forgeEvolveCost(c.id) };
@@ -731,30 +806,130 @@
     const cost = Core.FORGE_FUSE_COST;
     const rec = (MD.fusionResult ? MD.fusionResult(aId, bId) : null);
     if (!rec || !MD.CARD[rec.result] || aId === bId) {
-      return { ok: false, error: 'no_recipe', problems: [{ type: 'recipe' }], missing: [], cost: cost, gold: gold, needGold: Math.max(0, cost - gold), rate: 0 };
+      return { ok: false, error: 'no_recipe', problems: [{ type: 'recipe' }], missing: [], cost: cost, gold: gold, needGold: Math.max(0, cost - gold),
+        rate: 0, baseRate: 0, gaugeBonus: 0, highTier: false };
     }
-    const rate = Core.forgeSuccessRate(rec.result);
+    const baseRate = Core.forgeSuccessRate(rec.result);
+    const gaugeBonus = Core.forgeGaugeBonus('fuse');
+    const rate = Math.max(0, Math.min(100, baseRate + gaugeBonus));
+    const highTier = Core.forgeIsHighTier(rec.result);
     const problems = [], missing = [];
     const ownA = Core.ownCount(aId), ownB = Core.ownCount(bId);
     if (ownA < 1) { problems.push({ type: 'missing', id: aId, name: (MD.CARD[aId] || {}).name || aId }); missing.push((MD.CARD[aId] || {}).name || aId); }
     if (ownB < 1) { problems.push({ type: 'missing', id: bId, name: (MD.CARD[bId] || {}).name || bId }); missing.push((MD.CARD[bId] || {}).name || bId); }
     if (gold < cost) { problems.push({ type: 'gold', need: cost - gold }); }
     const err = problems.length ? (problems[0].type === 'gold' ? 'gold' : 'owned') : null;
-    return { ok: problems.length === 0, error: err, problems: problems, missing: missing, recipe: rec, cost: cost, gold: gold, needGold: Math.max(0, cost - gold), rate: rate };
+    return { ok: problems.length === 0, error: err, problems: problems, missing: missing, recipe: rec, cost: cost, gold: gold,
+      needGold: Math.max(0, cost - gold), rate: rate, baseRate: baseRate, gaugeBonus: gaugeBonus, highTier: highTier };
   };
-  Core.forgeEvolveCheck = function (cardId) {
+  /* ---------- v59 진화 재료 카드 (원본과 같은 속성 attr · 아무 카드 · 원본 1장 예약) ---------- */
+  Core._forgeDeckUseMap = function () {
+    const map = {};
+    const slots = (Core.decks && Array.isArray(Core.decks.slots)) ? Core.decks.slots : [];
+    slots.forEach(function (slot) {
+      if (!slot || !Array.isArray(slot.cards)) return;
+      slot.cards.forEach(function (id) { if (id) map[id] = (map[id] || 0) + 1; });
+    });
+    return map;
+  };
+  Core.forgeEvolveMaterialCandidates = function (cardId) {
+    const def = (MD.CARD && cardId) ? MD.CARD[cardId] : null;
+    if (!def) return [];
+    const deckUse = Core._forgeDeckUseMap();
+    const out = [];
+    (MD.CARDS || []).forEach(function (c) {
+      if (!c || c.attr !== def.attr) return;
+      const owned = Core.ownCount(c.id);
+      if (owned <= 0) return;
+      const reserve = (c.id === cardId) ? 1 : 0;   /* 원본 1장은 진화에 쓰고 남는 여분만 재료 가능 */
+      const available = owned - reserve;
+      if (available <= 0) return;
+      const rar = MD.RARITY[c.rarity] || {};
+      const orderIdx = (MD.RARITY_ORDER || []).indexOf(c.rarity);
+      out.push({ id: c.id, name: c.name || c.id, def: c, attr: c.attr, rarity: c.rarity,
+        rarityName: rar.name || c.rarity, stars: Number(rar.stars) || 0,
+        rarityOrder: orderIdx < 0 ? 0 : orderIdx,   /* 클수록 낮은 등급(일반 7 … 초월 0) */
+        owned: owned, reserve: reserve, available: available,
+        isOriginal: c.id === cardId, duplicate: owned >= 2,
+        forgeOnly: c.forgeOnly === true, inDeck: (deckUse[c.id] || 0) > 0 });
+    });
+    return out;
+  };
+  /* 자동 선택 v59: forgeOnly 제외 · 덱 편성 카드 제외 우선 · 중복(2장 이상 보유) 우선 · 낮은 등급 우선 */
+  Core.forgeEvolveAutoPick = function (cardId, count) {
+    const def = (MD.CARD && cardId) ? MD.CARD[cardId] : null;
+    const need = (count != null) ? Math.max(0, Math.floor(Number(count) || 0)) : Core.forgeEvolveMatCount(def ? def.evolveTo : null);
+    const cands = Core.forgeEvolveMaterialCandidates(cardId).filter(function (x) { return !x.forgeOnly; });
+    cands.sort(function (a, b) {
+      if (a.inDeck !== b.inDeck) return a.inDeck ? 1 : -1;
+      if (a.duplicate !== b.duplicate) return a.duplicate ? -1 : 1;
+      if (a.rarityOrder !== b.rarityOrder) return b.rarityOrder - a.rarityOrder;
+      if (b.available !== a.available) return b.available - a.available;
+      return String(a.id) < String(b.id) ? -1 : (String(a.id) > String(b.id) ? 1 : 0);
+    });
+    const picked = [];
+    for (let i = 0; i < cands.length && picked.length < need; i++) {
+      const use = Math.min(cands[i].available, need - picked.length);
+      for (let k = 0; k < use; k++) picked.push(cands[i].id);
+    }
+    return picked;
+  };
+  Core.forgeEvolveMaterialPool = function (cardId) {
+    return Core.forgeEvolveMaterialCandidates(cardId).reduce(function (n, x) { return n + x.available; }, 0);
+  };
+  Core.forgeEvolveCanAttempt = function (cardId) {
+    const def = (MD.CARD && cardId) ? MD.CARD[cardId] : null;
+    if (!def || !def.evolveTo || !def.evolveOnHeroLevel || !MD.CARD[def.evolveTo] || def.evolveTo === cardId) return false;
+    const gold = Math.max(0, Number(Core.wallet.gold) || 0);
+    if (Core.ownCount(cardId) < 1 || gold < Core.forgeEvolveCost(cardId)) return false;
+    return Core.forgeEvolveMaterialPool(cardId) >= Core.forgeEvolveMatCount(def.evolveTo);
+  };
+  Core.forgeEvolveCheck = function (cardId, materialIds) {
     const gold = Math.max(0, Number(Core.wallet.gold) || 0);
     const def = MD.CARD[cardId];
     if (!def || !def.evolveTo || !def.evolveOnHeroLevel || !MD.CARD[def.evolveTo] || def.evolveTo === cardId) {
-      return { ok: false, error: 'no_evolve', problems: [{ type: 'recipe' }], missing: [], cost: 0, gold: gold, needGold: 0, rate: 0 };
+      return { ok: false, error: 'no_evolve', problems: [{ type: 'recipe' }], missing: [], cost: 0, gold: gold, needGold: 0,
+        rate: 0, baseRate: 0, gaugeBonus: 0, matCount: 0, materials: [], highTier: false };
     }
     const cost = Core.forgeEvolveCost(cardId);
-    const rate = Core.forgeSuccessRate(def.evolveTo);
+    const toId = def.evolveTo, toDef = MD.CARD[toId];
+    const baseRate = Core.forgeSuccessRate(toId);
+    const gaugeBonus = Core.forgeGaugeBonus('evolve');
+    const rate = Math.max(0, Math.min(100, baseRate + gaugeBonus));
+    const matCount = Core.forgeEvolveMatCount(toId);
+    const highTier = Core.forgeIsHighTier(toId);
     const problems = [], missing = [];
     if (Core.ownCount(cardId) < 1) { problems.push({ type: 'missing', id: cardId, name: def.name || cardId }); missing.push(def.name || cardId); }
     if (gold < cost) { problems.push({ type: 'gold', need: cost - gold }); }
-    const err = problems.length ? (problems[0].type === 'gold' ? 'gold' : 'owned') : null;
-    return { ok: problems.length === 0, error: err, problems: problems, missing: missing, cost: cost, gold: gold, needGold: Math.max(0, cost - gold), toId: def.evolveTo, rate: rate };
+    const mats = Array.isArray(materialIds) ? materialIds.slice() : [];
+    const matProblems = [];
+    if (mats.length < matCount) {
+      matProblems.push({ type: 'materials', need: matCount - mats.length, total: matCount, selected: mats.length });
+    } else if (mats.length > matCount) {
+      matProblems.push({ type: 'materials_over', total: matCount, selected: mats.length });
+    }
+    const useCount = {};
+    mats.forEach(function (id) { if (id != null) useCount[id] = (useCount[id] || 0) + 1; });
+    Object.keys(useCount).forEach(function (id) {
+      const mdef = MD.CARD[id];
+      if (!mdef) { matProblems.push({ type: 'material_invalid', id: id }); return; }
+      if (mdef.attr !== def.attr) { matProblems.push({ type: 'material_attr', id: id, name: mdef.name || id }); return; }
+      const reserve = (id === cardId) ? 1 : 0;
+      const usable = Core.ownCount(id) - reserve;
+      if (useCount[id] > usable) {
+        matProblems.push({ type: 'material_owned', id: id, name: mdef.name || id, need: useCount[id], have: Math.max(0, usable) });
+      }
+    });
+    const allProblems = problems.concat(matProblems);
+    let err = null;
+    if (allProblems.length) {
+      if (problems.some(function (p) { return p.type === 'gold'; })) err = 'gold';
+      else if (problems.some(function (p) { return p.type === 'missing'; })) err = 'owned';
+      else err = 'materials';
+    }
+    return { ok: allProblems.length === 0, error: err, problems: allProblems, missing: missing, cost: cost, gold: gold,
+      needGold: Math.max(0, cost - gold), toId: toId, rate: rate, baseRate: baseRate, gaugeBonus: gaugeBonus,
+      matCount: matCount, materials: mats, highTier: highTier };
   };
   /* 덱 자동 조정 계산/적용 — consumedIds 중 보유 0장이 된 카드만 넘긴다.
      apply=false 이면 변경 예고 목록만 반환(확인 모달 안내용). */
@@ -797,78 +972,129 @@
   Core.fusePermanent = function (aId, bId, opts) {
     opts = opts || {};
     const chk = Core.forgeFuseCheck(aId, bId);
-    if (!chk.ok) return { ok: false, error: chk.error, problems: chk.problems, missing: chk.missing, cost: chk.cost, gold: chk.gold, needGold: chk.needGold };
+    if (!chk.ok) return { ok: false, error: chk.error, problems: chk.problems, missing: chk.missing, cost: chk.cost, gold: chk.gold,
+      needGold: chk.needGold, baseRate: chk.baseRate, gaugeBonus: chk.gaugeBonus, rate: chk.rate };
     const rec = chk.recipe;
     const cost = chk.cost;
-    const rate = Core.forgeSuccessRate(rec.result);
+    const baseRate = chk.baseRate, gaugeBonus = chk.gaugeBonus, rate = chk.rate, highTier = chk.highTier;
+    const gaugeBefore = gaugeBonus;
     const roll = Core._forgeRoll(opts);
     const succeeded = roll < rate;
     const ownBefore = { a: Core.ownCount(aId), b: Core.ownCount(bId), result: Core.ownCount(rec.result) };
-    if (!succeeded) {
-      /* v57 하드코어 실패: 골드는 항상 차감 · 재료 A·B 중 무작위 1장만 -1 소모(나머지 1장 유지) */
-      let lostId;
-      if (opts.lost === 'a' || opts.lost === aId) lostId = aId;
-      else if (opts.lost === 'b' || opts.lost === bId) lostId = bId;
-      else lostId = (Math.random() < 0.5) ? aId : bId;
-      const keptId = (lostId === aId) ? bId : aId;
-      Core.owned[lostId] = ownBefore[lostId === aId ? 'a' : 'b'] - 1;
-      if (Core.owned[lostId] <= 0) delete Core.owned[lostId];
-      Core.wallet.gold = Math.max(0, (Number(Core.wallet.gold) || 0) - cost);
+    const uniqueAB = (aId === bId) ? [aId] : [aId, bId];
+    const finishFuse = function (succeeded, consumedMaterials, gaugeGain, keptId) {
+      const gaugeAfter = succeeded ? 0 : Math.min(Core.FORGE_GAUGE_MAX, gaugeBefore + gaugeGain);
+      Core.saveForgeGauge({ fuse: gaugeAfter });
       Core.saveOwned(); Core.saveWallet();
-      const consumedZero = Core.hasCard(lostId) ? [] : [lostId];
+      const consumedZero = uniqueAB.filter(function (id) { return !Core.hasCard(id); });
       const deckAdjust = Core.adjustDecksForForge(consumedZero, null);
-      return { ok: true, succeeded: false, aId: aId, bId: bId, result: rec.result, rate: rate, roll: roll,
-        lostId: lostId, lostName: (MD.CARD[lostId] || {}).name || lostId,
-        keptId: keptId, keptName: (MD.CARD[keptId] || {}).name || keptId,
+      const res = { ok: true, succeeded: succeeded, aId: aId, bId: bId, result: rec.result,
+        name: (MD.CARD[rec.result] || {}).name || rec.result,
+        baseRate: baseRate, gaugeBonus: gaugeBonus, rate: rate, roll: roll,
+        gaugeBefore: gaugeBefore, gaugeAfter: gaugeAfter, gaugeGain: succeeded ? 0 : gaugeGain,
+        highTier: highTier, bothConsumed: succeeded ? true : (highTier === true),
+        consumedMaterials: consumedMaterials.slice(),
         cost: cost, goldAfter: Core.wallet.gold, ownBefore: ownBefore,
         ownAfter: { a: Core.ownCount(aId), b: Core.ownCount(bId), result: Core.ownCount(rec.result) },
         consumedZero: consumedZero, deckAdjust: deckAdjust };
+      if (!succeeded) {
+        res.lostIds = consumedMaterials.slice();
+        res.lostNames = consumedMaterials.map(function (id) { return (MD.CARD[id] || {}).name || id; });
+        res.lostId = consumedMaterials[0] || null;
+        res.lostName = res.lostNames[0] || '';
+        res.keptId = keptId || null;
+        res.keptName = keptId ? ((MD.CARD[keptId] || {}).name || keptId) : '';
+      }
+      return res;
+    };
+    if (!succeeded) {
+      /* v59 실패: 골드는 항상 차감 · 고등급은 재료 2장 모두 소멸 · 일반~영웅급은 기존처럼 무작위 1장만 소모(1장 보존) */
+      Core.wallet.gold = Math.max(0, (Number(Core.wallet.gold) || 0) - cost);
+      let lostIds, keptId = null;
+      if (highTier) {
+        Core.owned[aId] = ownBefore.a - 1; if (Core.owned[aId] <= 0) delete Core.owned[aId];
+        Core.owned[bId] = ownBefore.b - 1; if (Core.owned[bId] <= 0) delete Core.owned[bId];
+        lostIds = uniqueAB.slice();
+      } else {
+        let lostId;
+        if (opts.lost === 'a' || opts.lost === aId) lostId = aId;
+        else if (opts.lost === 'b' || opts.lost === bId) lostId = bId;
+        else lostId = (Math.random() < 0.5) ? aId : bId;
+        keptId = (lostId === aId) ? bId : aId;
+        Core.owned[lostId] = ownBefore[lostId === aId ? 'a' : 'b'] - 1;
+        if (Core.owned[lostId] <= 0) delete Core.owned[lostId];
+        lostIds = [lostId];
+      }
+      const gain = Core.forgeGaugeGain('fuse', rec.result);
+      return finishFuse(false, lostIds, gain, keptId);
     }
     Core.owned[aId] = ownBefore.a - 1; if (Core.owned[aId] <= 0) delete Core.owned[aId];
-    Core.owned[bId] = (Core.owned[bId] || 0) - 1; if (Core.owned[bId] <= 0) delete Core.owned[bId];
+    Core.owned[bId] = ownBefore.b - 1; if (Core.owned[bId] <= 0) delete Core.owned[bId];
     Core.owned[rec.result] = (Core.owned[rec.result] || 0) + 1;
     Core.wallet.gold = Math.max(0, (Number(Core.wallet.gold) || 0) - cost);
-    Core.saveOwned(); Core.saveWallet();
-    const consumedZero = [];
-    if (!Core.hasCard(aId)) consumedZero.push(aId);
-    if (bId !== aId && !Core.hasCard(bId)) consumedZero.push(bId);
-    const deckAdjust = Core.adjustDecksForForge(consumedZero, null);
-    return { ok: true, succeeded: true, aId: aId, bId: bId, result: rec.result, name: (MD.CARD[rec.result] || {}).name || rec.result,
-      rate: rate, roll: roll, cost: cost, goldAfter: Core.wallet.gold, ownBefore: ownBefore,
-      ownAfter: { a: Core.ownCount(aId), b: Core.ownCount(bId), result: Core.ownCount(rec.result) },
-      consumedZero: consumedZero, deckAdjust: deckAdjust };
+    return finishFuse(true, uniqueAB, 0, null);
   };
   Core.evolvePermanent = function (cardId, opts) {
     opts = opts || {};
-    const chk = Core.forgeEvolveCheck(cardId);
-    if (!chk.ok) return { ok: false, error: chk.error, problems: chk.problems, missing: chk.missing, cost: chk.cost, gold: chk.gold, needGold: chk.needGold };
+    const materialIds = Array.isArray(opts.materialIds) ? opts.materialIds.slice() : (Array.isArray(opts.materials) ? opts.materials.slice() : []);
+    const chk = Core.forgeEvolveCheck(cardId, materialIds);
+    if (!chk.ok) return { ok: false, error: chk.error, problems: chk.problems, missing: chk.missing, cost: chk.cost, gold: chk.gold,
+      needGold: chk.needGold, needMaterials: chk.matCount, baseRate: chk.baseRate, gaugeBonus: chk.gaugeBonus, rate: chk.rate };
     const def = MD.CARD[cardId], toId = def.evolveTo, toDef = MD.CARD[toId], cost = chk.cost;
-    const rate = Core.forgeSuccessRate(toId);
+    const highTier = chk.highTier, matCount = chk.matCount;
+    const baseRate = chk.baseRate, gaugeBonus = chk.gaugeBonus, rate = chk.rate;
+    const gaugeBefore = gaugeBonus;
     const roll = Core._forgeRoll(opts);
     const succeeded = roll < rate;
     const ownBefore = { from: Core.ownCount(cardId), to: Core.ownCount(toId) };
-    if (!succeeded) {
-      /* v57 하드코어 실패: 골드 차감 · 원본 -1 소모 · 상위 카드는 미획득 */
-      Core.owned[cardId] = ownBefore.from - 1; if (Core.owned[cardId] <= 0) delete Core.owned[cardId];
-      Core.wallet.gold = Math.max(0, (Number(Core.wallet.gold) || 0) - cost);
-      Core.saveOwned(); Core.saveWallet();
-      const consumedZero = Core.hasCard(cardId) ? [] : [cardId];
-      const deckAdjust = Core.adjustDecksForForge(consumedZero, null);
-      return { ok: true, succeeded: false, fromId: cardId, fromName: def.name, toId: toId, toName: (toDef || {}).name || toId,
-        rate: rate, roll: roll, lostId: cardId, lostName: def.name, cost: cost, goldAfter: Core.wallet.gold,
-        ownBefore: ownBefore, ownAfter: { from: Core.ownCount(cardId), to: Core.ownCount(toId) },
-        consumedZero: consumedZero, deckAdjust: deckAdjust };
+    const matIds = materialIds.slice();
+    const matBefore = {};
+    matIds.forEach(function (id) { matBefore[id] = (matBefore[id] || 0) + 1; });
+    const matOwnedBefore = {};
+    Object.keys(matBefore).forEach(function (id) { matOwnedBefore[id] = Core.ownCount(id); });
+    /* 추가 재료 카드는 성공·실패 모두 전부 소모 · 원본은 성공 또는 고등급(전설 이상·공방 전용) 실패 시 소모 */
+    const originalConsumed = !!succeeded || highTier;
+    matIds.forEach(function (id) {
+      Core.owned[id] = (Core.owned[id] || 0) - 1;
+      if (Core.owned[id] <= 0) delete Core.owned[id];
+    });
+    if (originalConsumed) {
+      Core.owned[cardId] = (Core.owned[cardId] || 0) - 1;
+      if (Core.owned[cardId] <= 0) delete Core.owned[cardId];
     }
-    Core.owned[cardId] = ownBefore.from - 1; if (Core.owned[cardId] <= 0) delete Core.owned[cardId];
-    Core.owned[toId] = (Core.owned[toId] || 0) + 1;
+    if (succeeded) Core.owned[toId] = (Core.owned[toId] || 0) + 1;
     Core.wallet.gold = Math.max(0, (Number(Core.wallet.gold) || 0) - cost);
+    const gaugeGain = succeeded ? 0 : Core.forgeGaugeGain('evolve', toId);
+    const gaugeAfter = succeeded ? 0 : Math.min(Core.FORGE_GAUGE_MAX, gaugeBefore + gaugeGain);
+    Core.saveForgeGauge({ evo: gaugeAfter });
     Core.saveOwned(); Core.saveWallet();
-    const consumedZero = Core.hasCard(cardId) ? [] : [cardId];
-    const deckAdjust = Core.adjustDecksForForge(consumedZero, toId);
-    const chain = (toDef && toDef.evolveTo && toDef.evolveOnHeroLevel && MD.CARD[toDef.evolveTo]) ? { toId: toDef.evolveTo, name: (MD.CARD[toDef.evolveTo] || {}).name || toDef.evolveTo, cost: Core.forgeEvolveCost(toId) } : null;
-    return { ok: true, succeeded: true, fromId: cardId, fromName: def.name, toId: toId, toName: toDef.name,
-      rate: rate, roll: roll, cost: cost, goldAfter: Core.wallet.gold,
-      ownBefore: ownBefore, ownAfter: { from: Core.ownCount(cardId), to: Core.ownCount(toId) }, consumedZero: consumedZero, deckAdjust: deckAdjust, chain: chain };
+    const touched = [cardId].concat(matIds).filter(function (id, i, a) { return a.indexOf(id) === i; });
+    const consumedZero = touched.filter(function (id) { return Core.ownCount(id) <= 0; });
+    let deckAdjust = [];
+    if (consumedZero.indexOf(cardId) >= 0) deckAdjust = deckAdjust.concat(Core.adjustDecksForForge([cardId], succeeded ? toId : null));
+    const matZero = consumedZero.filter(function (id) { return id !== cardId; });
+    if (matZero.length) deckAdjust = deckAdjust.concat(Core.adjustDecksForForge(matZero, null));
+    const materialSummary = Object.keys(matBefore).map(function (id) {
+      return { id: id, name: (MD.CARD[id] || {}).name || id, count: matBefore[id], before: matOwnedBefore[id], after: Core.ownCount(id) };
+    });
+    const res = { ok: true, succeeded: succeeded, fromId: cardId, fromName: def.name, toId: toId, toName: (toDef || {}).name || toId,
+      baseRate: baseRate, gaugeBonus: gaugeBonus, rate: rate, roll: roll,
+      gaugeBefore: gaugeBefore, gaugeAfter: gaugeAfter, gaugeGain: gaugeGain,
+      highTier: highTier, originalConsumed: originalConsumed, bothConsumed: originalConsumed,
+      consumedMaterials: matIds.slice(), materialSummary: materialSummary, matCount: matCount,
+      cost: cost, goldAfter: Core.wallet.gold,
+      ownBefore: ownBefore, ownAfter: { from: Core.ownCount(cardId), to: Core.ownCount(toId) },
+      consumedZero: consumedZero, deckAdjust: deckAdjust };
+    if (!succeeded) {
+      res.lostId = originalConsumed ? cardId : null;
+      res.lostName = originalConsumed ? def.name : '';
+      res.keptId = originalConsumed ? null : cardId;
+      res.keptName = originalConsumed ? '' : def.name;
+      res.lostMaterials = matIds.slice();
+      return res;
+    }
+    res.chain = (toDef && toDef.evolveTo && toDef.evolveOnHeroLevel && MD.CARD[toDef.evolveTo]) ? { toId: toDef.evolveTo, name: (MD.CARD[toDef.evolveTo] || {}).name || toDef.evolveTo, cost: Core.forgeEvolveCost(toId) } : null;
+    return res;
   };
   Core.forgeAvailableCounts = function () {
     const gold = Math.max(0, Number(Core.wallet.gold) || 0);
@@ -878,12 +1104,12 @@
     });
     (MD.CARDS || []).forEach(function (c) {
       if (c && c.evolveTo && c.evolveOnHeroLevel && c.evolveTo !== c.id && MD.CARD[c.evolveTo]) {
-        const cost = Core.forgeEvolveCost(c.id);
-        if (Core.ownCount(c.id) >= 1 && gold >= cost) evolve++;
+        if (Core.forgeEvolveCanAttempt(c.id)) evolve++;
       }
     });
     return { fuse: fuse, evolve: evolve, total: fuse + evolve, gold: gold };
   };
+
   Core.collectionCount = function () { return MD.CARDS.filter(c => Core.hasCard(c.id)).length; };
   Core.level = function () { return 1 + Math.floor(Math.max(0, Number(Core.me.exp) || 0) / 100); };
   Core.addExp = function (n) { Core.me.exp = Math.max(0, (Number(Core.me.exp) || 0) + (Number(n) || 0)); Core.saveProfile(); };
@@ -1575,6 +1801,13 @@
     if (!isFinite(diffLv) || diffLv < 1 || diffLv > 10) diffLv = (MD.STORY_DIFF_DEFAULT || 6);
     var att = saveMaybeJson(data['md_attendance'], null);
     if (!att || typeof att !== 'object') att = {};
+    /* v59: 공방 게이지(md_forge_gauge) 요약 */
+    var gaugeRaw = saveMaybeJson(data['md_forge_gauge'], null);
+    var forgeGauge = { fuse: 0, evo: 0 };
+    if (gaugeRaw && typeof gaugeRaw === 'object') {
+      forgeGauge.fuse = Math.max(0, Math.min(100, Math.round(Number(gaugeRaw.fuse) || 0)));
+      forgeGauge.evo = Math.max(0, Math.min(100, Math.round(Number(gaugeRaw.evo) || 0)));
+    }
     var unlockedRaw = data[Core.SAVE_ADMIN_KEY];
     var gmUnlocked = String(unlockedRaw == null ? '' : unlockedRaw).replace(/"/g, '').trim() === '1';
     var gmAutoRaw = data[Core.GM_AUTO_KEY];
@@ -1586,6 +1819,7 @@
       cardCount: cardCount,
       gold: Math.max(0, Number(w.gold) || 0), gems: Math.max(0, Number(w.gems) || 0), starlight: Math.max(0, Number(w.starlight) || 0),
       diffLevel: diffLv, attendanceDay: Math.max(0, Math.min(31, Math.floor(Number(att.day) || 0))),
+      forgeGauge: forgeGauge,
       gm: gmUnlocked, gmAuto: gmAuto, keyCount: keys
     };
   };

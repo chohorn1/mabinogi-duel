@@ -258,13 +258,16 @@
       forgeSrc = (MD.CARDS || []).find(c => c && c.evolveTo === id) || null;
     }
     const forgeRate = (MD.Core && MD.Core.forgeSuccessRate) ? MD.Core.forgeSuccessRate(id) : (rar.tierRate || 35);
+    /* v59: 진화 재료 장수(같은 속성 N장) · 고등급 2장 전소 안내 */
+    const forgeMatNeed = (MD.Core && MD.Core.forgeEvolveMatCount) ? MD.Core.forgeEvolveMatCount(id) : 3;
+    const forgeHigh = (MD.Core && MD.Core.forgeIsHighTier) ? MD.Core.forgeIsHighTier(id) : false;
     const forgeExclBox = def.forgeOnly ? `<div class="detail-excl-box forge-excl-box" data-forge-kind="${UI.esc(def.forgeKind || '')}">` +
       `<span class="forge-only-badge">⚗️ 공방 전용 · ${forgeKindLbl}</span>` +
       (def.forgeKind === 'evolve'
-        ? `<b class="dex-main">획득처: ⚗️ 합성·진화 공방 — 영구 진화${forgeSrc ? ` · 원본 ${UI.esc(forgeSrc.name)} Lv.${forgeSrc.evolveOnHeroLevel} 각성` : ''} (💰${((MD.Core && MD.Core.forgeEvolveCost) ? MD.Core.forgeEvolveCost(forgeSrc ? forgeSrc.id : id) : 600).toLocaleString()}G · 성공 ${forgeRate}%)</b>` +
-          `<span class="dex-note">보석 뽑기 · 부스터 팩 · 상점 · 카드 조합소 · 아레나 드래프트 · 거래소 · 전투 중 각성에서는 획득·등장할 수 없습니다. <b>공방에서 원본 카드를 영구 진화</b>해야만 얻을 수 있는 전용 카드!</span>`
+        ? `<b class="dex-main">획득처: ⚗️ 합성·진화 공방 — 영구 진화${forgeSrc ? ` · 원본 ${UI.esc(forgeSrc.name)} Lv.${forgeSrc.evolveOnHeroLevel} 각성` : ''} (💰${((MD.Core && MD.Core.forgeEvolveCost) ? MD.Core.forgeEvolveCost(forgeSrc ? forgeSrc.id : id) : 600).toLocaleString()}G · 성공 ${forgeRate}% · 같은 속성 재료 ${forgeMatNeed}장)</b>` +
+          `<span class="dex-note">보석 뽑기 · 부스터 팩 · 상점 · 카드 조합소 · 아레나 드래프트 · 거래소 · 전투 중 각성에서는 획득·등장할 수 없습니다. <b>공방에서 원본 카드를 영구 진화</b>해야만 얻을 수 있는 전용 카드! 같은 속성 재료 ${forgeMatNeed}장이 추가로 소모되며, 실패 시 ${forgeHigh ? '원본 1장과 재료 모두 소모' : '재료만 소모되고 원본은 보존'}됩니다.</span>`
         : `<b class="dex-main">획득처: ⚗️ 합성·진화 공방 — 영구 합성 (💰${(MD.Core && MD.Core.FORGE_FUSE_COST ? MD.Core.FORGE_FUSE_COST : 200).toLocaleString()}G · 성공 ${forgeRate}%)</b>` +
-          `<span class="dex-note">보석 뽑기 · 부스터 팩 · 상점 · 카드 조합소 · 아레나 드래프트 · 거래소 · 전투 중 융합에서는 획득·등장할 수 없습니다. <b>공방에서 재료 카드 2장을 영구 합성</b>해야만 얻을 수 있는 전용 카드!</span>`) +
+          `<span class="dex-note">보석 뽑기 · 부스터 팩 · 상점 · 카드 조합소 · 아레나 드래프트 · 거래소 · 전투 중 융합에서는 획득·등장할 수 없습니다. <b>공방에서 재료 카드 2장을 영구 합성</b>해야만 얻을 수 있는 전용 카드!${forgeHigh ? ' <b>🔥 실패 시 재료 2장 모두 소멸!</b>' : ''}</span>`) +
       `</div>` : '';
     const exclBox = forgeExclBox || (def.attendanceOnly ? `<div class="detail-excl-box att-excl-box">` +
       `<span class="att-badge">📅 출석 한정</span>` +

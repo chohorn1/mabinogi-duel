@@ -97,6 +97,7 @@
       (type === 'spell' ? ' is-spell' : '') +
       ((rarity === 'epic' || rarity === 'legend' || rarity === 'hero' || rarity === 'primordial' || rarity === 'boss' || rarity === 'mythic') ? ' gloss' : '');
     if (def && def.storyOnly) el.classList.add('story-only');
+    if (def && def.forgeOnly) el.classList.add('forge-only-card');
     if (isMasked) { el.classList.add('card-hidden-mask'); el.dataset.hiddenMask = '1'; }
     if (opt.w != null) el.style.setProperty('--w', typeof opt.w === 'number' ? opt.w + 'px' : opt.w);
     el.dataset.id = id;
@@ -160,6 +161,7 @@
       (isPrim ? `<div class="prim-badge">✦ 태초 ✦</div>` : '') +
       (isBoss ? `<div class="boss-badge">👑 보스 👑</div>` : '') +
       ((def && def.attendanceOnly) ? `<div class="myth-badge">📅 출석 한정 📅</div>` : '') +
+      ((def && def.forgeOnly) ? `<div class="forge-only-seal" data-forge-kind="${UI.esc(def.forgeKind || '')}">⚗️ 공방 전용</div>` : '') +
       `<div class="fc tl"></div><div class="fc tr"></div><div class="fc bl"></div><div class="fc br"></div>` +
       `<div class="foil"></div>`;
     if (opt.cls && opt.cls.indexOf('selected') >= 0) el.classList.add('selected');
@@ -250,7 +252,21 @@
     const cats = def.type === 'spell' ? `<div class="detail-meta">${def.spellCat ? `<span class="chip cast-cat-chip">${UI.esc(def.spellCat)}</span><span class="chip cast-mode-chip">${UI.esc(def.castMode || '지정')} 발동</span>` : ''}${(def.spellCats || []).map(c => `<span class="chip gold">${UI.esc(c)} 주문</span>`).join('')}</div>` : '';
     const rar = MD.RARITY[def.rarity];
     const exclStage = def.storyOnly && MD.bossCardStage ? MD.bossCardStage(id) : null;
-    const exclBox = def.attendanceOnly ? `<div class="detail-excl-box att-excl-box">` +
+    const forgeKindLbl = def.forgeKind === 'evolve' ? '진화 전용' : '합성 전용';
+    let forgeSrc = null;
+    if (def.forgeOnly && def.forgeKind === 'evolve') {
+      forgeSrc = (MD.CARDS || []).find(c => c && c.evolveTo === id) || null;
+    }
+    const forgeRate = (MD.Core && MD.Core.forgeSuccessRate) ? MD.Core.forgeSuccessRate(id) : (rar.tierRate || 35);
+    const forgeExclBox = def.forgeOnly ? `<div class="detail-excl-box forge-excl-box" data-forge-kind="${UI.esc(def.forgeKind || '')}">` +
+      `<span class="forge-only-badge">⚗️ 공방 전용 · ${forgeKindLbl}</span>` +
+      (def.forgeKind === 'evolve'
+        ? `<b class="dex-main">획득처: ⚗️ 합성·진화 공방 — 영구 진화${forgeSrc ? ` · 원본 ${UI.esc(forgeSrc.name)} Lv.${forgeSrc.evolveOnHeroLevel} 각성` : ''} (💰${((MD.Core && MD.Core.forgeEvolveCost) ? MD.Core.forgeEvolveCost(forgeSrc ? forgeSrc.id : id) : 600).toLocaleString()}G · 성공 ${forgeRate}%)</b>` +
+          `<span class="dex-note">보석 뽑기 · 부스터 팩 · 상점 · 카드 조합소 · 아레나 드래프트 · 거래소 · 전투 중 각성에서는 획득·등장할 수 없습니다. <b>공방에서 원본 카드를 영구 진화</b>해야만 얻을 수 있는 전용 카드!</span>`
+        : `<b class="dex-main">획득처: ⚗️ 합성·진화 공방 — 영구 합성 (💰${(MD.Core && MD.Core.FORGE_FUSE_COST ? MD.Core.FORGE_FUSE_COST : 200).toLocaleString()}G · 성공 ${forgeRate}%)</b>` +
+          `<span class="dex-note">보석 뽑기 · 부스터 팩 · 상점 · 카드 조합소 · 아레나 드래프트 · 거래소 · 전투 중 융합에서는 획득·등장할 수 없습니다. <b>공방에서 재료 카드 2장을 영구 합성</b>해야만 얻을 수 있는 전용 카드!</span>`) +
+      `</div>` : '';
+    const exclBox = forgeExclBox || (def.attendanceOnly ? `<div class="detail-excl-box att-excl-box">` +
       `<span class="att-badge">📅 출석 한정</span>` +
       `<b class="dex-main">획득처: 31일 출석 보상 최종일 — 31일차 확정 지급</b>` +
       `<span class="dex-note">팩 · 카드 조합소 · 아레나 드래프트 · 거래소에서는 획득할 수 없습니다. 매일 1회(한국 시간 자정 기준) 출석하여 <b>31일</b>을 채우면 반드시 얻을 수 있습니다.</span>` +
@@ -258,7 +274,7 @@
       `<span class="boss-excl-badge">👑 보스 한정</span>` +
       `<b class="dex-main">획득처: 스토리 ${exclStage ? exclStage.no : def.bossStage}장 「${UI.esc(exclStage ? exclStage.title : '')}」${exclStage ? ' — ' + UI.esc(exclStage.bossName) : ''} 🔥 최고 난이도 클리어</b>` +
       `<span class="dex-note">팩 · 카드 조합소 · 아레나 드래프트 · 거래소에서는 획득할 수 없습니다. 오직 해당 스토리 보스를 <b>🔥 최고 난이도</b>로 격파해야만 얻을 수 있는 한정 카드!</span>` +
-      `</div>` : '');
+      `</div>` : ''));
     const bossTitleTag = def.rarity === 'mythic' ? '✦ 초월 ✦' : (def.rarity === 'boss' ? '👑 보스 👑' : (def.rarity === 'primordial' ? '✦ 태초 ✦' : '★'.repeat(rar.stars) + ' ' + UI.esc(rar.name)));
     const actions = (opt.actions || []).map((a, i) => `<button class="btn ${a.cls || ''}" data-act="${i}">${UI.esc(a.label)}</button>`).join('');
     const html =
@@ -271,7 +287,8 @@
       `<div class="detail-info">` +
         `<div class="detail-name">${UI.esc(def.name)} <span class="chip attr-${def.attr}">${MD.ATTRS[def.attr].name}${def.attr}</span> <span class="chip">${def.type === 'creature' ? '크리처' : '주문'}</span>` +
           (def.attendanceOnly ? ` <span class="att-badge sm">📅 출석 한정</span>` : '') +
-          (def.storyOnly ? ` <span class="boss-excl-badge sm">👑 보스 한정</span>` : '') + `</div>` +
+          (def.storyOnly ? ` <span class="boss-excl-badge sm">👑 보스 한정</span>` : '') +
+          (def.forgeOnly ? ` <span class="forge-only-badge sm" data-forge-kind="${UI.esc(def.forgeKind || '')}">⚗️ 공방 전용 · ${forgeKindLbl}</span>` : '') + `</div>` +
         cats +
         exclBox +
         `<div class="detail-lore">${UI.esc(def.lore)}</div>` +

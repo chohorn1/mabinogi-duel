@@ -1,5 +1,5 @@
 /* ============================================================
-   마비노기 듀얼: 에린 아레나 — v57 ⚗️ 합성·진화 공방 하드코어 확률제 (orig-forge.js)
+   마비노기 듀얼: 에린 아레나 — v58 ⚗️ 공방 전용(forgeOnly) 카드 · 합성·진화 공방 (orig-forge.js)
    ------------------------------------------------------------
    · 덱 편성(deck) · 도감(collection) 상단의 「⚗️ 합성·진화 공방」 버튼 + 가능 건수 배지
    · 공방 모달: [합성 (33)] / [진화 (58)] 서브 탭 + 「가능한 것만 보기」 토글
@@ -18,7 +18,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v57';
+  O.VERSION = 'v58';
   const RATE_WARN_FUSE = '실패 시 골드·재료 1장 소모';
   const RATE_WARN_EVOLVE = '실패 시 골드·원본 1장 소모';
 
@@ -111,6 +111,13 @@
     return out ? `<span class="forge-mini-row">${out}</span>` : '';
   }
 
+  /* v58: ⚗️ 공방 전용(forgeOnly) 배지 — 합성 전용 / 진화 전용 구분 */
+  function forgeOnlyBadgeHTML(def, forceKind) {
+    if (!def || !def.forgeOnly) return '';
+    const kind = forceKind || def.forgeKind || 'fuse';
+    return `<span class="forge-only-badge sm" data-forge-kind="${esc(kind)}">⚗️ 공방 전용 · ${kind === 'evolve' ? '진화 전용' : '합성 전용'}</span>`;
+  }
+
   /* ---------- 공방 행 빌더 ---------- */
   function buildFuseRows(C) {
     const out = [];
@@ -121,7 +128,7 @@
       const ownA = C.ownCount(r.a), ownB = C.ownCount(r.b), ownR = C.ownCount(r.result);
       const gold = Math.max(0, Number(C.wallet.gold) || 0);
       const html =
-        `<div class="forge-row${can ? ' can' : ''}" data-forge-row="fuse:${i}" data-a="${esc(r.a)}" data-b="${esc(r.b)}" data-result="${esc(r.result)}">` +
+        `<div class="forge-row${can ? ' can' : ''}${rDef.forgeOnly ? ' forge-only-row' : ''}" data-forge-row="fuse:${i}" data-a="${esc(r.a)}" data-b="${esc(r.b)}" data-result="${esc(r.result)}"${rDef.forgeOnly ? ' data-forge-only="1"' : ''}>` +
           `<div class="forge-arts-row">` +
             `<div class="forge-arts">` +
               thumbHTML(r.a, ownA, '', true) + `<span class="forge-op">+</span>` + thumbHTML(r.b, ownB, '', true) +
@@ -129,7 +136,7 @@
             `</div>` +
             `<span class="forge-cost${gold < chk.cost ? ' lack' : ''}">💰 ${fmt(chk.cost)} G</span>` +
           `</div>` +
-          `<div class="forge-title"><b>${esc(aDef.name || r.a)}</b> + <b>${esc(bDef.name || r.b)}</b> <span class="res">→ ${esc(rDef.name || r.result)}</span></div>` +
+          `<div class="forge-title"><b>${esc(aDef.name || r.a)}</b> + <b>${esc(bDef.name || r.b)}</b> <span class="res">→ ${esc(rDef.name || r.result)}</span>${forgeOnlyBadgeHTML(rDef, 'fuse')}</div>` +
           `<div class="forge-chips">` +
             `<span class="forge-chip${ownA ? '' : ' lack'}">${esc(aDef.name || r.a)} ×${ownA}</span>` +
             `<span class="forge-chip${ownB ? '' : ' lack'}">${esc(bDef.name || r.b)} ×${ownB}</span>` +
@@ -156,14 +163,14 @@
       const ownF = C.ownCount(c.id), ownT = C.ownCount(c.evolveTo);
       const gold = Math.max(0, Number(C.wallet.gold) || 0);
       const html =
-        `<div class="forge-row${can ? ' can' : ''}" data-forge-row="evolve:${esc(c.id)}" data-from="${esc(c.id)}" data-to="${esc(c.evolveTo)}">` +
+        `<div class="forge-row${can ? ' can' : ''}${toDef.forgeOnly ? ' forge-only-row' : ''}" data-forge-row="evolve:${esc(c.id)}" data-from="${esc(c.id)}" data-to="${esc(c.evolveTo)}"${toDef.forgeOnly ? ' data-forge-only="1"' : ''}>` +
           `<div class="forge-arts-row">` +
             `<div class="forge-arts">` +
               thumbHTML(c.id, ownF, '', true) + `<span class="forge-op arrow">→</span>` + thumbHTML(c.evolveTo, ownT, 'res', false) +
             `</div>` +
             `<span class="forge-cost${gold < chk.cost ? ' lack' : ''}">💰 ${fmt(chk.cost)} G</span>` +
           `</div>` +
-          `<div class="forge-title"><b>${esc(c.name)}</b> <span class="res">→ ${esc(toDef.name)}</span></div>` +
+          `<div class="forge-title"><b>${esc(c.name)}</b> <span class="res">→ ${esc(toDef.name)}</span>${forgeOnlyBadgeHTML(toDef, 'evolve')}</div>` +
           `<div class="forge-chips">` +
             `<span class="forge-chip">Lv.${c.evolveOnHeroLevel} 각성</span>` +
             `<span class="forge-chip${ownF ? '' : ' lack'}">원본 ×${ownF}</span>` +
@@ -315,7 +322,7 @@
       const U = UI();
       const html =
         `<h3>⚗️ 합성·진화 공방 <span class="forge-wallet" id="forge-wallet"></span></h3>` +
-        `<div class="forge-sub-note">보유 재료 카드와 💰 골드를 소비해 상위 카드를 <b>영구 획득</b>합니다. 전투 중 융합·각성은 그대로 유지됩니다.</div>` +
+        `<div class="forge-sub-note">보유 재료 카드와 💰 골드를 소비해 상위 카드를 <b>영구 획득</b>합니다. 전투 중 융합·각성은 그대로 유지됩니다. <b>⚗️ 공방 전용</b> 카드 10종(합성 전용 5 · 진화 전용 5)은 오직 이 공방에서만 얻을 수 있습니다.</div>` +
         `<div class="forge-tabs" role="tablist" aria-label="공방 종류">` +
           `<button type="button" class="forge-tab" data-forge-tab="fuse" role="tab" aria-selected="false">⚗ 합성 (${(MD.FUSIONS || []).length})</button>` +
           `<button type="button" class="forge-tab" data-forge-tab="evolve" role="tab" aria-selected="false">✨ 진화 (${evoTotal()})</button>` +
@@ -541,7 +548,8 @@
     if (!C || !C.getFuseEvoInfo) return;
     const info = C.getFuseEvoInfo(id);
     if (!info.def) return;
-    if (!info.fusions.length && !info.fusionsAsResult.length && !info.evolve) return;
+    /* v58: ⚗️ 공방 전용 진화 결과(evolvedFrom 만 있는 카드)도 공방 섹션(이전 단계)을 표시 */
+    if (!info.fusions.length && !info.fusionsAsResult.length && !info.evolve && !info.evolvedFrom.length) return;
     const anchor = m.querySelector('#orig-cd-tools') || m.querySelector('.lv-table');
     if (!anchor) return;
     const div = document.createElement('div');

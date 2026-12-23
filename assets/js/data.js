@@ -109,7 +109,7 @@ window.MD = window.MD || {};
     ]
   });
   C.push({
-    id: 'g_hero_kadan', name: '황금 용병왕 카단', attr: 'G', type: 'creature', rarity: 'hero',
+    id: 'g_hero_kadan', name: '황금 용병왕 카단', attr: 'G', type: 'creature', rarity: 'hero', evolveTo: 'g_emperor_kadan', evolveOnHeroLevel: 3,
     lore: '빈민가의 용병에서 왕좌에 오른 사나이. 황금 사자 문장이 그의 길을 밝힌다.',
     lv: [
       { cost: 4, atk: 4, hp: 4, entry: [{ op: 'addRes', attr: 'G', v: 1 }], text: '등장: 골드 +1.' },
@@ -194,7 +194,7 @@ window.MD = window.MD || {};
     ]
   });
   C.push({
-    id: 'm_archmage', name: '차원의 대마도사', attr: 'M', type: 'creature', rarity: 'hero',
+    id: 'm_archmage', name: '차원의 대마도사', attr: 'M', type: 'creature', rarity: 'hero', evolveTo: 'm_prime_archmage', evolveOnHeroLevel: 3,
     lore: '무수한 차원의 문을 열고 닫는 존재. 별들의 이름을 외우면 현실이 굽어 보인다.',
     lv: [
       { cost: 4, atk: 3, hp: 4, entry: [{ op: 'addRes', attr: 'M', v: 1 }, { op: 'dmgRandomEnemy', v: 2, n: 1 }], text: '등장: 마나 +1, 무작위 적 크리처 1명에게 2 피해.' },
@@ -383,7 +383,7 @@ window.MD = window.MD || {};
     ]
   });
   C.push({
-    id: 'd_lord', name: '심연의 군주', attr: 'D', type: 'creature', rarity: 'hero',
+    id: 'd_lord', name: '심연의 군주', attr: 'D', type: 'creature', rarity: 'hero', evolveTo: 'd_abyss_overlord', evolveOnHeroLevel: 3,
     lore: '심연의 문을 여는 자. 쓰러져도 그의 군단은 다시 묘지에서 일어난다.',
     lv: [
       { cost: 4, atk: 4, hp: 3, death: [{ op: 'recallAttr', attr: 'D', n: 1 }], text: '유언: 내 묘지에서 어둠 카드 1장을 손패로.' },
@@ -468,7 +468,7 @@ window.MD = window.MD || {};
     ]
   });
   C.push({
-    id: 'n_avatar', name: '자연의 화신', attr: 'N', type: 'creature', rarity: 'hero',
+    id: 'n_avatar', name: '자연의 화신', attr: 'N', type: 'creature', rarity: 'hero', evolveTo: 'n_prime_avatar', evolveOnHeroLevel: 3,
     lore: '숲의 의지가 형상을 얻었을 때, 늑대들이 그림자처럼 뒤따른다.',
     lv: [
       { cost: 4, atk: 4, hp: 4, entry: [{ op: 'summonToken', token: 'tok_wolf2', count: 1 }], text: '등장: 2/2 늑대 소환.' },
@@ -651,7 +651,7 @@ window.MD = window.MD || {};
     ]
   });
   C.push({
-    id: 'l_crusader', name: '성전 기사단장', attr: 'L', type: 'creature', rarity: 'hero',
+    id: 'l_crusader', name: '성전 기사단장', attr: 'L', type: 'creature', rarity: 'hero', evolveTo: 'l_holyking', evolveOnHeroLevel: 3,
     lore: '성전의 깃발을 든 지 20년. 그의 방패 뒤에는 언제나 수백 개의 작은 빛이 함께 선다.',
     lv: [
       { cost: 4, atk: 3, hp: 5, kw: ['guard'], text: '수호' },
@@ -3953,6 +3953,111 @@ window.MD = window.MD || {};
   // ============ 거래 기준가 ============
   MD.TRADE_RULES = { minPrice: 10, maxPrice: 99999, taxPct: 5 };
 
+  /* ============ v58 ⚗️ 공방 전용(forgeOnly) 신규 카드 10장 — 합성 전용 5 + 진화 전용 5 ============
+     · 보석 뽑기·부스터·상점·조합소·아레나 드래프트·거래소·AI 덱·전투 중 융합/각성 등장 0%
+     · 오직 공방 영구 합성(Core.fusePermanent · 200G · 성공 35%) / 영구 진화(Core.evolvePermanent · 600G · 성공 35%)로만 획득
+     · forgeOnly: true · forgeKind: 'fuse' | 'evolve' — 신규 엔진 op 0개(기존 엔진 훅·키워드·토큰만 사용) */
+  C.push({
+    id: 'g_sunking_arthur', name: '황금 성왕 아르투르', attr: 'G', type: 'creature', rarity: 'hero',
+    forgeOnly: true, forgeKind: 'fuse',
+    lore: '천 명의 황금 기사와 황금 사자의 문장을 한 몸에 모은 성왕. 그가 검을 높이 들면 황금빛 군단이 다시 일어선다.',
+    lv: [
+      { cost: 4, atk: 5, def: 2, hp: 6, kw: ['guard', 'pierce'], entry: [{ op: 'buffAllAlly', atk: 1, hp: 1 }, { op: 'healHero', v: 4 }, { op: 'addRes', attr: 'G', v: 1 }], text: '수호, 관통. 등장: 내 크리처 모두 +1/+1, 내 영웅 4 회복, 골드 +1.' },
+      { cost: 5, atk: 8, def: 3, hp: 9, kw: ['guard', 'pierce'], entry: [{ op: 'buffAllAlly', atk: 2, hp: 2 }, { op: 'healHero', v: 6 }, { op: 'addRes', attr: 'G', v: 1 }, { op: 'summonToken', token: 'tok_guard2', count: 1 }], text: '수호, 관통. 등장: 내 크리처 모두 +2/+2, 내 영웅 6 회복, 골드 +1, 2/2 경비병 소환.' },
+      { cost: 6, atk: 10, def: 4, hp: 12, kw: ['guard', 'pierce', 'vamp', 'reborn:5'], entry: [{ op: 'buffAllAlly', atk: 2, hp: 2 }, { op: 'healHero', v: 8 }, { op: 'addRes', attr: 'G', v: 2 }, { op: 'summonToken', token: 'tok_guard3', count: 2 }], turnRes: { attr: 'G', v: 1 }, text: '수호, 관통, 흡혈, 부활 5. 매 내 턴 시작 시 골드 +1. 등장: 내 크리처 모두 +2/+2, 내 영웅 8 회복, 골드 +2, 3/3 황금 경비병 2명 소환.' }
+    ]
+  });
+  C.push({
+    id: 'm_froststorm_titan', name: '빙폭풍의 거신왕', attr: 'M', type: 'creature', rarity: 'hero',
+    forgeOnly: true, forgeKind: 'fuse',
+    lore: '폭풍의 탑주가 부린 번개가 빙하의 거인을 깨웠다. 숨을 내쉴 때마다 눈보라가 일고, 손짓 한 번에 얼음 별이 쏟아진다.',
+    lv: [
+      { cost: 5, atk: 5, def: 2, hp: 7, kw: ['mres:3'], entry: [{ op: 'dmgAllEnemy', v: 2 }, { op: 'addRes', attr: 'M', v: 1 }], turnRandomEnemy: 2, text: '마법 내성 3. 등장: 모든 적 크리처에게 2 피해, 마나 +1. 매 내 턴 시작 시 무작위 적 크리처 1명에게 2 피해.' },
+      { cost: 6, atk: 8, def: 3, hp: 10, kw: ['mres:4'], entry: [{ op: 'dmgAllEnemy', v: 3 }, { op: 'addRes', attr: 'M', v: 2 }, { op: 'recallRandom', n: 1 }], turnRandomEnemy: 3, spellTrigger: { res: 1, dmgRandom: 1 }, text: '마법 내성 4. 내가 주문을 시전할 때마다 마나 +1, 무작위 적 크리처 1명에게 1 피해. 등장: 모든 적 크리처에게 3 피해, 마나 +2, 내 묘지에서 무작위 카드 1장을 손패로. 매 내 턴 시작 시 무작위 적 크리처 1명에게 3 피해.' },
+      { cost: 7, atk: 11, def: 4, hp: 13, kw: ['mres:5', 'pierce'], entry: [{ op: 'dmgAllEnemy', v: 4 }, { op: 'addRes', attr: 'M', v: 2 }, { op: 'recallRandom', n: 1 }, { op: 'dmgEnemyHero', v: 2 }], turnRandomEnemy: 4, spellTrigger: { res: 1, dmgRandom: 2 }, text: '마법 내성 5, 관통. 내가 주문을 시전할 때마다 마나 +1, 무작위 적 크리처 1명에게 2 피해. 등장: 모든 적 크리처에게 4 피해, 마나 +2, 내 묘지에서 무작위 카드 1장을 손패로, 상대 영웅에게 2 피해. 매 내 턴 시작 시 무작위 적 크리처 1명에게 4 피해.' }
+    ]
+  });
+  C.push({
+    id: 'l_judgment_savior', name: '심판과 구원의 대천사', attr: 'L', type: 'creature', rarity: 'hero',
+    forgeOnly: true, forgeKind: 'fuse',
+    lore: '심판의 불꽃과 구원의 하얀 날개가 하나로 겹쳐졌다. 죄를 벼린 검으로 베고, 쓰러진 이는 다시 일으킨다.',
+    lv: [
+      { cost: 3, atk: 4, def: 2, hp: 6, kw: ['guard', 'mres:2'], entry: [{ op: 'dmgRandomEnemy', v: 2, n: 1 }, { op: 'healAllAllyCreatures', v: 2 }, { op: 'healHero', v: 4 }], text: '수호, 마법 내성 2. 등장: 무작위 적 크리처 1명에게 2 피해, 내 크리처 모두 2 회복, 내 영웅 4 회복.' },
+      { cost: 5, atk: 6, def: 3, hp: 9, kw: ['guard', 'mres:3', 'reborn:4'], entry: [{ op: 'dmgAllEnemy', v: 2 }, { op: 'buffAllAlly', atk: 1, hp: 1 }, { op: 'healHero', v: 6 }], death: [{ op: 'reviveFromCemetery', n: 1, hpPct: 50 }], text: '수호, 마법 내성 3, 부활 4. 등장: 모든 적 크리처에게 2 피해, 내 크리처 모두 +1/+1, 내 영웅 6 회복. 유언: 내 묘지의 크리처 1장을 50% 체력으로 부활.' },
+      { cost: 6, atk: 9, def: 4, hp: 12, kw: ['guard', 'mres:4', 'reborn:6', 'pierce'], entry: [{ op: 'dmgAllEnemy', v: 3 }, { op: 'healAllAllyCreatures', v: 3 }, { op: 'buffAllAlly', atk: 2, hp: 2 }, { op: 'healHero', v: 8 }], death: [{ op: 'reviveFromCemetery', n: 1, hpPct: 80 }], text: '수호, 마법 내성 4, 부활 6, 관통. 등장: 모든 적 크리처에게 3 피해, 내 크리처 모두 3 회복 및 +2/+2, 내 영웅 8 회복. 유언: 내 묘지의 크리처 1장을 80% 체력으로 부활.' }
+    ]
+  });
+  C.push({
+    id: 'd_abyss_soulking', name: '심연의 사신왕', attr: 'D', type: 'creature', rarity: 'hero',
+    forgeOnly: true, forgeKind: 'fuse',
+    lore: '파르카의 제왕이 사신의 낫을 손에 쥐었다. 그가 이름을 부르면 가장 강한 영혼부터 조용히 명부에 오른다.',
+    lv: [
+      { cost: 4, atk: 6, def: 1, hp: 6, kw: ['vamp'], entry: [{ op: 'destroyWeakRandomEnemy', maxAtk: 3 }, { op: 'dmgEnemyHero', v: 2 }], text: '흡혈. 등장: 공격력 3 이하의 무작위 적 크리처 1명 파괴, 상대 영웅에게 2 피해.' },
+      { cost: 5, atk: 8, def: 2, hp: 8, kw: ['vamp', 'pierce'], entry: [{ op: 'destroyWeakRandomEnemy', maxAtk: 5 }, { op: 'dmgEnemyHero', v: 3 }, { op: 'drainEnemyRes', v: 1 }], text: '흡혈, 관통. 등장: 공격력 5 이하의 무작위 적 크리처 1명 파괴, 상대 영웅에게 3 피해, 상대의 가장 많은 자원 -1.' },
+      { cost: 6, atk: 11, def: 2, hp: 11, kw: ['vamp', 'pierce', 'reborn:5'], entry: [{ op: 'destroyStrongestEnemy' }, { op: 'dmgEnemyHero', v: 4 }, { op: 'drainEnemyRes', v: 2 }], death: [{ op: 'dmgAllEnemy', v: 2 }], text: '흡혈, 관통, 부활 5. 등장: 가장 강한 적 크리처 1명 파괴, 상대 영웅에게 4 피해, 상대의 가장 많은 자원 -2. 유언: 모든 적 크리처에게 2 피해.' }
+    ]
+  });
+  C.push({
+    id: 'n_life_aurora', name: '생명의 오로라룡', attr: 'N', type: 'creature', rarity: 'hero',
+    forgeOnly: true, forgeKind: 'fuse',
+    lore: '세계수의 뿌리와 오로라의 비늘이 하나로 이어졌다. 하늘을 가로지르는 생명빛이 쓰러진 숲을 다시 피워 낸다.',
+    lv: [
+      { cost: 4, atk: 5, def: 1, hp: 7, kw: ['guard', 'regen:2'], entry: [{ op: 'healAllAllyCreatures', v: 3 }, { op: 'healHero', v: 3 }], text: '수호, 재생 2. 등장: 내 크리처 모두 3 회복, 내 영웅 3 회복.' },
+      { cost: 5, atk: 7, def: 2, hp: 10, kw: ['guard', 'mres:2', 'regen:3'], entry: [{ op: 'healAllAllyCreatures', v: 4 }, { op: 'buffAllAlly', atk: 1, hp: 1 }, { op: 'healHero', v: 5 }, { op: 'summonToken', token: 'tok_youngtrent', count: 1 }], text: '수호, 마법 내성 2, 재생 3. 등장: 내 크리처 모두 4 회복 및 +1/+1, 내 영웅 5 회복, 3/3 젊은 트렌트 소환.' },
+      { cost: 6, atk: 9, def: 2, hp: 13, kw: ['guard', 'mres:3', 'regen:4', 'pierce'], entry: [{ op: 'healAllAllyCreatures', v: 5 }, { op: 'cleanseAllAlly' }, { op: 'buffAllAlly', atk: 2, hp: 2 }, { op: 'healHero', v: 8 }, { op: 'summonToken', token: 'tok_youngtrent', count: 2 }], text: '수호, 마법 내성 3, 재생 4, 관통. 등장: 내 모든 크리처 5 회복 및 독 정화(독 면역), 내 크리처 모두 +2/+2, 내 영웅 8 회복, 3/3 젊은 트렌트 2마리 소환.' }
+    ]
+  });
+  C.push({
+    id: 'g_emperor_kadan', name: '황금 제왕 카단', attr: 'G', type: 'creature', rarity: 'primordial',
+    forgeOnly: true, forgeKind: 'evolve',
+    lore: '용병의 깃발을 제국의 왕기로 바꾼 사나이. 황금 사자 문장이 새겨진 왕좌에서, 그는 천 명이 아니라 만 명의 기사를 부른다.',
+    lv: [
+      { cost: 5, atk: 7, def: 2, hp: 8, kw: ['guard', 'pierce'], entry: [{ op: 'addRes', attr: 'G', v: 2 }, { op: 'buffAllAlly', atk: 1, hp: 1 }, { op: 'summonToken', token: 'tok_gear2', count: 1 }], turnRes: { attr: 'G', v: 1 }, text: '수호, 관통. 매 내 턴 시작 시 골드 +1. 등장: 골드 +2, 내 크리처 모두 +1/+1, 3/3 기계 병사 소환.' },
+      { cost: 6, atk: 10, def: 3, hp: 11, kw: ['guard', 'pierce'], entry: [{ op: 'addRes', attr: 'G', v: 2 }, { op: 'buffAllAlly', atk: 2, hp: 2 }, { op: 'healHero', v: 5 }, { op: 'summonToken', token: 'tok_gear2', count: 2 }], turnRes: { attr: 'G', v: 1 }, text: '수호, 관통. 매 내 턴 시작 시 골드 +1. 등장: 골드 +2, 내 크리처 모두 +2/+2, 내 영웅 5 회복, 3/3 기계 병사 2명 소환.' },
+      { cost: 7, atk: 13, def: 4, hp: 14, kw: ['guard', 'pierce', 'reborn:6'], entry: [{ op: 'addRes', attr: 'G', v: 2 }, { op: 'buffAllAlly', atk: 2, hp: 2 }, { op: 'healHero', v: 8 }, { op: 'summonToken', token: 'tok_gear3', count: 2 }], death: [{ op: 'addRes', attr: 'G', v: 1 }], turnRes: { attr: 'G', v: 1 }, text: '수호, 관통, 부활 6. 매 내 턴 시작 시 골드 +1. 등장: 골드 +2, 내 크리처 모두 +2/+2, 내 영웅 8 회복, 4/4 강철 골렘 2명 소환. 유언: 골드 +1.' }
+    ]
+  });
+  C.push({
+    id: 'm_prime_archmage', name: '차원의 태초마도사', attr: 'M', type: 'creature', rarity: 'primordial',
+    forgeOnly: true, forgeKind: 'evolve',
+    lore: '수천 개의 차원문이 하나의 별자리로 수렴한다. 그는 이제 문을 여는 자가 아니라, 별들의 이름을 붙여 주는 자다.',
+    lv: [
+      { cost: 5, atk: 6, def: 2, hp: 8, kw: ['mres:3'], entry: [{ op: 'addRes', attr: 'M', v: 2 }, { op: 'dmgAllEnemy', v: 2 }, { op: 'recallRandom', n: 1 }], spellTrigger: { res: 1, dmgRandom: 1 }, text: '마법 내성 3. 내가 주문을 시전할 때마다 마나 +1, 무작위 적 크리처 1명에게 1 피해. 등장: 마나 +2, 모든 적 크리처에게 2 피해, 내 묘지에서 카드 1장을 손패로.' },
+      { cost: 6, atk: 9, def: 3, hp: 11, kw: ['mres:4'], entry: [{ op: 'addRes', attr: 'M', v: 2 }, { op: 'dmgAllEnemy', v: 3 }, { op: 'recallRandom', n: 2 }, { op: 'dmgEnemyHero', v: 2 }], spellTrigger: { res: 1, dmgRandom: 2 }, text: '마법 내성 4. 내가 주문을 시전할 때마다 마나 +1, 무작위 적 크리처 1명에게 2 피해. 등장: 마나 +2, 모든 적 크리처에게 3 피해, 내 묘지에서 카드 2장을 손패로, 상대 영웅에게 2 피해.' },
+      { cost: 7, atk: 12, def: 4, hp: 14, kw: ['mres:5', 'pierce'], entry: [{ op: 'addRes', attr: 'M', v: 2 }, { op: 'dmgAllEnemy', v: 4 }, { op: 'recallRandom', n: 2 }, { op: 'dmgEnemyHero', v: 3 }], spellTrigger: { res: 1, dmgRandom: 2 }, spellReflect: 2, text: '마법 내성 5, 관통. 주문(마법) 피해를 받고 살아 있으면 상대 영웅에게 2 피해. 내가 주문을 시전할 때마다 마나 +1, 무작위 적 크리처 1명에게 2 피해. 등장: 마나 +2, 모든 적 크리처에게 4 피해, 내 묘지에서 카드 2장을 손패로, 상대 영웅에게 3 피해.' }
+    ]
+  });
+  C.push({
+    id: 'l_holyking', name: '성전의 성왕', attr: 'L', type: 'creature', rarity: 'primordial',
+    forgeOnly: true, forgeKind: 'evolve',
+    lore: '성전의 깃발을 든 지 20년, 그는 마침내 왕관을 받았다. 왕관의 빛은 방패가 되고, 그 뒤에 선 모든 이에게 수호의 맹세를 나눠 준다.',
+    lv: [
+      { cost: 5, atk: 6, def: 3, hp: 9, kw: ['guard', 'mres:3', 'reborn:5'], entry: [{ op: 'healAllAllyCreatures', v: 2 }, { op: 'buffAllAlly', atk: 1, hp: 1 }, { op: 'healHero', v: 5 }], text: '수호, 마법 내성 3, 부활 5. 등장: 내 크리처 모두 2 회복 및 +1/+1, 내 영웅 5 회복.' },
+      { cost: 6, atk: 9, def: 4, hp: 12, kw: ['guard', 'mres:4', 'reborn:6'], entry: [{ op: 'dmgAllEnemy', v: 2 }, { op: 'healAllAllyCreatures', v: 3 }, { op: 'buffAllAlly', atk: 2, hp: 2 }, { op: 'healHero', v: 8 }], turnHealHero: 2, text: '수호, 마법 내성 4, 부활 6. 매 내 턴 시작 시 내 영웅 2 회복. 등장: 모든 적 크리처에게 2 피해, 내 크리처 모두 3 회복 및 +2/+2, 내 영웅 8 회복.' },
+      { cost: 7, atk: 12, def: 4, hp: 15, kw: ['guard', 'mres:4', 'reborn:8', 'pierce'], entry: [{ op: 'dmgAllEnemy', v: 3 }, { op: 'healAllAllyCreatures', v: 4 }, { op: 'buffAllAlly', atk: 2, hp: 2 }, { op: 'healHero', v: 10 }, { op: 'grantKeywordAllAlly', kw: 'guard' }], turnHealHero: 3, text: '수호, 마법 내성 4, 부활 8, 관통. 매 내 턴 시작 시 내 영웅 3 회복. 등장: 모든 적 크리처에게 3 피해, 내 크리처 모두 4 회복 및 +2/+2, 내 영웅 10 회복 및 수호 부여.' }
+    ]
+  });
+  C.push({
+    id: 'd_abyss_overlord', name: '심연의 대군주', attr: 'D', type: 'creature', rarity: 'primordial',
+    forgeOnly: true, forgeKind: 'evolve',
+    lore: '심연의 문이 그를 왕이 아니라 군주로 불러냈다. 그가 쓰러질 때마다 어둠의 군단이 명부에서 다시 걸어 나온다.',
+    lv: [
+      { cost: 5, atk: 7, def: 2, hp: 8, kw: ['vamp'], entry: [{ op: 'recallAttr', attr: 'D', n: 2 }, { op: 'dmgRandomEnemy', v: 2, n: 1 }], death: [{ op: 'recallAttr', attr: 'D', n: 2 }, { op: 'dmgEnemyHero', v: 2 }], text: '흡혈. 등장: 내 묘지에서 어둠 카드 2장을 손패로, 무작위 적 크리처 1명에게 2 피해. 유언: 내 묘지에서 어둠 카드 2장을 손패로, 상대 영웅에게 2 피해.' },
+      { cost: 6, atk: 10, def: 3, hp: 11, kw: ['vamp', 'pierce'], entry: [{ op: 'recallAttr', attr: 'D', n: 3 }, { op: 'dmgAllEnemy', v: 2 }, { op: 'dmgEnemyHero', v: 2 }], death: [{ op: 'recallAttr', attr: 'D', n: 3 }, { op: 'dmgEnemyHero', v: 4 }], text: '흡혈, 관통. 등장: 내 묘지에서 어둠 카드 3장을 손패로, 모든 적 크리처에게 2 피해, 상대 영웅에게 2 피해. 유언: 내 묘지에서 어둠 카드 3장을 손패로, 상대 영웅에게 4 피해.' },
+      { cost: 7, atk: 13, def: 4, hp: 14, kw: ['vamp', 'pierce', 'reborn:5'], entry: [{ op: 'recallAttr', attr: 'D', n: 3 }, { op: 'dmgAllEnemy', v: 3 }, { op: 'dmgEnemyHero', v: 3 }, { op: 'summonToken', token: 'tok_skeleton2', count: 1 }], death: [{ op: 'recallAttr', attr: 'D', n: 3 }, { op: 'dmgEnemyHero', v: 5 }], text: '흡혈, 관통, 부활 5. 등장: 내 묘지에서 어둠 카드 3장을 손패로, 모든 적 크리처에게 3 피해, 상대 영웅에게 3 피해, 2/2 해골 소환. 유언: 내 묘지에서 어둠 카드 3장을 손패로, 상대 영웅에게 5 피해.' }
+    ]
+  });
+  C.push({
+    id: 'n_prime_avatar', name: '에린의 태초화신', attr: 'N', type: 'creature', rarity: 'primordial',
+    forgeOnly: true, forgeKind: 'evolve',
+    lore: '숲의 의지가 에린 그 자체의 형상을 얻었다. 그가 포효하면 늑대 무리가 그림자에서 달려 나오고, 숲은 스스로를 다시 심는다.',
+    lv: [
+      { cost: 5, atk: 6, def: 2, hp: 9, kw: ['regen:3'], entry: [{ op: 'summonToken', token: 'tok_wolf4', count: 1 }, { op: 'poisonAllEnemy', v: 2 }, { op: 'dmgRandomEnemy', v: 2, n: 1 }], text: '재생 3. 등장: 4/4 야성 늑대 소환, 모든 적 크리처에게 독 2, 무작위 적 크리처 1명에게 2 피해.' },
+      { cost: 6, atk: 9, def: 3, hp: 12, kw: ['guard', 'regen:4'], entry: [{ op: 'summonToken', token: 'tok_wolf4', count: 1 }, { op: 'summonToken', token: 'tok_wolf3', count: 1 }, { op: 'poisonAllEnemy', v: 2 }, { op: 'dmgRandomEnemy', v: 3, n: 1 }, { op: 'buffAllAlly', atk: 1, hp: 1 }], text: '수호, 재생 4. 등장: 4/4 야성 늑대와 3/3 늑대 소환, 모든 적 크리처에게 독 2, 무작위 적 크리처 1명에게 3 피해, 내 크리처 모두 +1/+1.' },
+      { cost: 7, atk: 12, def: 4, hp: 15, kw: ['guard', 'regen:5', 'pierce'], entry: [{ op: 'summonToken', token: 'tok_wolf4', count: 2 }, { op: 'poisonAllEnemy', v: 3 }, { op: 'dmgAllEnemy', v: 2 }, { op: 'buffAllAlly', atk: 2, hp: 2 }, { op: 'addRes', attr: 'N', v: 1 }], death: [{ op: 'summonToken', token: 'tok_wolf4', count: 1 }], text: '수호, 재생 5, 관통. 등장: 4/4 야성 늑대 2마리 소환, 모든 적 크리처에게 독 3과 2 피해, 내 크리처 모두 +2/+2, 자연 +1. 유언: 4/4 야성 늑대 소환.' }
+    ]
+  });
+
   MD.CARDS = C;
   MD.CARD = {};
   C.forEach((c, i) => { c.no = i + 1; c.art = 'assets/cards/' + c.id + '.webp'; MD.CARD[c.id] = c; });
@@ -4996,6 +5101,12 @@ window.MD = window.MD || {};
     { a: 'n_fox', b: 'n_wolf_beast', result: 'n_druid', label: '여우+늑대=숲의드루이드' },
     { a: 'n_venom_spider', b: 'n_giant_ant', result: 'n_arachne', label: '독거미여왕+거대개미=아라우네' },
     { a: 'n_elf', b: 'n_archer', result: 'n_elf_knight', label: '엘프+엘프궁수=엘프기사' },
+    /* v58 공방 전용(forgeOnly) 합성 레시피 5개 — 결과 카드는 영구 공방 합성으로만 획득 */
+    { a: 'g_warlord', b: 'g_gilded_lion', result: 'g_sunking_arthur', label: '황금의 지휘관 발칸+황금 사자 갈레온=황금 성왕 아르투르' },
+    { a: 'm_witchlady', b: 'm_frost_giant', result: 'm_froststorm_titan', label: '폭풍의 탑주 아르카+눈의 거인=빙폭풍의 거신왕' },
+    { a: 'l_archangel', b: 'l_nao_white', result: 'l_judgment_savior', label: '심판의 대천사+백의의 나오=심판과 구원의 대천사' },
+    { a: 'd_reaper', b: 'd_demon_parka', result: 'd_abyss_soulking', label: '사신+데몬:파르카의 제왕=심연의 사신왕' },
+    { a: 'n_worldtree', b: 'n_aurora_dragon', result: 'n_life_aurora', label: '에린의 세계수+오로라 드래곤=생명의 오로라룡' },
   ];
   MD.fusionResult = function (idA, idB) {
     if (!idA || !idB || idA === idB) return null;

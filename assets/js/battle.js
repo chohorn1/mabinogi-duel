@@ -12,6 +12,15 @@
   }
   const sleep = (ms) => new Promise(r => setTimeout(r, gmAutoPace(ms)));
   B.sleep = sleep;
+  /* v58: ⚗️ 공방 전용(forgeOnly) 카드는 전투 중 즉석 융합으로 등장하지 않는다 — 휘발성 등장/힌트/확인 모두 차단 */
+  function battleFusionResult(aId, bId) {
+    if (!MD.fusionResult || !aId || !bId) return null;
+    const rec = MD.fusionResult(aId, bId);
+    if (!rec) return null;
+    const res = MD.CARD[rec.result];
+    if (!res || res.forgeOnly) return null;
+    return rec;
+  }
 
   B.state = null; B.myIdx = 0; B.busy = false; B.mode = 'quick'; B.meta = {};
   B.config = null;
@@ -403,7 +412,7 @@
     let canFuseWithSel = false;
     if (B.sel && B.sel !== h.iid && active && MD.fusionResult) {
       const selH = me.hand.find(x => x.iid === B.sel);
-      if (selH) canFuseWithSel = !!MD.fusionResult(selH.id, h.id);
+      if (selH) canFuseWithSel = !!battleFusionResult(selH.id, h.id);
     }
     const cls = (B.sel === h.iid ? 'selected ' : '') + (!active ? 'dim ' : '') + ((active && !canPlayNow) ? 'cant ' : '') + (canPlayNow && B.sel !== h.iid ? 'canplay ' : '') + (canFuseWithSel ? 'fuse-cand ' : '');
     /* v14: data-playable(지금 낼 수 있는지)·data-hand-idx(원본 hand 인덱스) — 표시 순서와 원본 인덱스를 분리해 둔다.
@@ -482,7 +491,7 @@
         const def = MD.CARD[h.id]; const L = def.lv[me.lv - 1];
         const okPlay = act && E.canPlay(s, my, h.iid);
         const tag = def.type === 'creature' ? '크리처' : '주문';
-        const fuseHints = (MD.fusionsFor ? MD.fusionsFor(h.id) : []).map(rec => {
+        const fuseHints = (MD.fusionsFor ? MD.fusionsFor(h.id) : []).filter(rec => !((MD.CARD[rec.result] || {}).forgeOnly)).map(rec => {
           const other = rec.a === h.id ? rec.b : rec.a;
           const oName = (MD.CARD[other]||{}).name || other;
           const rName = (MD.CARD[rec.result]||{}).name || rec.result;
@@ -644,7 +653,7 @@
       const a = me.hand.find(x => x.iid === B.sel);
       const b = me.hand.find(x => x.iid === iid);
       if (a && b) {
-        const rec = MD.fusionResult(a.id, b.id);
+        const rec = battleFusionResult(a.id, b.id);
         if (rec) {
           if (!myTurn() || !(me.actionsLeft > 0)) { UI.toast('남은 행동이 없습니다 — 턴을 종료하세요'); return; }
           const rname = (MD.CARD[rec.result] || {}).name || rec.result;

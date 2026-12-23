@@ -874,8 +874,9 @@
   function arenaOffer(run) {
     const rng = arenaSeedRng(run.seed, run.cards.length + 1);
     const picked = new Set(run.cards);
-    /* v13: 👑 보스 한정(storyOnly) · 보스 등급 카드는 아레나 드래프트에서 절대 등장하지 않는다 */
-    const pool = MD.CARDS.filter(c => !picked.has(c.id) && !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly);
+    /* v13: 👑 보스 한정(storyOnly) · 보스 등급 카드는 아레나 드래프트에서 절대 등장하지 않는다
+       v58: ⚗️ 공방 전용(forgeOnly) 카드도 아레나 드래프트에서 절대 등장하지 않는다 */
+    const pool = MD.CARDS.filter(c => !picked.has(c.id) && !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly);
     const offer = []; const usedAttr = {};
     let guard = 0;
     while (offer.length < 3 && guard++ < 200) {
@@ -895,7 +896,7 @@
   function arenaAiDeck(run) {
     const rng = arenaSeedRng(run.seed + 999, run.wins + run.losses + 1);
     const attrs = MD.ATTR_ORDER.slice().sort(() => rng() - .5).slice(0, 2 + (rng() < 0.5 ? 1 : 0));
-    const pool = MD.CARDS.filter(c => attrs.includes(c.attr) && !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly);
+    const pool = MD.CARDS.filter(c => attrs.includes(c.attr) && !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly);
     const deck = [];
     let guard = 0;
     while (deck.length < 12 && guard++ < 300) {

@@ -82,7 +82,12 @@
   /* ---------- fusion / evolution (선택 카드 전용) ---------- */
   function fusionRecipe(idA, idB) {
     if (!idA || !idB || !MD.fusionResult) return null;
-    return MD.fusionResult(idA, idB);
+    const rec = MD.fusionResult(idA, idB);
+    if (!rec) return null;
+    const res = MD.CARD[rec.result];
+    /* v58: ⚗️ 공방 전용(forgeOnly) 카드는 전투 중 즉석 융합으로 등장하지 않는다 — 오직 영구 공방 합성으로만 */
+    if (!res || res.forgeOnly) return null;
+    return rec;
   }
   E.fusionRecipe = fusionRecipe;
   function canFuseHand(state, pIdx, iidA, iidB) {
@@ -103,6 +108,8 @@
     if (heroLv < def.evolveOnHeroLevel) return null;
     const to = MD.CARD[def.evolveTo];
     if (!to) return null;
+    /* v58: ⚗️ 공방 전용(forgeOnly) 카드는 전투 중 레벨업 각성으로 등장하지 않는다 — 오직 영구 공방 진화로만 */
+    if (to.forgeOnly) return null;
     return { toId: def.evolveTo, toDef: to };
   }
 

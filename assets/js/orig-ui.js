@@ -19,7 +19,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v57';
+  O.VERSION = 'v58';
 
   /* ---------------- v47: 원작 요일 효과 옵션 토글 (기본 OFF · 스토리/PvP 제외) ---------------- */
   O.DAY_KEY = 'md_orig_dayeffect';
@@ -252,7 +252,7 @@
         row('market', IC.market, '거래소', '') +
         row('craft', IC.craft, '카드 조합소', '✦ ' + fmt(w.starlight)) +
       '</div>' +
-      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v57<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
+      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v58<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
   };
 
   function handleSheetAction(act) {
@@ -473,7 +473,7 @@
   O.rollRentalDeck = function () {
     const C = Core();
     const base = MD.CARDS.filter(function (c) {
-      return !c.storyOnly && !c.attendanceOnly && !(C && C.isCardMasked && C.isCardMasked(c.id, c));
+      return !c.storyOnly && !c.attendanceOnly && !c.forgeOnly && !(C && C.isCardMasked && C.isCardMasked(c.id, c));
     });
     const owned = base.filter(function (c) { return C && C.hasCard && C.hasCard(c.id); });
     const pool = owned.length >= 12 ? owned : base;

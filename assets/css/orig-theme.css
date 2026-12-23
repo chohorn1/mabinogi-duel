@@ -1512,3 +1512,37 @@ button.orig-stamina:active{transform:translateY(1px);}
   .forge-result-overlay .forge-res-frame{animation:none !important;}
   .forge-res-flash{opacity:.25;}
 }
+
+/* ============================================================
+   v58 ⚗️ 공방 전용(forgeOnly) 신규 카드 10장 — 카드 씰 · 배지 · 상세 획득처 · 공방 행
+   ============================================================ */
+.card > .forge-only-seal{
+  position:absolute; left:3.2cqw; top:30.4cqw; z-index:14;
+  display:inline-flex; align-items:center; gap:.35cqw; max-width:calc(100% - 6.4cqw);
+  font-family:var(--f-body); font-weight:900; font-size:3.05cqw; line-height:1.1; letter-spacing:-.01em;
+  padding:.5cqw 1.55cqw; border-radius:99cqw; color:#f2fbff; white-space:nowrap;
+  background:linear-gradient(180deg,#1f7a8c,#0f3f63 52%,#3b1d6e);
+  border:.3cqw solid #9fe7ff;
+  box-shadow:0 .45cqw 1cqw rgba(0,0,0,.65), 0 0 1.3cqw rgba(70,210,255,.55);
+  pointer-events:none;
+}
+.forge-only-badge{
+  display:inline-flex; align-items:center; gap:.35em; padding:.28em .8em; border-radius:99px;
+  font-family:var(--f-head); font-weight:800; font-size:12px; letter-spacing:.02em; line-height:1.1;
+  color:#f2fbff; background:linear-gradient(90deg,#0f3f63,#1f7a8c 48%,#3b1d6e);
+  border:1px solid #9fe7ff; box-shadow:0 0 10px rgba(70,210,255,.45), inset 0 1px 0 rgba(255,255,255,.25);
+  white-space:nowrap;
+}
+.forge-only-badge.sm{font-size:10.5px; padding:.2em .62em;}
+.forge-title .forge-only-badge{margin-left:4px; vertical-align:middle;}
+.forge-row.forge-only-row{border-color:rgba(80,180,220,.75); background:linear-gradient(180deg,#fff8e4,#f3f9ff 62%,#e8f4fb);}
+.detail-excl-box.forge-excl-box{
+  background:linear-gradient(135deg, rgba(31,122,140,.16), rgba(15,63,99,.14) 50%, rgba(59,29,110,.16));
+  border-color:rgba(110,200,235,.6); box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 0 14px rgba(70,210,255,.18);
+}
+.detail-excl-box.forge-excl-box .dex-note b{color:#9fe7ff;}
+.modal.orig-card-detail .detail-excl-box.forge-excl-box{background:#e6f3fb; border-color:#5a9dc4; box-shadow:none;}
+.modal.orig-card-detail .detail-excl-box.forge-excl-box .dex-main{color:#0e3550;}
+.modal.orig-card-detail .detail-excl-box.forge-excl-box .dex-note{color:#35607a;}
+.modal.orig-card-detail .detail-excl-box.forge-excl-box .dex-note b{color:#0b5e86;}
+.modal.orig-card-detail .forge-only-badge.sm{box-shadow:none;}

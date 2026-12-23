@@ -56,6 +56,11 @@ img{display:block; -webkit-user-drag:none;}
 .chip.attr-L{color:#fff3c4; border-color:rgba(255,233,163,.55); background:rgba(255,233,163,.12);}
 .chip.attr-D{color:#d5a6ff; border-color:rgba(181,107,255,.5); background:rgba(181,107,255,.12);}
 .chip.attr-N{color:#9df0b8; border-color:rgba(95,224,138,.5); background:rgba(95,224,138,.12);}
+/* v65: 원소 상성 · 시간 돌리기 칩 (카드 상세) */
+.chip.elem-chip{color:#fff3d6; background:linear-gradient(90deg,rgba(255,180,70,.20),rgba(120,110,255,.20)); border-color:rgba(255,205,120,.55);}
+.chip.elem-chip.elem-water{border-color:rgba(120,200,255,.7); background:linear-gradient(90deg,rgba(80,170,255,.22),rgba(140,225,255,.16));}
+.chip.elem-chip.elem-earth{border-color:rgba(200,160,95,.75); background:linear-gradient(90deg,rgba(150,110,60,.24),rgba(110,190,110,.16));}
+.chip.elem-chip.elem-fire{border-color:rgba(255,140,80,.75); background:linear-gradient(90deg,rgba(255,110,50,.24),rgba(255,205,90,.16));}
 
 .glass{background:var(--panel); border:1px solid var(--edge); border-radius:1em; box-shadow:0 10px 30px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08); backdrop-filter:blur(8px);}
 

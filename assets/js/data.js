@@ -4314,7 +4314,9 @@ window.MD = window.MD || {};
     /* v44 100장 신규 주문 33종 분류 */
     g_titan_kick: ["공격", "광역"], g_eternal_fire: ["광역", "공격"], g_betrayal: ["약화", "공격"], g_summoner_trade: ["제거", "강화", "자원"], g_volcano_shot: ["공격"], m_mana_shield: ["강화"], m_time_reversal: ["자원", "부활"], m_soul_drain: ["자원", "약화"], m_icebolt: ["공격", "약화"], m_body_synthesis: ["강화", "회복"], m_summon_copy: ["강화"], m_freeze_ray: ["공격", "약화", "광역"], l_backdoor: ["자원"], l_healing: ["회복"], l_prayer_salvation: ["회복", "부활"], l_titan_punch: ["공격", "광역"], l_wind_sword: ["공격"], l_snipe_command: ["공격"], d_tintarka_dagger: ["공격", "광역"], d_reaper_summon: ["제거", "공격"], d_blood_armor: ["강화"], d_petrify_summon: ["약화", "제거"], d_wraith_summon: ["강화"], n_life_wave: ["회복", "강화", "부활"], n_claw_break: ["약화"], n_share_meal: ["회복"], n_claw_sharpen: ["강화"], n_poison_spear: ["공격", "약화"], n_winter_sleep: ["회복", "강화"], n_capture: ["약화", "제거"], n_earth_split: ["광역", "제거"], n_command_hunt: ["강화", "공격"], n_lure: ["약화"],
     /* v62 일일 50장 신규 주문 12종 분류 */
-    g_dragon_era: ["광역", "공격", "강화"], g_flame_throw: ["공격", "광역"], g_irresistible_invest: ["자원", "약화"], g_proxy_summon: ["제거", "강화", "자원"], m_haruka_shuriken: ["공격", "광역"], m_polymorph: ["약화", "제거"], l_disable: ["약화"], l_regret: ["회복", "부활", "자원"], d_death_ray: ["제거", "공격"], d_reaper_ritual: ["제거", "자원"], d_void_arrow: ["공격"], n_giant_potion: ["강화", "회복"]
+    g_dragon_era: ["광역", "공격", "강화"], g_flame_throw: ["공격", "광역"], g_irresistible_invest: ["자원", "약화"], g_proxy_summon: ["제거", "강화", "자원"], m_haruka_shuriken: ["공격", "광역"], m_polymorph: ["약화", "제거"], l_disable: ["약화"], l_regret: ["회복", "부활", "자원"], d_death_ray: ["제거", "공격"], d_reaper_ritual: ["제거", "자원"], d_void_arrow: ["공격"], n_giant_potion: ["강화", "회복"],
+    /* v65 시간·장수 종족 & 원소 상성 주문 4종 분류 */
+    m_time_warp: ["광역", "제거", "강화"], m_tidal_wave: ["광역", "공격"], n_great_earthquake: ["광역", "공격"], g_fire_storm: ["광역", "공격"]
   };
   C.forEach(c => { if (c.type === 'spell') c.spellCats = SPELL_CAT_MAP[c.id] || ['공격']; });
 
@@ -4366,7 +4368,9 @@ window.MD = window.MD || {};
     /* v44 100장 신규 주문 33종 발동 방식 */
     g_titan_kick: '마법', g_eternal_fire: '마법', g_betrayal: '약화', g_summoner_trade: '마법', g_volcano_shot: '마법', m_mana_shield: '강화', m_time_reversal: '마법', m_soul_drain: '저주', m_icebolt: '마법', m_body_synthesis: '강화', m_summon_copy: '마법', m_freeze_ray: '마법', l_backdoor: '강화', l_healing: '강화', l_prayer_salvation: '강화', l_titan_punch: '마법', l_wind_sword: '마법', l_snipe_command: '강화', d_tintarka_dagger: '저주', d_reaper_summon: '저주', d_blood_armor: '강화', d_petrify_summon: '저주', d_wraith_summon: '저주', n_life_wave: '마법', n_claw_break: '약화', n_share_meal: '강화', n_claw_sharpen: '강화', n_poison_spear: '마법', n_winter_sleep: '강화', n_capture: '약화', n_earth_split: '마법', n_command_hunt: '강화', n_lure: '약화',
     /* v62 일일 50장 신규 주문 12종 발동 방식 */
-    g_dragon_era: '마법', g_flame_throw: '마법', g_irresistible_invest: '강화', g_proxy_summon: '마법', m_haruka_shuriken: '마법', m_polymorph: '약화', l_disable: '마법', l_regret: '강화', d_death_ray: '저주', d_reaper_ritual: '저주', d_void_arrow: '저주', n_giant_potion: '강화'
+    g_dragon_era: '마법', g_flame_throw: '마법', g_irresistible_invest: '강화', g_proxy_summon: '마법', m_haruka_shuriken: '마법', m_polymorph: '약화', l_disable: '마법', l_regret: '강화', d_death_ray: '저주', d_reaper_ritual: '저주', d_void_arrow: '저주', n_giant_potion: '강화',
+    /* v65 시간·장수 종족 & 원소 상성 주문 4종 발동 방식 */
+    m_time_warp: '마법', m_tidal_wave: '마법', n_great_earthquake: '마법', g_fire_storm: '마법'
   };
   C.forEach(c => {
     if (c.type !== 'spell') return;
@@ -4521,6 +4525,13 @@ window.MD = window.MD || {};
     ]
   });
 
+  /* ============ v65: 시간·장수 종족 & 원소 상성 팩 — 신규 6장 ============ */
+  C.push({"id": "n_baby_dragon", "name": "어린용", "attr": "N", "type": "creature", "rarity": "epic", "pack": "V65", "timeWarpTo": "tok_millennium_dragon", "lore": "천 년의 모래시계를 품에 안고 태어난 아기 용. 아직 날개도 앙증맞지만, 세월의 파동을 맞으면 천 년을 산 용으로 눈을 뜬다.", "lv": [{"cost": 2, "atk": 2, "def": 0, "hp": 4, "kw": ["regen:1"], "text": "재생 1. 시간의 가호 — 「시간 돌리기」를 받으면 「천년용」(8/9)으로 변신한다."}, {"cost": 3, "atk": 3, "def": 0, "hp": 6, "kw": ["regen:1", "mres:1"], "text": "재생 1, 마법 내성 1. 시간의 가호 — 「시간 돌리기」를 받으면 「천년용」(10/12)으로 변신한다."}, {"cost": 4, "atk": 4, "def": 0, "hp": 8, "kw": ["regen:2", "mres:1"], "text": "재생 2, 마법 내성 1. 시간의 가호 — 「시간 돌리기」를 받으면 「천년용」(12/15)으로 변신한다."}]});
+  C.push({"id": "m_time_warp", "name": "시간 돌리기", "attr": "M", "type": "spell", "rarity": "legend", "pack": "V65", "spellCats": ["광역", "제거", "강화"], "spellCat": "마법", "castMode": "즉시", "lore": "천 년의 모래가 한순간에 쏟아진다. 어린 비늘은 커지고, 오래된 피는 더 강해지며, 필멸의 몸은 재가 되어 흩어진다.", "lv": [{"cost": 4, "target": "none", "eff": [{"op": "timeWarp", "atk": 2, "hp": 2}], "text": "전장의 모든 크리처에 세월이 흐른다. 「어린용」은 「천년용」(8/9)으로 변신, 장수 종족(언데드·뱀파이어·엘프·드래곤)은 +2/+2, 그 외 크리처는 노화로 파괴. 내 진영에 「시간의 수호자」가 있으면 내 크리처는 노화 면역."}, {"cost": 5, "target": "none", "eff": [{"op": "timeWarp", "atk": 3, "hp": 3}], "text": "전장의 모든 크리처에 세월이 흐른다. 「어린용」은 「천년용」(10/12)으로 변신, 장수 종족(언데드·뱀파이어·엘프·드래곤)은 +3/+3, 그 외 크리처는 노화로 파괴. 내 진영에 「시간의 수호자」가 있으면 내 크리처는 노화 면역."}, {"cost": 6, "target": "none", "eff": [{"op": "timeWarp", "atk": 4, "hp": 4}], "text": "전장의 모든 크리처에 세월이 흐른다. 「어린용」은 「천년용」(12/15)으로 변신, 장수 종족(언데드·뱀파이어·엘프·드래곤)은 +4/+4, 그 외 크리처는 노화로 파괴. 내 진영에 「시간의 수호자」가 있으면 내 크리처는 노화 면역."}]});
+  C.push({"id": "m_time_guardian", "name": "시간의 수호자", "attr": "M", "type": "creature", "rarity": "epic", "pack": "V65", "timeAegis": true, "lore": "천 년을 한숨에 접고 다시 펼치는 고룡. 그녀가 날개를 감싸면, 시간의 파동은 아군을 비껴간다.", "lv": [{"cost": 4, "atk": 3, "def": 1, "hp": 8, "kw": ["guard", "mres:1"], "text": "수호, 마법 내성 1. 시간의 가호 — 내 크리처는 「시간 돌리기」의 노화로 파괴되지 않는다. 시간을 초월한 용족 — 「시간 돌리기」를 받으면 +2/+2를 받는다."}, {"cost": 5, "atk": 5, "def": 1, "hp": 11, "kw": ["guard", "mres:2", "regen:1"], "text": "수호, 마법 내성 2, 재생 1. 시간의 가호 — 내 크리처는 「시간 돌리기」의 노화로 파괴되지 않는다. 시간을 초월한 용족 — 「시간 돌리기」를 받으면 +3/+3을 받는다."}, {"cost": 6, "atk": 7, "def": 2, "hp": 14, "kw": ["guard", "mres:2", "regen:2", "pierce"], "text": "수호, 마법 내성 2, 재생 2, 관통. 시간의 가호 — 내 크리처는 「시간 돌리기」의 노화로 파괴되지 않는다. 시간을 초월한 용족 — 「시간 돌리기」를 받으면 +4/+4를 받는다."}]});
+  C.push({"id": "m_tidal_wave", "name": "해일", "attr": "M", "type": "spell", "rarity": "epic", "pack": "V65", "elem": "water", "spellCats": ["광역", "공격"], "spellCat": "마법", "castMode": "즉시", "lore": "바다가 성을 넘어 밀려온다. 물결은 물속에 사는 이들을 비껴가고, 땅을 딛고 선 모든 것을 삼킨다.", "lv": [{"cost": 3, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 3}], "text": "모든 적 크리처에게 3 피해. 수생·물고기류(물속성) 크리처는 이 주문의 피해를 받지 않는다(면역)."}, {"cost": 4, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 4}], "text": "모든 적 크리처에게 4 피해. 수생·물고기류(물속성) 크리처는 이 주문의 피해를 받지 않는다(면역)."}, {"cost": 5, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 6}], "text": "모든 적 크리처에게 6 피해. 수생·물고기류(물속성) 크리처는 이 주문의 피해를 받지 않는다(면역)."}]});
+  C.push({"id": "n_great_earthquake", "name": "대지진", "attr": "N", "type": "spell", "rarity": "epic", "pack": "V65", "elem": "earth", "spellCats": ["광역", "공격"], "spellCat": "마법", "castMode": "즉시", "lore": "대륙의 뿌리가 흔들린다. 숲과 흙에 뿌리내린 이들은 버텨 내지만, 하늘을 딛지 못한 자들은 무너진다.", "lv": [{"cost": 4, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 4}], "text": "모든 적 크리처에게 4 피해. 숲·대지 계열(자연·정령·골렘·드워프 등) 크리처는 피해가 50% 경감된다."}, {"cost": 5, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 5}], "text": "모든 적 크리처에게 5 피해. 숲·대지 계열(자연·정령·골렘·드워프 등) 크리처는 피해가 50% 경감된다."}, {"cost": 6, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 6}], "text": "모든 적 크리처에게 6 피해. 숲·대지 계열(자연·정령·골렘·드워프 등) 크리처는 피해가 50% 경감된다."}]});
+  C.push({"id": "g_fire_storm", "name": "화염 폭풍", "attr": "G", "type": "spell", "rarity": "epic", "pack": "V65", "elem": "fire", "spellCats": ["광역", "공격"], "spellCat": "마법", "castMode": "즉시", "lore": "불길이 회오리쳐 전장을 삼킨다. 불 속에서 태어난 자들에게는 따뜻한 바람일 뿐, 나머지에게는 재가 될 뿐이다.", "lv": [{"cost": 4, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 4}], "text": "모든 적 크리처에게 4 피해. 화염·용 계열 크리처는 피해가 50% 경감된다."}, {"cost": 5, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 5}], "text": "모든 적 크리처에게 5 피해. 화염·용 계열 크리처는 피해가 50% 경감된다."}, {"cost": 6, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 6}], "text": "모든 적 크리처에게 6 피해. 화염·용 계열 크리처는 피해가 50% 경감된다."}]});
   MD.CARDS = C;
   MD.CARD = {};
   C.forEach((c, i) => { c.no = i + 1; c.art = 'assets/cards/' + c.id + '.webp'; MD.CARD[c.id] = c; });
@@ -4599,7 +4610,30 @@ window.MD = window.MD || {};
     tok_hanzo_log: { id: 'tok_hanzo_log', name: '통나무', attr: 'M', token: true, art: 'assets/cards/n_logtrap.webp', atk: 0, hp: 2, def: 0, kw: [], silencedOnSummon: true },
     /* v56 한조 분신 토큰 — 소환 시 한조의 현재 스탯을 복사(기본값 Lv.별 7/5·9/6·11/7, 방어 2) */
     tok_hanzo_clone: { id: 'tok_hanzo_clone', name: '분신', attr: 'M', token: true, art: 'assets/cards/m_ninja_hanzo.webp', atk: 7, hp: 5, def: 2, kw: [], silencedOnSummon: true }
+,
+    /* v65 변신 폼: 천년용 (어린용 → 천년용) — 레벨 스케일 토큰 */
+    tok_millennium_dragon: {"id": "tok_millennium_dragon", "name": "천년용", "attr": "N", "type": "creature", "rarity": "legend", "token": true, "formOf": "n_baby_dragon", "pack": "V65", "atk": 8, "hp": 9, "def": 1, "kw": ["guard", "pierce", "mres:2"], "lore": "천 년의 세월을 비늘에 새긴 용. 어린 시절의 울음소리는 아직 남아 있지만, 그 앞에 선 자들은 시간의 무게를 견뎌야 한다.", "lv": [{"atk": 8, "hp": 9, "def": 1, "kw": ["guard", "pierce", "mres:2"], "turnEndFrontDmg": 4, "text": "수호, 관통, 마법 내성 2. 매 내 턴 끝에 정면 적에게 4 피해(없으면 적 영웅). 천년을 산 존재 — 노화로 파괴되지 않는다."}, {"atk": 10, "hp": 12, "def": 1, "kw": ["guard", "pierce", "mres:3"], "turnEndFrontDmg": 5, "text": "수호, 관통, 마법 내성 3. 매 내 턴 끝에 정면 적에게 5 피해(없으면 적 영웅). 천년을 산 존재 — 노화로 파괴되지 않는다."}, {"atk": 12, "hp": 15, "def": 2, "kw": ["guard", "pierce", "mres:3", "regen:2"], "turnEndFrontDmg": 6, "text": "수호, 관통, 마법 내성 3, 재생 2. 매 내 턴 끝에 정면 적에게 6 피해(없으면 적 영웅). 천년을 산 존재 — 노화로 파괴되지 않는다."}], "art": "assets/cards/tok_millennium_dragon.webp"}
   };
+
+  /* ============================================================
+     v65: 시간·장수 종족 & 원소 상성 팩
+     · MD.TAG_MAP — 원소 상성표(water→aquatic 면역 · earth→earth_forest 50% · fire→fire 50%)
+       와 시간 돌리기 장수 태그(undead · vampire · elf · dragon)
+     · 기존 원소 주문 9종에 elem 부여 (fire 7종 · earth 2종)
+     ============================================================ */
+  MD.TIME_WARP_IMMORTAL_TAGS = ['undead', 'vampire', 'elf', 'dragon'];
+  MD.TAG_MAP = {
+    card_tags: {"g_bomber":["fire"],"g_golem":["earth_forest"],"g_warlord":["vampire"],"m_storm":["earth_forest"],"d_skeleton":["undead"],"d_ghoul":["undead"],"d_vampire":["vampire"],"d_reaper":["undead"],"d_lord":["vampire"],"n_archer":["elf","earth_forest"],"n_wolf":["vampire","earth_forest"],"n_druid":["earth_forest"],"n_trent":["earth_forest"],"n_worldtree":["earth_forest"],"n_avatar":["earth_forest"],"m_runic_golem":["earth_forest"],"d_wraith":["undead"],"d_blood_priestess":["vampire"],"d_soul_armor":["undead"],"d_king_of_ghouls":["undead","vampire"],"n_venom_spider":["earth_forest"],"n_spirit_wolf":["earth_forest"],"n_stag_knight":["earth_forest"],"n_forest_guardian":["earth_forest"],"d_crom":["dragon","vampire","fire"],"n_ceridwen":["earth_forest"],"b_knox":["vampire"],"b_morgana":["dragon","vampire","fire"],"b_avis":["vampire"],"b_vega":["vampire"],"b_adelheid":["vampire"],"b_ignis":["fire"],"b_sola":["earth_forest"],"c_hero_archer":["earth_forest"],"d_wraith_summoner":["undead"],"d_cursed_knight":["vampire"],"d_soul_harvester":["undead"],"n_thorn_hunter":["earth_forest"],"n_forest_tuner":["earth_forest"],"n_lifespring_warden":["earth_forest"],"n_elder_spirit":["earth_forest"],"g_goblin_bomber":["fire"],"g_phoenix":["fire"],"g_red_dragon":["dragon","fire"],"g_ifrit_paiora":["fire"],"m_fairy":["earth_forest"],"m_undine_aquora":["aquatic"],"d_skeleton_knight":["undead"],"n_elf_tris":["elf","earth_forest"],"n_wolfking_boro":["earth_forest"],"n_giant_tob":["earth_forest"],"n_druid_tarlach":["earth_forest"],"n_arachne":["earth_forest"],"g_magma_monster":["fire"],"g_barbarian_shasha":["vampire"],"g_volcano_barus":["dragon","fire"],"m_fire_servant":["fire"],"m_stone_golem":["earth_forest"],"m_metal_golem":["earth_forest"],"n_slime":["earth_forest"],"n_wolf_perry":["earth_forest"],"n_lion_croa":["earth_forest"],"m_water_servant":["aquatic"],"l_machine_dragon_tiranok":["dragon","fire"],"d_zombie_dragon":["dragon","undead","fire"],"d_vampire_goblin":["vampire"],"d_zombie":["undead"],"n_grandelf_ishla":["elf","earth_forest"],"n_horn_boar":["earth_forest"],"n_lifegarden":["earth_forest"],"m_golem":["earth_forest"],"d_skeleton_unit":["undead"],"n_fox":["earth_forest"],"n_elf":["elf","earth_forest"],"n_hound":["earth_forest"],"m_soul_reaper_fraus":["undead","vampire"],"m_penguin":["aquatic"],"d_skeleton_soldier":["undead"],"n_great_dragon_jinbar":["dragon","earth_forest","fire"],"n_elf_knight":["elf","earth_forest"],"n_green_dragon":["dragon","earth_forest","fire"],"n_eagle":["earth_forest"],"n_grandelf_norka":["elf","earth_forest"],"g_gold_golem":["earth_forest"],"m_merfolk_seris":["aquatic"],"m_great_whale_shark":["aquatic"],"m_dolphin":["aquatic"],"l_raphak":["dragon","fire"],"d_vampire_besh":["vampire"],"d_golem_tavartas":["earth_forest"],"n_summoner_raimo":["earth_forest"],"n_spellweaver_elbenkier":["earth_forest"],"n_boar":["earth_forest"],"n_giant_ant":["earth_forest"],"g_dwarf":["earth_forest"],"g_mud_pyromancer":["fire"],"g_wanderer_pao":["vampire"],"g_doom_yong":["dragon","fire"],"m_fairy_yormi":["earth_forest"],"m_jellyfish":["aquatic"],"m_wolf_phantom":["earth_forest"],"m_sky_dragon_spira":["dragon","fire"],"m_white_shark":["aquatic"],"l_lady_serre":["vampire"],"l_merna":["vampire"],"l_dantruger":["earth_forest"],"d_doom_machine_mak":["vampire"],"d_vampire_hero_seira":["vampire"],"d_vampire_thirst":["vampire"],"d_blood_bat":["vampire"],"d_dark_elf":["elf"],"d_ghost_tracker":["undead"],"d_grave_golem":["earth_forest"],"d_piyojenjor":["vampire"],"d_skeleton_king":["undead"],"n_aurora_dragon":["dragon","earth_forest","fire"],"n_big_hippo":["earth_forest"],"n_doom_machine_cho":["earth_forest"],"n_hawk":["earth_forest"],"n_tiger_hecta":["earth_forest"],"n_wolf_beast":["earth_forest"],"n_shurka":["earth_forest"],"n_grandelf_elenoa":["elf","earth_forest"],"n_king_mandrake":["earth_forest"],"n_rhino":["earth_forest"],"g_red_crossbow_golem":["earth_forest"],"m_dragon_phantom":["dragon","fire"],"m_merfolk_sise":["aquatic"],"m_shield_spirit":["earth_forest"],"m_giant_squid":["aquatic"],"l_holy_dragon":["dragon","fire"],"d_vampire_hero_yura":["vampire"],"d_black_dragon_zeraska":["dragon","fire"],"d_nightmare":["vampire"],"d_skeleton_swordmaster":["undead"],"d_dark_elf_hero":["elf"],"n_dragon_hunter_jack":["earth_forest"],"n_rainbow_dragon":["dragon","earth_forest","fire"],"n_alby_golem":["earth_forest"],"n_grandelf_tijiroi":["elf","earth_forest"],"n_titanoboa":["earth_forest"],"n_elfa_miroka":["elf","earth_forest"],"n_herald_owl":["earth_forest"],"n_grizzly_bear":["earth_forest"],"n_giant_snake":["earth_forest"],"g_sunking_arthur":["vampire"],"d_abyss_soulking":["undead","vampire"],"n_life_aurora":["dragon","earth_forest","fire"],"d_abyss_overlord":["vampire"],"n_prime_avatar":["earth_forest"],"n_baby_dragon":["dragon","fire","earth_forest"],"m_time_guardian":["dragon","fire"],"m_time_warp":[],"m_tidal_wave":[],"n_great_earthquake":[],"g_fire_storm":[]},
+    token_tags: {"tok_youngtrent":["earth_forest"],"tok_wolf2":["earth_forest"],"tok_wolf3":["earth_forest"],"tok_wolf4":["earth_forest"],"tok_frog":["earth_forest"],"tok_skeleton":["undead"],"tok_skeleton2":["undead"],"tok_wraith":["undead"],"tok_slime":["earth_forest"],"tok_vine":["earth_forest"],"tok_elf_archer":["elf","earth_forest"],"tok_elf":["elf","earth_forest"],"tok_bear":["earth_forest"],"tok_tarlach_bear":["earth_forest"],"tok_undead1":["undead"],"tok_undead2":["undead"],"tok_undead3":["undead"],"tok_millennium_dragon":["dragon","fire","earth_forest"]},
+    elem_affinity: {"water":{"tag":"aquatic","mul":0.0,"label":"면역(피해 0)","elemName":"물","icon":"💧","target":"수생·물고기류"},"earth":{"tag":"earth_forest","mul":0.5,"label":"50% 경감","elemName":"대지","icon":"🪨","target":"숲·대지 계열"},"fire":{"tag":"fire","mul":0.5,"label":"50% 경감","elemName":"화염","icon":"🔥","target":"화염·용 계열"}}
+  };
+  (function () {
+    /* 기존 원소 주문 9종에 elem 필드 부여 — engine.js 원소 상성 커서가 읽는다 */
+    var EM = { fire: ['g_firebomb', 'g_flame_throw', 'g_volcano_shot', 'g_eternal_fire', 'm_fireball', 'm_firebolt', 'm_firewall'], earth: ['n_earthquake', 'n_earth_split'] };
+    Object.keys(EM).forEach(function (k) {
+      EM[k].forEach(function (id) { if (MD.CARD[id]) MD.CARD[id].elem = k; });
+    });
+  })();
 
   /* ---------------- 기본 보유 & 경제 ---------------- */
   MD.START_GOLD = 500;
@@ -5832,6 +5866,7 @@ window.MD = window.MD || {};
     /* 변신 폼(토큰) · 소환 토큰 · 상대 변신 카드의 lv2→lv3 변화 쌍도 문구 외삽에 반영 (예: 「야수: 데이빗」(9/18) → (11/20)) */
     if (opts.gatherTargets) {
       const refIds = [];
+      (opts.extraRefs || []).forEach(function (id) { if (id && refIds.indexOf(id) < 0) refIds.push(id); });
       ['transformAfterTurns', 'onFatalTransform'].forEach(function (ck) {
         const to = lv3[ck] && lv3[ck].to;
         if (to && refIds.indexOf(to) < 0) refIds.push(to);
@@ -5876,7 +5911,16 @@ window.MD = window.MD || {};
       /* v64: Lv.4 = Lv.2→Lv.3 증가폭을 외삽한 능력치·효과 + 비용 +1 (더 이상 Lv.3 복사 + 비용만 오르지 않는다) */
       const lv2 = base.lv[1] || base.lv[0];
       const lv3 = base.lv[2] || base.lv[1];
-      const lv4 = MD.variantExtrapolateLevel(lv2, lv3, { withCost: true, gatherTargets: true, pairs: [] }) || {};
+      /* v65: timeWarpTo(어린용) · timeWarp op(시간 돌리기) 문구의 변신 폼 스탯(「천년용」(12/15)→(14/18))도 Lv.4 외삽 대상에 포함 */
+      const extraRefs = base.timeWarpTo ? [base.timeWarpTo] : [];
+      if (!extraRefs.length) {
+        ['eff', 'entry', 'death'].forEach(function (f) {
+          (Array.isArray(lv3[f]) ? lv3[f] : []).forEach(function (o) {
+            if (o && o.op === 'timeWarp') (MD.CARDS || []).forEach(function (cc) { if (cc && cc.timeWarpTo && extraRefs.indexOf(cc.timeWarpTo) < 0) extraRefs.push(cc.timeWarpTo); });
+          });
+        });
+      }
+      const lv4 = MD.variantExtrapolateLevel(lv2, lv3, { withCost: true, gatherTargets: true, pairs: [], extraRefs: extraRefs }) || {};
       lv4.lv4 = true; lv4.variantShift = 1;
       lvArr = [
         Object.assign({}, base.lv[1], { variantShift: 1 }),

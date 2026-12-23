@@ -325,7 +325,10 @@
       const info = MD.KW_INFO[k];
       return `<span class="kw" title="${UI.esc(info ? info.desc : '')}"><b>${UI.esc(info ? info.name : k)}</b> · ${UI.esc(info ? info.desc : '')}</span>`;
     }).join('');
-    const cats = def.type === 'spell' ? `<div class="detail-meta">${def.spellCat ? `<span class="chip cast-cat-chip">${UI.esc(def.spellCat)}</span><span class="chip cast-mode-chip">${UI.esc(def.castMode || '지정')} 발동</span>` : ''}${(def.spellCats || []).map(c => `<span class="chip gold">${UI.esc(c)} 주문</span>`).join('')}</div>` : '';
+    /* v65: 원소 상성 · 시간 돌리기 칩 — 카드 상세에서 상성 대상과 효과를 한눈에 */
+    const elemAff = (def.elem && MD.TAG_MAP && MD.TAG_MAP.elem_affinity) ? MD.TAG_MAP.elem_affinity[def.elem] : null;
+    const elemChip = elemAff ? `<span class="chip elem-chip elem-${UI.esc(def.elem)}" data-elem="${UI.esc(def.elem)}">${elemAff.icon || '✦'} ${UI.esc(elemAff.elemName || def.elem)} 원소 · ${UI.esc(elemAff.target || '')} ${UI.esc(elemAff.label)}</span>` : '';
+    const cats = def.type === 'spell' ? `<div class="detail-meta">${def.spellCat ? `<span class="chip cast-cat-chip">${UI.esc(def.spellCat)}</span><span class="chip cast-mode-chip">${UI.esc(def.castMode || '지정')} 발동</span>` : ''}${(def.spellCats || []).map(c => `<span class="chip gold">${UI.esc(c)} 주문</span>`).join('')}${elemChip}</div>` : (elemChip ? `<div class="detail-meta">${elemChip}</div>` : '');
     const rar = MD.RARITY[def.rarity];
     const exclStage = def.storyOnly && MD.bossCardStage ? MD.bossCardStage(id) : null;
     const forgeKindLbl = def.forgeKind === 'evolve' ? '진화 전용' : '합성 전용';
@@ -370,7 +373,9 @@
           (isVar ? ` <span class="variant-chip vb-${UI.esc(MD.variantKind(vSp.tag))}">🧬 ${UI.esc(curTagText)}</span>` : '') +
           (def.attendanceOnly ? ` <span class="att-badge sm">📅 출석 한정</span>` : '') +
           (def.storyOnly ? ` <span class="boss-excl-badge sm">👑 보스 한정</span>` : '') +
-          (def.forgeOnly ? ` <span class="forge-only-badge sm" data-forge-kind="${UI.esc(def.forgeKind || '')}">⚗️ 공방 전용 · ${forgeKindLbl}</span>` : '') + `</div>` +
+          (def.forgeOnly ? ` <span class="forge-only-badge sm" data-forge-kind="${UI.esc(def.forgeKind || '')}">⚗️ 공방 전용 · ${forgeKindLbl}</span>` : '') +
+          (def.timeWarpTo ? ` <span class="chip elem-chip warp-chip">⏳ 시간 돌리기 → ${UI.esc((MD.TOKENS[def.timeWarpTo] || MD.CARD[def.timeWarpTo] || {}).name || '천년용')}</span>` : '') +
+          (def.timeAegis ? ` <span class="chip elem-chip warp-chip">⏳ 시간의 가호 — 내 크리처 노화 면역</span>` : '') + `</div>` +
         cats +
         exclBox +
         (isVar ? `<div class="variant-note">🧬 <b>${UI.esc(curTagText)}</b> — ${UI.esc(MD.variantTagTitle(vSp.tag))}. 덱 변종 페널티: 시작 HP -1 · 레벨업 회복 -2%p (변종 1장당)</div>` : '') +

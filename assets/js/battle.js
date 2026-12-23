@@ -1747,6 +1747,32 @@
         await sleep(90);
         break;
       }
+      /* v65: 원소 상성(면역/50% 경감) · 시간의 가호(노화 면역) 텍스트 피드백 */
+      case 'elemImmune': {
+        if (ev.lane != null && ev.lane >= 0) {
+          const pos = laneCenter(ev.p, ev.lane);
+          FX.floatNum(pos.x, pos.y - 10, '면역!', 'buff');
+          FX.ring(pos.x, pos.y, '#7fd6ff', 110);
+          await sleep(80);
+        }
+        break;
+      }
+      case 'elemResist': {
+        if (ev.lane != null && ev.lane >= 0) {
+          const pos = laneCenter(ev.p, ev.lane);
+          FX.floatNum(pos.x, pos.y - 22, '50% 경감', 'magic');
+          await sleep(70);
+        }
+        break;
+      }
+      case 'timeWarpAegis': {
+        if (ev.lane != null && ev.lane >= 0) {
+          const pos = laneCenter(ev.p, ev.lane);
+          FX.floatNum(pos.x, pos.y - 10, '노화 면역', 'buff');
+          await sleep(60);
+        }
+        break;
+      }
       default: await sleep(20);
     }
   }

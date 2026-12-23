@@ -170,6 +170,8 @@
       c.onFatalTransform = Lc.onFatalTransform ? Object.assign({}, Lc.onFatalTransform) : null;
       c.onSpellTargetSwapLog = Lc.onSpellTargetSwapLog ? Object.assign({}, Lc.onSpellTargetSwapLog) : null;
       c.formOf = def.formOf || null;
+      /* v65: 시간의 수호자 — 시간의 가호(timeAegis) 패시브 (카드 최상위 필드 def.timeAegis) */
+      c.timeAegis = !isTok && !!(def.timeAegis || Lc.timeAegis);
       if (Lc.transformAfterTurns) {
         c.transformAfterTurns = Object.assign({}, Lc.transformAfterTurns);
         c.transformTurns = c.transformAfterTurns.turns || 1;
@@ -747,6 +749,24 @@
     if (!c || state.winner != null) return 0;
     const raw = Math.max(0, Math.floor(amount || 0));
     let amt = raw;
+    /* v65: 원소 상성 — 주문(마법) 피해에만 적용. 상성 배율은 마법 내성·방어력 차감 '전'의 원래 피해에 곱한다. */
+    const elemKey = opts.magic ? (opts.elem || state._elemCtx || null) : null;
+    if (elemKey && !opts.elemDone && MD.TAG_MAP && MD.TAG_MAP.elem_affinity) {
+      const mul = (function () {
+        const aff = MD.TAG_MAP.elem_affinity[elemKey]; if (!aff) return 1;
+        const baseId = MD.cardBaseId ? MD.cardBaseId(c.cid) : c.cid;
+        const tags = (c.isToken ? (MD.TAG_MAP.token_tags[baseId] || MD.TAG_MAP.token_tags[c.cid]) : MD.TAG_MAP.card_tags[baseId]) || [];
+        return tags.indexOf(aff.tag) >= 0 ? aff.mul : 1;
+      })();
+      if (mul <= 0) {
+        emit(state, { t: 'elemImmune', p: ownerIdx, lane, elem: elemKey, name: c.name });
+        return 0;                                   /* 피해 0 · 방어력도 깎지 않는다 */
+      }
+      if (mul < 1) {
+        amt = Math.max(1, Math.round(raw * mul));   /* 50% 경감: 4→2, 5→3, 6→3 */
+        emit(state, { t: 'elemResist', p: ownerIdx, lane, elem: elemKey, name: c.name, pct: Math.round((1 - mul) * 100) });
+      }
+    }
     if (opts.magic && c.mres > 0) amt = Math.max(0, amt - c.mres);
     if (!opts.ignoreDef && c.def > 0) amt = Math.max(0, amt - c.def);
     let defLost = 0;
@@ -962,6 +982,12 @@
     ctx = ctx || {};
     const me = actorIdx, en = foe(actorIdx);
     const selfAttr = ctx.attr || (selfCreature && selfCreature.attr) || (MD.CARD[ctx.cid] && MD.CARD[ctx.cid].attr);
+    /* v65: 원소 상성 커서 — 주문(ctx.cid가 spell 카드)의 elem 을 이 applyOps 실행 동안만 실어 둔다.
+       nested applyOps(유언 등)는 자기 curElem(null 포함)으로 덮어쓰고 복원하므로 상성이 새지 않는다. */
+    const prevElemCtx = state._elemCtx || null;
+    const curCard = ctx.cid ? MD.CARD[ctx.cid] : null;
+    const curElem = (curCard && curCard.type === 'spell' && curCard.elem) || ctx.elem || null;
+    state._elemCtx = curElem;
     for (const op of (ops || [])) {
       if (state.winner != null) break;
       switch (op.op) {
@@ -1552,9 +1578,59 @@
           cleanupDeaths(state);
           break;
         }
+        /* ---------- v65 신규 주문: 시간 돌리기 (세월의 파동) ---------- */
+        case 'timeWarp': {
+          /* 전장 양쪽(내 진영 → 적 진영)의 모든 크리처에 세월을 흘려보낸다.
+             op = { op:'timeWarp', atk:2, hp:2 } — atk/hp 는 장수 종족에게 주는 버프(주문 레벨 스케일) */
+          for (const pi of [me, en]) {
+            const pp = P(state, pi);
+            /* 시간의 가호 — 이 진영에 비침묵 timeAegis 크리처(시간의 수호자)가 있으면 필멸 크리처는 노화 면역 */
+            const aegis = pp.lanes.some(c => c && c.hp > 0 && !c.silenced &&
+              (c.timeAegis || (MD.CARD[MD.cardBaseId ? MD.cardBaseId(c.cid) : c.cid] || {}).timeAegis));
+            for (let l = 0; l < 5; l++) {
+              const c = pp.lanes[l];
+              if (!c || c.hp <= 0) continue;
+              const baseId = MD.cardBaseId ? MD.cardBaseId(c.cid) : c.cid;
+              const defC = MD.CARD[baseId] || MD.TOKENS[c.cid] || null;
+              /* ① 어린용 → 천년용 (태그·불사 여부보다 먼저). 레벨은 old.lv 를 승계한다. */
+              const toId = defC && defC.timeWarpTo;
+              if (toId) {
+                const nc = transformCreature(state, pi, l, toId, { hpMode: 'full' });
+                if (nc) {
+                  emit(state, { t: 'timeWarpTransform', p: pi, lane: l, from: c.cid, to: toId, name: nc.name,
+                                atk: nc.atk, hp: nc.hp, def: nc.def, maxHp: nc.maxHp, lv: nc.lv,
+                                prevIid: c.iid, iid: nc.iid });
+                  log(state, c.name + ' → ' + nc.name + ' 변신 (시간 돌리기)');
+                }
+                continue;
+              }
+              /* ② 장수·불사 종족(언데드 · 뱀파이어 · 엘프 · 드래곤) 또는 기존 불사(immortalMin1) → 버프 */
+              const tags = (MD.TAG_MAP && ((c.isToken ? MD.TAG_MAP.token_tags[baseId] : MD.TAG_MAP.card_tags[baseId]) || [])) || [];
+              const immortal = (c.immortalMin1 && !c.silenced) ||
+                tags.some(t => MD.TIME_WARP_IMMORTAL_TAGS.indexOf(t) >= 0);
+              if (immortal) {
+                buffCreature(state, pi, l, op.atk || 0, op.hp || 0, 0);
+                emit(state, { t: 'timeWarpBuff', p: pi, lane: l, name: c.name, atk: op.atk || 0, hp: op.hp || 0 });
+                log(state, c.name + ' 세월을 이겨내다 (+' + (op.atk || 0) + '/+' + (op.hp || 0) + ')');
+                continue;
+              }
+              /* ③ 시간의 수호자 가호 → 노화 면역(버프 없음) */
+              if (aegis) {
+                emit(state, { t: 'timeWarpAegis', p: pi, lane: l, name: c.name });
+                continue;
+              }
+              /* ④ 그 외 필멸 크리처 → 노화로 파괴 (destroyCreature 가 reborn·fatalUsed 를 막아 부활·죽기 직전 변신 무시) */
+              destroyCreature(state, pi, l);
+              log(state, c.name + ' 노화로 소멸');
+            }
+          }
+          cleanupDeaths(state);
+          break;
+        }
         default: break;
       }
     }
+    state._elemCtx = prevElemCtx;
   }
 
   /* ---------- play validation ---------- */
@@ -2333,6 +2409,33 @@
     if (op.heroDmg > 0) val += op.heroDmg * (en.hp <= op.heroDmg ? 4.0 : 1.05);
     return val;
   }
+  /* v65 AI: 시간 돌리기 — 내 어린용 변신 가치 + 내 장수 종족 버프 + 내 필멸 크리처 소멸 페널티 − 적 필멸 크리처 소멸 이득
+     (적 장수 종족 버프는 페널티, 내 진영에 시간의 수호자가 있으면 내 필멸 소멸 페널티 0) */
+  function aiTimeWarpValue(state, pIdx, op) {
+    const me = P(state, pIdx), en = P(state, foe(pIdx));
+    const aegis = me.lanes.some(c => c && c.hp > 0 && !c.silenced &&
+      (c.timeAegis || (MD.CARD[MD.cardBaseId ? MD.cardBaseId(c.cid) : c.cid] || {}).timeAegis));
+    const immortalOf = (c) => {
+      const baseId = MD.cardBaseId ? MD.cardBaseId(c.cid) : c.cid;
+      const tags = (MD.TAG_MAP && ((c.isToken ? MD.TAG_MAP.token_tags[baseId] : MD.TAG_MAP.card_tags[baseId]) || [])) || [];
+      return (c.immortalMin1 && !c.silenced) || tags.some(t => MD.TIME_WARP_IMMORTAL_TAGS.indexOf(t) >= 0);
+    };
+    let val = 0;
+    me.lanes.forEach(c => {
+      if (!c) return;
+      const baseId = MD.cardBaseId ? MD.cardBaseId(c.cid) : c.cid;
+      const defC = MD.CARD[baseId] || MD.TOKENS[c.cid] || {};
+      if (defC.timeWarpTo) val += 4.5 + op.atk * 0.9 + op.hp * 0.45;       /* 어린용 → 천년용 */
+      else if (immortalOf(c)) val += op.atk * 0.6 + op.hp * 0.4;
+      else if (!aegis) val -= 2.2 + c.atk * 0.45 + c.hp * 0.22;            /* 내 필멸 소멸 */
+    });
+    en.lanes.forEach(c => {
+      if (!c) return;
+      if (immortalOf(c)) val -= op.atk * 0.5 + op.hp * 0.35;               /* 적 장수 버프는 손해 */
+      else val += 3.6 + c.atk * 0.55 + c.hp * 0.25 + (c.kw && c.kw.guard ? 0.8 : 0);
+    });
+    return val;
+  }
   /* v26 AI: 3용사 — 빈 칸 수만큼 궁수→전사→마법사 소환 가치 */
   function aiThreeHeroesValue(state, pIdx, op) {
     const me = P(state, pIdx);
@@ -2653,6 +2756,8 @@
             const dvSB = (o.v || 0) + Math.min(o.max || 0, (o.per || 0) * gSB);
             val += dvSB * 0.9 * livingEnemies(state, pIdx).length;
           }
+          /* v65 신규 주문 — 시간 돌리기 가치 */
+          else if (o.op === 'timeWarp') val += aiTimeWarpValue(state, pIdx, o);
         });
         val -= cost * 0.3;
         cands.push({ action: { type: 'play', iid: h.iid, targetLane }, score: val });

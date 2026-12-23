@@ -118,7 +118,13 @@
       summonedTurn: state.turn, fresh: true, attacked: false, tag: opts.tag || ''
     };
     /* v56: 레벨 스케일 토큰(변신 폼) 지원 — 토큰 def.lv 가 있으면 레벨로 스탯을 읽는다 */
-    const Lt = isTok ? ((def.lv && def.lv[Math.max(1, Math.min(3, lv || 1)) - 1]) || def) : def.lv[(lv || 1) - 1];
+    /* v64: +1 변종 Lv.4 변신 — 토큰도 Lv.2→Lv.3 외삽(토큰 Lv.4) 스탯을 쓴다 (opts.lv4) */
+    const Lt = isTok
+      ? ((opts.lv4 && MD.variantExtrapolateLevel && def.lv && def.lv.length >= 3)
+          ? MD.variantExtrapolateLevel(def.lv[1], def.lv[2], { withCost: false, gatherTargets: true, pairs: [] })
+          : ((def.lv && def.lv[Math.max(1, Math.min(3, lv || 1)) - 1]) || def))
+      : def.lv[(lv || 1) - 1];
+    c.lv4 = !!((Lt && Lt.lv4) || (isTok && opts.lv4));
     if (isTok) {
       c.atk = Lt.atk; c.hp = Lt.hp; c.maxHp = Lt.hp; c.def = Lt.def || 0;
       (Lt.kw || []).forEach(k => parseKw(c, k));
@@ -154,7 +160,7 @@
     }
     /* v56: 순환·조건부 변신 패시브 — 본체 카드·변신 폼 토큰 모두 Lc(카드 레벨 정의 또는 토큰 def.lv[k]/def)에서 복사 */
     {
-      const Lc = isTok ? ((def.lv && def.lv[Math.max(1, Math.min(3, lv || 1)) - 1]) || def) : (def.lv[(lv || 1) - 1] || {});
+      const Lc = isTok ? (Lt || def) : (def.lv[(lv || 1) - 1] || {});
       c.immortalMin1 = !!Lc.immortalMin1;
       c.onAttackMaxHpGrow = Lc.onAttackMaxHpGrow || 0;
       c.turnHeal = Lc.turnHeal || 0;
@@ -702,10 +708,17 @@
     const p = P(state, ownerIdx);
     const old = p.lanes[lane];
     if (!old) return null;
+    /* v64: +1 변종 Lv.4 크리처의 변신 — 기본 카드로 돌아갈 때도 변종(+1) 유지 · 토큰은 Lv.4 외삽 스탯 */
+    const lv4 = !!old.lv4;
+    if (lv4 && old.variant === '+1' && MD.variantDef && MD.variantId && MD.CARD[toId] && !MD.TOKENS[toId]) {
+      toId = MD.variantId(toId, '+1');
+    }
     const def = MD.TOKENS[toId] || MD.CARD[toId];
     if (!def) return null;
     const lv = Math.max(1, Math.min(3, old.lv || 1));
-    const nc = mkCreature(state, ownerIdx, toId, lv, {});
+    const nc = mkCreature(state, ownerIdx, toId, lv, { lv4: lv4 });
+    /* v64: +1 변종 Lv.4 변신 — 토큰으로 변한 뒤에도 변종 출처를 유지해 복귀 변신도 variantDef Lv.4 를 쓴다 */
+    if (lv4 && old.variant === '+1' && !nc.variant) { nc.variant = '+1'; nc.baseName = old.baseName || old.name; }
     /* 공격 권한 승계: 이번 턴에 이미 공격했으면 유지, 소환된 턴이면 그대로 공격 불가 */
     nc.summonedTurn = old.summonedTurn;
     nc.attacked = old.attacked;

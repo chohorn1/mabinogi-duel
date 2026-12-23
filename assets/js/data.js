@@ -5599,7 +5599,7 @@ window.MD = window.MD || {};
        (예: 'g_goblin_ten#+1' · 'n_hunt#L' · 'n_hound#-1')
      · 원작 룰
        - -1 변종: 카드 레벨 = 영웅 레벨 - 1  (영웅 Lv.1 발동 불가 · Lv.2→Lv.1 · Lv.3→Lv.2 능력치/비용)
-       - +1 변종: 카드 레벨 = 영웅 레벨 + 1  (Lv.1→Lv.2 · Lv.2→Lv.3 · Lv.3→Lv.4 = Lv.3 능력치 + 비용 +1)
+       - +1 변종: 카드 레벨 = 영웅 레벨 + 1  (Lv.1→Lv.2 · Lv.2→Lv.3 · Lv.3→Lv.4 = Lv.4 외삽 — 능력치·효과·비용 강화)
                   발동 시 영웅 경험치(EXP) -1 소모 (EXP 0이면 발동 불가)
        - 속성 변종: 능력치·효과는 그대로, 발동 속성(자원)만 해당 속성으로 변경
        - 덱 페널티: 덱에 포함된 변종 카드 1장당 시작 HP -1 · 레벨업 HP 회복률 -2%p (기본 +25% → 최소 +10%)
@@ -5651,6 +5651,219 @@ window.MD = window.MD || {};
     return heroLv || 1;
   };
   const VARIANT_DEF_CACHE = {};
+  /* ============================================================
+     🔧 v64: +1 변종 Lv.4 외삽 스케일링
+     ------------------------------------------------------------
+     · 기본 카드의 Lv.3 = 영웅 Lv.3. +1 변종은 영웅 Lv.3 에서 Lv.4 로 발동한다.
+     · Lv.2 → Lv.3 사이의 실제 증가폭을 한 번 더 적용해 Lv.4 를 외삽한다.
+       - 크리처: atk = lv3 + max(공격형이면 최소 1, lv3.atk-lv2.atk) · hp = lv3 + max(1, lv3.hp-lv2.hp)
+                 def = lv3.def + (lv3.def > lv2.def ? 증가폭 : 0) · cost = lv3.cost + 1
+       - 효과 수치: eff/entry/death 배열(깊은 복사)의 같은 op·같은 숫자 필드가 lv3 > lv2 면 증가폭만큼 더한다.
+       - 패시브 숫자(최상위·중첩 객체) · 키워드 수치(mres:N 등) · 연사 횟수(multiHit) 도 같은 규칙.
+       - 변신 카드: 설명 문구의 괄호 스탯(예: 「야수: 데이빗」(9/18) → (11/20))도 같은 폭으로 외삽하고,
+         실제 변신 폼(토큰)은 MD.variantExtrapolateLevel 로 같은 규칙의 Lv.4 스탯을 쓴다(engine.js transformCreature).
+     · 고정 턴 수(transformAfterTurns.turns)처럼 레벨과 무관한 값은 증가하지 않았으므로 그대로 유지된다.
+     · 고정 효과(파괴·개구리 변신 등)처럼 Lv.3 과 효과가 완전히 같은 카드는 텍스트 끝에 ' (Lv.4)' 를 붙인다.
+     ============================================================ */
+  function l4Num(v) { return typeof v === 'number' && isFinite(v); }
+  function l4DeepCopy(o) { return JSON.parse(JSON.stringify(o)); }
+  function l4IsDigit(tok) { return /^[0-9]+$/.test(tok); }
+  /* 문구를 숫자 · 단어(한글/라틴) · 공백 · 문장부호 토큰으로 분해 (정규식 유니코드 클래스 없이 Duktape 호환) */
+  function l4Tokenize(s) {
+    const t = String(s == null ? '' : s), out = [];
+    let i = 0;
+    const isWord = function (c) { return (c >= 0xAC00 && c <= 0xD7A3) || (c >= 0x3131 && c <= 0x318E) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 0x00C0 && c <= 0x024F); };
+    while (i < t.length) {
+      const c = t.charCodeAt(i);
+      let j = i + 1;
+      if (c >= 48 && c <= 57) { while (j < t.length && t.charCodeAt(j) >= 48 && t.charCodeAt(j) <= 57) j++; }
+      else if (c === 32 || c === 9 || c === 10) { while (j < t.length && (t.charCodeAt(j) === 32 || t.charCodeAt(j) === 9 || t.charCodeAt(j) === 10)) j++; }
+      else if (isWord(c)) { while (j < t.length && isWord(t.charCodeAt(j))) j++; }
+      else if (c >= 0xD800 && c <= 0xDBFF && j < t.length) j = i + 2;   /* 서로게이트 쌍(이모지) */
+      out.push(t.slice(i, j)); i = j;
+    }
+    return out;
+  }
+  /* 설명 문구 숫자 외삽 — lv2·lv3 문구를 LCS 로 정렬(숫자 토큰은 기준점에서 제외)해 같은 자리의 숫자를
+     쌍으로 묶고, 실제 효과에서 확인된 증가 쌍(x2→x3)일 때만 같은 폭만큼 더한다. */
+  function l4ScaleText(t2, t3, pairs, statSetsIn) {
+    const t3s = String(t3 == null ? '' : t3);
+    if (t2 == null) return t3s;
+    const a = l4Tokenize(t2), b = l4Tokenize(t3s);
+    const n = a.length, m = b.length;
+    if (!n || !m) return t3s;
+    const eq = function (x, y) { return x === y && !l4IsDigit(x); };
+    const dp = [];
+    for (let i = 0; i <= n; i++) dp.push(new Array(m + 1).fill(0));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = eq(a[i], b[j]) ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    const out = b.slice();
+    /* 생물 스탯 표기 'A/B' (예: 분신(11/7) · 「야수: 데이빗」(9/18) · 3/3 경비병) — 토큰/자신의 실제 스탯표로만 대사 */
+    const slashIdx = {};
+    const statSets = statSetsIn || [];
+    for (let k = 1; k + 1 < m; k++) {
+      if (b[k] === '/' && l4IsDigit(b[k - 1]) && l4IsDigit(b[k + 1])) {
+        slashIdx[k - 1] = true; slashIdx[k + 1] = true;
+        const x3a = parseInt(b[k - 1], 10), x3h = parseInt(b[k + 1], 10);
+        for (let z = 0; z < statSets.length; z++) {
+          const st = statSets[z];
+          if (st.a2 === x3a && st.h2 === x3h && (st.a4 !== x3a || st.h4 !== x3h)) {
+            out[k - 1] = String(st.a4); out[k + 1] = String(st.h4);
+            break;
+          }
+        }
+      }
+    }
+    const pairOk = function (x2, x3) {
+      if (!pairs || !pairs.length) return false;
+      for (let z = 0; z < pairs.length; z++) if (pairs[z][0] === x2 && pairs[z][1] === x3) return true;
+      return false;
+    };
+    let i = 0, j = 0, pendA = [], pendB = [];
+    const flush = function () {
+      const na = pendA.filter(l4IsDigit);
+      const nb = pendB.filter(function (k) { return l4IsDigit(b[k]) && !slashIdx[k]; });
+      if (na.length && nb.length) {
+        const k = Math.min(na.length, nb.length);
+        for (let z = 0; z < k; z++) {
+          const x2 = parseInt(na[z], 10), x3 = parseInt(b[nb[z]], 10);
+          if (x3 > x2 && pairOk(x2, x3)) out[nb[z]] = String(x3 + (x3 - x2));
+        }
+      }
+      pendA = []; pendB = [];
+    };
+    while (i < n && j < m) {
+      if (eq(a[i], b[j])) { flush(); i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) { pendA.push(a[i]); i++; }
+      else { pendB.push(j); j++; }
+    }
+    while (i < n) { pendA.push(a[i]); i++; }
+    while (j < m) { pendB.push(j); j++; }
+    flush();
+    return out.join('');
+  }
+  /* Lv.2·Lv.3 레벨 정의 → Lv.4 외삽 레벨 정의 (깊은 복사 후 스케일링). 토큰(변신 폼)에도 그대로 쓴다. */
+  MD.variantExtrapolateLevel = function (lv2, lv3, opts) {
+    opts = opts || {};
+    if (!lv3) return null;
+    const o2 = lv2 || {};
+    const lv4 = l4DeepCopy(lv3);
+    const pairs = opts.pairs || [];
+    const rec = function (x2, x3) { if (l4Num(x2) && l4Num(x3) && x3 > x2) pairs.push([x2, x3]); };
+    if (opts.withCost) lv4.cost = (lv3.cost || 1) + 1;
+    /* 크리처 능력치 — 공격형은 최소 +1 · 벽/토템(atk 0)은 0 유지 · 체력은 최소 +1 */
+    if (l4Num(lv3.atk)) {
+      const dAtk = l4Num(o2.atk) ? (lv3.atk - o2.atk) : 0;
+      lv4.atk = lv3.atk + Math.max(lv3.atk > 0 ? 1 : 0, dAtk); rec(o2.atk, lv3.atk);
+    }
+    if (l4Num(lv3.hp)) {
+      const dHp = l4Num(o2.hp) ? (lv3.hp - o2.hp) : 0;
+      lv4.hp = lv3.hp + Math.max(1, dHp); rec(o2.hp, lv3.hp);
+    }
+    if (l4Num(lv3.def)) {
+      const dDef = l4Num(o2.def) ? (lv3.def - o2.def) : 0;
+      lv4.def = lv3.def + (dDef > 0 ? dDef : 0); rec(o2.def, lv3.def);
+    }
+    /* 효과 배열(eff · entry · death) — 같은 op 의 숫자 필드 증가폭만큼 외삽 */
+    ['eff', 'entry', 'death'].forEach(function (f) {
+      if (!Array.isArray(lv4[f])) return;
+      const arr3 = lv4[f], arr2 = Array.isArray(o2[f]) ? o2[f] : [];
+      const used = {};
+      arr3.forEach(function (o3, i) {
+        if (!o3 || typeof o3 !== 'object') return;
+        let i2 = -1;
+        if (arr2[i] && arr2[i].op === o3.op && !used[i]) i2 = i;
+        else {
+          let want = 0, seen = 0;
+          for (let j = 0; j <= i; j++) if (arr3[j] && arr3[j].op === o3.op) want++;
+          for (let j = 0; j < arr2.length; j++) {
+            if (arr2[j] && arr2[j].op === o3.op && !used[j]) { seen++; if (seen === want) { i2 = j; break; } }
+          }
+        }
+        if (i2 < 0) return;
+        used[i2] = true;
+        const o2o = arr2[i2];
+        Object.keys(o3).forEach(function (k) {
+          if (k === 'op' || !l4Num(o3[k])) return;
+          if (l4Num(o2o[k]) && o3[k] > o2o[k]) { const nv = o3[k] + (o3[k] - o2o[k]); rec(o2o[k], o3[k]); arr3[i][k] = nv; }
+        });
+      });
+    });
+    /* 최상위 숫자 필드(패시브) — cost/atk/hp/def 제외 */
+    Object.keys(lv4).forEach(function (k) {
+      if (k === 'atk' || k === 'hp' || k === 'def' || k === 'cost') return;
+      if (l4Num(lv4[k]) && l4Num(o2[k]) && lv4[k] > o2[k]) { rec(o2[k], lv4[k]); lv4[k] = lv4[k] + (lv4[k] - o2[k]); }
+    });
+    /* 중첩 객체 숫자 필드 (turnRes.v · attackBuff · spellTrigger · healBuff · atkPerGrave · onEnemyDeath · onFatalTransform · healOnTransform 등) */
+    Object.keys(lv4).forEach(function (k) {
+      const o4 = lv4[k], p2 = o2[k];
+      if (!o4 || typeof o4 !== 'object' || Array.isArray(o4) || !p2 || typeof p2 !== 'object' || Array.isArray(p2)) return;
+      Object.keys(o4).forEach(function (kk) {
+        if (k === 'transformAfterTurns' && kk === 'turns') return;   /* 변신까지의 턴 수는 고정 */
+        if (l4Num(o4[kk]) && l4Num(p2[kk]) && o4[kk] > p2[kk]) { rec(p2[kk], o4[kk]); o4[kk] = o4[kk] + (o4[kk] - p2[kk]); }
+      });
+    });
+    /* 키워드 수치 (mres:2 → 3 등) */
+    if (Array.isArray(lv4.kw)) {
+      const map2 = {};
+      (Array.isArray(o2.kw) ? o2.kw : []).forEach(function (k) {
+        const p = String(k).split(':'); if (p.length >= 2) map2[p[0]] = parseFloat(p[1]);
+      });
+      lv4.kw = lv4.kw.map(function (k) {
+        const p = String(k).split(':');
+        if (p.length < 2) return k;
+        const v3 = parseFloat(p[1]), v2 = map2[p[0]];
+        if (!isFinite(v3) || !isFinite(v2) || v3 <= v2) return k;
+        rec(v2, v3);
+        return p[0] + ':' + (v3 + (v3 - v2));
+      });
+    }
+    /* 연사(multiHit): 배열이면 다음 단계 값을 스칼라로 (mkCreature 가 Lv.4 레벨 정의에서 스칼라로 읽는다) */
+    if (Array.isArray(lv4.multiHit)) {
+      const a3 = lv4.multiHit, a2 = Array.isArray(o2.multiHit) ? o2.multiHit : [];
+      const last = a3[a3.length - 1];
+      const prev = a3.length >= 2 ? a3[a3.length - 2] : (l4Num(a2[a2.length - 1]) ? a2[a2.length - 1] : last - 1);
+      const next = (l4Num(last) ? last : 1) + Math.max(1, (l4Num(last) && l4Num(prev)) ? (last - prev) : 1);
+      rec(last, next);
+      lv4.multiHit = next;
+    }
+    /* 생물 스탯표(A/B) 대사 — 자신의 스탯 + 변신·소환 토큰(고정 토큰 포함)의 스탯 */
+    const statSets = opts.statSets || [];
+    if (l4Num(lv3.atk) && l4Num(lv3.hp)) statSets.push({ a2: lv3.atk, h2: lv3.hp, a4: lv4.atk, h4: lv4.hp });
+    /* 변신 폼(토큰) · 소환 토큰 · 상대 변신 카드의 lv2→lv3 변화 쌍도 문구 외삽에 반영 (예: 「야수: 데이빗」(9/18) → (11/20)) */
+    if (opts.gatherTargets) {
+      const refIds = [];
+      ['transformAfterTurns', 'onFatalTransform'].forEach(function (ck) {
+        const to = lv3[ck] && lv3[ck].to;
+        if (to && refIds.indexOf(to) < 0) refIds.push(to);
+      });
+      ['eff', 'entry', 'death'].forEach(function (f) {
+        (Array.isArray(lv3[f]) ? lv3[f] : []).forEach(function (o) { if (o && o.token && refIds.indexOf(o.token) < 0) refIds.push(o.token); });
+      });
+      refIds.forEach(function (rid) {
+        const td = MD.TOKENS[rid] || MD.CARD[rid];
+        if (!td) return;
+        if (Array.isArray(td.lv) && td.lv.length >= 3) {
+          const tv = MD.variantExtrapolateLevel(td.lv[1], td.lv[2], { withCost: false, pairs: pairs, gatherTargets: false, statSets: statSets });
+          if (tv && l4Num(td.lv[2].atk) && l4Num(td.lv[2].hp)) statSets.push({ a2: td.lv[2].atk, h2: td.lv[2].hp, a4: tv.atk, h4: tv.hp });
+        } else if (l4Num(td.atk) && l4Num(td.hp)) {
+          statSets.push({ a2: td.atk, h2: td.hp, a4: td.atk, h4: td.hp });
+        }
+      });
+    }
+    /* 설명 문구 숫자 외삽 — 실제 효과에서 확인된 증가 쌍과 맞을 때만 */
+    lv4.text = l4ScaleText(o2.text, lv3.text, pairs, statSets);
+    /* 효과가 Lv.3 과 완전히 같으면(고정 효과 주문: 파괴·개구리 변신 등) 텍스트에 (Lv.4) 표시 */
+    const sig = function (L) {
+      const c = Object.assign({}, L);
+      delete c.cost; delete c.lv4; delete c.variantShift; delete c.text;
+      return JSON.stringify(c);
+    };
+    if (sig(lv4) === sig(lv3) && lv4.text === lv3.text) {
+      lv4.text = String(lv3.text == null ? '' : lv3.text) + ' (Lv.4)';
+      lv4.lv4Fixed = true;
+    }
+    return lv4;
+  };
   /* 기본 카드 + 변종 태그 → 변종 카드 정의 (def.lv[영웅레벨-1] 이 그 영웅 레벨에서의 실제 능력치/비용) */
   MD.variantDef = function (baseId, tag) {
     const base = MD.CARD[baseId];
@@ -5660,8 +5873,11 @@ window.MD = window.MD || {};
     const kind = MD.variantKind(tag);
     let lvArr;
     if (kind === 'plus') {
+      /* v64: Lv.4 = Lv.2→Lv.3 증가폭을 외삽한 능력치·효과 + 비용 +1 (더 이상 Lv.3 복사 + 비용만 오르지 않는다) */
+      const lv2 = base.lv[1] || base.lv[0];
       const lv3 = base.lv[2] || base.lv[1];
-      const lv4 = Object.assign({}, lv3, { cost: (lv3.cost || 1) + 1, lv4: true, variantShift: 1 });
+      const lv4 = MD.variantExtrapolateLevel(lv2, lv3, { withCost: true, gatherTargets: true, pairs: [] }) || {};
+      lv4.lv4 = true; lv4.variantShift = 1;
       lvArr = [
         Object.assign({}, base.lv[1], { variantShift: 1 }),
         Object.assign({}, base.lv[2], { variantShift: 1 }),

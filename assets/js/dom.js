@@ -229,7 +229,7 @@
       const cost = (Core.variantCreateCost ? Core.variantCreateCost(tag) : 0);
       const can = !owned && ownBase && gold >= cost;
       let desc = sh.desc || '';
-      if (tag === '+1') desc = '영웅 Lv.1→Lv.2 · Lv.2→Lv.3 · Lv.3→Lv.4(비용 +1) 능력치로 발동 · 발동 시 영웅 EXP -1';
+      if (tag === '+1') desc = '영웅 Lv.1→Lv.2 · Lv.2→Lv.3 · Lv.3→Lv.4(능력치·효과·비용 강화)로 발동 · 발동 시 영웅 EXP -1';
       else if (tag === '-1') desc = '영웅 Lv.2→Lv.1 · Lv.3→Lv.2 능력치로 발동 · 영웅 Lv.1에서는 발동 불가';
       else if (MD.ATTRS[tag]) desc = '발동 속성(자원)만 ' + MD.ATTRS[tag].name + '(' + tag + ')로 변경 · 능력치·효과 유지';
       return `<div class="vb-row${owned ? ' owned' : ''}${curTag === tag ? ' current' : ''}" data-variant-row="${UI.esc(vid)}" data-variant-tag="${UI.esc(tag)}">
@@ -296,15 +296,19 @@
     const own = Core.ownCount(id);
     const startLv = Math.max(1, Math.min(3, opt.curLv || 1));
     const bigW = 'clamp(210px, 60vw, 270px)';
-    /* v63: 🧬 변종 카드 상세 — 레벨 표는 원본 카드의 Lv.1~3, 큰 카드는 영웅 레벨 기준 변종 능력치 */
+    /* v63: 🧬 변종 카드 상세 — 큰 카드는 영웅 레벨 기준 변종 능력치 */
+    /* v64: +1/−1 변종 레벨 표는 영웅 Lv.별 실제 변종 레벨(→ Lv.3 · → Lv.4)과 그 능력치·효과를 그대로 보여 준다 */
     const vSp = MD.splitVariantId ? MD.splitVariantId(id) : { baseId: id, tag: null };
     const isVar = !!vSp.tag;
+    const isVarShift = isVar && (vSp.tag === '+1' || vSp.tag === '-1');
     const baseDef = isVar ? (MD.CARD[vSp.baseId] || def) : def;
     const lvRows = [1, 2, 3].map(lv => {
-      const L = baseDef.lv[lv - 1];
+      const L = isVarShift ? def.lv[lv - 1] : baseDef.lv[lv - 1];
+      const effLv = MD.cardEffectiveLevel ? MD.cardEffectiveLevel(id, lv) : lv;
       const stat = baseDef.type === 'creature' ? `${L.atk} / ${L.def || 0} / ${L.hp}` : '주문';
+      const lvLbl = isVarShift ? (effLv < 1 ? ('영웅 Lv.' + lv + ' → 발동 불가') : ('영웅 Lv.' + lv + ' → Lv.' + effLv)) : ('Lv.' + lv);
       return `<tr class="lv${lv}${lv === startLv ? ' cur-lv' : ''}" data-row-lv="${lv}">
-        <td class="badge-${['I', 'II', 'III'][lv - 1]}">Lv.${lv}</td>
+        <td class="badge-${['I', 'II', 'III'][lv - 1]} lv-row-lbl">${lvLbl}</td>
         <td>${L.cost}${baseDef.attr}</td>
         <td>${stat}</td>
         <td class="tl">${UI.esc(L.text || '—')}</td>
@@ -379,8 +383,8 @@
         `</div>` +
         (kwLegend ? `<div class="kw-legend">${kwLegend}</div>` : '') +
       `</div>` +
-      `<table class="lv-table"><thead><tr><th>${isVar ? '원본 레벨' : '레벨'}</th><th>비용</th><th>${def.type === 'creature' ? '공격 / 방어 / 체력' : '분류'}</th><th>효과</th></tr></thead><tbody>${lvRows}</tbody></table>` +
-      (def.type === 'creature' ? `<div style="font-size:11px;color:var(--dim);margin-top:6px">공격력 ⚔(중앙 사각 배지) · 방어력 🛡(좌측 방패, 모든 받는 피해 감소) · 체력 ♥(우측 빨간 구슬) · 비용은 상단 속성 코스트 아이콘. Lv.1→2→3은 영웅 레벨업으로 강화됩니다.${isVar ? ' (변종 카드는 영웅 레벨에 ±1 이동한 레벨 능력치로 발동합니다)' : ''}</div>` : '') +
+      `<table class="lv-table"><thead><tr><th>${isVarShift ? '변종 레벨' : (isVar ? '원본 레벨' : '레벨')}</th><th>비용</th><th>${def.type === 'creature' ? '공격 / 방어 / 체력' : '분류'}</th><th>효과</th></tr></thead><tbody>${lvRows}</tbody></table>` +
+      (def.type === 'creature' ? `<div style="font-size:11px;color:var(--dim);margin-top:6px">공격력 ⚔(중앙 사각 배지) · 방어력 🛡(좌측 방패, 모든 받는 피해 감소) · 체력 ♥(우측 빨간 구슬) · 비용은 상단 속성 코스트 아이콘. Lv.1→2→3은 영웅 레벨업으로 강화됩니다.${isVar ? ' (변종 카드는 영웅 레벨에 ±1 이동한 레벨 능력치로 발동하며, +1 변종 Lv.4는 Lv.2→Lv.3 증가폭을 외삽한 능력치·효과 + 비용 +1입니다)' : ''}</div>` : '') +
       `<div class="modal-actions">${actions}<button class="btn ghost" data-act="close">닫기</button></div>`;
     /* 팩 개봉 결과 위에서 열리면(z250) 상세 모달을 그 위(z260)로 올린다 — 닫아도 팩 결과는 그대로 유지 */
     const packOv = document.getElementById('pack-overlay');

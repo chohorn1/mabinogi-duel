@@ -76,6 +76,68 @@
     return { iid: 'h' + (state.iid++), id: id, graveCost: graveCost || 0 };
   }
 
+
+  /* ---------- fusion / evolution (선택 카드 전용) ---------- */
+  function fusionRecipe(idA, idB) {
+    if (!idA || !idB || !MD.fusionResult) return null;
+    return MD.fusionResult(idA, idB);
+  }
+  E.fusionRecipe = fusionRecipe;
+  function canFuseHand(state, pIdx, iidA, iidB) {
+    if (!state || state.winner != null || state.active !== pIdx) return false;
+    const p = P(state, pIdx); if (!p || p.actionsLeft <= 0) return false;
+    if (!iidA || !iidB || iidA === iidB) return false;
+    const a = p.hand.find(x => x.iid === iidA);
+    const b = p.hand.find(x => x.iid === iidB);
+    if (!a || !b) return false;
+    const rec = fusionRecipe(a.id, b.id);
+    if (!rec) return false;
+    return !!MD.CARD[rec.result];
+  }
+  E.canFuseHand = canFuseHand;
+
+  function evolveCardDef(def, heroLv) {
+    if (!def || !def.evolveOnHeroLevel || !def.evolveTo) return null;
+    if (heroLv < def.evolveOnHeroLevel) return null;
+    const to = MD.CARD[def.evolveTo];
+    if (!to) return null;
+    return { toId: def.evolveTo, toDef: to };
+  }
+
+  function applyEvolutions(state, pIdx, reason) {
+    const p = P(state, pIdx); if (!p) return;
+    const heroLv = p.lv || 1;
+    // hand
+    for (let i = 0; i < p.hand.length; i++) {
+      const h = p.hand[i]; if (!h) continue;
+      const def = MD.CARD[h.id]; const ev = evolveCardDef(def, heroLv);
+      if (!ev) continue;
+      const fromId = h.id, fromName = def.name;
+      h.id = ev.toId;
+      emit(state, { t: 'evolve', p: pIdx, where: 'hand', iid: h.iid, from: fromId, to: ev.toId, name: ev.toDef.name, fromName: fromName, reason: reason || 'levelup' });
+      log(state, p.name + ': ' + fromName + ' → ' + ev.toDef.name + ' 각성!');
+    }
+    // field
+    for (let lane = 0; lane < 5; lane++) {
+      const c = p.lanes[lane]; if (!c || c.isToken) continue;
+      const def = MD.CARD[c.cid]; const ev = evolveCardDef(def, heroLv);
+      if (!ev) continue;
+      const fromId = c.cid, fromName = c.name;
+      const oldMax = c.maxHp || 1; const oldHp = c.hp || 1;
+      const nc = mkCreature(state, pIdx, ev.toId, heroLv, { graveCost: c.graveCost || 0 });
+      // preserve runtime state
+      nc.iid = c.iid; nc.summonedTurn = c.summonedTurn; nc.fresh = c.fresh; nc.attacked = c.attacked;
+      nc.poison = c.poison || 0; nc.silenced = !!c.silenced;
+      // preserve HP damage proportionally
+      const lost = Math.max(0, oldMax - oldHp);
+      nc.hp = Math.max(1, (nc.maxHp || 1) - lost);
+      if (nc.hp > nc.maxHp) nc.hp = nc.maxHp;
+      p.lanes[lane] = nc;
+      emit(state, { t: 'evolve', p: pIdx, where: 'field', lane: lane, iid: nc.iid, from: fromId, to: ev.toId, name: nc.name, fromName: fromName, atk: nc.atk, hp: nc.hp, maxHp: nc.maxHp, def: nc.def || 0, reason: reason || 'levelup' });
+      log(state, p.name + ': ' + fromName + ' → ' + nc.name + ' 각성! (' + (lane+1) + '번 레인)');
+    }
+  }
+  E.applyEvolutions = applyEvolutions;
   function mkCreature(state, ownerIdx, id, lv, opts) {
     opts = opts || {};
     const p = P(state, ownerIdx);
@@ -1422,6 +1484,8 @@
         emit(state, { t: 'levelup', p: pIdx, lv: p.lv, hp: p.hp, maxHp: p.maxHp, hpGain, resGain, left: p.actionsLeft });
         log(state, p.name + ': 영웅 Lv.' + p.lv + ' 레벨 업! (HP +' + hpGain + ')');
         gainXp(state, pIdx, 2, 'action');
+        /* 선택 카드 전용: 영웅 레벨 업 시 각성 */
+        applyEvolutions(state, pIdx, 'levelup');
         break;
       }
       case 'recall': {
@@ -1448,6 +1512,29 @@
         p.cemetery.forEach(c => p.hand.push(mkHandCard(state, c.id, c.graveCost || 0)));
         p.cemetery = [];
         p.actionsLeft -= 1; p.acted = { type: 'recall', n };
+        gainXp(state, pIdx, 2, 'action');
+        break;
+      }
+      case 'fuse': {
+        if (p.actionsLeft <= 0) return { ok: false, error: 'no_actions' };
+        const aIid = action.iidA, bIid = action.iidB;
+        if (!aIid || !bIid || aIid === bIid) return { ok: false, error: 'bad_fuse' };
+        const ia = p.hand.findIndex(x => x.iid === aIid);
+        const ib = p.hand.findIndex(x => x.iid === bIid);
+        if (ia < 0 || ib < 0 || ia === ib) return { ok: false, error: 'no_card' };
+        const cardA = p.hand[ia], cardB = p.hand[ib];
+        const rec = fusionRecipe(cardA.id, cardB.id);
+        if (!rec || !MD.CARD[rec.result]) return { ok: false, error: 'no_fuse_recipe' };
+        // remove higher index first
+        const first = Math.max(ia, ib), second = Math.min(ia, ib);
+        const removed1 = p.hand.splice(first, 1)[0];
+        const removed2 = p.hand.splice(second, 1)[0];
+        const graveCost = Math.max(removed1.graveCost || 0, removed2.graveCost || 0);
+        const newCard = mkHandCard(state, rec.result, graveCost);
+        p.hand.push(newCard);
+        p.actionsLeft -= 1; p.acted = { type: 'fuse', a: cardA.id, b: cardB.id, result: rec.result };
+        emit(state, { t: 'fuse', p: pIdx, a: cardA.id, b: cardB.id, aName: (MD.CARD[cardA.id]||{}).name || cardA.id, bName: (MD.CARD[cardB.id]||{}).name || cardB.id, result: rec.result, name: MD.CARD[rec.result].name, iid: newCard.iid, left: p.actionsLeft });
+        log(state, p.name + ': 융합! ' + ((MD.CARD[cardA.id]||{}).name||cardA.id) + ' + ' + ((MD.CARD[cardB.id]||{}).name||cardB.id) + ' → ' + MD.CARD[rec.result].name);
         gainXp(state, pIdx, 2, 'action');
         break;
       }
@@ -2060,6 +2147,27 @@
       // 버려서 얻는 속성 자원이 지금 당장 필요한 카드가 있는가
       if ((p.res[loDef.attr] || 0) < 3) dScore += 0.4;
       cands.push({ action: { type: 'discard', iid: lo.iid }, score: dScore });
+    }
+
+    // --- fuse (선택 카드 전용 융합) ---
+    if (MD.FUSIONS && p.hand.length >= 2) {
+      for (let i = 0; i < p.hand.length; i++) {
+        for (let j = i + 1; j < p.hand.length; j++) {
+          const a = p.hand[i], b = p.hand[j];
+          const rec = fusionRecipe(a.id, b.id);
+          if (!rec || !MD.CARD[rec.result]) continue;
+          const resDef = MD.CARD[rec.result];
+          const ra = MD.RARITY_ORDER.indexOf(resDef.rarity);
+          const aa = MD.RARITY_ORDER.indexOf((MD.CARD[a.id]||{}).rarity);
+          const bb = MD.RARITY_ORDER.indexOf((MD.CARD[b.id]||{}).rarity);
+          const rarGain = ((aa<0?5:aa) + (bb<0?5:bb))/2 - (ra<0?5:ra);
+          let fs = 7.2 + Math.max(0, rarGain) * 1.2;
+          const Lr = (resDef.lv || [])[Math.max(0, p.lv-1)] || resDef.lv[0];
+          if (Lr && (p.res[resDef.attr] || 0) >= (Lr.cost || 0)) fs += 1.5;
+          if (p.hand.length <= 2) fs -= 1.0;
+          cands.push({ action: { type: 'fuse', iidA: a.iid, iidB: b.iid, result: rec.result }, score: fs });
+        }
+      }
     }
 
     // --- plays ---

@@ -516,7 +516,8 @@ window.MD = window.MD || {};
   // ---- 골드 (G) +5 ----
   C.push({
     id: 'g_squire', name: '신출내기 기사', attr: 'G', type: 'creature', rarity: 'common',
-    lore: '갑옷이 아직 몸에 푹 처지지만, 창끝만큼은 누구보다 곧게 뻗는다.',
+    lore: '갑옷이 아직 몸에 푹 처지지만, 창끝만큼은 누구보다 곧게 뻗는다. 영웅이 강해지면 진짜 기사로 각성한다.',
+    evolveOnHeroLevel: 2, evolveTo: 'l_paladin',
     lv: [
       { cost: 2, atk: 2, hp: 2, kw: ['rush'], text: '속공' },
       { cost: 4, atk: 4, hp: 4, kw: ['rush'], text: '속공' },
@@ -4771,6 +4772,22 @@ window.MD = window.MD || {};
     Object.keys(pc).forEach(function (p) { parts.push((pk[p] || ('📦 ' + p + ' 팩')) + ' ×' + pc[p]); });
     if (rw.card && MD.CARD[rw.card]) parts.push('🃏 ' + MD.CARD[rw.card].name + ' 확정');
     return parts.join(' · ');
+  };
+
+  /* ---------------- 융합/진화 (선택 카드 전용) ---------------- */
+  // 손패의 카드 2장을 행동 1회로 융합해 결과 카드 1장을 손패에 만든다. (일부 카드만)
+  MD.FUSIONS = [
+    { a: 'm_ice_mage', b: 'm_storm', result: 'm_witchlady', label: '얼음+번개 = 폭풍의 탑주' },
+    { a: 'n_wolf', b: 'n_fox', result: 'n_avatar', label: '늑대+여우 = 자연의 화신' },
+    { a: 'd_skeleton', b: 'd_ghoul', result: 'd_vampire', label: '해골+구울 = 밤의 뱀파이어' }
+  ];
+  MD.fusionResult = function (idA, idB) {
+    if (!idA || !idB || idA === idB) return null;
+    return MD.FUSIONS.find(r => (r.a === idA && r.b === idB) || (r.a === idB && r.b === idA)) || null;
+  };
+  MD.fusionsFor = function (id) {
+    if (!id) return [];
+    return MD.FUSIONS.filter(r => r.a === id || r.b === id);
   };
 
   /* ---------------- 효과 설명(키워드 한 줄) ---------------- */

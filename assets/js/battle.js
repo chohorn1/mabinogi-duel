@@ -15,7 +15,7 @@
 
   B.state = null; B.myIdx = 0; B.busy = false; B.mode = 'quick'; B.meta = {};
   B.config = null;
-  B.sel = null; B.targetMode = null; B.gatherMode = false;
+  B.sel = null; B.fuseSel = null; B.targetMode = null; B.gatherMode = false;
   B.pvpTimer = null; B.pvpVersion = 0; B.lastSeq = 0; B.tauntShown = false; B.resultShown = false;
   B.autoToken = 0; B.autoTimer = null; B.autoActive = false;   /* v30: GM 자동 전투 루프 토큰·타이머·진행 상태 */
   B.autoStallTicks = 0; B.GM_AUTO_BUSY_STUCK_MS = 30000;      /* v31: 자동 전투 워치독 — 멈춤 연속 틱 · busy 고착 해제 기준(30초) */
@@ -394,33 +394,42 @@
     const def = MD.CARD[h.id]; const L = def.lv[me.lv - 1];
     const cost = E.cardCostNow(st(), B.myIdx, h); // 기본 비용 + 무덤 비용
     const affordable = (me.res[def.attr] || 0) >= cost;
-    const canPlayNow = active && E.canPlay(st(), B.myIdx, h.iid);
-    /* v36: 밝기(cant)도 정렬(handDisplayOrder)과 똑같이 '지금 낼 수 있는 카드(canPlay)' 기준으로 통일.
-       자원은 충분하지만 대상 없음·필드 가득 등으로 낼 수 없는 카드도 어둡게(cant) 표시하고 사유 배지를 단다. */
-    const blockReason = canPlayNow ? '' : ((E.playBlockReason && E.playBlockReason(st(), B.myIdx, h.iid)) || 'unplayable');
-    const cls = (B.sel === h.iid ? 'selected ' : '') + (!active ? 'dim ' : '') + ((active && !canPlayNow) ? 'cant ' : '') + (canPlayNow && B.sel !== h.iid ? 'canplay ' : '');
-    /* v14: data-playable(지금 낼 수 있는지)·data-hand-idx(원본 hand 인덱스) — 표시 순서와 원본 인덱스를 분리해 둔다.
-       클릭·소환·버리기·상세 핸들러는 종전대로 dataset.iid → 원본 hand의 iid 조회만 사용한다. */
-    const el = UI.cardEl(h.id, { lv: me.lv, cls: cls, dataset: { iid: h.iid, name: def.name, playable: canPlayNow ? '1' : '0', reason: blockReason || '', handIdx: String(handIdx == null ? -1 : handIdx) } });
-    if (cost !== L.cost) {
-      const cs = el.querySelector('.cost-gem .cost-num'); if (cs) cs.textContent = cost;
-      const row = el.querySelector('.cost-gem .cost-row');
-      if (row) { row.className = UI.costRowCls(cost); row.innerHTML = UI.costIcons(def.attr, cost); }
-      const cg = el.querySelector('.cost-gem'); if (cg) { cg.classList.add('grave-up'); cg.title = '무덤 비용 +' + (h.graveCost || 0); }
+    const playable = active && E.canPlay(st(), B.myIdx, h.iid);
+    const sel = B.sel === h.iid;
+    let canFuseWithSel = false;
+    if (B.sel && B.sel !== h.iid && active && MD.fusionResult) {
+      const selH = me.hand.find(x => x.iid === B.sel);
+      if (selH) canFuseWithSel = !!MD.fusionResult(selH.id, h.id);
     }
-    if (active && !affordable) el.querySelector('.cost-gem').classList.add('unaff');
-    /* v36: 자원은 충분한데 대상 없음/필드 가득으로 지금 못 내는 카드 → 코스트 보석은 그대로 두고 사유 배지만 표시 */
-    if (active && affordable && !canPlayNow) {
-      const chip = document.createElement('div');
-      chip.className = 'hand-reason-chip' + (blockReason === 'board_full' ? ' full' : '');
-      chip.textContent = handBlockLabel(blockReason);
-      chip.title = blockReason === 'board_full' ? '필드에 빈 레인이 없어 지금은 낼 수 없습니다' : (blockReason === 'no_target' ? '지정할 대상이 없어 지금은 낼 수 없습니다' : '지금은 낼 수 없습니다');
-      el.appendChild(chip);
+    const dis = !playable;
+    const refuse = (!playable && !sel) ? ' refuse' : '';
+    const tip = (!playable && !B.targetMode) ? E.playRefuseReason(st(), B.myIdx, h.iid) : '';
+    const el = UI.cardEl(h.id, { lv: me.lv, cls: (sel ? 'selected ' : '') + (dis ? 'dim ' : '') + (canFuseWithSel ? 'fuse-cand ' : '') + 'hand' + refuse, smallStats: true });
+    el.dataset.iid = h.iid;
+    if (tip) { el.dataset.tip = tip; el.classList.add('has-tip'); }
+    if (h.graveCost) {
+      const b = el.querySelector('.cost-pill');
+      const label = h.graveCost > 0 ? ('(+' + h.graveCost + ')') : '(할인)';
+      if (b) b.innerHTML = `${cost}<span class="cost-note" style="margin-left:2px;font-size:8px;opacity:.9">${label}</span>`;
     }
-    return el;
+    if (!affordable) { const b = el.querySelector('.cost-pill'); if (b) b.style.filter = 'grayscale(.7) brightness(.7)'; }
+    // fan layout
+    const mid = (me.hand.length - 1) / 2;
+    const i = (handIdx == null ? me.hand.indexOf(h) : handIdx);
+    const rot = (i - mid) * 3.2;
+    const lift = Math.abs(i - mid) * 2;
+    const wrap = document.createElement('div');
+    wrap.className = 'hand-card-slot';
+    wrap.style.transform = `translateY(${lift}px) rotate(${rot}deg)`;
+    if (canFuseWithSel) {
+      const badge = document.createElement('div');
+      badge.className = 'fuse-badge';
+      badge.textContent = '융합';
+      el.appendChild(badge);
+    }
+    wrap.appendChild(el);
+    return wrap;
   }
-
-  function handStripWidthClass() { return 'hstrip-hand'; }
 
   /* v14: 전투 손패 '표시 순서'만 안정 정렬 — 지금 낼 수 있는 카드(canPlay) → 맨 앞(왼쪽), 못 내는 카드 → 뒤(오른쪽).
      · 원본 me.hand 배열과 인덱스는 절대 변경하지 않는다(PvP 동기화·소환·버리기·AI 모두 원본 hand/iid 기준).
@@ -471,7 +480,15 @@
         const def = MD.CARD[h.id]; const L = def.lv[me.lv - 1];
         const okPlay = act && E.canPlay(s, my, h.iid);
         const tag = def.type === 'creature' ? '크리처' : '주문';
-        selBar = `<div class="sel-bar"><span class="sel-name">${UI.esc(def.name)} <small>Lv.${me.lv} · ${L.cost}${def.attr} · ${tag}${def.spellCat ? ' · ' + def.spellCat + '/' + def.castMode : ''}${def.spellCats ? ' · ' + def.spellCats.join('/') : ''}</small></span>` +
+        const fuseHints = (MD.fusionsFor ? MD.fusionsFor(h.id) : []).map(rec => {
+          const other = rec.a === h.id ? rec.b : rec.a;
+          const oName = (MD.CARD[other]||{}).name || other;
+          const rName = (MD.CARD[rec.result]||{}).name || rec.result;
+          const hasOther = me.hand.some(x => x.id === other);
+          return `${oName}${hasOther ? '(보유)' : ''}→${rName}`;
+        });
+        const fuseTip = fuseHints.length ? `<small style="margin-left:8px;color:#ffd77a">융합 가능: ${UI.esc(fuseHints.join(' / '))} (다른 카드를 탭)</small>` : '';
+        selBar = `<div class="sel-bar"><span class="sel-name">${UI.esc(def.name)} <small>Lv.${me.lv} · ${L.cost}${def.attr} · ${tag}${def.spellCat ? ' · ' + def.spellCat + '/' + def.castMode : ''}${def.spellCats ? ' · ' + def.spellCats.join('/') : ''}</small>${fuseTip}</span>` +
           `<button class="btn ${okPlay ? '' : 'dis'}" id="btn-use">${def.type === 'creature' ? '소환' : '시전'}</button>` +
           `<button class="btn blue" id="btn-discard">버리기 <small>+1${def.attr}</small></button>` +
           `<button class="btn ghost" id="btn-detail">상세</button>` +
@@ -620,7 +637,26 @@
   function onHandCard(iid) {
     if (B.busy) return;
     if (B.targetMode) { if (B.targetMode.iid === iid) { B.targetMode = null; render(); return; } }
-    B.sel = (B.sel === iid) ? null : iid; B.targetMode = null; B.gatherMode = false;
+    if (B.sel && B.sel !== iid && MD.fusionResult) {
+      const me = P(B.myIdx);
+      const a = me.hand.find(x => x.iid === B.sel);
+      const b = me.hand.find(x => x.iid === iid);
+      if (a && b) {
+        const rec = MD.fusionResult(a.id, b.id);
+        if (rec) {
+          if (!myTurn() || !(me.actionsLeft > 0)) { UI.toast('남은 행동이 없습니다 — 턴을 종료하세요'); return; }
+          const rname = (MD.CARD[rec.result] || {}).name || rec.result;
+          UI.confirm('카드 융합', `${a && MD.CARD[a.id] ? MD.CARD[a.id].name : a.id} + ${b && MD.CARD[b.id] ? MD.CARD[b.id].name : b.id} → ${rname}
+
+두 카드를 합쳐 새 카드 1장을 손패에 만듭니다. (행동 1회 소모)`, '융합').then(ok => {
+            if (!ok) return;
+            doAction({ type: 'fuse', iidA: B.sel, iidB: iid });
+          });
+          return;
+        }
+      }
+    }
+    B.sel = (B.sel === iid) ? null : iid; B.fuseSel = null; B.targetMode = null; B.gatherMode = false;
     AU.click(); render();
   }
   function onUse() {
@@ -872,6 +908,10 @@
       case 'discard': return `${p.name}: 카드를 버리고 자원을 모읍니다`;
       case 'levelup': return `${p.name}: 영웅 레벨 업!`;
       case 'recall': return `${p.name}: 묘지 재생!`;
+      case 'fuse': {
+        const r = (MD.CARD && MD.CARD[act.result]) ? MD.CARD[act.result].name : ((act.result && MD.CARD && MD.CARD[act.result]) ? MD.CARD[act.result].name : '새 카드');
+        return `${p.name}: 카드 융합! → ${r}`;
+      }
       case 'play': {
         const card = p.hand.find(h => h.iid === act.iid);
         if (!card) return `${p.name}의 행동`;
@@ -1290,6 +1330,36 @@
         FX.floatNum(pos.x, pos.y - 16, '변신!', 'magic');
         AU.magic();
         await sleep(220);
+        break;
+      }
+      case 'evolve': {
+        if (ev.where === 'field' && ev.lane != null) {
+          const pos = laneCenter(ev.p, ev.lane);
+          FX.ring(pos.x, pos.y, '#7ef2ff', 170);
+          FX.burst(pos.x, pos.y, { count: 18, color: ['#7ef2ff', '#ffe27a', '#ffffff'], speed: 4.8, size: 3.2, life: .7, shape: 'star' });
+          FX.floatNum(pos.x, pos.y - 18, '각성!', 'heal big');
+          AU.levelup();
+          popInCardAt(ev.p, ev.lane, ev.to, P(ev.p).lv, false, { name: ev.name, attr: (MD.CARD[ev.to]||{}).attr, art: MD.Art.card(ev.to), atk: ev.atk, hp: ev.hp, def: ev.def||0 });
+          await sleep(260);
+        } else {
+          const mePos = heroOrbCenter(ev.p);
+          FX.ring(mePos.x, mePos.y, '#7ef2ff', 140);
+          FX.burst(mePos.x, mePos.y, { count: 10, color: ['#7ef2ff', '#ffe27a', '#fff'], speed: 4, size: 2.8, life: .6, shape: 'star' });
+          subtitle((ev.fromName || '카드') + ' → ' + (ev.name || '각성') + '!');
+          AU.levelup();
+          await sleep(180);
+        }
+        break;
+      }
+      case 'fuse': {
+        const mePos = heroOrbCenter(ev.p);
+        FX.ring(mePos.x, mePos.y, '#ffcf7a', 170);
+        FX.burst(mePos.x, mePos.y, { count: 16, color: ['#ffcf7a', '#b56bff', '#7ef2ff', '#fff'], speed: 4.8, size: 3, life: .75, shape: 'star' });
+        FX.pillar(mePos.x, mePos.y, '#ffd77a', 180);
+        FX.floatNum(mePos.x, mePos.y - 26, '융합!', 'buff big');
+        subtitle((ev.aName || '카드') + ' + ' + (ev.bName || '카드') + ' → ' + (ev.name || '새 카드'));
+        AU.legend();
+        await sleep(320);
         break;
       }
       case 'silence': {

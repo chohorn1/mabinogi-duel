@@ -1,13 +1,14 @@
-/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v52)
+/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v53)
    · 페이지 이동(navigate)과 .html · .js · .css · .webmanifest: 네트워크 우선.
      fetch(req, { cache: 'no-cache' }) 로 서버에 재확인 → 성공 시 캐시 갱신, 오프라인 실패 시에만 캐시 폴백.
    · 이미지(.webp · .png · .jpg · .jpeg · .svg): 캐시 우선(빠른 로딩 · 용량 절약).
    · v52: 예전 ignoreSearch 캐시 우선이 ?v=N 쿼리를 무시하고 옛 data.js 를 계속 돌려주던 문제를 고침.
      캐시 키는 쿼리(?v=)를 뺀 경로(url.origin + url.pathname)로 통일해 CORE 캐시와 같은 자리를 쓴다.
+   · v53: 융합·진화(data.js · engine.js · battle.js · style.css) 반영 — CACHE 이름만 v53 으로 올림(정책 변화 없음).
    · install: addAll 에 cache:'reload'(HTTP 캐시 우회) + skipWaiting() / activate: 구버전 mabinogi-duel-* 캐시 전부 삭제 + clients.claim()
    · /api/* 는 페이지 안의 web-api.js(fetch 가로채기)가 처리하므로 여기까지 오지 않는다.
    · 파일을 고쳐 다시 배포할 때는 아래 CACHE 이름의 버전을 올려 주세요. */
-const CACHE = 'mabinogi-duel-v52';
+const CACHE = 'mabinogi-duel-v53';
 const CACHE_PREFIX = 'mabinogi-duel-';
 const CORE = [
   './',
@@ -73,7 +74,7 @@ self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys()
       .then(function (keys) {
-        /* 구버전 mabinogi-duel-v1~v51 캐시 전면 삭제(다른 앱의 캐시는 건드리지 않는다) */
+        /* 구버전 mabinogi-duel-v1~v52 캐시 전면 삭제(다른 앱의 캐시는 건드리지 않는다) */
         return Promise.all(keys.filter(function (k) {
           return k !== CACHE && k.indexOf(CACHE_PREFIX) === 0;
         }).map(function (k) { return caches.delete(k); }));

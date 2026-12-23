@@ -25,7 +25,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v60';
+  O.VERSION = 'v61';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -550,11 +550,14 @@
           '<div class="oat-head"><span class="oat-title">🐱 혼자서 듀얼 특훈</span><span class="oat-free">무료 · 연습</span></div>' +
           '<div class="oat-btns">' + trainBtns + '</div>' +
         '</div>' +
-        '<button type="button" class="orig-arena-classic" id="orig-arena-classic" data-go="classic">' +
-          '<span class="orig-q-classic-ico">📚</span>' +
-          '<span class="orig-q-classic-txt"><b>클래식 아레나 (기존 7승 3패 드래프트)</b><span>3택 드래프트 12장 → 최대 7승 도전 · 기존 아레나 그대로 보존</span></span>' +
-          '<span class="orig-q-classic-go">▶</span>' +
-        '</button>' +
+        '<details class="orig-q-more" id="orig-arena-more">' +
+          '<summary><span class="oqm-tag">보조</span><span class="oqm-txt">클래식 아레나 · 기존 7승 3패 드래프트</span><span class="oqm-sub">3택 12장</span></summary>' +
+          '<button type="button" class="orig-arena-classic" id="orig-arena-classic" data-go="classic">' +
+            '<span class="orig-q-classic-ico">📚</span>' +
+            '<span class="orig-q-classic-txt"><b>클래식 아레나 (기존 7승 3패 드래프트)</b><span>3택 드래프트 12장 → 최대 7승 도전 · 기존 아레나 그대로 보존</span></span>' +
+            '<span class="orig-q-classic-go">▶</span>' +
+          '</button>' +
+        '</details>' +
         '<div class="orig-q-foot">원작 「마비노기 듀얼」(2015) 아레나 — 연승할수록 내 시작 HP −1 · 「여기서 정산」을 누르면 연승 포인트·등급 보상이 확정됩니다. 혼자서 특훈은 무료!</div>' +
       '</div>';
     el.onclick = function (e) {

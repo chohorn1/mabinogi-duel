@@ -15,6 +15,8 @@
   function attrDots(cards) { return S.attrDots(cards); }
   /* v54: ⚗️ 합성·진화 공방 상단 버튼 + 카드 미니 배지 (orig-forge.js 로드 전에도 안전) */
   function forgeBarHTML() { return (MD.Orig && MD.Orig.Forge && MD.Orig.Forge.barHTML) ? MD.Orig.Forge.barHTML() : ''; }
+  /* v61: 덱 · 도감 상단 우측 컴팩트 ⚗️ 공방 칩 (기존 큰 배너 대체) */
+  function forgeChipHTML() { return (MD.Orig && MD.Orig.Forge && MD.Orig.Forge.chipHTML) ? MD.Orig.Forge.chipHTML() : ''; }
   function forgeMiniBadge(id) { return (MD.Orig && MD.Orig.Forge && MD.Orig.Forge.cardBadges) ? MD.Orig.Forge.cardBadges(id) : ''; }
 
   /* ============================================================
@@ -441,8 +443,7 @@
   function renderPresetView(el) {
     const p = MD.PRESETS.find(x => x.id === DK.viewingPreset) || MD.PRESETS[0];
     const st = Core.getPresetStats(p.id);
-    el.innerHTML = subHead('🃏 추천 덱 미리보기', p.name + ' · ' + p.desc) + `<div class="sub-body">
-      ${forgeBarHTML()}
+    el.innerHTML = subHead('🃏 추천 덱 미리보기', p.name + ' · ' + p.desc, forgeChipHTML()) + `<div class="sub-body">
       <div class="glass deck-panel">
         <div class="deck-head"><div style="font-family:var(--f-serif);font-weight:800;font-size:18px;color:#ffe9b0">${UI.esc(p.name)} ${attrDots(p.cards)}</div>
         <div class="deck-status">${st.w + st.l ? `<span class="chip">전적 ${st.w}승 ${st.l}패 · 승률 ${Math.round(st.w / (st.w + st.l) * 100)}%</span>` : '<span class="chip">아직 전적 없음</span>'}</div></div>
@@ -502,9 +503,8 @@
     // filters & grid (v9: 기본 등급순 정렬 · v45: LIKE 부분 일치 검색 AND 결합)
     const gridCards = deckFilteredCards();
 
-    el.innerHTML = subHead('🃏 덱 빌더', `5슬롯 저장 · 12장 · 최대 3속성 · 카드 보호(HOLD)`) +
+    el.innerHTML = subHead('🃏 덱 빌더', `5슬롯 저장 · 12장 · 최대 3속성 · 카드 보호(HOLD)`, forgeChipHTML()) +
       `<div class="sub-body">
-        ${forgeBarHTML()}
         <div class="deck-tabs">${slots.map((s, i) => `<button class="deck-tab ${i === DK.editing ? 'active' : ''}" data-tab="${i}">슬롯 ${i + 1} · ${UI.esc(s.name)}${Core.decks.activeKey === 'slot:' + s.id ? ' ⭐' : ''}</button>`).join('')}</div>
         <div class="glass deck-panel">
           <div class="deck-head">
@@ -707,15 +707,37 @@
   /* ============================================================
      상점 (부스터 팩 3종 + 속성 특화 팩 5종 + 별빛 교환)
      ============================================================ */
-  const SHOP = S.shopState = { buying: false, crafting: false };
+  const SHOP = S.shopState = { buying: false, crafting: false, tab: 'pack' };
+
+  S.setShopTab = function (tab) {
+    const t = (tab === 'items' || tab === 'tools') ? tab : 'pack';
+    const changed = SHOP.tab !== t;
+    SHOP.tab = t;
+    if (changed && UI.current === 'shop') {
+      S.renderShop();
+      const scr = document.getElementById('screen-shop'); if (scr) scr.scrollTop = 0;
+    }
+    return SHOP.tab;
+  };
 
   S.renderShop = function () {
     const el = document.getElementById('screen-shop');
     const w = Core.wallet;
     const curKoId = Core.koFxEquipped();
     const curKo = Core.koFxInfo(curKoId) || MD.KO_FX[0];
-    el.innerHTML = subHead('🎁 상점 · 카드 뽑기', '기본 · 프리미엄 · 황실 전설 확정 · 속성 특화 팩') +
-      `<div class="sub-body">
+    /* v61: 원작 카드샵처럼 카드 뽑기가 메인(기본 탭) — 아이템·가방 / 조합·도구는 서브 탭 */
+    const tab = (SHOP.tab === 'items' || SHOP.tab === 'tools') ? SHOP.tab : (SHOP.tab = 'pack');
+    const ownedMap = Core.items ? Core.items() : {};
+    const itemsTotal = Object.keys(ownedMap).reduce((s, k) => s + (ownedMap[k] || 0), 0);
+
+    const tabsHTML = `<div class="shop-subtabs" role="tablist" aria-label="상점 메뉴">` +
+      `<button type="button" class="shop-subtab${tab === 'pack' ? ' active' : ''}" id="shop-tab-pack" data-shop-tab="pack" role="tab" aria-selected="${tab === 'pack' ? 'true' : 'false'}"><span class="sst-ico">🎴</span>카드 뽑기</button>` +
+      `<button type="button" class="shop-subtab${tab === 'items' ? ' active' : ''}" id="shop-tab-items" data-shop-tab="items" role="tab" aria-selected="${tab === 'items' ? 'true' : 'false'}"><span class="sst-ico">🛍️</span>아이템·가방${itemsTotal ? ` <span class="sst-n">${itemsTotal}</span>` : ''}</button>` +
+      `<button type="button" class="shop-subtab${tab === 'tools' ? ' active' : ''}" id="shop-tab-tools" data-shop-tab="tools" role="tab" aria-selected="${tab === 'tools' ? 'true' : 'false'}"><span class="sst-ico">⚗️</span>조합·도구</button>` +
+      `</div>`;
+
+    /* ---- 탭 1: 카드 뽑기 (부스터 팩 · 속성 특화 팩 · 보유 팩) ---- */
+    const packHTML = `<div class="shop-panel" data-shop-panel="pack">
         <div class="glass" style="padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <b style="font-family:var(--f-head);font-size:18px;color:#ffe9b0">보유 재화</b>
           <span class="chip gold">💰 ${fmt(w.gold)} G</span><span class="chip" style="color:#9fdcff">💎 ${fmt(w.gems)}</span><span class="chip" id="shop-star-chip" style="color:#e2c4ff">✨ 별빛 ${fmt(w.starlight)}</span>
@@ -778,6 +800,13 @@
             }).join('')}
           </div>
         </div>` : ''}
+      </div>`;
+
+    /* ---- 탭 2: 아이템·가방 (v60 아이템 상점 5종 + 내 가방) ---- */
+    const itemsHTML = `<div class="shop-panel" data-shop-panel="items">` + S.itemShopHTML() + `</div>`;
+
+    /* ---- 탭 3: 조합·도구 (별빛 교환소 · 카드 조합소 · 처치 이펙트) ---- */
+    const toolsHTML = `<div class="shop-panel" data-shop-panel="tools">
         <div class="glass" style="padding:12px;display:flex;flex-direction:column;gap:8px">
           <b style="font-family:var(--f-head);font-size:18px;color:#e2c4ff">✨ 별빛 교환소 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">보유 ${fmt(w.starlight)} ✨</span></b>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -795,7 +824,6 @@
           </div>
           <div class="prim-no-craft">✦ 태초(primordial) 등급은 <b>조합 불가 · 뽑기 전용</b> — 오직 부스터 팩의 초희귀 추첨으로만 등장합니다.</div>
         </div>
-        ${S.itemShopHTML()}
         <div class="glass ko-fx-section" id="ko-fx-section" style="padding:12px;display:flex;flex-direction:column;gap:8px;border-color:rgba(200,170,255,.42)">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <b style="font-family:var(--f-head);font-size:18px;color:#ffe9b0">✨ 처치 이펙트</b>
@@ -827,7 +855,16 @@
           <div style="font-size:11px;color:var(--dim)">👁 미리보기는 보유 여부와 관계없이 실제 연출·소리를 재생합니다. 구매·장착은 이 기기에 저장되며(<code>md_ko_fx_owned</code> · <code>md_ko_fx_equipped</code>) 전투에서 크리처가 처치될 때마다 장착한 이펙트가 적용됩니다.</div>
         </div>
       </div>`;
+
+    const sub = tab === 'pack'
+      ? '카드 뽑기 — 기본 · 프리미엄 · 황실 전설 확정 · 속성 특화 팩'
+      : (tab === 'items' ? '🛍️ 아이템 상점 · 🎒 내 가방 — 골드/보석 구매' : '⚗️ 카드 조합소 · ✨ 별빛 교환소 · 처치 이펙트');
+    el.innerHTML = subHead('🎁 상점', sub) +
+      `<div class="sub-body">` + tabsHTML +
+        (tab === 'pack' ? packHTML : (tab === 'items' ? itemsHTML : toolsHTML)) +
+      `</div>`;
     bindBack(el);
+    el.querySelectorAll('[data-shop-tab]').forEach(b => { b.onclick = () => { try { AU.click(); } catch (e) { } S.setShopTab(b.dataset.shopTab); }; });
     el.querySelectorAll('[data-pack]').forEach(b => { b.onclick = () => S.buyPack(b.dataset.pack); });
     el.querySelectorAll('[data-pack10]').forEach(b => { b.onclick = () => S.buyPack10(b.dataset.pack10); });
     el.querySelectorAll('[data-open-owned]').forEach(b => { b.onclick = () => S.openOwnedPacks(b.dataset.openOwned, +b.dataset.ownedCount); });
@@ -906,13 +943,11 @@
   };
 
   S.scrollToItemShop = function () {
+    /* v61: 아이템 상점은 '아이템·가방' 서브 탭에 있으므로 탭을 먼저 전환하고 맨 위로 올린다 */
+    if (SHOP.tab !== 'items') { SHOP.tab = 'items'; S.renderShop(); }
     const el = document.getElementById('screen-shop');
-    const sec = el && el.querySelector('#item-shop-section');
-    if (!el || !sec) return;
-    const head = el.querySelector('.sub-head');
-    const off = (head ? head.offsetHeight : 52) + 8;
-    const top = sec.getBoundingClientRect().top - el.getBoundingClientRect().top;
-    el.scrollTop = Math.max(0, el.scrollTop + top - off);
+    if (!el) return;
+    el.scrollTop = 0;
   };
   S.refreshItemShop = function () {
     S.renderShop();
@@ -1166,9 +1201,8 @@
     /* v13·v19: 등급별 카운터 — 👑 보스 N/12 별도 강조 */
     const byRarity = RARITY_FILTER.map(r => ({ r, n: MD.CARDS.filter(c => c.rarity === r && Core.hasCard(c.id)).length, t: MD.CARDS.filter(c => c.rarity === r).length }));
     const bossR = byRarity.find(x => x.r === 'boss');
-    el.innerHTML = subHead('📚 카드 도감', `수집 진행률 ${owned}/${total} (${pct}%) · 카드 가치 · 주문 8종 분류`) +
+    el.innerHTML = subHead('📚 카드 도감', `수집 진행률 ${owned}/${total} (${pct}%) · 카드 가치 · 주문 8종 분류`, forgeChipHTML()) +
       `<div class="sub-body">
-        ${forgeBarHTML()}
         <div class="glass" style="padding:12px;display:flex;flex-direction:column;gap:8px">
           <div style="display:flex;align-items:center;gap:10px"><b style="font-family:var(--f-head);font-size:20px;color:#ffe9b0">${pct}%</b>
             <div class="hp-bar-wrap" style="flex:1;height:12px"><div class="hp-bar" style="width:${pct}%;background:linear-gradient(90deg,#ffe27a,#ffb347)"></div></div></div>
@@ -1908,7 +1942,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v60' : 'app v60'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v61' : 'app v61'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */
@@ -1970,6 +2004,7 @@
     const profKoBtn = el.querySelector('#prof-ko-fx-shop');
     if (profKoBtn) profKoBtn.onclick = () => {
       try { AU.click(); } catch (e) { }
+      if (S.setShopTab) S.setShopTab('tools');
       UI.show('shop');
       setTimeout(() => { try { const sec = document.getElementById('ko-fx-section'); if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: 'center' }); } catch (e) { } }, 80);
     };

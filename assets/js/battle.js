@@ -558,29 +558,40 @@
           `<div class="board-center-line"><div class="rune">⚔</div></div>` +
           `<div class="lanes-row player-row">${myLanes}</div>` +
         `</div>` +
-        /* ---- 내 영웅 (좌하단 초상화 · 우하단 HP 구체+EXP 링 · 자원 획득 버튼) ---- */
+        /* ---- v61: 내 영웅 — 원작 1:1 배틀 HUD ----
+           · 위 줄: 닉네임 · 행동 불꽃 · 자원 구슬 5종 · ☠ 묘지 카운터
+           · 아래 줄: 좌하단 사각 초상화 · (스페이서) · HP 구체+LEVEL 링에 붙은 [레벨 업][묘지 재생] 원형 · 우측 [턴 종료](금박)[자원 획득](파랑) 원형
+           · 하단 3버튼 바(action-strip) 제거 — 부채꼴 손패가 화면 맨 아래를 차지한다 */
         `<div class="battle-bottom-v2 orig-my-zone">` +
           `<div class="mybar orig-my-row">` +
-            `<div class="hero-portrait my-hero-portrait"><img src="${MD.Core && MD.Core.avatarUrl ? MD.Core.avatarUrl() : MD.Art.url(me.heroImg)}" data-art-path="${MD.Core && MD.Core.avatarImgPath ? MD.Core.avatarImgPath() : (me.heroImg || '')}" alt="내 영웅 초상화"></div>` +
-            `<div class="my-ident">` +
-              `<div class="my-name">${UI.esc(me.name)}${orderBadge(me)}${myHeroChip}</div>` +
-              `<div class="my-sub-row">${actionPips(me, myActive)}${graveHTML(me, true)}</div>` +
+            `<div class="orig-my-top">` +
+              `<div class="my-ident">` +
+                `<div class="my-name">${UI.esc(me.name)}${orderBadge(me)}${myHeroChip}</div>` +
+                `<div class="my-sub-row">${actionPips(me, myActive)}</div>` +
+              `</div>` +
+              `<div class="res-bar orig-my-res">` + MD.ATTR_ORDER.map(a => `<div class="res-orb r${a} ${(!me.attrs || me.attrs.includes(a)) ? '' : 'offdeck'} ${me.res[a] === 0 ? 'zero' : ''}" id="orb-me-${a}" data-attr="${a}" title="${MD.ATTRS[a].name} 자원"><div class="gem"></div><span class="gn">${me.res[a]}</span></div>`).join('') + `</div>` +
+              graveHTML(me, true) +
             `</div>` +
-            `<div class="res-bar orig-my-res">` + MD.ATTR_ORDER.map(a => `<div class="res-orb r${a} ${(!me.attrs || me.attrs.includes(a)) ? '' : 'offdeck'} ${me.res[a] === 0 ? 'zero' : ''}" id="orb-me-${a}" data-attr="${a}" title="${MD.ATTRS[a].name} 자원"><div class="gem"></div><span class="gn">${me.res[a]}</span></div>`).join('') + `</div>` +
-            `<div class="orig-orb-wrap me" id="orb-wrap-me">` +
-              expRingHTML(me, true) +
-              `<div class="hp-orb side-ally" id="hero-orb-me" style="--p:${Math.max(0, me.hp / me.maxHp).toFixed(3)}"><div class="hp-n">${me.hp}<small>/${me.maxHp}</small></div></div>` +
+            `<div class="orig-my-ctl">` +
+              `<div class="hero-portrait my-hero-portrait"><img src="${MD.Core && MD.Core.avatarUrl ? MD.Core.avatarUrl() : MD.Art.url(me.heroImg)}" data-art-path="${MD.Core && MD.Core.avatarImgPath ? MD.Core.avatarImgPath() : (me.heroImg || '')}" alt="내 영웅 초상화"></div>` +
+              `<div class="orig-my-spacer" aria-hidden="true"></div>` +
+              `<div class="orig-act-cluster orig-act-orb" id="orig-act-orb">` +
+                `<button type="button" class="orig-hud-btn orig-lvl-btn ${canLvl ? 'ready pulse' : ''}" id="btn-level" ${canLvl ? '' : 'disabled'} title="레벨 업 — ${lvReq ? ('경험치 ' + xpNow + '/' + lvReq + ' (행동 1회)') : '최대 레벨 Lv.3'}"><span class="ohb-ico">⬆</span><span class="ohb-lb">레벨 업</span><span class="ohb-sub">${lvReq ? xpNow + '/' + lvReq : 'MAX'}</span></button>` +
+                `<button type="button" class="orig-hud-btn orig-recall-btn ${canRec ? 'ready' : ''}" id="btn-recall" ${canRec ? '' : 'disabled'} title="묘지 재생 — ${me.cemetery.length ? ('묘지 ' + me.cemetery.length + '장 회수 · 영웅 HP -' + recallCost) : '묘지가 비어 있음'}"><span class="ohb-ico">🪦</span><span class="ohb-lb">묘지 재생</span><span class="cnt">${me.cemetery.length}</span></button>` +
+              `</div>` +
+              `<div class="orig-orb-wrap me" id="orb-wrap-me">` +
+                expRingHTML(me, true) +
+                `<div class="hp-orb side-ally" id="hero-orb-me" style="--p:${Math.max(0, me.hp / me.maxHp).toFixed(3)}"><div class="hp-n">${me.hp}<small>/${me.maxHp}</small></div></div>` +
+              `</div>` +
+              `<div class="orig-act-cluster orig-act-right" id="orig-act-right">` +
+                `<button type="button" class="orig-hud-btn orig-end-btn ${myActive && !B.busy ? 'ready' : ''}" id="btn-end" ${myActive && !B.busy ? '' : 'disabled'} title="턴 종료 — ${myActive ? (leftN <= 0 ? '전투를 시작합니다!' : '남은 행동 ' + leftN + '회를 버리고 턴을 넘깁니다') : '상대 차례'}"><span class="ohb-ico">⚔</span><span class="ohb-lb">턴 종료</span></button>` +
+                `<button type="button" class="gather-fab orig-gather ${!act ? 'dis' : 'ready'}" id="btn-gather" title="자원 획득 — 덱 속성 중 무작위 +1 (행동 1회)"><span class="gi">💧</span><span class="gl">자원 획득</span></button>` +
+              `</div>` +
             `</div>` +
-            `<button class="gather-fab orig-gather ${!act ? 'dis' : 'ready'}" id="btn-gather" title="자원 획득 — 덱 속성 중 무작위 +1 (행동 1회)"><span class="gi">💧</span><span class="gl">자원 획득</span></button>` +
           `</div>` +
           `<div class="hand-zone">` +
             selBar +
             `<div class="hand-strip" id="hand-strip">${handCards}</div>` +
-            `<div class="action-strip">` +
-              `<button class="act-btn ${canLvl ? 'ready pulse' : ''}" id="btn-level" ${canLvl ? '' : 'disabled'}><span>⬆ 레벨 업</span><small>${lvReq ? '경험치 ' + xpNow + '/' + lvReq : '최대 레벨'}</small></button>` +
-              `<button class="act-btn ${canRec ? 'ready' : ''}" id="btn-recall" ${canRec ? '' : 'disabled'}><span>🪦 묘지 재생</span><small>${me.cemetery.length ? 'HP -' + recallCost + ' · 묘지 ' + me.cemetery.length + '장' : '묘지 비어 있음'}</small><span class="cnt">${me.cemetery.length}</span></button>` +
-              `<button class="act-btn turn-end ${myActive && !B.busy ? 'ready' : ''}" id="btn-end" ${myActive && !B.busy ? '' : 'disabled'}><span>⚔ 턴 종료</span><small>${myActive ? (leftN <= 0 ? '전투를 시작합니다!' : '남은 행동 ' + leftN + '회 버리고 종료') : '상대 차례'}</small></button>` +
-            `</div>` +
           `</div>` +
         `</div>` +
       `</div>` +

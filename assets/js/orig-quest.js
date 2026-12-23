@@ -16,7 +16,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v48';
+  O.VERSION = 'v61';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -1308,11 +1308,14 @@
           '</button>' +
         '</div>' +
 
-        '<button type="button" class="orig-q-classic" id="orig-hub-classic" data-go="classic">' +
-          '<span class="orig-q-classic-ico">📚</span>' +
-          '<span class="orig-q-classic-txt"><b>클래식 스토리 (기존 30장)</b><span>에린 연대기 · ' + classicCleared + '/' + classicTotal + ' 클리어 · 히든 시즌 5 그대로 보존</span></span>' +
-          '<span class="orig-q-classic-go">▶</span>' +
-        '</button>' +
+        '<details class="orig-q-more" id="orig-hub-more">' +
+          '<summary><span class="oqm-tag">보조</span><span class="oqm-txt">클래식 스토리 · 기존 30장 (에린 연대기)</span><span class="oqm-sub">' + classicCleared + '/' + classicTotal + '</span></summary>' +
+          '<button type="button" class="orig-q-classic" id="orig-hub-classic" data-go="classic">' +
+            '<span class="orig-q-classic-ico">📚</span>' +
+            '<span class="orig-q-classic-txt"><b>클래식 스토리 (기존 30장)</b><span>에린 연대기 · ' + classicCleared + '/' + classicTotal + ' 클리어 · 히든 시즌 5 그대로 보존</span></span>' +
+            '<span class="orig-q-classic-go">▶</span>' +
+          '</button>' +
+        '</details>' +
         '<div class="orig-q-foot">원작 「마비노기 듀얼」(2015) G1 파르카의 제왕 · 스토리는 조력자 대여 덱으로, 오늘의 미션은 내 덱으로!</div>' +
       '</div>';
     el.onclick = function (e) {

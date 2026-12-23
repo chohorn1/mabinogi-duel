@@ -24,7 +24,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v60';
+  O.VERSION = 'v61';
   const RATE_WARN_FUSE = '⚠ 실패 시 골드·재료 1장 소모';
   const RATE_WARN_FUSE_HIGH = '🔥 실패 시 재료 2장 모두 소멸!';
 
@@ -182,6 +182,20 @@
         `<span class="fob-badge${total ? ' on' : ''}" id="forge-count-badge">${total ? total + '건 가능' : '가능 0'}</span>` +
         `<span class="fob-arrow" aria-hidden="true">›</span>` +
       `</button></div>`;
+  }
+
+  /* v61: 덱 · 도감 상단 우측 컴팩트 ⚗️ 공방 칩 — 기존의 큼지막한 상단 배너를 대체해
+     양피지 덱/바인더 화면이 주인공이 되게 한다. 가능 건수 배지 · data-open-forge 위임은 그대로 유지. */
+  function chipHTML() {
+    const C = Core();
+    if (!C || !C.forgeAvailableCounts) return '';
+    const a = C.forgeAvailableCounts();
+    const total = a.total;
+    const g = C.forgeGauge ? C.forgeGauge() : { fuse: 0, evo: 0 };
+    return `<button type="button" class="orig-forge-chip" data-open-forge="1" aria-label="합성·진화 공방 열기" title="합성·진화 공방 — 영구 합성 ${(MD.FUSIONS || []).length} · 영구 진화 ${evoTotal()} · ⚗️${g.fuse}% ✨${g.evo}%">` +
+      `<span class="ofc-ico" aria-hidden="true">⚗️</span><span class="ofc-txt">공방</span>` +
+      `<span class="ofc-badge${total ? '' : ' off'}" id="forge-count-badge">${total ? total + '건' : '0'}</span>` +
+    `</button>`;
   }
 
   /* ---------- 카드 그리드 미니 배지 (융합 재료 ⚗ · 진화 원본 ✨) ---------- */
@@ -481,6 +495,7 @@
     available: function () { return Core().forgeAvailableCounts(); },
     badgeCount: function () { return Core().forgeAvailableCounts().total; },
     barHTML: barHTML,
+    chipHTML: chipHTML,
     cardBadges: cardBadges,
     reasonText: reasonText,
     evoTotal: evoTotal,

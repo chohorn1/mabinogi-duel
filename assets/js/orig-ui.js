@@ -19,7 +19,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v60';
+  O.VERSION = 'v61';
 
   /* ---------------- v47: 원작 요일 효과 옵션 토글 (기본 OFF · 스토리/PvP 제외) ---------------- */
   O.DAY_KEY = 'md_orig_dayeffect';
@@ -252,7 +252,7 @@
         row('market', IC.market, '거래소', '') +
         row('craft', IC.craft, '카드 조합소', '✦ ' + fmt(w.starlight)) +
       '</div>' +
-      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v60<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
+      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v61<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
   };
 
   function handleSheetAction(act) {
@@ -287,9 +287,11 @@
         break;
       case 'market': UIx.show('market'); break;
       case 'craft':
-        /* 카드 조합소 — 상점 화면 안 #craft-box 로 스크롤 */
+        /* v61: 카드 조합소 — 상점 화면의 '조합·도구' 서브 탭으로 전환 후 #craft-box 로 스크롤 */
+        if (MD.Screens && MD.Screens.setShopTab) MD.Screens.setShopTab('tools');
         UIx.show('shop');
         setTimeout(function () {
+          try { if (MD.Screens && MD.Screens.setShopTab) MD.Screens.setShopTab('tools'); } catch (e2) { }
           try { const t = document.querySelector('#craft-box'); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'start' }); } catch (e) { }
         }, 140);
         break;
@@ -430,6 +432,12 @@
               '<button type="button" class="orig-sec-more" id="orig-shop-link">상점 ▶</button>' +
             '</div>' +
             '<div class="orig-featured" id="orig-featured">' + featHTML + '</div>' +
+            /* v61: 원작 로비 메인 3버튼 — 퀘스트 · 아레나 · 소울링크 */
+            '<div class="orig-main3" id="orig-main3" role="navigation" aria-label="주요 모드">' +
+              '<button type="button" class="orig-main3-btn" id="orig-main3-story" data-main3="story"><span class="om3-ico">📖</span><span class="om3-lb">퀘스트</span><span class="om3-sub">G1 · 오늘의 미션</span></button>' +
+              '<button type="button" class="orig-main3-btn" id="orig-main3-arena" data-main3="arena"><span class="om3-ico">🏆</span><span class="om3-lb">아레나</span><span class="om3-sub">뉴비~베테랑</span></button>' +
+              '<button type="button" class="orig-main3-btn" id="orig-main3-pvp" data-main3="pvp"><span class="om3-ico">🔗</span><span class="om3-lb">소울링크</span><span class="om3-sub">교환 · 상점</span></button>' +
+            '</div>' +
             '<div class="orig-quick">' +
               '<button type="button" class="orig-btn orig-btn-blue" id="orig-quick-btn">⚔ 빠른 대전</button>' +
               '<button type="button" class="orig-btn orig-btn-gray" id="orig-rental-btn">🎴 렌탈 랜덤덱</button>' +
@@ -449,6 +457,9 @@
     bind('orig-shop-link', function () { clickSfx(); UI().show('shop'); });
     bind('orig-quick-btn', function () { clickSfx(); if (MD.Screens && MD.Screens.openQuickModal) MD.Screens.openQuickModal(); });
     bind('orig-rental-btn', function () { clickSfx(); O.openRentalModal(); });
+    el.querySelectorAll('[data-main3]').forEach(function (b) {
+      b.onclick = function () { clickSfx(); UI().show(b.dataset.main3 === 'pvp' ? 'pvp' : b.dataset.main3); };
+    });
     el.querySelectorAll('[data-feature]').forEach(function (b) {
       b.onclick = function () {
         clickSfx();

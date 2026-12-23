@@ -19,7 +19,9 @@
   const LEVELUP_HP_PCT = 0.25;  // 현재 HP의 25% (올림)만큼 최대 HP 증가
   const MAX_RES = 20;           // 속성당 최대 자원
   const MAX_EVENTS = 200;
-  let killCtx = null;           // 처치 경험치 문맥 { killer, via: 'melee'|'spell'|'ranged' }
+  let killCtx = null;           // 처치 경험치 문맥 { killer, via: 'melee'|'spell'|'ranged', by }
+  /* v55: 5속성 장착형 장비 5종 op (applyOps · anyCreature 대상) */
+  const EQUIP_OPS = { holySword: 1, arcGrimoire: 1, dragonArmor: 1, worldtreeShield: 1, obsidianScythe: 1 };
 
   /* ---------- RNG (deterministic, stored in state.rng) ---------- */
   function rand(state) {
@@ -154,6 +156,8 @@
       /* v37 시너지 확장팩 크리처 패시브 */
       turnRes: null, attackBuff: null, spellTrigger: null, spellReflect: 0, turnHealHero: 0, healBuff: null,
       atkPerGrave: null, graveBonus: 0, onEnemyDeath: null, turnHpGrow: 0, poisonStrike: 0, poisonThorns: 0, thorns: 0, turnRandomEnemy: 0,
+      /* v55: 5속성 장착형 장비 상태 (성검 · 아크 마도서 · 용의 갑옷 · 세계수의 방패 · 흑요석 낫) */
+      holySword: null, holyJudgment: null, manaOverload: null, attackDelay: 0, rootRot: null, killHarvest: null, obsidianRage: false, obsidianBleed: null,
       summonedTurn: state.turn, fresh: true, attacked: false, tag: opts.tag || ''
     };
     if (isTok) {
@@ -837,6 +841,17 @@
             }
           }
           if (state.winner != null) return;
+          /* v55: 흑요석 낫 — 장착 크리처가 적 크리처를 근접 공격으로 처치하면 체력 회복 + 어둠 자원 */
+          if (killCtx && killCtx.by && killCtx.killer != null && killCtx.killer !== pi && killCtx.via === 'melee') {
+            const kc = killCtx.by, kp = P(state, killCtx.killer), kh = kc.killHarvest;
+            const klane = kp.lanes.indexOf(kc);
+            if (kh && !kc.silenced && klane >= 0 && kc.hp > 0) {
+              let healedH = 0, resH = 0;
+              if (kh.heal > 0) { const hbH = kc.hp; kc.hp = Math.min(kc.maxHp, kc.hp + kh.heal); healedH = kc.hp - hbH; }
+              if (kh.res > 0) resH = addRes(kp, kh.attr || 'D', kh.res) || 0;
+              emit(state, { t: 'equipHarvest', p: killCtx.killer, lane: klane, name: kc.name, heal: healedH, res: resH, hp: kc.hp });
+            }
+          }
           if (!c.isToken && !c.silenced && !c.wipeKill) {
             const def = MD.CARD[c.cid];
             const L = def && def.lv[c.lv - 1];
@@ -1077,6 +1092,110 @@
           }
           break;
         }
+        /* ============ v55: 5속성 장착형 장비 5종 ============ */
+        case 'holySword': {
+          /* 성검: 빛(L) 대상 = 공·방·체 + 수호·재생·마법내성 + 어둠(D) 추가 피해(holyStrike) · 타 속성 = 공 + 빛의 심판(턴 종료 자기 피해, D면 추가) */
+          const tOwner = (ctx.targetOwner != null) ? ctx.targetOwner : en;
+          const tc = (ctx.targetLane != null) ? P(state, tOwner).lanes[ctx.targetLane] : null;
+          if (tc) {
+            if (tc.attr === 'L') {
+              buffCreature(state, tOwner, ctx.targetLane, op.atk || 0, op.hp || 0);
+              tc.def += (op.def || 0);
+              if (op.guard) tc.kw.guard = true;
+              if (op.regen) tc.regen += op.regen;
+              if (op.mres) tc.mres += op.mres;
+              tc.holySword = { strike: op.holyStrike || 0 };
+              emit(state, { t: 'equipBuff', p: tOwner, lane: ctx.targetLane, card: 'holySword', name: tc.name, atk: op.atk || 0, def: op.def || 0, hp: op.hp || 0, guard: !!op.guard, regen: op.regen || 0, mres: op.mres || 0, strike: op.holyStrike || 0, cAtk: tc.atk, cDef: tc.def, cHp: tc.hp, cMaxHp: tc.maxHp });
+            } else {
+              buffCreature(state, tOwner, ctx.targetLane, op.atk || 0, 0);
+              const jd = (op.judge || 0) + ((tc.attr === 'D') ? (op.judgeDark || 0) : 0);
+              tc.holyJudgment = { dmg: jd };
+              emit(state, { t: 'equipCurse', p: tOwner, lane: ctx.targetLane, card: 'holySword', curse: 'holyJudgment', name: tc.name, atk: op.atk || 0, dmg: jd, cAtk: tc.atk });
+            }
+          }
+          break;
+        }
+        case 'arcGrimoire': {
+          /* 아크 마도서: 마나(M) 대상 = 체력·방어 + 주문 반응(spellTrigger) + 턴 시작 마나(turnRes) · 타 속성 = 체력 + 마력 역류(manaOverload) */
+          const tOwner = (ctx.targetOwner != null) ? ctx.targetOwner : en;
+          const tc = (ctx.targetLane != null) ? P(state, tOwner).lanes[ctx.targetLane] : null;
+          if (tc) {
+            if (tc.attr === 'M') {
+              buffCreature(state, tOwner, ctx.targetLane, 0, op.hp || 0, op.def || 0);
+              if (op.spellRes || op.spellDmg) {
+                if (!tc.spellTrigger) tc.spellTrigger = { res: 0, dmgRandom: 0 };
+                tc.spellTrigger.res = (tc.spellTrigger.res || 0) + (op.spellRes || 0);
+                tc.spellTrigger.dmgRandom = (tc.spellTrigger.dmgRandom || 0) + (op.spellDmg || 0);
+              }
+              if (op.turnRes) {
+                if (!tc.turnRes) tc.turnRes = { attr: 'M', v: 0 };
+                tc.turnRes.v = (tc.turnRes.v || 0) + op.turnRes;
+              }
+              emit(state, { t: 'equipBuff', p: tOwner, lane: ctx.targetLane, card: 'arcGrimoire', name: tc.name, atk: 0, def: op.def || 0, hp: op.hp || 0, spellRes: op.spellRes || 0, spellDmg: op.spellDmg || 0, turnRes: op.turnRes || 0, cAtk: tc.atk, cDef: tc.def, cHp: tc.hp, cMaxHp: tc.maxHp });
+            } else {
+              buffCreature(state, tOwner, ctx.targetLane, 0, op.hpBad || 0, 0);
+              tc.manaOverload = { dmg: op.overload || 0 };
+              emit(state, { t: 'equipCurse', p: tOwner, lane: ctx.targetLane, card: 'arcGrimoire', curse: 'manaOverload', name: tc.name, dmg: op.overload || 0, cHp: tc.hp });
+            }
+          }
+          break;
+        }
+        case 'dragonArmor': {
+          /* 용의 갑옷: 골드(G) 대상 = 방어·체력 + 가시(thorns) · 타 속성 = 방어·체력·공격력 감소 + 행동 지연(attackDelay) */
+          const tOwner = (ctx.targetOwner != null) ? ctx.targetOwner : en;
+          const tc = (ctx.targetLane != null) ? P(state, tOwner).lanes[ctx.targetLane] : null;
+          if (tc) {
+            if (tc.attr === 'G') {
+              buffCreature(state, tOwner, ctx.targetLane, 0, op.hp || 0, op.def || 0);
+              if (op.thorns) tc.thorns += op.thorns;
+              emit(state, { t: 'equipBuff', p: tOwner, lane: ctx.targetLane, card: 'dragonArmor', name: tc.name, atk: 0, def: op.def || 0, hp: op.hp || 0, thorns: op.thorns || 0, cAtk: tc.atk, cDef: tc.def, cHp: tc.hp, cMaxHp: tc.maxHp });
+            } else {
+              buffCreature(state, tOwner, ctx.targetLane, op.atkBad || 0, op.hpBad || 0, op.defBad || 0);
+              if (op.skipAttack) tc.attackDelay = (tc.attackDelay || 0) + op.skipAttack;
+              emit(state, { t: 'equipCurse', p: tOwner, lane: ctx.targetLane, card: 'dragonArmor', curse: 'dragonArmor', name: tc.name, atk: op.atkBad || 0, dmg: 0, delay: op.skipAttack || 0, cAtk: tc.atk, cDef: tc.def });
+            }
+          }
+          break;
+        }
+        case 'worldtreeShield': {
+          /* 세계수의 방패: 자연(N) 대상 = 방어·체력 + 수호 + 영웅 회복(turnHealHero) + 재생 · 타 속성 = 방어·체력 + 뿌리 침식(rootRot) */
+          const tOwner = (ctx.targetOwner != null) ? ctx.targetOwner : en;
+          const tc = (ctx.targetLane != null) ? P(state, tOwner).lanes[ctx.targetLane] : null;
+          if (tc) {
+            if (tc.attr === 'N') {
+              buffCreature(state, tOwner, ctx.targetLane, 0, op.hp || 0, op.def || 0);
+              if (op.guard) tc.kw.guard = true;
+              if (op.turnHealHero) tc.turnHealHero += op.turnHealHero;
+              if (op.regen) tc.regen += op.regen;
+              emit(state, { t: 'equipBuff', p: tOwner, lane: ctx.targetLane, card: 'worldtreeShield', name: tc.name, atk: 0, def: op.def || 0, hp: op.hp || 0, guard: !!op.guard, turnHealHero: op.turnHealHero || 0, regen: op.regen || 0, cAtk: tc.atk, cDef: tc.def, cHp: tc.hp, cMaxHp: tc.maxHp });
+            } else {
+              buffCreature(state, tOwner, ctx.targetLane, 0, op.hpBad || 0, op.defBad || 0);
+              tc.rootRot = { dmg: op.rot || 0 };
+              emit(state, { t: 'equipCurse', p: tOwner, lane: ctx.targetLane, card: 'worldtreeShield', curse: 'rootRot', name: tc.name, dmg: op.rot || 0, cDef: tc.def });
+            }
+          }
+          break;
+        }
+        case 'obsidianScythe': {
+          /* 흑요석 낫: 어둠(D) 대상 = 공·방·체 + 관통·수호 무시 + 처치 수확(killHarvest) · 타 속성 = 공격력 + 흑요석 광기(obsidianRage) + 출혈(obsidianBleed) */
+          const tOwner = (ctx.targetOwner != null) ? ctx.targetOwner : en;
+          const tc = (ctx.targetLane != null) ? P(state, tOwner).lanes[ctx.targetLane] : null;
+          if (tc) {
+            if (tc.attr === 'D') {
+              buffCreature(state, tOwner, ctx.targetLane, op.atk || 0, op.hp || 0, op.def || 0);
+              if (op.pierce) tc.kw.pierce = true;
+              if (op.ignoreGuard) tc.kw.ignoreGuard = true;
+              tc.killHarvest = { heal: op.killHeal || 0, res: op.killRes || 0, attr: 'D' };
+              emit(state, { t: 'equipBuff', p: tOwner, lane: ctx.targetLane, card: 'obsidianScythe', name: tc.name, atk: op.atk || 0, def: op.def || 0, hp: op.hp || 0, pierce: !!op.pierce, ignoreGuard: !!op.ignoreGuard, killHeal: op.killHeal || 0, killRes: op.killRes || 0, cAtk: tc.atk, cDef: tc.def, cHp: tc.hp, cMaxHp: tc.maxHp });
+            } else {
+              buffCreature(state, tOwner, ctx.targetLane, op.atkBad || 0, 0, 0);
+              tc.obsidianRage = true;
+              tc.obsidianBleed = { dmg: op.bleed || 0 };
+              emit(state, { t: 'equipCurse', p: tOwner, lane: ctx.targetLane, card: 'obsidianScythe', curse: 'obsidianRage', name: tc.name, atk: op.atkBad || 0, dmg: op.bleed || 0, cAtk: tc.atk });
+            }
+          }
+          break;
+        }
         case 'dmgEnemyHero': { damageHero(state, en, op.v, { magic: true }); break; }
         case 'healHero': { healHero(state, me, op.v); break; }
         case 'healChosenAlly': {
@@ -1217,6 +1336,8 @@
               /* v37 시너지 확장팩 패시브도 침묵으로 해제 */
               c.turnRes = null; c.attackBuff = null; c.spellTrigger = null; c.spellReflect = 0; c.turnHealHero = 0; c.healBuff = null;
               c.atkPerGrave = null; c.graveBonus = 0; c.onEnemyDeath = null; c.turnHpGrow = 0; c.poisonStrike = 0; c.poisonThorns = 0; c.thorns = 0; c.turnRandomEnemy = 0;
+              /* v55: 장착형 장비 효과도 침묵으로 해제 */
+              c.holySword = null; c.holyJudgment = null; c.manaOverload = null; c.attackDelay = 0; c.rootRot = null; c.killHarvest = null; c.obsidianRage = false; c.obsidianBleed = null;
               emit(state, { t: 'silence', p: en, lane: ctx.targetLane });
             }
           }
@@ -1649,6 +1770,18 @@
               if (state.winner != null) break;
             }
           }
+          /* v55: 아크 마도서(타 속성) — 마력 역류: 내가 주문을 시전할 때마다 장착 크리처가 방어 무시 피해 */
+          if (state.winner == null) {
+            for (let ml = 0; ml < 5; ml++) {
+              const mc = p.lanes[ml];
+              if (!mc || mc.silenced || !mc.manaOverload || !(mc.manaOverload.dmg > 0)) continue;
+              const hpBM = mc.hp;
+              damageCreature(state, pIdx, ml, mc.manaOverload.dmg, { magic: false, ignoreDef: true });
+              emit(state, { t: 'equipTick', p: pIdx, lane: ml, kind: 'overload', amount: Math.min(mc.manaOverload.dmg, Math.max(0, hpBM)), hp: mc.hp, name: mc.name });
+              cleanupDeaths(state);
+              if (state.winner != null) break;
+            }
+          }
           killCtx = prevKill;
           p.cemetery.push({ iid: card.iid, id: card.id, graveCost: (card.graveCost || 0) + 1 });
         }
@@ -1711,9 +1844,17 @@
     for (let lane = 0; lane < 5 && !scriptedSkip; lane++) {
       if (state.winner != null) break;
       const c = me.lanes[lane];
-      if (!c || !E.canAttackNow(state, atkP, c) || c.atk <= 0) continue;
+      if (!c || !E.canAttackNow(state, atkP, c)) continue;
+      /* v55: 용의 갑옷(타 속성) 무거운 비늘 — 다음 공격을 건너뛴다 (atk 0 이어도 지연 1회는 소모) */
+      if (c.attackDelay > 0) {
+        c.attackDelay -= 1;
+        emit(state, { t: 'attackDelay', p: atkP, lane, name: c.name, left: c.attackDelay });
+        continue;
+      }
+      if (c.atk <= 0) continue;
       const hits = c.multiHitNum > 1 ? c.multiHitNum : (c.doubleStrike ? 2 : 1);
       const frenzied = (c.frenzy || 0) > 0;
+      const raging = !c.silenced && !!c.obsidianRage;   /* v55: 흑요석 광기 — 적 진영 무작위 · 수호 무시 */
       c.attacked = true;
       /* v37: 황금 용병 대장 — 공격 시 다른 아군 크리처 버프 */
       if (!c.silenced && c.attackBuff && (c.attackBuff.atk || c.attackBuff.hp || c.attackBuff.def)) {
@@ -1728,8 +1869,8 @@
         if (state.winner != null) break;
         if (me.lanes[lane] !== c || c.hp <= 0) break;
         let target;
-        if (frenzied) {
-          /* v24 광란: 수호 무시 · 적 크리처 + 영웅 중 무작위 대상 */
+        if (frenzied || raging) {
+          /* v24 광란 / v55 흑요석 광기: 수호 무시 · 적 크리처 + 적 영웅 중 무작위 대상 */
           const pool = livingEnemies(state, atkP).map(l => ({ kind: 'creature', lane: l }));
           pool.push({ kind: 'hero', lane: -1 });
           target = pickRand(state, pool);
@@ -1754,20 +1895,25 @@
             }
             if (me.hp <= 5) { const h6 = healHero(state, atkP, 3); if (h6) emit(state, { t: 'dayEffect', kind: 'satHeal', p: atkP, amount: h6 }); }
           }
-          emit(state, { t: 'attack', atkP, atkLane: lane, tgtSide: 'hero', tgtLane: -1, atk: c.atk, defAtk: 0, hit: hit, hits, frenzy: frenzied });
+          killCtx.by = null;
+          emit(state, { t: 'attack', atkP, atkLane: lane, tgtSide: 'hero', tgtLane: -1, atk: c.atk, defAtk: 0, hit: hit, hits, frenzy: frenzied, rage: raging || undefined });
           damageHero(state, defP, c.atk, { phys: true });
           if (c.kw.vamp) healHero(state, atkP, c.atk);
           cleanupDeaths(state);
         } else {
           const tc = enemy.lanes[target.lane];
           if (!tc) continue;
-          emit(state, { t: 'attack', atkP, atkLane: lane, tgtSide: 'creature', tgtLane: target.lane, atk: c.atk, defAtk: 0, tgtDef: tc.def, intercepted: !!target.intercepted, hit: hit, hits, frenzy: frenzied });
+          /* v55: 성검 — 어둠(D) 속성 대상 공격 시 추가 피해(holyStrike) */
+          const holyBonus = (!c.silenced && c.holySword && c.holySword.strike && tc.attr === 'D') ? c.holySword.strike : 0;
+          const atkNow = c.atk + holyBonus;
+          emit(state, { t: 'attack', atkP, atkLane: lane, tgtSide: 'creature', tgtLane: target.lane, atk: atkNow, defAtk: 0, tgtDef: tc.def, intercepted: !!target.intercepted, hit: hit, hits, frenzy: frenzied, rage: raging || undefined, holyStrike: holyBonus || undefined });
           const defBefore = tc.hp;
           const defAtk = c.ignoreDef ? 0 : (tc.def || 0);
           // 공격측 일방 타격: 피해 = 공격력 - 방어력 (0 미만 0). 방어측은 반격하지 않는다.
-          const dealt = damageCreature(state, defP, target.lane, c.atk, { magic: false, ignoreDef: !!c.ignoreDef });
+          killCtx.by = c;   /* v55: 흑요석 낫 처치 수확(killHarvest)용 킬러 크리처 참조 */
+          const dealt = damageCreature(state, defP, target.lane, atkNow, { magic: false, ignoreDef: !!c.ignoreDef });
           if (c.kw.pierce) {
-            const excess = Math.max(0, (c.atk - defAtk) - Math.max(0, defBefore));
+            const excess = Math.max(0, (atkNow - defAtk) - Math.max(0, defBefore));
             if (excess > 0) damageHero(state, defP, excess, { phys: true });
           }
           if (c.kw.vamp) healHero(state, atkP, Math.min(dealt, Math.max(0, defBefore)));
@@ -1841,6 +1987,25 @@
           damageCreature(state, tg.p, tg.lane, c.atk, { magic: false });
         }
         cleanupDeaths(state);
+      }
+      /* v55: 장비 저주 — 빛의 심판(holyJudgment) · 뿌리 침식(rootRot) · 흑요석 출혈(obsidianBleed): 소유자 턴 종료 시 고정 피해(방어 무시 · 마법 피해 아님) */
+      for (let lane = 0; lane < 5 && !scriptedSkip; lane++) {
+        const c = me.lanes[lane];
+        if (!c || c.silenced) continue;
+        const curses = [];
+        if (c.holyJudgment && c.holyJudgment.dmg > 0) curses.push({ kind: 'judge', amount: c.holyJudgment.dmg });
+        if (c.rootRot && c.rootRot.dmg > 0) curses.push({ kind: 'rootRot', amount: c.rootRot.dmg });
+        if (c.obsidianBleed && c.obsidianBleed.dmg > 0) curses.push({ kind: 'bleed', amount: c.obsidianBleed.dmg });
+        for (let ci = 0; ci < curses.length; ci++) {
+          const cur = curses[ci];
+          const hpBC = c.hp;
+          damageCreature(state, atkP, lane, cur.amount, { magic: false, ignoreDef: true });
+          emit(state, { t: 'equipTick', p: atkP, lane, kind: cur.kind, amount: Math.min(cur.amount, Math.max(0, hpBC)), hp: c.hp, name: c.name });
+          cleanupDeaths(state);
+          if (state.winner != null) break;
+          if (me.lanes[lane] !== c || c.hp <= 0) break;
+        }
+        if (state.winner != null) break;
       }
       killCtx = { killer: atkP, via: 'spell' };
       cleanupDeaths(state);
@@ -2055,6 +2220,34 @@
     out.sort((x, y) => y.value - x.value);
     return out.slice(0, 4);
   }
+  /* v55: 5속성 장착형 장비 AI 평가 — 같은 속성 아군에게 높은 점수, 타 속성 아군은 낮게, 적에게는 고가치 적에게 사용 */
+  function aiEquipmentOptions(state, pIdx, L) {
+    const me = P(state, pIdx), en = P(state, foe(pIdx));
+    const op = (L.eff || []).find(o => EQUIP_OPS[o.op]); if (!op) return [];
+    const sameAttr = op.op === 'holySword' ? 'L' : op.op === 'arcGrimoire' ? 'M' : op.op === 'dragonArmor' ? 'G' : op.op === 'worldtreeShield' ? 'N' : 'D';
+    const out = [];
+    for (let l = 0; l < 5; l++) {
+      const ally = me.lanes[l];
+      if (ally) {
+        if (ally.attr === sameAttr) {
+          let val = 4.2 + ((op.atk || 0) + (op.hp || 0)) * 0.35 + (op.def || 0) * 0.35;
+          if (op.thorns) val += op.thorns * 0.4;
+          if (op.spellRes) val += op.spellRes * 0.5;
+          if (op.killHeal) val += 0.4;
+          out.push({ value: val, field: { targetSide: 'ally', targetLane: l } });
+        } else {
+          out.push({ value: 0.6, field: { targetSide: 'ally', targetLane: l } });
+        }
+      }
+      const fc = en.lanes[l];
+      if (fc) {
+        if (fc.attr === sameAttr) out.push({ value: 1.0 + (fc.hp >= 4 ? 2.0 : 0) + (fc.atk >= 4 ? 1.0 : 0), field: { targetSide: 'enemy', targetLane: l } });
+        else out.push({ value: 4.0 + fc.atk * 0.45 + fc.hp * 0.15 + (fc.kw.guard ? 1.0 : 0), field: { targetSide: 'enemy', targetLane: l } });
+      }
+    }
+    out.sort((x, y) => y.value - x.value);
+    return out.slice(0, 4);
+  }
 
   E.aiChoose = function (state, pIdx, difficulty) {
     const p = P(state, pIdx), enemy = P(state, foe(pIdx));
@@ -2219,8 +2412,9 @@
           return;
         }
         if (tgt === 'anyCreature') {
-          /* v24: 마검 AI — 아군 어둠 강화 또는 적 크리처 광란 저주 자동 선택 */
-          const dOpts = aiDemonBladeOptions(state, pIdx, L);
+          /* v24: 마검 AI — 아군 어둠 강화 또는 적 크리처 광란 저주 자동 선택 · v55: 장착형 장비 5종은 aiEquipmentOptions */
+          const eqOp = (L.eff || []).find(o => o.op === 'demonBlade' || EQUIP_OPS[o.op]);
+          const dOpts = (eqOp && eqOp.op === 'demonBlade') ? aiDemonBladeOptions(state, pIdx, L) : aiEquipmentOptions(state, pIdx, L);
           if (!dOpts.length) return;
           dOpts.forEach(o => { cands.push({ action: Object.assign({ type: 'play', iid: h.iid }, o.field), score: o.value - cost * 0.3 }); });
           return;
@@ -2278,7 +2472,7 @@
           /* v24 신규 주문 — armageddon · frenzyAll (chain/demonBlade 는 위에서 자동 선택) */
           else if (o.op === 'armageddon') val += aiArmageddonValue(state, pIdx, o);
           else if (o.op === 'frenzyAll') val += aiFrenzyValue(state, pIdx, o);
-          else if (o.op === 'chainLightning' || o.op === 'demonBlade') val += 0;
+          else if (o.op === 'chainLightning' || o.op === 'demonBlade' || EQUIP_OPS[o.op]) val += 0;
           /* v26 신규 주문 — 도르마무(wipeAll) · 3용사(summonThreeHeroes) */
           else if (o.op === 'wipeAll') val += aiWipeAllValue(state, pIdx, o);
           else if (o.op === 'summonThreeHeroes') val += aiThreeHeroesValue(state, pIdx, o);

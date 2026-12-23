@@ -3728,6 +3728,59 @@ window.MD = window.MD || {};
       {"cost": 4, "target": "none", "eff": [{"op": "buffAllAlly", "atk": 0, "hp": 2}, {"op": "healAllAllyCreatures", "v": 6}], "text": "내 모든 크리처 +0/+2 및 6 회복."}
     ]
   });
+  /* ============ ⚔️ v55 5속성 장착형 장비 5종 (385 → 390장 · 하이브리드 장착 주문) ============
+     s_demon_blade(마검)와 같은 '적·아군 크리처 1명 지정 장착' 컨셉 — 같은 속성 대상: 강력한 버프+키워드, 타 속성 대상: 공격력 보정+저주/리스크.
+     op: holySword · arcGrimoire · dragonArmor · worldtreeShield · obsidianScythe (engine.js applyOps) */
+  C.push({
+    id: 's_holy_sword', name: '성검', attr: 'L', type: 'spell', rarity: 'legend', spellCat: '하이브리드', castMode: '지정',
+    equip: {"slot": "weapon", "label": "장착 · 성검"},
+    lore: '빛의 서약이 깃든 성검. 빛을 따르는 손에서는 심판의 빛이 되고, 어둠을 품은 손에서는 주인을 태우는 불꽃이 된다.',
+    lv: [
+      {"cost": 3, "target": "anyCreature", "eff": [{"op": "holySword", "atk": 2, "def": 2, "hp": 3, "guard": true, "regen": 1, "holyStrike": 0, "judge": 1, "judgeDark": 1}], "text": "적·아군 크리처 1명 지정. 빛(L): 공격 +2·방어 +2·체력 +3, 수호·재생 1 부여. 타 속성: 공격 +2 + 빛의 심판 — 소유자 턴 종료 시 1 피해(방어 무시 · 어둠(D)이면 2)."},
+      {"cost": 4, "target": "anyCreature", "eff": [{"op": "holySword", "atk": 3, "def": 3, "hp": 5, "guard": true, "regen": 1, "holyStrike": 1, "judge": 2, "judgeDark": 1}], "text": "적·아군 크리처 1명 지정. 빛(L): 공격 +3·방어 +3·체력 +5, 수호·재생 1, 어둠(D) 공격 시 피해 +1. 타 속성: 공격 +3 + 빛의 심판 — 소유자 턴 종료 시 2 피해(방어 무시 · 어둠(D)이면 3)."},
+      {"cost": 5, "target": "anyCreature", "eff": [{"op": "holySword", "atk": 4, "def": 4, "hp": 7, "guard": true, "regen": 2, "mres": 1, "holyStrike": 2, "judge": 2, "judgeDark": 2}], "text": "적·아군 크리처 1명 지정. 빛(L): 공격 +4·방어 +4·체력 +7, 수호·재생 2·마법 내성 1, 어둠(D) 공격 시 피해 +2. 타 속성: 공격 +4 + 빛의 심판 — 소유자 턴 종료 시 2 피해(방어 무시 · 어둠(D)이면 4)."}
+    ]
+  });
+  C.push({
+    id: 's_arc_grimoire', name: '아크 마도서', attr: 'M', type: 'spell', rarity: 'epic', spellCat: '하이브리드', castMode: '지정',
+    equip: {"slot": "tome", "label": "장착 · 마도서"},
+    lore: '별의 이치가 잉크가 되어 흐르는 마도서. 마나를 다루는 자 곁에서는 끝없는 샘이 되고, 그렇지 못한 자의 손에서는 스스로를 집어삼킨다.',
+    lv: [
+      {"cost": 3, "target": "anyCreature", "eff": [{"op": "arcGrimoire", "hp": 3, "def": 0, "spellRes": 1, "spellDmg": 0, "turnRes": 1, "hpBad": 3, "overload": 1}], "text": "적·아군 크리처 1명 지정. 마나(M): 체력 +3 · 내 주문을 시전할 때마다 마나 +1 · 내 턴 시작 시 마나 +1. 타 속성: 체력 +3 · 마력 역류 — 내 주문을 시전할 때마다 장착 크리처에 1 피해(방어 무시)."},
+      {"cost": 4, "target": "anyCreature", "eff": [{"op": "arcGrimoire", "hp": 5, "def": 0, "spellRes": 1, "spellDmg": 1, "turnRes": 1, "hpBad": 3, "overload": 1}], "text": "적·아군 크리처 1명 지정. 마나(M): 체력 +5 · 주문 반응 — 내 주문을 시전할 때마다 마나 +1 및 무작위 적 크리처 1명에게 1 피해 · 내 턴 시작 시 마나 +1. 타 속성: 체력 +3 · 마력 역류 — 내 주문을 시전할 때마다 장착 크리처에 1 피해(방어 무시)."},
+      {"cost": 5, "target": "anyCreature", "eff": [{"op": "arcGrimoire", "hp": 7, "def": 1, "spellRes": 2, "spellDmg": 2, "turnRes": 1, "hpBad": 5, "overload": 2}], "text": "적·아군 크리처 1명 지정. 마나(M): 체력 +7·방어 +1 · 주문 반응 — 내 주문을 시전할 때마다 마나 +2 및 무작위 적 크리처 1명에게 2 피해 · 내 턴 시작 시 마나 +1. 타 속성: 체력 +5 · 마력 역류 — 내 주문을 시전할 때마다 장착 크리처에 2 피해(방어 무시)."}
+    ]
+  });
+  C.push({
+    id: 's_dragon_armor', name: '용의 갑옷', attr: 'G', type: 'spell', rarity: 'epic', spellCat: '하이브리드', castMode: '지정',
+    equip: {"slot": "armor", "label": "장착 · 갑옷"},
+    lore: '비룡의 비늘을 겹겹이 벼려낸 갑옷. 황금의 피가 흐르는 몸에서는 요새가 되고, 그렇지 않은 몸은 짓눌려 날개를 펴지 못한다.',
+    lv: [
+      {"cost": 3, "target": "anyCreature", "eff": [{"op": "dragonArmor", "def": 3, "hp": 5, "thorns": 1, "defBad": 2, "hpBad": 3, "atkBad": -1, "skipAttack": 0}], "text": "적·아군 크리처 1명 지정. 골드(G): 방어 +3·체력 +5, 가시 1(공격받을 때 공격자에게 1 피해). 타 속성: 방어 +2·체력 +3·공격력 -1."},
+      {"cost": 4, "target": "anyCreature", "eff": [{"op": "dragonArmor", "def": 4, "hp": 7, "thorns": 2, "defBad": 2, "hpBad": 4, "atkBad": -2, "skipAttack": 0}], "text": "적·아군 크리처 1명 지정. 골드(G): 방어 +4·체력 +7, 가시 2. 타 속성: 방어 +2·체력 +4·공격력 -2."},
+      {"cost": 5, "target": "anyCreature", "eff": [{"op": "dragonArmor", "def": 5, "hp": 9, "thorns": 3, "defBad": 3, "hpBad": 5, "atkBad": -2, "skipAttack": 1}], "text": "적·아군 크리처 1명 지정. 골드(G): 방어 +5·체력 +9, 가시 3. 타 속성: 방어 +3·체력 +5·공격력 -2, 무거운 비늘 — 장착 후 맞이하는 다음 1턴 동안 공격하지 못합니다."}
+    ]
+  });
+  C.push({
+    id: 's_worldtree_shield', name: '세계수의 방패', attr: 'N', type: 'spell', rarity: 'epic', spellCat: '하이브리드', castMode: '지정',
+    equip: {"slot": "shield", "label": "장착 · 방패"},
+    lore: '세계수의 심재를 깎아 만든 방패. 자연의 맥이 닿는 자 곁에서는 뿌리를 내려 상처를 덮고, 그렇지 않은 자의 생명은 서서히 빨아들인다.',
+    lv: [
+      {"cost": 3, "target": "anyCreature", "eff": [{"op": "worldtreeShield", "def": 2, "hp": 6, "guard": true, "turnHealHero": 1, "regen": 0, "defBad": 1, "hpBad": 3, "rot": 1}], "text": "적·아군 크리처 1명 지정. 자연(N): 방어 +2·체력 +6, 수호 부여 · 내 턴 시작 시 내 영웅 1 회복. 타 속성: 방어 +1·체력 +3 · 뿌리 침식 — 소유자 턴 종료 시 1 피해(방어 무시)."},
+      {"cost": 4, "target": "anyCreature", "eff": [{"op": "worldtreeShield", "def": 3, "hp": 8, "guard": true, "turnHealHero": 1, "regen": 1, "defBad": 1, "hpBad": 4, "rot": 2}], "text": "적·아군 크리처 1명 지정. 자연(N): 방어 +3·체력 +8, 수호·재생 1 · 내 턴 시작 시 내 영웅 1 회복. 타 속성: 방어 +1·체력 +4 · 뿌리 침식 — 소유자 턴 종료 시 2 피해(방어 무시)."},
+      {"cost": 5, "target": "anyCreature", "eff": [{"op": "worldtreeShield", "def": 4, "hp": 10, "guard": true, "turnHealHero": 2, "regen": 1, "defBad": 2, "hpBad": 5, "rot": 3}], "text": "적·아군 크리처 1명 지정. 자연(N): 방어 +4·체력 +10, 수호·재생 1 · 내 턴 시작 시 내 영웅 2 회복. 타 속성: 방어 +2·체력 +5 · 뿌리 침식 — 소유자 턴 종료 시 3 피해(방어 무시)."}
+    ]
+  });
+  C.push({
+    id: 's_obsidian_scythe', name: '흑요석 낫', attr: 'D', type: 'spell', rarity: 'epic', spellCat: '하이브리드', castMode: '지정',
+    equip: {"slot": "weapon", "label": "장착 · 낫"},
+    lore: '화산의 유리로 벼려낸 낫. 어둠을 걷는 자의 손에서는 수확의 날이 되고, 어둠을 모르는 자의 손에서는 정신을 갉아먹는다.',
+    lv: [
+      {"cost": 3, "target": "anyCreature", "eff": [{"op": "obsidianScythe", "atk": 4, "def": 0, "hp": 0, "pierce": true, "ignoreGuard": false, "killHeal": 1, "killRes": 1, "atkBad": 3, "bleed": 1, "rage": true}], "text": "적·아군 크리처 1명 지정. 어둠(D): 공격 +4, 관통 부여 · 적 크리처를 처치할 때마다 체력 +1 회복 및 어둠 자원 +1. 타 속성: 공격 +3 + 흑요석 광기 — 소유자 턴 종료 시 1 피해(방어 무시), 공격 대상은 적 크리처·적 영웅 중 무작위(수호 무시)."},
+      {"cost": 4, "target": "anyCreature", "eff": [{"op": "obsidianScythe", "atk": 5, "def": 1, "hp": 2, "pierce": true, "ignoreGuard": false, "killHeal": 2, "killRes": 1, "atkBad": 4, "bleed": 1, "rage": true}], "text": "적·아군 크리처 1명 지정. 어둠(D): 공격 +5·방어 +1·체력 +2, 관통 부여 · 적 크리처를 처치할 때마다 체력 +2 회복 및 어둠 자원 +1. 타 속성: 공격 +4 + 흑요석 광기 — 소유자 턴 종료 시 1 피해(방어 무시), 공격 대상은 적 크리처·적 영웅 중 무작위(수호 무시)."},
+      {"cost": 5, "target": "anyCreature", "eff": [{"op": "obsidianScythe", "atk": 6, "def": 2, "hp": 3, "pierce": true, "ignoreGuard": true, "killHeal": 3, "killRes": 2, "atkBad": 4, "bleed": 2, "rage": true}], "text": "적·아군 크리처 1명 지정. 어둠(D): 공격 +6·방어 +2·체력 +3, 관통·수호 무시 부여 · 적 크리처를 처치할 때마다 체력 +3 회복 및 어둠 자원 +2. 타 속성: 공격 +4 + 흑요석 광기 — 소유자 턴 종료 시 2 피해(방어 무시), 공격 대상은 적 크리처·적 영웅 중 무작위(수호 무시)."}
+    ]
+  });
   // ============ 주문 8종 분류 ============
   MD.SPELL_CATS = ['공격', '광역', '회복', '강화', '약화', '제거', '부활', '자원'];
   const SPELL_CAT_MAP = {
@@ -3746,6 +3799,8 @@ window.MD = window.MD || {};
     s_armageddon: ['공격', '광역'], s_frenzy: ['약화', '광역'], s_chain_lightning: ['공격', '광역'], s_demon_blade: ['강화', '약화'],
     /* v26 신규 주문 2종 분류 */
     s_dormammu: ['제거', '광역', '부활'], s_three_heroes: ['강화'],
+    /* v55 5속성 장착형 장비 5종 분류 */
+    s_holy_sword: ['강화', '약화'], s_arc_grimoire: ['강화', '약화'], s_dragon_armor: ['강화', '약화'], s_worldtree_shield: ['강화', '약화'], s_obsidian_scythe: ['강화', '약화'],
     /* v37 시너지 확장팩 신규 주문 10종 분류 */
     g_muster: ['강화', '자원'], g_gold_invest: ['자원', '회복'],
     m_mana_surge: ['자원', '공격', '광역'], m_spell_echo: ['공격', '광역'],
@@ -3794,6 +3849,8 @@ window.MD = window.MD || {};
     l_sunburst: '마법', d_abyss_gate: '저주', d_hex_doll: '저주', n_bloom: '강화',
     s_armageddon: '마법', s_frenzy: '필드마법·저주', s_chain_lightning: '마법', s_demon_blade: '하이브리드',
     s_dormammu: '필드마법·저주', s_three_heroes: '강화',
+    /* v55 5속성 장착형 장비 5종 발동 방식 */
+    s_holy_sword: '하이브리드', s_arc_grimoire: '하이브리드', s_dragon_armor: '하이브리드', s_worldtree_shield: '하이브리드', s_obsidian_scythe: '하이브리드',
     /* v37 시너지 확장팩 신규 주문 10종 발동 방식 */
     g_muster: '강화', g_gold_invest: '강화',
     m_mana_surge: '마법', m_spell_echo: '마법',

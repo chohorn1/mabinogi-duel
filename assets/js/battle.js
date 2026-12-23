@@ -1546,6 +1546,47 @@
         await sleep(150);
         break;
       }
+      /* ---------- v55 5속성 장착형 장비 이벤트 ---------- */
+      case 'equipBuff': {
+        const pos = laneCenter(ev.p, ev.lane);
+        const label = ({ holySword: '성검', arcGrimoire: '아크 마도서', dragonArmor: '용의 갑옷', worldtreeShield: '세계수의 방패', obsidianScythe: '흑요석 낫' })[ev.card] || '장비';
+        subtitle(`${ev.name || '크리처'}에게 ${label}의 가호!`);
+        FX.floatNum(pos.x, pos.y - 18, `✦ ${label}`, 'buff big');
+        FX.ring(pos.x, pos.y, '#ffe9a3', 150, 'thick');
+        FX.burst(pos.x, pos.y, { count: 12, color: ['#ffe9a3', '#fff', '#9fefff'], speed: 4, size: 2.8, life: .55 });
+        await sleep(150);
+        break;
+      }
+      case 'equipCurse': {
+        const pos = laneCenter(ev.p, ev.lane);
+        const cl = ({ holyJudgment: '빛의 심판', manaOverload: '마력 역류', dragonArmor: '무거운 비늘', rootRot: '뿌리 침식', obsidianRage: '흑요석 광기' })[ev.curse] || '저주';
+        subtitle(`${ev.name || '크리처'}에게 ${cl}!`);
+        FX.floatNum(pos.x, pos.y - 16, `☠ ${cl}`, 'magic');
+        FX.ring(pos.x, pos.y, '#ff5d6e', 140, 'thick');
+        FX.burst(pos.x, pos.y, { count: 10, color: ['#ff5d6e', '#b56bff', '#fff'], speed: 4, size: 2.6, life: .55 });
+        await sleep(140);
+        break;
+      }
+      case 'equipTick': {
+        const pos = laneCenter(ev.p, ev.lane);
+        FX.floatNum(pos.x, pos.y - 10, `☠ -${ev.amount}`, 'magic');
+        FX.burst(pos.x, pos.y, { count: 6, color: ['#ff5d6e', '#b56bff'], speed: 3, size: 2.4, life: .5 });
+        await sleep(80);
+        break;
+      }
+      case 'equipHarvest': {
+        const pos = laneCenter(ev.p, ev.lane);
+        if (ev.heal > 0) FX.floatNum(pos.x, pos.y - 14, `+${ev.heal}♥`, 'buff');
+        FX.ring(pos.x, pos.y, '#b56bff', 120);
+        await sleep(80);
+        break;
+      }
+      case 'attackDelay': {
+        const pos = laneCenter(ev.p, ev.lane);
+        FX.floatNum(pos.x, pos.y - 14, '🛡 행동 지연', 'magic');
+        await sleep(90);
+        break;
+      }
       case 'grow': {
         const pos = laneCenter(ev.p, ev.lane);
         FX.floatNum(pos.x, pos.y - 14, ev.stat === 'def' ? '🛡+' + ev.amount : '⚔+' + ev.amount, 'buff');

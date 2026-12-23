@@ -377,21 +377,39 @@
       const dur = durTool ? durTool.get(c.id) : 4;
       const worn = own && dur <= 0;
       const durBadge = own ? `<span class="orig-dur-badge${worn ? ' worn' : ''}" data-dur="${dur}" title="내구도 ${worn ? '낡음 0/4 — 거래 잠금' : dur + '/4'}">${worn ? '낡음 0/4' : dur + '/4'}</span>` : '';
-      return `<div class="grid-cell${masked ? ' hidden-mask-cell' : ''}${worn ? ' orig-worn' : ''}" data-codex="${c.id}"${masked ? ' data-hidden-mask="1"' : ''} data-dur="${own ? dur : ''}" style="position:relative">${UI.cardEl(c.id, { lv: 1, noText: true, cls: (own ? '' : 'locked') + (masked ? ' card-hidden-mask' : '') }).outerHTML}${masked ? '<span class="hidden-mask-lbl">???</span>' : ''}${Core.ownCount(c.id) > 1 ? `<span class="own-cnt">×${Core.ownCount(c.id)}</span>` : ''}${durBadge}${masked ? '' : forgeMiniBadge(c.id)}</div>`;
+      /* v63: 🧬 보유 변종 칩 (이 카드의 변종을 보유 중이면 셀 아래에 +1 / −1 / 속성 배지) */
+      const varIds = (Core.ownedVariantsOf ? Core.ownedVariantsOf(c.id) : []);
+      const varChips = varIds.length ? `<span class="own-variant-chips">${varIds.map(vid => {
+        const tg = MD.splitVariantId(vid).tag; const kd = MD.variantKind(tg);
+        return `<span class="${kd}" title="${UI.esc(MD.variantTagTitle(tg))}">${kd === 'attr' ? UI.esc(MD.variantTagText(tg)) : UI.esc(tg === '+1' ? '+1' : '−1')}</span>`;
+      }).join('')}</span>` : '';
+      return `<div class="grid-cell${masked ? ' hidden-mask-cell' : ''}${worn ? ' orig-worn' : ''}" data-codex="${c.id}"${masked ? ' data-hidden-mask="1"' : ''} data-dur="${own ? dur : ''}" data-variants="${varIds.length}" style="position:relative">${UI.cardEl(c.id, { lv: 1, noText: true, cls: (own ? '' : 'locked') + (masked ? ' card-hidden-mask' : '') }).outerHTML}${masked ? '<span class="hidden-mask-lbl">???</span>' : ''}${Core.ownCount(c.id) > 1 ? `<span class="own-cnt">×${Core.ownCount(c.id)}</span>` : ''}${durBadge}${masked ? '' : forgeMiniBadge(c.id)}${masked ? '' : varChips}</div>`;
     }).join('');
   }
 
   function deckFilteredCards() {
-    return sortCards(MD.CARDS.filter(c => {
+    /* v63: 덱 빌더 카드 목록에는 기본 카드 452장 + 보유 중인 변종 카드(md_variants)를 같이 보여 준다 */
+    const pool = MD.CARDS.slice();
+    (Core.variantOwnedIds ? Core.variantOwnedIds() : []).forEach(vid => { const vd = MD.CARD[vid]; if (vd) pool.push(vd); });
+    return sortCards(pool.filter(c => {
       if (DK.fAttr !== 'ALL' && c.attr !== DK.fAttr) return false;
       if (DK.fType !== 'ALL' && c.type !== DK.fType) return false;
       if (DK.fCat !== 'ALL' && !(c.spellCats || []).includes(DK.fCat)) return false;
       if (DK.fRarity && DK.fRarity !== 'ALL' && c.rarity !== DK.fRarity) return false;
       if (DK.fBoss && !c.storyOnly) return false;
       if (DK.ownedOnly && !Core.hasCard(c.id)) return false;
+      if (c.isVariant) return cardMatchesQuery(c, DK.q) || variantTagMatchesQuery(c, DK.q);
       if (!cardMatchesQuery(c, DK.q)) return false;
       return true;
     }), DK.sort);
+  }
+  /* 변종 검색어: '변종' · '+1' · '-1' · '빛 변종' 등 */
+  function variantTagMatchesQuery(c, query) {
+    const q = String(query == null ? '' : query).trim().toLowerCase();
+    if (!q) return true;
+    const terms = q.split(/\s+/).filter(Boolean);
+    const tag = c.variant || '';
+    return terms.every(t => t === '변종' || t === 'variant' || t === tag.toLowerCase() || (MD.ATTRS[tag] && MD.ATTRS[tag].name.toLowerCase() === t) || t === (tag === '+1' ? '+1' : '−1'));
   }
   function updateDeckGrid() {
     const el = document.getElementById('screen-deck'); if (!el) return;
@@ -499,6 +517,15 @@
     /* v24: 🎭 영웅 특성 칩 (원소의 수호자는 이 슬롯이 단일 속성일 때만 발동) */
     const heroInfo = Core.heroClassInfo();
     const heroActive = Core.heroClassActive(heroInfo.id, cards);
+    /* v63: 🧬 덱 변종 페널티 — 변종 1장당 시작 HP -1 · 레벨업 HP 회복률 -2%p (하한 +10%) */
+    const vp = Core.variantDeckPenalty ? Core.variantDeckPenalty(cards) : { count: 0, startHp: 25, startHpPenalty: 0, levelupPct: 0.25, levelupPctPenalty: 0 };
+    const vpPct = Math.round(vp.levelupPct * 100);
+    const vpPenPct = Math.round(vp.levelupPctPenalty * 100);
+    const variantPenaltyHTML = `<div class="variant-penalty-box${vp.count ? ' active' : ''}" id="deck-variant-penalty" data-variant-count="${vp.count}" data-start-hp="${vp.startHp}" data-levelup-pct="${vp.levelupPct}">` +
+      `🧬 <b>변종 페널티${vp.count ? ' ' + vp.count + '장' : ''}</b>` +
+      ` <span>시작 HP <span class="vp-n">25</span>${vp.count ? `<span class="vp-arrow"> → </span><span class="vp-n">${vp.startHp}</span> <span class="vp-warn">(-${vp.startHpPenalty})</span>` : ''}</span>` +
+      ` · <span>레벨업 회복 <span class="vp-n">+25%</span>${vp.count ? `<span class="vp-arrow"> → </span><span class="vp-n">+${vpPct}%</span> <span class="vp-warn">(-${vpPenPct}%p)</span>` : ''}</span>` +
+      `</div>`;
 
     // filters & grid (v9: 기본 등급순 정렬 · v45: LIKE 부분 일치 검색 AND 결합)
     const gridCards = deckFilteredCards();
@@ -517,6 +544,7 @@
             <span class="chip ${heroActive ? '' : 'bad'}" id="deck-hero-chip" title="${UI.esc(heroInfo.effect)}" style="${heroActive ? 'border-color:rgba(170,150,255,.6);color:#e6dcff' : 'border-color:#ff8a95'}">🎭 ${heroInfo.icon} ${UI.esc(heroInfo.name)}${heroInfo.id === 'guardian' ? (heroActive ? ' · 발동' : ' · 다속성 비활성') : ''}${heroInfo.id === 'sage' ? ' · 스펠 -1' : ''}</span>
             <span class="chip">전적 ${st.w}승 ${st.l}패${st.w + st.l ? ' · 승률 ' + Math.round(st.w / (st.w + st.l) * 100) + '%' : ''}</span>
             ${errs.length ? `<span class="chip bad" style="border-color:#ff8a95">⚠ ${UI.esc(errs[0])}</span>` : '<span class="chip ok">✔ 덱 완성!</span>'}
+            <span class="chip variant-chip-mini" id="deck-variant-chip" title="덱에 넣은 변종 카드 수 — 1장당 시작 HP -1 · 레벨업 회복 -2%p">🧬 변종 ${vp.count}장</span>
           </div>
           <div class="deck-cards" id="deck-cards">${cards.map(id => {
             const isHold = hold.includes(id);
@@ -527,6 +555,7 @@
               ${isHold ? '<div style="position:absolute;left:50%;bottom:-2px;transform:translateX(-50%);font-size:9px;font-weight:800;padding:1px 6px;border-radius:99px;background:linear-gradient(180deg,#ffe7a0,#d9a538);color:#221605;z-index:30">HOLD</div>' : ''}
             </div>`;
           }).join('')}${cards.length < 12 ? Array.from({ length: 12 - cards.length }).map(() => '<div class="empty-slot">＋</div>').join('') : ''}</div>
+          ${variantPenaltyHTML}
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="btn ${cards.length < 12 ? '' : 'ghost'} sm" id="deck-smart">🧠 스마트 채우기</button>
             <button class="btn ghost sm" id="deck-copy">📋 덱 복사</button>
@@ -534,8 +563,9 @@
             <button class="btn ghost sm" id="deck-share">📤 공유하기</button>
             <button class="btn ghost sm" id="deck-presets">✨ 추천 덱 보기</button>
             <button class="btn ghost sm" id="deck-hero">🎭 영웅 선택</button>
+            <button class="btn ghost sm" id="deck-variant-shop">🧬 변종 상점</button>
           </div>
-          <div style="font-size:11px;color:var(--dim);line-height:1.5">📌 <b>HOLD</b>한 카드는 추천 덱 불러오기·전체 비우기에서도 보호됩니다. 같은 카드는 덱에 1장만 넣을 수 있고, 보유한 카드만 사용할 수 있습니다. 🧠 <b>스마트 채우기</b>는 지금 덱에서 부족한 부분(저/중/고코스트 · 수호 · 회복 · 주문 · 고등급)을 분석해 <b>보유한 가장 강한 카드</b>로 빈칸을 보완합니다.</div>
+          <div style="font-size:11px;color:var(--dim);line-height:1.5">📌 <b>HOLD</b>한 카드는 추천 덱 불러오기·전체 비우기에서도 보호됩니다. 같은 카드는 덱에 1장만 넣을 수 있고, 보유한 카드만 사용할 수 있습니다. 🧠 <b>스마트 채우기</b>는 지금 덱에서 부족한 부분(저/중/고코스트 · 수호 · 회복 · 주문 · 고등급)을 분석해 <b>보유한 가장 강한 카드</b>로 빈칸을 보완합니다. 🧬 <b>변종 카드</b>(+1 / -1 / 속성)는 카드 목록에서 바로 덱에 넣을 수 있으며, 덱에 넣은 변종 1장당 시작 HP -1 · 레벨업 회복 -2%p 페널티가 적용됩니다.</div>
         </div>
         <div class="preset-row">${MD.PRESETS.map(p => `<button class="preset-chip" data-preset="${p.id}"><b>${UI.esc(p.name)}</b><span>${attrDots(p.cards)} ${p.cards.length}장 · 추천</span></button>`).join('')}</div>
         <div class="glass" style="padding:10px 12px;display:flex;flex-direction:column;gap:8px">
@@ -586,6 +616,7 @@
     };
     el.querySelector('#deck-presets').onclick = () => { DK.viewingPreset = MD.PRESETS[0].id; S.renderDeck(); };
     const deckHeroBtn = el.querySelector('#deck-hero'); if (deckHeroBtn) deckHeroBtn.onclick = () => S.openHeroSelect({ cards: cards, onPick: () => S.renderDeck() });
+    const deckVarBtn = el.querySelector('#deck-variant-shop'); if (deckVarBtn) deckVarBtn.onclick = () => { try { AU.click(); } catch (e) { } UI.show('shop'); S.setShopTab('items'); try { const sb = document.getElementById('variant-shop-section'); if (sb && sb.scrollIntoView) sb.scrollIntoView({ block: 'start' }); } catch (e) { } };
     el.querySelectorAll('[data-preset]').forEach(b => { b.onclick = () => S.loadPresetIntoSlot(b.dataset.preset); });
     el.querySelectorAll('[data-hold]').forEach(b => { b.onclick = (e) => { e.stopPropagation(); const id = b.dataset.hold; slot.hold = hold.includes(id) ? hold.filter(x => x !== id) : hold.concat([id]); Core.saveDecks(); S.renderDeck(); UI.toast(slot.hold.includes(id) ? '📌 ' + MD.CARD[id].name + ' HOLD (보호)' : 'HOLD 해제'); }; });
     el.querySelectorAll('[data-rm]').forEach(b => { b.onclick = (e) => { e.stopPropagation(); S.deckRemove(b.dataset.rm); }; });
@@ -802,8 +833,8 @@
         </div>` : ''}
       </div>`;
 
-    /* ---- 탭 2: 아이템·가방 (v60 아이템 상점 5종 + 내 가방) ---- */
-    const itemsHTML = `<div class="shop-panel" data-shop-panel="items">` + S.itemShopHTML() + `</div>`;
+    /* ---- 탭 2: 아이템·가방 (v60 아이템 상점 5종 + 내 가방 + v63 🧬 변종 상점) ---- */
+    const itemsHTML = `<div class="shop-panel" data-shop-panel="items">` + S.itemShopHTML() + S.variantShopHTML() + `</div>`;
 
     /* ---- 탭 3: 조합·도구 (별빛 교환소 · 카드 조합소 · 처치 이펙트) ---- */
     const toolsHTML = `<div class="shop-panel" data-shop-panel="tools">
@@ -877,6 +908,11 @@
     el.querySelectorAll('[data-use-hammer]').forEach(b => { b.onclick = () => { try { AU.click(); } catch (e) { } S.useHammerUI(b.dataset.useHammer); }; });
     el.querySelectorAll('[data-use-stamina]').forEach(b => { b.onclick = () => { try { AU.click(); } catch (e) { } S.useStaminaPotionUI(); }; });
     el.querySelectorAll('[data-use-repair]').forEach(b => { b.onclick = () => { try { AU.click(); } catch (e) { } S.openRepairKitModal(); }; });
+    /* v63: 🧬 변종 상점 버튼 */
+    el.querySelectorAll('[data-variant-buy]').forEach(b => { b.onclick = () => { try { AU.click(); } catch (e) { } S.buyVariantUI(b.dataset.variantBuy); }; });
+    el.querySelectorAll('[data-variant-detail]').forEach(b => { b.onclick = () => { try { AU.click(); } catch (e) { } UI.showCardDetail(b.dataset.variantDetail, { curLv: 1 }); }; });
+    const vBoostBtn = el.querySelector('#variant-booster-btn');
+    if (vBoostBtn) vBoostBtn.onclick = () => { try { AU.click(); } catch (e) { } S.buyVariantBoosterUI(); };
     if (UI.current === 'shop' && el.scrollTop > 0) { /* keep */ }
   };
 
@@ -948,6 +984,68 @@
     const el = document.getElementById('screen-shop');
     if (!el) return;
     el.scrollTop = 0;
+  };
+  /* ============================================================
+     v63: 🧬 변종 상점 (상점 「아이템·가방」 탭) — 대표 변종 3종 + 변종 부스터
+     ============================================================ */
+  S.variantShopHTML = function () {
+    const C = Core;
+    if (!C || !MD.variantPenaltyOf) return '';
+    const gold = Math.max(0, Number(C.wallet.gold) || 0);
+    const ownedN = C.variantCount ? C.variantCount() : 0;
+    const cards = MD.VARIANT_STARTERS.map(vid => {
+      const sp = MD.splitVariantId(vid); const d = MD.CARD[vid]; if (!d) return '';
+      const owned = C.hasVariant(vid);
+      const kind = MD.variantKind(sp.tag);
+      const cost = C.variantCreateCost(sp.tag);
+      return `<div class="vsb-card${owned ? ' owned' : ''}" data-variant-card="${UI.esc(vid)}">
+        ${UI.cardEl(vid, { lv: 1, w: '74px', noText: true }).outerHTML}
+        <div class="vsb-name">${UI.esc(d.name)}</div>
+        <div class="vsb-tag">${UI.esc((MD.VARIANT_SHOP[kind] || {}).label || '변종')} · ${UI.esc(MD.variantTagText(sp.tag))}</div>
+        ${owned ? `<button type="button" class="btn ghost sm" data-variant-detail="${UI.esc(vid)}">보유 · 보기</button>`
+                : `<button type="button" class="btn sm${gold >= cost ? '' : ' dis'}" data-variant-buy="${UI.esc(vid)}"${gold >= cost ? '' : ' disabled'}>💰 ${fmt(cost)} G</button>`}
+      </div>`;
+    }).join('');
+    const bCost = MD.VARIANT_SHOP.booster.gold;
+    return `<div class="glass variant-shop-box" id="variant-shop-section">
+      <div class="vsb-head"><b>🧬 변종 상점</b><span>보유 변종 ${ownedN}장 · 원작 변종 (+1 / -1 / 속성)</span></div>
+      <div class="vsb-rule">원작 변종 룰 — 덱에 넣은 변종 1장당 <b>시작 HP -1</b> · <b>레벨업 HP 회복 -2%p</b>(기본 +25%, 최소 +10%). <b>-1 변종</b>: 영웅 레벨 -1 능력치(영웅 Lv.1 발동 불가) · <b>+1 변종</b>: 영웅 레벨 +1 능력치, 발동 시 영웅 EXP -1 · <b>속성 변종</b>: 발동 속성만 변경.</div>
+      <div class="vsb-grid">${cards}</div>
+      <div class="vsb-booster">
+        <div class="vsb-b-info"><b>🎲 변종 부스터</b><span>보유 카드 1종의 변종(+1 / -1 / 다른 속성)을 무작위로 1장 획득 · 이미 보유한 변종은 제외</span></div>
+        <button type="button" class="btn sm${gold >= bCost ? '' : ' dis'}" id="variant-booster-btn"${gold >= bCost ? '' : ' disabled'}>💰 ${fmt(bCost)} G · 뽑기</button>
+      </div>
+      <div class="vsb-note">🧬 대표 변종 3종(고블린 십인장 +1 · 사냥 빛 속성 · 사냥개 -1)은 첫 부팅 때 무료 지급됩니다. 도감·덱의 카드 상세 모달에서도 보유 카드의 변종을 💰 골드로 직접 제작할 수 있습니다.</div>
+    </div>`;
+  };
+  S.buyVariantUI = function (vid) {
+    const sp = MD.splitVariantId(vid);
+    const r = Core.createVariant(sp.baseId, sp.tag);
+    if (!r.ok) {
+      if (r.error === 'gold') UI.toast('💰 골드가 부족합니다 — ' + (r.need || 0).toLocaleString() + ' G 필요 (보유 ' + (r.have || 0).toLocaleString() + ' G)', 2600);
+      else if (r.error === 'owned') UI.toast('이미 보유 중인 변종입니다');
+      else if (r.error === 'no_base') UI.toast('기본 카드「' + ((MD.CARD[sp.baseId] || {}).name || sp.baseId) + '」를 먼저 보유해야 변종을 만들 수 있습니다', 2600);
+      else UI.toast('변종을 만들 수 없습니다: ' + r.error);
+      return r;
+    }
+    try { if (AU && AU.reveal) AU.reveal('rare'); } catch (e) { }
+    UI.toast('🧬 「' + (MD.CARD[r.vid] || {}).name + '」 ' + MD.variantTagText(sp.tag) + ' 변종 획득! (💰 ' + fmt(r.cost) + ' G)', 2800);
+    S.renderShop();
+    return r;
+  };
+  S.buyVariantBoosterUI = function (opts) {
+    const r = Core.buyVariantBooster(opts || {});
+    if (!r.ok) {
+      if (r.error === 'gold') UI.toast('💰 골드가 부족합니다 — ' + (r.need || 0).toLocaleString() + ' G 필요 (보유 ' + (r.have || 0).toLocaleString() + ' G)', 2600);
+      else if (r.error === 'all_owned') UI.toast('보유 카드의 모든 변종을 이미 모았습니다');
+      else UI.toast('변종 부스터를 사용할 수 없습니다: ' + r.error);
+      return r;
+    }
+    try { if (AU && AU.reveal) AU.reveal('legend'); } catch (e) { }
+    const d = MD.CARD[r.vid] || {};
+    UI.toast('🎲 변종 부스터 — 「' + d.name + '」 ' + MD.variantTagText(r.tag) + ' 변종 획득! (💰 ' + fmt(r.cost) + ' G)', 3000);
+    S.renderShop();
+    return r;
   };
   S.refreshItemShop = function () {
     S.renderShop();
@@ -1942,7 +2040,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v62' : 'app v62'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v63' : 'app v63'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */

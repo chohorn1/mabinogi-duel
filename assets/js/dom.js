@@ -92,12 +92,19 @@
     else if (opt.token) L = opt.token;
     else L = t;
     L = L || {};
+    /* v63: 🧬 변종 카드 배지 — 표시 레벨은 영웅 레벨 ±1 (표시만 1~4로 클램프) */
+    const vtag = (def && def.variant) ? def.variant : null;
+    const vKind = vtag ? (def.variantKind || (MD.variantKind ? MD.variantKind(vtag) : null)) : null;
+    const vShift = vtag === '+1' ? 1 : (vtag === '-1' ? -1 : 0);
+    const vBlocked = (vtag === '-1' && lv <= 1);
+    const shownLv = Math.max(1, Math.min(4, lv + vShift));
     const el = document.createElement('div');
-    el.className = 'card attr-' + attr + ' r-' + rarity + ' rarity-' + rarity + ' lv-' + lv + ' ' + (opt.cls || '') +
+    el.className = 'card attr-' + attr + ' r-' + rarity + ' rarity-' + rarity + ' lv-' + shownLv + ' ' + (opt.cls || '') +
       (type === 'spell' ? ' is-spell' : '') +
       ((rarity === 'epic' || rarity === 'legend' || rarity === 'hero' || rarity === 'primordial' || rarity === 'boss' || rarity === 'mythic') ? ' gloss' : '');
     if (def && def.storyOnly) el.classList.add('story-only');
     if (def && def.forgeOnly) el.classList.add('forge-only-card');
+    if (vtag) { el.classList.add('has-variant', 'v-' + (vKind || 'attr')); el.dataset.variant = vtag; }
     if (isMasked) { el.classList.add('card-hidden-mask'); el.dataset.hiddenMask = '1'; }
     if (opt.w != null) el.style.setProperty('--w', typeof opt.w === 'number' ? opt.w + 'px' : opt.w);
     el.dataset.id = id;
@@ -150,7 +157,7 @@
       `<div class="card-frame"><div class="card-inner">` +
         `<div class="card-crest"></div>` +
         `<div class="cost-gem${hasCost ? '' : ' no-cost'}${opt.unaff ? ' unaff' : ''}">${costHtml}</div>` +
-        `<div class="lv-badge" title="Lv.${lv}"><span class="lv-s">Lv.</span><b class="lv-n">${lv}</b></div>` +
+        `<div class="lv-badge${vtag ? ' variant-lv' : ''}${vBlocked ? ' variant-blocked' : ''}" title="${vtag ? ('영웅 Lv.' + lv + ' 기준 — ' + UI.esc(MD.variantTagTitle(vtag))) : ('Lv.' + lv)}"><span class="lv-s">Lv.</span><b class="lv-n">${shownLv}</b></div>` +
         castBadges +
         `<div class="name-ribbon"><i class="rb-tail l"></i><i class="rb-tail r"></i><div class="rb-band"><span class="rb-name">${UI.esc(name)}</span></div></div>` +
         `<div class="card-art${isMasked ? ' silhouette' : ''}"><img src="${art}" alt="${UI.esc(name)}" draggable="false"></div>` +
@@ -162,6 +169,7 @@
       (isBoss ? `<div class="boss-badge">👑 보스 👑</div>` : '') +
       ((def && def.attendanceOnly) ? `<div class="myth-badge">📅 출석 한정 📅</div>` : '') +
       ((def && def.forgeOnly) ? `<div class="forge-only-seal" data-forge-kind="${UI.esc(def.forgeKind || '')}">⚗️ 공방 전용</div>` : '') +
+      (vtag ? `<div class="variant-badge vb-${vKind}${vBlocked ? ' blocked' : ''}" title="${UI.esc(MD.variantTagTitle ? MD.variantTagTitle(vtag) : ('변종 ' + vtag))}">${vKind === 'attr' ? `<i class="vb-dot" style="background:${(MD.ATTRS[vtag] || {}).color || '#fff'}"></i>${UI.esc(MD.ATTRS[vtag] ? MD.ATTRS[vtag].name : vtag)}<small>${UI.esc(vtag)}</small>` : ('🧬 ' + UI.esc(vtag === '+1' ? '+1' : '−1'))}</div>` : '') +
       `<div class="fc tl"></div><div class="fc tr"></div><div class="fc bl"></div><div class="fc br"></div>` +
       `<div class="foil"></div>`;
     if (opt.cls && opt.cls.indexOf('selected') >= 0) el.classList.add('selected');
@@ -205,6 +213,66 @@
     </div>`;
   };
 
+  /* ---------- v63: 🧬 카드 상세 — 원작 변종 안내/제작/전환 UI ---------- */
+  UI.variantBoxHTML = function (id, baseId, curTag) {
+    const Core = MD.Core;
+    if (!Core || !MD.variantTagText) return '';
+    const base = MD.CARD[baseId]; if (!base) return '';
+    const ownBase = Core.hasCard(baseId);
+    const gold = Math.max(0, Number(Core.wallet && Core.wallet.gold) || 0);
+    const tags = ['+1', '-1'].concat(MD.VARIANT_ATTRS.filter(function (a) { return a !== base.attr; }));
+    const rows = tags.map(function (tag) {
+      const vid = MD.variantId(baseId, tag);
+      const owned = Core.hasVariant ? Core.hasVariant(vid) : false;
+      const kind = MD.variantKind(tag);
+      const sh = (MD.VARIANT_SHOP || {})[kind] || {};
+      const cost = (Core.variantCreateCost ? Core.variantCreateCost(tag) : 0);
+      const can = !owned && ownBase && gold >= cost;
+      let desc = sh.desc || '';
+      if (tag === '+1') desc = '영웅 Lv.1→Lv.2 · Lv.2→Lv.3 · Lv.3→Lv.4(비용 +1) 능력치로 발동 · 발동 시 영웅 EXP -1';
+      else if (tag === '-1') desc = '영웅 Lv.2→Lv.1 · Lv.3→Lv.2 능력치로 발동 · 영웅 Lv.1에서는 발동 불가';
+      else if (MD.ATTRS[tag]) desc = '발동 속성(자원)만 ' + MD.ATTRS[tag].name + '(' + tag + ')로 변경 · 능력치·효과 유지';
+      return `<div class="vb-row${owned ? ' owned' : ''}${curTag === tag ? ' current' : ''}" data-variant-row="${UI.esc(vid)}" data-variant-tag="${UI.esc(tag)}">
+        <div class="vb-thumb">${owned ? UI.cardEl(vid, { lv: 1, w: '42px', noText: true }).outerHTML : `<span class="vb-empty">${kind === 'attr' ? `<i class="vb-dot" style="background:${(MD.ATTRS[tag] || {}).color || '#fff'}"></i>` : '🧬'}</span>`}</div>
+        <div class="vb-info">
+          <b>${UI.esc(sh.label || (MD.variantTagText(tag) + ' 변종'))} <span class="variant-badge vb-${UI.esc(kind)}">${kind === 'attr' ? UI.esc(MD.variantTagText(tag)) : UI.esc(tag === '+1' ? '+1' : '−1')}</span>${owned ? ' <span class="vb-owned">보유</span>' : ''}</b>
+          <span>${UI.esc(desc)}</span>
+          <span class="vb-state">${owned ? '보유 중 — 카드 목록·덱에서 바로 사용할 수 있습니다' : (ownBase ? ('💰 ' + cost.toLocaleString() + ' G로 제작') : '기본 카드 미보유 — 먼저 기본 카드를 획득하세요')}</span>
+        </div>
+        <div class="vb-act">${owned ? `<button type="button" class="btn ghost sm" data-var-open="${UI.esc(vid)}">보기</button>` : `<button type="button" class="btn sm${can ? '' : ' dis'}" data-var-create="${UI.esc(vid)}" data-var-base="${UI.esc(baseId)}" data-var-tag="${UI.esc(tag)}"${can ? '' : ' disabled'}>제작</button>`}</div>
+      </div>`;
+    }).join('');
+    return `<div class="variant-box" id="orig-cd-variant" data-card="${UI.esc(id)}" data-base="${UI.esc(baseId)}">
+      <div class="vb-head"><span>🧬 원작 변종</span><span class="vb-sub">변종 1장당 시작 HP -1 · 레벨업 회복 -2%p (최소 +10%)</span></div>
+      <div class="vb-rule"><b>-1 변종</b> 영웅 레벨 -1 능력치 (Lv.1 발동 불가) · <b>+1 변종</b> 영웅 레벨 +1 능력치 · 발동 시 EXP -1 · <b>속성 변종</b> 발동 속성만 변경</div>
+      <div class="vb-list">${rows}</div>
+    </div>`;
+  };
+  UI.bindVariantBox = function (m) {
+    const Core = MD.Core;
+    if (!m || !Core || !Core.createVariant) return;
+    m.querySelectorAll('[data-var-create]').forEach(function (b) {
+      b.onclick = function () {
+        if (b.disabled) return;
+        const baseId = b.dataset.varBase, tag = b.dataset.varTag;
+        const r = Core.createVariant(baseId, tag);
+        if (!r.ok) {
+          if (r.error === 'gold') UI.toast('골드가 부족합니다 — ' + (r.need || 0).toLocaleString() + ' G 필요 (보유 ' + (r.have || 0).toLocaleString() + ' G)', 2600);
+          else if (r.error === 'owned') UI.toast('이미 보유 중인 변종입니다');
+          else if (r.error === 'no_base') UI.toast('기본 카드를 먼저 보유해야 변종을 만들 수 있습니다');
+          else UI.toast('변종을 만들 수 없습니다');
+          return;
+        }
+        try { if (MD.Audio && MD.Audio.reveal) MD.Audio.reveal('rare'); } catch (e) { }
+        UI.toast('🧬 변종 제작 완료! ' + (MD.CARD[r.vid] || {}).name + ' (' + MD.variantTagText(tag) + ' 변종) — 덱에서 사용할 수 있습니다', 2800);
+        UI.showCardDetail(r.vid, { curLv: 1 });
+      };
+    });
+    m.querySelectorAll('[data-var-open]').forEach(function (b) {
+      b.onclick = function () { UI.showCardDetail(b.dataset.varOpen, { curLv: 1 }); };
+    });
+  };
+
   /* ---------- 카드 상세 팝업 (v12: Lv 탭 전환 + 큰 카드 1장 확대) ---------- */
   UI.showCardDetail = function (id, opt) {
     opt = opt || {};
@@ -228,23 +296,27 @@
     const own = Core.ownCount(id);
     const startLv = Math.max(1, Math.min(3, opt.curLv || 1));
     const bigW = 'clamp(210px, 60vw, 270px)';
+    /* v63: 🧬 변종 카드 상세 — 레벨 표는 원본 카드의 Lv.1~3, 큰 카드는 영웅 레벨 기준 변종 능력치 */
+    const vSp = MD.splitVariantId ? MD.splitVariantId(id) : { baseId: id, tag: null };
+    const isVar = !!vSp.tag;
+    const baseDef = isVar ? (MD.CARD[vSp.baseId] || def) : def;
     const lvRows = [1, 2, 3].map(lv => {
-      const L = def.lv[lv - 1];
-      const stat = def.type === 'creature' ? `${L.atk} / ${L.def || 0} / ${L.hp}` : '주문';
+      const L = baseDef.lv[lv - 1];
+      const stat = baseDef.type === 'creature' ? `${L.atk} / ${L.def || 0} / ${L.hp}` : '주문';
       return `<tr class="lv${lv}${lv === startLv ? ' cur-lv' : ''}" data-row-lv="${lv}">
         <td class="badge-${['I', 'II', 'III'][lv - 1]}">Lv.${lv}</td>
-        <td>${L.cost}${def.attr}</td>
+        <td>${L.cost}${baseDef.attr}</td>
         <td>${stat}</td>
         <td class="tl">${UI.esc(L.text || '—')}</td>
       </tr>`;
     }).join('');
     const lvTabs = [1, 2, 3].map(lv =>
-      `<button type="button" class="lv-tab${lv === startLv ? ' active' : ''}" data-lv="${lv}" role="tab" aria-selected="${lv === startLv}" aria-controls="detail-stage">Lv.${lv}</button>`
+      `<button type="button" class="lv-tab${lv === startLv ? ' active' : ''}" data-lv="${lv}" role="tab" aria-selected="${lv === startLv}" aria-controls="detail-stage">${isVar ? ('영웅 Lv.' + lv) : ('Lv.' + lv)}</button>`
     ).join('');
     const bigCardHtml = UI.cardEl(id, { lv: startLv, w: bigW, cls: 'detail-big-card' }).outerHTML;
     // keyword legend
     const kws = [];
-    def.lv.forEach(L => (L.kw || []).forEach(k => { const n = k.split(':')[0]; if (!kws.includes(n)) kws.push(n); }));
+    baseDef.lv.forEach(L => (L.kw || []).forEach(k => { const n = k.split(':')[0]; if (!kws.includes(n)) kws.push(n); }));
     const kwLegend = kws.map(k => {
       const info = MD.KW_INFO[k];
       return `<span class="kw" title="${UI.esc(info ? info.desc : '')}"><b>${UI.esc(info ? info.name : k)}</b> · ${UI.esc(info ? info.desc : '')}</span>`;
@@ -279,21 +351,26 @@
       `<span class="dex-note">팩 · 카드 조합소 · 아레나 드래프트 · 거래소에서는 획득할 수 없습니다. 오직 해당 스토리 보스를 <b>🔥 최고 난이도</b>로 격파해야만 얻을 수 있는 한정 카드!</span>` +
       `</div>` : ''));
     const bossTitleTag = def.rarity === 'mythic' ? '✦ 초월 ✦' : (def.rarity === 'boss' ? '👑 보스 👑' : (def.rarity === 'primordial' ? '✦ 태초 ✦' : '★'.repeat(rar.stars) + ' ' + UI.esc(rar.name)));
+    const curTagText = isVar ? (MD.variantTagText(vSp.tag) + ' 변종') : '';
+    const variantBox = (MD.Core && MD.Core.createVariant) ? UI.variantBoxHTML(id, vSp.baseId || id, isVar ? vSp.tag : null) : '';
     const actions = (opt.actions || []).map((a, i) => `<button class="btn ${a.cls || ''}" data-act="${i}">${UI.esc(a.label)}</button>`).join('');
     const html =
-      `<h3>${UI.esc(def.name)} <span style="font-family:var(--f-num);font-size:15px;color:${rar.color}">${bossTitleTag}</span></h3>` +
+      `<h3>${UI.esc(def.name)}${isVar ? ` <span class="variant-title-chip">🧬 ${UI.esc(curTagText)}</span>` : ''} <span style="font-family:var(--f-num);font-size:15px;color:${rar.color}">${bossTitleTag}</span></h3>` +
       `<div class="detail-zoom">` +
         `<div class="lv-tabs" role="tablist" aria-label="카드 레벨 선택">${lvTabs}</div>` +
         `<div class="detail-stage" id="detail-stage" data-lv="${startLv}">${bigCardHtml}</div>` +
-        `<div class="detail-lv-note" id="detail-lv-note">지금 보는 레벨: <b>Lv.${startLv}</b></div>` +
+        `<div class="detail-lv-note" id="detail-lv-note">${isVar ? ('영웅 Lv.' + startLv + ' 기준 — <b>Lv.' + (MD.cardEffectiveLevel ? MD.cardEffectiveLevel(id, startLv) : startLv) + '</b> 능력치로 발동') : ('지금 보는 레벨: <b>Lv.' + startLv + '</b>')}</div>` +
       `</div>` +
       `<div class="detail-info">` +
-        `<div class="detail-name">${UI.esc(def.name)} <span class="chip attr-${def.attr}">${MD.ATTRS[def.attr].name}${def.attr}</span> <span class="chip">${def.type === 'creature' ? '크리처' : '주문'}</span>` +
+        `<div class="detail-name">${UI.esc(def.name)} ${isVar && MD.ATTRS[vSp.tag] ? `<span class="chip attr-${vSp.tag}">${MD.ATTRS[vSp.tag].name}${vSp.tag}</span>` : `<span class="chip attr-${def.attr}">${MD.ATTRS[def.attr].name}${def.attr}</span>`} <span class="chip">${def.type === 'creature' ? '크리처' : '주문'}</span>` +
+          (isVar ? ` <span class="variant-chip vb-${UI.esc(MD.variantKind(vSp.tag))}">🧬 ${UI.esc(curTagText)}</span>` : '') +
           (def.attendanceOnly ? ` <span class="att-badge sm">📅 출석 한정</span>` : '') +
           (def.storyOnly ? ` <span class="boss-excl-badge sm">👑 보스 한정</span>` : '') +
           (def.forgeOnly ? ` <span class="forge-only-badge sm" data-forge-kind="${UI.esc(def.forgeKind || '')}">⚗️ 공방 전용 · ${forgeKindLbl}</span>` : '') + `</div>` +
         cats +
         exclBox +
+        (isVar ? `<div class="variant-note">🧬 <b>${UI.esc(curTagText)}</b> — ${UI.esc(MD.variantTagTitle(vSp.tag))}. 덱 변종 페널티: 시작 HP -1 · 레벨업 회복 -2%p (변종 1장당)</div>` : '') +
+        variantBox +
         `<div class="detail-lore">${UI.esc(def.lore)}</div>` +
         `<div class="detail-meta">` +
           `<span class="chip gold">💰 기준가 ${Core.cardValue(id).toLocaleString()} G</span>` +
@@ -302,8 +379,8 @@
         `</div>` +
         (kwLegend ? `<div class="kw-legend">${kwLegend}</div>` : '') +
       `</div>` +
-      `<table class="lv-table"><thead><tr><th>레벨</th><th>비용</th><th>${def.type === 'creature' ? '공격 / 방어 / 체력' : '분류'}</th><th>효과</th></tr></thead><tbody>${lvRows}</tbody></table>` +
-      (def.type === 'creature' ? `<div style="font-size:11px;color:var(--dim);margin-top:6px">공격력 ⚔(중앙 사각 배지) · 방어력 🛡(좌측 방패, 모든 받는 피해 감소) · 체력 ♥(우측 빨간 구슬) · 비용은 상단 속성 코스트 아이콘. Lv.1→2→3은 영웅 레벨업으로 강화됩니다.</div>` : '') +
+      `<table class="lv-table"><thead><tr><th>${isVar ? '원본 레벨' : '레벨'}</th><th>비용</th><th>${def.type === 'creature' ? '공격 / 방어 / 체력' : '분류'}</th><th>효과</th></tr></thead><tbody>${lvRows}</tbody></table>` +
+      (def.type === 'creature' ? `<div style="font-size:11px;color:var(--dim);margin-top:6px">공격력 ⚔(중앙 사각 배지) · 방어력 🛡(좌측 방패, 모든 받는 피해 감소) · 체력 ♥(우측 빨간 구슬) · 비용은 상단 속성 코스트 아이콘. Lv.1→2→3은 영웅 레벨업으로 강화됩니다.${isVar ? ' (변종 카드는 영웅 레벨에 ±1 이동한 레벨 능력치로 발동합니다)' : ''}</div>` : '') +
       `<div class="modal-actions">${actions}<button class="btn ghost" data-act="close">닫기</button></div>`;
     /* 팩 개봉 결과 위에서 열리면(z250) 상세 모달을 그 위(z260)로 올린다 — 닫아도 팩 결과는 그대로 유지 */
     const packOv = document.getElementById('pack-overlay');
@@ -326,7 +403,7 @@
         m.querySelectorAll('.lv-table tbody tr').forEach(tr => {
           tr.classList.toggle('cur-lv', (+tr.dataset.rowLv) === lv);
         });
-        if (note) note.innerHTML = '지금 보는 레벨: <b>Lv.' + lv + '</b>';
+        if (note) note.innerHTML = isVar ? ('영웅 Lv.' + lv + ' 기준 — <b>Lv.' + (MD.cardEffectiveLevel ? MD.cardEffectiveLevel(id, lv) : lv) + '</b> 능력치로 발동') : ('지금 보는 레벨: <b>Lv.' + lv + '</b>');
       };
       UI.bindTilt(stage);
       m.querySelectorAll('.lv-tab').forEach(t => { t.onclick = () => setLv(+t.dataset.lv); });
@@ -336,6 +413,7 @@
           const a = opt.actions[+b.dataset.act]; if (a && a.onClick) a.onClick();
         };
       });
+      try { UI.bindVariantBox(m); } catch (e) { console.error('bindVariantBox', e); }
     } });
   };
 })(window.MD);

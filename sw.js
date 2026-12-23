@@ -1,4 +1,4 @@
-/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v62)
+/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v63)
    · 페이지 이동(navigate)과 .html · .js · .css · .webmanifest: 네트워크 우선.
      fetch(req, { cache: 'no-cache' }) 로 서버에 재확인 → 성공 시 캐시 갱신, 오프라인 실패 시에만 캐시 폴백.
    · 이미지(.webp · .png · .jpg · .jpeg · .svg): 캐시 우선(빠른 로딩 · 용량 절약).
@@ -14,10 +14,11 @@
    · v60: 🛍️ 아이템 상점 & 공방 아이템 연동(core.js · orig-forge.js · orig-quest.js · orig-social.js · orig-ui.js · orig-arena.js · screens2.js · orig-theme.css · index.html · app.py) — CACHE 이름만 v60 으로 올림(정책 변화 없음).
    · v61: 🎯 원작 1:1 UI · 배틀 HUD · 모드 흐름 정밀 맞춤(battle.js · orig-ui.js · orig-quest.js · orig-arena.js · orig-forge.js · orig-social.js · screens2.js · orig-theme.css · index.html · app.py) — CACHE 이름만 v61 로 올림(정책 변화 없음).
    · v62: 🃏 일일 50장 추가(402→452장 · 2D 마비노기 애니풍 · data.js · cards/*.webp 50장 · 미니 cards-art-o.js) — CACHE 이름만 v62 로 올림(정책 변화 없음).
+   · v63: 🧬 원작 전장 룰 맞춤(data.js · engine.js · core.js · battle.js · dom.js · screens2.js · orig-theme.css · style.css · index.html · app.py) — 전투 중 커스텀 융합·레벨업 각성 제거 + 원작 변종(+1/-1·속성) 시스템 추가 — CACHE 이름만 v63 로 올림(정책 변화 없음).
    · install: addAll 에 cache:'reload'(HTTP 캐시 우회) + skipWaiting() / activate: 구버전 mabinogi-duel-* 캐시 전부 삭제 + clients.claim()
    · /api/* 는 페이지 안의 web-api.js(fetch 가로채기)가 처리하므로 여기까지 오지 않는다.
    · 파일을 고쳐 다시 배포할 때는 아래 CACHE 이름의 버전을 올려 주세요. */
-const CACHE = 'mabinogi-duel-v62';
+const CACHE = 'mabinogi-duel-v63';
 const CACHE_PREFIX = 'mabinogi-duel-';
 const CORE = [
   './',

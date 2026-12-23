@@ -79,73 +79,17 @@
   }
 
 
-  /* ---------- fusion / evolution (선택 카드 전용) ---------- */
-  function fusionRecipe(idA, idB) {
-    if (!idA || !idB || !MD.fusionResult) return null;
-    const rec = MD.fusionResult(idA, idB);
-    if (!rec) return null;
-    const res = MD.CARD[rec.result];
-    /* v58: ⚗️ 공방 전용(forgeOnly) 카드는 전투 중 즉석 융합으로 등장하지 않는다 — 오직 영구 공방 합성으로만 */
-    if (!res || res.forgeOnly) return null;
-    return rec;
-  }
+  /* ---------- v63: 전투 중 커스텀 융합·레벨업 각성 제거 (원작 전장 룰) ----------
+     · 손패 카드 2장 합체(융합)는 전투 중 쓸 수 없다: canFuseHand → 항상 false · applyAction 'fuse' → fuse_disabled
+     · 영웅 레벨업 시 다른 카드로 각성하지 않는다: applyEvolutions → no-op
+     · 보조 영구 공방(v54~v59)은 MD.FUSIONS · Core.fusePermanent/evolvePermanent 쪽에서 그대로 유지
+     · v56 조건부 변신(스카하·타르라크·데이빗·유르겐·한조)은 원작 기믹이라 그대로 유지 */
+  function fusionRecipe() { return null; }
   E.fusionRecipe = fusionRecipe;
-  function canFuseHand(state, pIdx, iidA, iidB) {
-    if (!state || state.winner != null || state.active !== pIdx) return false;
-    const p = P(state, pIdx); if (!p || p.actionsLeft <= 0) return false;
-    if (!iidA || !iidB || iidA === iidB) return false;
-    const a = p.hand.find(x => x.iid === iidA);
-    const b = p.hand.find(x => x.iid === iidB);
-    if (!a || !b) return false;
-    const rec = fusionRecipe(a.id, b.id);
-    if (!rec) return false;
-    return !!MD.CARD[rec.result];
-  }
+  function canFuseHand() { return false; }
   E.canFuseHand = canFuseHand;
-
-  function evolveCardDef(def, heroLv) {
-    if (!def || !def.evolveOnHeroLevel || !def.evolveTo) return null;
-    if (heroLv < def.evolveOnHeroLevel) return null;
-    const to = MD.CARD[def.evolveTo];
-    if (!to) return null;
-    /* v58: ⚗️ 공방 전용(forgeOnly) 카드는 전투 중 레벨업 각성으로 등장하지 않는다 — 오직 영구 공방 진화로만 */
-    if (to.forgeOnly) return null;
-    return { toId: def.evolveTo, toDef: to };
-  }
-
-  function applyEvolutions(state, pIdx, reason) {
-    const p = P(state, pIdx); if (!p) return;
-    const heroLv = p.lv || 1;
-    // hand
-    for (let i = 0; i < p.hand.length; i++) {
-      const h = p.hand[i]; if (!h) continue;
-      const def = MD.CARD[h.id]; const ev = evolveCardDef(def, heroLv);
-      if (!ev) continue;
-      const fromId = h.id, fromName = def.name;
-      h.id = ev.toId;
-      emit(state, { t: 'evolve', p: pIdx, where: 'hand', iid: h.iid, from: fromId, to: ev.toId, name: ev.toDef.name, fromName: fromName, reason: reason || 'levelup' });
-      log(state, p.name + ': ' + fromName + ' → ' + ev.toDef.name + ' 각성!');
-    }
-    // field
-    for (let lane = 0; lane < 5; lane++) {
-      const c = p.lanes[lane]; if (!c || c.isToken) continue;
-      const def = MD.CARD[c.cid]; const ev = evolveCardDef(def, heroLv);
-      if (!ev) continue;
-      const fromId = c.cid, fromName = c.name;
-      const oldMax = c.maxHp || 1; const oldHp = c.hp || 1;
-      const nc = mkCreature(state, pIdx, ev.toId, heroLv, { graveCost: c.graveCost || 0 });
-      // preserve runtime state
-      nc.iid = c.iid; nc.summonedTurn = c.summonedTurn; nc.fresh = c.fresh; nc.attacked = c.attacked;
-      nc.poison = c.poison || 0; nc.silenced = !!c.silenced;
-      // preserve HP damage proportionally
-      const lost = Math.max(0, oldMax - oldHp);
-      nc.hp = Math.max(1, (nc.maxHp || 1) - lost);
-      if (nc.hp > nc.maxHp) nc.hp = nc.maxHp;
-      p.lanes[lane] = nc;
-      emit(state, { t: 'evolve', p: pIdx, where: 'field', lane: lane, iid: nc.iid, from: fromId, to: ev.toId, name: nc.name, fromName: fromName, atk: nc.atk, hp: nc.hp, maxHp: nc.maxHp, def: nc.def || 0, reason: reason || 'levelup' });
-      log(state, p.name + ': ' + fromName + ' → ' + nc.name + ' 각성! (' + (lane+1) + '번 레인)');
-    }
-  }
+  function evolveCardDef() { return null; }
+  function applyEvolutions() { /* v63: 원작 전장 — 레벨업 각성 없음 (no-op) */ }
   E.applyEvolutions = applyEvolutions;
   function mkCreature(state, ownerIdx, id, lv, opts) {
     opts = opts || {};
@@ -156,6 +100,8 @@
     const c = {
       iid: 'c' + (state.iid++), cid: id, name: def.name, attr: def.attr, art: def.art || ('assets/cards/' + id + '.webp'),
       lv: lv || 1, isToken: isTok, atk: 0, hp: 0, maxHp: 0, def: 0, graveCost: opts.graveCost || 0,
+      /* v63: 변종 카드 표시 (배지·로그용) — null 이면 기본 카드 */
+      variant: def.variant || null, baseId: def.baseId || null, baseName: def.name,
       kw: { guard: false, rush: false, vamp: false, pierce: false, ignoreGuard: false },
       regen: 0, mres: 0, reborn: 0, rebornUsed: false, poison: 0, silenced: false, poisonImmune: false,
       /* v24: 광란(필드마법) · 마검 광란 · 2회 공격 · 연사 · 방어 무시 · 턴 성장 · 턴 종료 광역 */
@@ -248,11 +194,15 @@
     const hero = MD.PLAYER_HERO;
     const hand = [];
     (o.deck || []).slice(0, 12).forEach((id, k) => hand.push(mkHandCard(state, id, 0)));
+    /* v63: 덱 변종 페널티 — 변종 1장당 시작 HP -1 · 레벨업 HP 회복률 -2%p (하한 +10%) */
+    const vp = MD.variantPenaltyOf ? MD.variantPenaltyOf(o.deck || []) : { count: 0, startHp: START_HP, startHpPenalty: 0, levelupPct: LEVELUP_HP_PCT };
+    const startHp = Math.max(1, START_HP - (vp.count || 0) * ((MD.VARIANT_PENALTY && MD.VARIANT_PENALTY.hpPerCard) || 1));
+    const lvPct = Math.max((MD.VARIANT_PENALTY && MD.VARIANT_PENALTY.levelupMinPct) || 0.10, LEVELUP_HP_PCT - (vp.count || 0) * ((MD.VARIANT_PENALTY && MD.VARIANT_PENALTY.levelupPctPerCard) || 0.02));
     return {
       idx: idx,
       uid: o.uid || ('p' + idx), name: o.name || ('플레이어 ' + (idx + 1)), heroName: o.heroName || hero.name,
       heroImg: o.heroImg || hero.img, isAI: !!o.isAI, aiLevel: o.ai || 'master',
-      lv: 1, xp: 0, hp: START_HP, maxHp: START_HP,
+      lv: 1, xp: 0, hp: startHp, maxHp: startHp, variantCount: vp.count || 0, levelupHpPct: lvPct,
       res: { G: 0, M: 0, L: 0, D: 0, N: 0 },
       attrs: deckAttrs(o.deck),
       lanes: [null, null, null, null, null], hand: hand, cemetery: [], deck: (o.deck || []).slice(0, 12), deckName: o.deckName || '덱',
@@ -1637,6 +1587,10 @@
     if (!E.canAct(state, pIdx)) return 'inactive';
     const h = p.hand.find(x => x.iid === iid); if (!h) return 'no_card';
     const def = MD.CARD[h.id]; if (!def) return 'no_card';
+    /* v63: 원작 변종 룰 — -1 변종은 영웅 Lv.1 발동 불가 · +1 변종은 영웅 EXP -1 소모(EXP 0이면 발동 불가) */
+    const vSp = MD.splitVariantId ? MD.splitVariantId(h.id) : { tag: null };
+    if (vSp.tag === '-1' && (p.lv || 1) <= 1) return 'variant_low';
+    if (vSp.tag === '+1' && (p.xp || 0) < 1) return 'exp';
     const L = def.lv[p.lv - 1];
     if ((p.res[def.attr] || 0) < E.cardCostNow(state, pIdx, h)) return 'res';
     if (def.type === 'creature' && !p.lanes.some(l => !l)) return 'board_full'; // board full
@@ -1711,16 +1665,16 @@
         const need = LV_XP[p.lv - 1];
         p.xp = Math.max(0, (p.xp || 0) - need);
         p.lv += 1;
-        // 원작: 현재 HP의 25%(올림)만큼 최대 HP·현재 HP가 함께 증가
-        const hpGain = Math.ceil(p.hp * LEVELUP_HP_PCT);
+        // 원작: 현재 HP의 25%(올림)만큼 최대 HP·현재 HP가 함께 증가 (v63: 변종 카드 N장 덱은 -2%p×N, 최소 +10%)
+        const hpPct = (p.levelupHpPct != null) ? p.levelupHpPct : LEVELUP_HP_PCT;
+        const hpGain = Math.ceil(p.hp * hpPct);
         p.maxHp += hpGain; p.hp += hpGain;
         const resGain = grantLevelUpResources(state, p);
         p.actionsLeft -= 1; p.acted = { type: 'levelup', lv: p.lv };
-        emit(state, { t: 'levelup', p: pIdx, lv: p.lv, hp: p.hp, maxHp: p.maxHp, hpGain, resGain, left: p.actionsLeft });
+        emit(state, { t: 'levelup', p: pIdx, lv: p.lv, hp: p.hp, maxHp: p.maxHp, hpGain, hpPct, resGain, left: p.actionsLeft });
         log(state, p.name + ': 영웅 Lv.' + p.lv + ' 레벨 업! (HP +' + hpGain + ')');
         gainXp(state, pIdx, 2, 'action');
-        /* 선택 카드 전용: 영웅 레벨 업 시 각성 */
-        applyEvolutions(state, pIdx, 'levelup');
+        /* v63: 원작 전장 — 레벨업 시 다른 카드로 각성하지 않는다 (손패 카드는 새 레벨 능력치로 자동 스케일링, 필드 크리처는 소환 당시 레벨 유지) */
         break;
       }
       case 'recall': {
@@ -1751,27 +1705,8 @@
         break;
       }
       case 'fuse': {
-        if (p.actionsLeft <= 0) return { ok: false, error: 'no_actions' };
-        const aIid = action.iidA, bIid = action.iidB;
-        if (!aIid || !bIid || aIid === bIid) return { ok: false, error: 'bad_fuse' };
-        const ia = p.hand.findIndex(x => x.iid === aIid);
-        const ib = p.hand.findIndex(x => x.iid === bIid);
-        if (ia < 0 || ib < 0 || ia === ib) return { ok: false, error: 'no_card' };
-        const cardA = p.hand[ia], cardB = p.hand[ib];
-        const rec = fusionRecipe(cardA.id, cardB.id);
-        if (!rec || !MD.CARD[rec.result]) return { ok: false, error: 'no_fuse_recipe' };
-        // remove higher index first
-        const first = Math.max(ia, ib), second = Math.min(ia, ib);
-        const removed1 = p.hand.splice(first, 1)[0];
-        const removed2 = p.hand.splice(second, 1)[0];
-        const graveCost = Math.max(removed1.graveCost || 0, removed2.graveCost || 0);
-        const newCard = mkHandCard(state, rec.result, graveCost);
-        p.hand.push(newCard);
-        p.actionsLeft -= 1; p.acted = { type: 'fuse', a: cardA.id, b: cardB.id, result: rec.result };
-        emit(state, { t: 'fuse', p: pIdx, a: cardA.id, b: cardB.id, aName: (MD.CARD[cardA.id]||{}).name || cardA.id, bName: (MD.CARD[cardB.id]||{}).name || cardB.id, result: rec.result, name: MD.CARD[rec.result].name, iid: newCard.iid, left: p.actionsLeft });
-        log(state, p.name + ': 융합! ' + ((MD.CARD[cardA.id]||{}).name||cardA.id) + ' + ' + ((MD.CARD[cardB.id]||{}).name||cardB.id) + ' → ' + MD.CARD[rec.result].name);
-        gainXp(state, pIdx, 2, 'action');
-        break;
+        /* v63: 원작 전장 — 전투 중 손패 카드 합체(융합)는 사용할 수 없다 */
+        return { ok: false, error: 'fuse_disabled' };
       }
       case 'play': {
         const k = p.hand.findIndex(x => x.iid === action.iid);
@@ -1781,17 +1716,28 @@
         const L = def.lv[p.lv - 1];
         const cost = E.cardCostNow(state, pIdx, card);
         if ((p.res[def.attr] || 0) < cost) return { ok: false, error: 'no_res' };
+        /* v63: 원작 변종 룰 — -1 변종 Lv.1 발동 불가 · +1 변종 EXP 0 발동 불가 */
+        const vSp = MD.splitVariantId ? MD.splitVariantId(card.id) : { tag: null };
+        if (vSp.tag === '-1' && (p.lv || 1) <= 1) return { ok: false, error: 'variant_low' };
+        if (vSp.tag === '+1' && (p.xp || 0) < 1) return { ok: false, error: 'exp' };
+        const vEffLv = MD.cardEffectiveLevel ? MD.cardEffectiveLevel(card.id, p.lv) : p.lv;
+        const vTagTxt = vSp.tag ? (' [' + (MD.variantTagText ? MD.variantTagText(vSp.tag) : vSp.tag) + ' 변종]') : '';
         if (def.type === 'creature') {
           if (action.lane == null || action.lane < 0 || action.lane > 4) return { ok: false, error: 'no_lane' };
           if (p.lanes[action.lane]) return { ok: false, error: 'lane_full' };
           p.res[def.attr] -= cost;
+          /* v63: +1 변종 — 발동 시 영웅 경험치 -1 소모 */
+          if (vSp.tag === '+1') {
+            p.xp = Math.max(0, (p.xp || 0) - 1);
+            emit(state, { t: 'variantXp', p: pIdx, iid: card.iid, cid: card.id, xp: p.xp, v: -1 });
+          }
           p.hand.splice(k, 1);
           const c = mkCreature(state, pIdx, card.id, p.lv, { graveCost: card.graveCost || 0 });
           c.summonedTurn = state.turn;
           p.lanes[action.lane] = c;
           p.actionsLeft -= 1; p.acted = { type: 'play', id: card.id, lane: action.lane };
-          emit(state, { t: 'summon', p: pIdx, lane: action.lane, iid: c.iid, cid: card.id, lv: p.lv, name: def.name, atk: c.atk, hp: c.hp, def: c.def, cost, attr: def.attr, left: p.actionsLeft });
-          log(state, p.name + ': ' + def.name + ' Lv.' + p.lv + ' 소환 (' + (action.lane + 1) + '번 레인)');
+          emit(state, { t: 'summon', p: pIdx, lane: action.lane, iid: c.iid, cid: card.id, lv: p.lv, name: def.name, atk: c.atk, hp: c.hp, def: c.def, cost, attr: def.attr, variant: vSp.tag || null, left: p.actionsLeft });
+          log(state, p.name + ': ' + def.name + vTagTxt + ' Lv.' + vEffLv + ' 소환 (' + (action.lane + 1) + '번 레인)');
           gainXp(state, pIdx, 2, 'action');
           /* v47: 요일 효과 — 수(마나 추가 경험치) / 월(빛 소환수 방어 +1) / 목(자연 소환수 → 랜덤 최대 체력 +1) */
           if (state.dayEffect === 3 && def.attr === 'M') {
@@ -1839,12 +1785,18 @@
             if (action.mode === 'range' && (action.endLane == null || action.endLane < 0 || action.endLane > 4)) return { ok: false, error: 'bad_target' };
           }
           p.res[def.attr] -= cost;
+          /* v63: +1 변종 — 발동 시 영웅 경험치 -1 소모 */
+          if (vSp.tag === '+1') {
+            p.xp = Math.max(0, (p.xp || 0) - 1);
+            emit(state, { t: 'variantXp', p: pIdx, iid: card.iid, cid: card.id, xp: p.xp, v: -1 });
+          }
           p.hand.splice(k, 1);
           p.actionsLeft -= 1; p.acted = { type: 'play', id: card.id };
           const sideOut = (tgt === 'enemyCreature') ? 'enemy' : (tgt === 'allyCreature' ? 'ally' : (targetOwner != null ? (targetOwner === pIdx ? 'ally' : 'enemy') : null));
           emit(state, { t: 'spell', p: pIdx, cid: card.id, lv: p.lv, name: def.name, attr: def.attr, targetLane, targetSide: sideOut, cost, left: p.actionsLeft,
+            variant: vSp.tag || null,
             chainMode: (tgt === 'chain') ? action.mode : undefined, chainStart: (tgt === 'chain') ? action.startLane : undefined, chainEnd: (tgt === 'chain' && action.mode === 'range') ? action.endLane : undefined });
-          log(state, p.name + ': ' + def.name + ' Lv.' + p.lv + ' 주문' + ((tgt === 'chain') ? ' (' + action.mode + ' ' + (action.startLane + 1) + (action.mode === 'range' ? '~' + (action.endLane + 1) : '') + '번 칸)' : ''));
+          log(state, p.name + ': ' + def.name + vTagTxt + ' Lv.' + vEffLv + ' 주문' + ((tgt === 'chain') ? ' (' + action.mode + ' ' + (action.startLane + 1) + (action.mode === 'range' ? '~' + (action.endLane + 1) : '') + '번 칸)' : ''));
           gainXp(state, pIdx, 2, 'action');
           /* v47: 요일 효과 — 수(마나 카드 추가 경험치) */
           if (state.dayEffect === 3 && def.attr === 'M') {
@@ -2563,29 +2515,13 @@
       cands.push({ action: { type: 'discard', iid: lo.iid }, score: dScore });
     }
 
-    // --- fuse (선택 카드 전용 융합) ---
-    if (MD.FUSIONS && p.hand.length >= 2) {
-      for (let i = 0; i < p.hand.length; i++) {
-        for (let j = i + 1; j < p.hand.length; j++) {
-          const a = p.hand[i], b = p.hand[j];
-          const rec = fusionRecipe(a.id, b.id);
-          if (!rec || !MD.CARD[rec.result]) continue;
-          const resDef = MD.CARD[rec.result];
-          const ra = MD.RARITY_ORDER.indexOf(resDef.rarity);
-          const aa = MD.RARITY_ORDER.indexOf((MD.CARD[a.id]||{}).rarity);
-          const bb = MD.RARITY_ORDER.indexOf((MD.CARD[b.id]||{}).rarity);
-          const rarGain = ((aa<0?5:aa) + (bb<0?5:bb))/2 - (ra<0?5:ra);
-          let fs = 7.2 + Math.max(0, rarGain) * 1.2;
-          const Lr = (resDef.lv || [])[Math.max(0, p.lv-1)] || resDef.lv[0];
-          if (Lr && (p.res[resDef.attr] || 0) >= (Lr.cost || 0)) fs += 1.5;
-          if (p.hand.length <= 2) fs -= 1.0;
-          cands.push({ action: { type: 'fuse', iidA: a.iid, iidB: b.iid, result: rec.result }, score: fs });
-        }
-      }
-    }
+    // --- fuse (v63: 원작 전장 — 전투 중 융합 없음) ---
+    /* v63: 선택 카드 전용 융합 후보 계산 삭제 (원작 전장 룰) */
 
     // --- plays ---
     p.hand.forEach(h => {
+      /* v63: 변종 룰(Lv.1 -1 변종 불가 · +1 변종 EXP 부족) 포함 — 낼 수 없는 카드는 AI도 고르지 않는다 */
+      if (E.playBlockReason(state, pIdx, h.iid) !== '') return;
       const def = MD.CARD[h.id], L = def.lv[lv - 1];
       const cost = E.cardCostNow(state, pIdx, h);
       if ((p.res[def.attr] || 0) < cost) return;
@@ -2727,6 +2663,7 @@
     }
     let burn = 0;
     p.hand.forEach(h => {
+      if (E.playBlockReason(state, pIdx, h.iid) !== '') return;
       const def = MD.CARD[h.id], L = def.lv[lv - 1];
       if (def.type === 'spell' && (p.res[def.attr] || 0) >= E.cardCostNow(state, pIdx, h)) {
         (L.eff || []).forEach(o => { if (o.op === 'dmgEnemyHero') burn += o.v; });
@@ -2777,7 +2714,8 @@
 
   E.hpClass = function (p) { return p.hp / p.maxHp; };
 
-  E.RULES = { START_HP, LV_XP, LEVELUP_HP_PCT, MAX_RES };
+  E.RULES = { START_HP, LV_XP, LEVELUP_HP_PCT, MAX_RES, VARIANT_PENALTY: MD.VARIANT_PENALTY };
+  E.fuseDisabled = true;   /* v63: 원작 전장 — 전투 중 커스텀 융합 없음 */
 
   MD.Engine = E;
 })(window.MD);

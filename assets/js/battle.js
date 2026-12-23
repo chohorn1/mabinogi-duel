@@ -12,15 +12,7 @@
   }
   const sleep = (ms) => new Promise(r => setTimeout(r, gmAutoPace(ms)));
   B.sleep = sleep;
-  /* v58: ⚗️ 공방 전용(forgeOnly) 카드는 전투 중 즉석 융합으로 등장하지 않는다 — 휘발성 등장/힌트/확인 모두 차단 */
-  function battleFusionResult(aId, bId) {
-    if (!MD.fusionResult || !aId || !bId) return null;
-    const rec = MD.fusionResult(aId, bId);
-    if (!rec) return null;
-    const res = MD.CARD[rec.result];
-    if (!res || res.forgeOnly) return null;
-    return rec;
-  }
+  /* v63: 원작 전장 — 전투 중 손패 카드 2장 커스텀 융합 없음 (융합은 보조 영구 공방 orig-forge.js 에서만) */
 
   B.state = null; B.myIdx = 0; B.busy = false; B.mode = 'quick'; B.meta = {};
   B.config = null;
@@ -398,6 +390,8 @@
   function handBlockLabel(reason) {
     if (reason === 'board_full') return '필드 가득';
     if (reason === 'no_target') return '대상 없음';
+    if (reason === 'variant_low') return 'Lv.1 불가';
+    if (reason === 'exp') return 'EXP 부족';
     return '사용 불가';
   }
   function handCardEl(h, me, active, handIdx) {
@@ -408,13 +402,8 @@
     /* v36: 밝기(cant)도 정렬(handDisplayOrder)과 똑같이 '지금 낼 수 있는 카드(canPlay)' 기준으로 통일.
        자원은 충분하지만 대상 없음·필드 가득 등으로 낼 수 없는 카드도 어둡게(cant) 표시하고 사유 배지를 단다. */
     const blockReason = canPlayNow ? '' : ((E.playBlockReason && E.playBlockReason(st(), B.myIdx, h.iid)) || 'unplayable');
-    /* v53: 선택된 카드와 융합 레시피가 맞는 짝이면 후보(fuse-cand)로 강조 */
-    let canFuseWithSel = false;
-    if (B.sel && B.sel !== h.iid && active && MD.fusionResult) {
-      const selH = me.hand.find(x => x.iid === B.sel);
-      if (selH) canFuseWithSel = !!battleFusionResult(selH.id, h.id);
-    }
-    const cls = (B.sel === h.iid ? 'selected ' : '') + (!active ? 'dim ' : '') + ((active && !canPlayNow) ? 'cant ' : '') + (canPlayNow && B.sel !== h.iid ? 'canplay ' : '') + (canFuseWithSel ? 'fuse-cand ' : '');
+    /* v63: 원작 전장 — 전투 중 손패 합체 강조 표시 제거 */
+    const cls = (B.sel === h.iid ? 'selected ' : '') + (!active ? 'dim ' : '') + ((active && !canPlayNow) ? 'cant ' : '') + (canPlayNow && B.sel !== h.iid ? 'canplay ' : '');
     /* v14: data-playable(지금 낼 수 있는지)·data-hand-idx(원본 hand 인덱스) — 표시 순서와 원본 인덱스를 분리해 둔다.
        클릭·소환·버리기·상세 핸들러는 종전대로 dataset.iid → 원본 hand의 iid 조회만 사용한다. */
     const el = UI.cardEl(h.id, { lv: me.lv, cls: cls, dataset: { iid: h.iid, name: def.name, playable: canPlayNow ? '1' : '0', reason: blockReason || '', handIdx: String(handIdx == null ? -1 : handIdx) } });
@@ -425,19 +414,18 @@
       const cg = el.querySelector('.cost-gem'); if (cg) { cg.classList.add('grave-up'); cg.title = '무덤 비용 +' + (h.graveCost || 0); }
     }
     if (active && !affordable) el.querySelector('.cost-gem').classList.add('unaff');
-    /* v36: 자원은 충분한데 대상 없음/필드 가득으로 지금 못 내는 카드 → 코스트 보석은 그대로 두고 사유 배지만 표시 */
-    if (active && affordable && !canPlayNow) {
+    /* v36: 자원은 충분한데 대상 없음/필드 가득으로 지금 못 내는 카드 → 코스트 보석은 그대로 두고 사유 배지만 표시
+       v63: 변종 사유(Lv.1 -1 변종 불가 · +1 변종 EXP 부족)는 자원과 무관하게 사유 배지로 표시 */
+    const vReason = (blockReason === 'variant_low' || blockReason === 'exp');
+    if (active && !canPlayNow && (affordable || vReason)) {
       const chip = document.createElement('div');
-      chip.className = 'hand-reason-chip' + (blockReason === 'board_full' ? ' full' : '');
+      chip.className = 'hand-reason-chip' + (blockReason === 'board_full' ? ' full' : (vReason ? ' variant' : ''));
       chip.textContent = handBlockLabel(blockReason);
-      chip.title = blockReason === 'board_full' ? '필드에 빈 레인이 없어 지금은 낼 수 없습니다' : (blockReason === 'no_target' ? '지정할 대상이 없어 지금은 낼 수 없습니다' : '지금은 낼 수 없습니다');
+      chip.title = blockReason === 'board_full' ? '필드에 빈 레인이 없어 지금은 낼 수 없습니다'
+        : (blockReason === 'no_target' ? '지정할 대상이 없어 지금은 낼 수 없습니다'
+        : (blockReason === 'variant_low' ? '-1 변종은 영웅 Lv.1에서 발동할 수 없습니다 (Lv.2부터 Lv.1 능력치로 발동)'
+        : (blockReason === 'exp' ? '+1 변종은 발동 시 영웅 EXP -1이 필요합니다 (현재 EXP ' + (me.xp || 0) + ')' : '지금은 낼 수 없습니다')));
       el.appendChild(chip);
-    }
-    if (canFuseWithSel) {
-      const badge = document.createElement('div');
-      badge.className = 'fuse-badge';
-      badge.textContent = '융합';
-      el.appendChild(badge);
     }
     return el;
   }
@@ -491,19 +479,14 @@
         const def = MD.CARD[h.id]; const L = def.lv[me.lv - 1];
         const okPlay = act && E.canPlay(s, my, h.iid);
         const tag = def.type === 'creature' ? '크리처' : '주문';
-        const fuseHints = (MD.fusionsFor ? MD.fusionsFor(h.id) : []).filter(rec => !((MD.CARD[rec.result] || {}).forgeOnly)).map(rec => {
-          const other = rec.a === h.id ? rec.b : rec.a;
-          const oName = (MD.CARD[other]||{}).name || other;
-          const rName = (MD.CARD[rec.result]||{}).name || rec.result;
-          const hasOther = me.hand.some(x => x.id === other);
-          return `${oName}${hasOther ? '(보유)' : ''}→${rName}`;
-        });
-        const fuseTip = fuseHints.length ? `<div class="sel-fuse-tip">🤝 융합 가능: ${UI.esc(fuseHints.join(' / '))} — 다른 카드를 탭하세요</div>` : '';
-        selBar = `<div class="sel-bar${fuseHints.length ? ' has-fuse' : ''}"><span class="sel-name">${UI.esc(def.name)} <small>Lv.${me.lv} · ${L.cost}${def.attr} · ${tag}${def.spellCat ? ' · ' + def.spellCat + '/' + def.castMode : ''}${def.spellCats ? ' · ' + def.spellCats.join('/') : ''}</small></span>` +
+        /* v63: 원작 전장 — 손패 합체 힌트 제거 · 대신 변종 카드 안내 */
+        const vSp = MD.splitVariantId ? MD.splitVariantId(h.id) : { tag: null };
+        const vTip = vSp.tag ? `<div class="sel-variant-tip">🧬 <b>${UI.esc(MD.variantTagText(vSp.tag))} 변종</b> · 영웅 Lv.${me.lv} 기준 Lv.${MD.cardEffectiveLevel(h.id, me.lv)} ${def.type === 'creature' ? '능력치' : '비용'}${vSp.tag === '+1' ? ' · 발동 시 영웅 EXP -1' : (vSp.tag === '-1' && me.lv <= 1 ? ' · 영웅 Lv.1 발동 불가' : '')}</div>` : '';
+        selBar = `<div class="sel-bar"><span class="sel-name">${UI.esc(def.name)} <small>Lv.${me.lv} · ${L.cost}${def.attr} · ${tag}${def.spellCat ? ' · ' + def.spellCat + '/' + def.castMode : ''}${def.spellCats ? ' · ' + def.spellCats.join('/') : ''}</small></span>` +
           `<button class="btn ${okPlay ? '' : 'dis'}" id="btn-use">${def.type === 'creature' ? '소환' : '시전'}</button>` +
           `<button class="btn blue" id="btn-discard">버리기 <small>+1${def.attr}</small></button>` +
           `<button class="btn ghost" id="btn-detail">상세</button>` +
-          `<button class="btn ghost" id="btn-sel-cancel">✕</button>${fuseTip}</div>`;
+          `<button class="btn ghost" id="btn-sel-cancel">✕</button>${vTip}</div>`;
       }
     }
 
@@ -659,25 +642,7 @@
   function onHandCard(iid) {
     if (B.busy) return;
     if (B.targetMode) { if (B.targetMode.iid === iid) { B.targetMode = null; render(); return; } }
-    if (B.sel && B.sel !== iid && MD.fusionResult) {
-      const me = P(B.myIdx);
-      const a = me.hand.find(x => x.iid === B.sel);
-      const b = me.hand.find(x => x.iid === iid);
-      if (a && b) {
-        const rec = battleFusionResult(a.id, b.id);
-        if (rec) {
-          if (!myTurn() || !(me.actionsLeft > 0)) { UI.toast('남은 행동이 없습니다 — 턴을 종료하세요'); return; }
-          const rname = (MD.CARD[rec.result] || {}).name || rec.result;
-          UI.confirm('카드 융합', `${a && MD.CARD[a.id] ? MD.CARD[a.id].name : a.id} + ${b && MD.CARD[b.id] ? MD.CARD[b.id].name : b.id} → ${rname}
-
-두 카드를 합쳐 새 카드 1장을 손패에 만듭니다. (행동 1회 소모)`, '융합').then(ok => {
-            if (!ok) return;
-            doAction({ type: 'fuse', iidA: B.sel, iidB: iid });
-          });
-          return;
-        }
-      }
-    }
+    /* v63: 원작 전장 — 손패 두 장을 탭해 합체하는 경로 제거 */
     B.sel = (B.sel === iid) ? null : iid; B.fuseSel = null; B.targetMode = null; B.gatherMode = false;
     AU.click(); render();
   }
@@ -689,7 +654,10 @@
     if (!myTurn() || !(me.actionsLeft > 0)) { UI.toast('남은 행동이 없습니다 — 턴을 종료하세요'); return; }
     const costNow = E.cardCostNow(s, my, h);
     if (!E.canPlay(s, my, h.iid)) {
-      if ((me.res[def.attr] || 0) < costNow) UI.toast(MD.ATTRS[def.attr].name + ' 자원이 부족합니다 (필요 ' + costNow + (h.graveCost ? ' = ' + L.cost + '+무덤 ' + h.graveCost : '') + ')');
+      const why = E.playBlockReason ? E.playBlockReason(s, my, h.iid) : '';
+      if (why === 'variant_low') UI.toast('-1 변종은 영웅 Lv.1에서 발동할 수 없습니다 — Lv.2부터 Lv.1 능력치로 발동합니다', 2600);
+      else if (why === 'exp') UI.toast('+1 변종은 발동 시 영웅 EXP -1이 필요합니다 (현재 EXP ' + (me.xp || 0) + ')', 2600);
+      else if ((me.res[def.attr] || 0) < costNow) UI.toast(MD.ATTRS[def.attr].name + ' 자원이 부족합니다 (필요 ' + costNow + (h.graveCost ? ' = ' + L.cost + '+무덤 ' + h.graveCost : '') + ')');
       else if (def.type === 'creature' && !me.lanes.some(l => !l)) UI.toast('빈 레인이 없습니다');
       else if (def.type === 'spell' && (L.eff || []).some(o => o.op === 'summonThreeHeroes') && !me.lanes.some(l => !l)) UI.toast('빈 레인이 없어 3용사를 소환할 수 없습니다');
       else UI.toast('대상이 없습니다');
@@ -930,10 +898,6 @@
       case 'discard': return `${p.name}: 카드를 버리고 자원을 모읍니다`;
       case 'levelup': return `${p.name}: 영웅 레벨 업!`;
       case 'recall': return `${p.name}: 묘지 재생!`;
-      case 'fuse': {
-        const r = (MD.CARD && MD.CARD[act.result]) ? MD.CARD[act.result].name : ((act.result && MD.CARD && MD.CARD[act.result]) ? MD.CARD[act.result].name : '새 카드');
-        return `${p.name}: 카드 융합! → ${r}`;
-      }
       case 'play': {
         const card = p.hand.find(h => h.iid === act.iid);
         if (!card) return `${p.name}의 행동`;
@@ -1373,17 +1337,6 @@
         }
         break;
       }
-      case 'fuse': {
-        const mePos = heroOrbCenter(ev.p);
-        FX.ring(mePos.x, mePos.y, '#ffcf7a', 170);
-        FX.burst(mePos.x, mePos.y, { count: 16, color: ['#ffcf7a', '#b56bff', '#7ef2ff', '#fff'], speed: 4.8, size: 3, life: .75, shape: 'star' });
-        FX.pillar(mePos.x, mePos.y, '#ffd77a', 180);
-        FX.floatNum(mePos.x, mePos.y - 26, '융합!', 'buff big');
-        subtitle((ev.aName || '카드') + ' + ' + (ev.bName || '카드') + ' → ' + (ev.name || '새 카드'));
-        if (AU.reveal) AU.reveal('legend');
-        await sleep(320);
-        break;
-      }
       case 'silence': {
         const pos = laneCenter(ev.p, ev.lane);
         FX.floatNum(pos.x, pos.y - 12, '침묵', 'magic');
@@ -1483,6 +1436,15 @@
         break;
       }
       case 'xp': { await sleep(8); break; }
+      /* v63: +1 변종 발동 — 영웅 경험치 -1 소모 피드백 */
+      case 'variantXp': {
+        const vOrb = orbEl(ev.p); const vPos = vOrb ? center(vOrb) : { x: innerWidth / 2, y: innerHeight - 120 };
+        FX.floatNum(vPos.x, vPos.y - 26, '-1 EXP', 'magic big');
+        FX.ring(vPos.x, vPos.y, '#9fefff', 110);
+        subtitle('🧬 +1 변종 발동 — 영웅 경험치 -1');
+        await sleep(160);
+        break;
+      }
       case 'actionLeft': { await sleep(8); break; }
       case 'recall': {
         FX.banner('묘지 재생!', ev.n + '장 회수 · HP -' + (ev.hpCost || 0), '', 900);

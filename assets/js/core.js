@@ -101,6 +101,7 @@
   Core.wallet = { gold: MD.START_GOLD, gems: MD.START_GEMS, starlight: 0 };
   Core.owned = {};
   Core.ownedPacks = {};   /* v11: 보유(미개봉) 팩 보관함 — ×10 개봉 지원 */
+  Core.variants = {};     /* v63: 🧬 보유 변종 카드 보관함 — { 'g_goblin_ten#+1': 1, ... } (localStorage md_variants) */
   Core.decks = { slots: [], active: 0, activeKey: 'slot0' };
   Core.story = { cleared: [], hardCleared: [] };
   Core.arena = { best: 0, run: null };
@@ -140,6 +141,9 @@
     const o = S.get('md_owned', null);
     if (o && typeof o === 'object') Core.owned = o;
     else { Core.owned = {}; MD.STARTER_OWNED.forEach(id => { Core.owned[id] = 1; }); S.set('md_owned', Core.owned); }
+    /* v63: 🧬 변종 보관함 복원 + 대표 변종 3종 1회 지급 */
+    Core.loadVariants();
+    try { Core.grantStarterVariants(); } catch (e) { }
     /* v21: 프로필 사진(아바타) — localStorage['md_avatar_card'] 우선, 없으면 md_profile.avatarCard.
        보유하지 않은 카드(또는 없는 카드)면 기본 모험가 초상화('')로 되돌린다. */
     let avRaw = null;
@@ -501,6 +505,96 @@
   };
   Core.saveWallet = function () { S.set('md_wallet', Core.wallet); };
   Core.saveOwned = function () { S.set('md_owned', Core.owned); };
+
+  /* ---------- v63: 🧬 변종 카드 시스템 (localStorage['md_variants']) ----------
+     · md_variants 는 md_ 접두사라 v34 백업·복원(Core.exportSaveData/importSaveData)에 자동 포함된다.
+     · 변종 카드 키: '<기본ID>#<태그>' (태그: '+1' | '-1' | 'G' | 'M' | 'L' | 'D' | 'N')
+     · 대표 변종 3종(MD.VARIANT_STARTERS)은 첫 부팅 때 1회 무료 지급(md_variants_init_v63 플래그).
+     · 변종 제작: Core.createVariant(baseId, tag) — 보유 기본 카드 필요 · 골드 소모(상점 가격 MD.VARIANT_SHOP)
+     · 변종 부스터: Core.buyVariantBooster() — 보유 카드 1종의 미보유 변종 1장을 무작위 획득(MD.VARIANT_SHOP.booster.gold) */
+  Core.VARIANT_INIT_KEY = 'md_variants_init_v63';
+  Core.loadVariants = function () {
+    const raw = S.get('md_variants', null);
+    const out = {};
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      Object.keys(raw).forEach(function (vid) {
+        const n = Math.floor(Number(raw[vid]) || 0);
+        if (n > 0 && MD.isVariantId && MD.isVariantId(vid)) out[vid] = n;
+      });
+    }
+    Core.variants = out;
+    return out;
+  };
+  Core.saveVariants = function () { S.set('md_variants', Core.variants); };
+  Core.hasVariant = function (vid) { return !!vid && (Core.variants[vid] || 0) > 0; };
+  Core.ownsVariant = Core.hasVariant;
+  Core.variantOwnedIds = function () {
+    return Object.keys(Core.variants).filter(function (vid) { return (Core.variants[vid] || 0) > 0 && MD.isVariantId(vid); });
+  };
+  Core.variantCount = function () { return Core.variantOwnedIds().length; };
+  Core.ownedVariantsOf = function (baseId) {
+    return Core.variantOwnedIds().filter(function (vid) { return MD.splitVariantId(vid).baseId === baseId; });
+  };
+  Core.grantVariant = function (vid) {
+    if (!MD.isVariantId(vid)) return false;
+    Core.variants[vid] = (Core.variants[vid] || 0) + 1;
+    Core.saveVariants();
+    return true;
+  };
+  Core.grantStarterVariants = function () {
+    if (S.get(Core.VARIANT_INIT_KEY, false)) return false;
+    let added = 0;
+    (MD.VARIANT_STARTERS || []).forEach(function (vid) {
+      if (MD.isVariantId(vid) && !(Core.variants[vid] > 0)) { Core.variants[vid] = 1; added++; }
+    });
+    if (added) Core.saveVariants();
+    S.set(Core.VARIANT_INIT_KEY, true);
+    return added > 0;
+  };
+  Core.variantCreateCost = function (tag) {
+    const kind = MD.variantKind ? MD.variantKind(tag) : null;
+    const sh = (MD.VARIANT_SHOP || {})[kind];
+    return sh ? sh.gold : 0;
+  };
+  Core.createVariant = function (baseId, tag, opts) {
+    opts = opts || {};
+    const base = MD.CARD[baseId];
+    if (!base || base.isVariant || !MD.variantKind(tag)) return { ok: false, error: 'bad_variant' };
+    const vid = MD.variantId(baseId, tag);
+    if (Core.hasVariant(vid)) return { ok: false, error: 'owned', vid: vid };
+    if (!Core.hasCard(baseId)) return { ok: false, error: 'no_base', baseId: baseId };
+    const cost = opts.free ? 0 : Core.variantCreateCost(tag);
+    if (cost && (Core.wallet.gold || 0) < cost) return { ok: false, error: 'gold', need: cost, have: Core.wallet.gold || 0, vid: vid };
+    if (cost) Core.addGold(-cost);
+    Core.variants[vid] = 1; Core.saveVariants();
+    return { ok: true, vid: vid, baseId: baseId, tag: tag, cost: cost };
+  };
+  /* 보유 카드 중 미보유 변종 후보 목록 */
+  Core.variantBoosterCandidates = function () {
+    const out = [];
+    (MD.CARDS || []).forEach(function (c) {
+      if (!c || c.forgeOnly || !Core.hasCard(c.id)) return;
+      MD.VARIANT_TAGS.forEach(function (tag) {
+        if (tag === c.attr) return;                 /* 자기 속성과 같은 색 변종은 제외 */
+        const vid = MD.variantId(c.id, tag);
+        if (!Core.hasVariant(vid)) out.push(vid);
+      });
+    });
+    return out;
+  };
+  Core.buyVariantBooster = function (opts) {
+    opts = opts || {};
+    const cost = opts.free ? 0 : (MD.VARIANT_SHOP.booster.gold || 600);
+    if (!opts.free && (Core.wallet.gold || 0) < cost) return { ok: false, error: 'gold', need: cost, have: Core.wallet.gold || 0 };
+    const cand = Core.variantBoosterCandidates();
+    if (!cand.length) return { ok: false, error: 'all_owned' };
+    const pick = (opts.roll != null && opts.roll >= 0 && opts.roll < cand.length) ? cand[Math.floor(opts.roll)] : cand[Math.floor(Math.random() * cand.length)];
+    if (cost) Core.addGold(-cost);
+    Core.variants[pick] = 1; Core.saveVariants();
+    const sp = MD.splitVariantId(pick);
+    return { ok: true, vid: pick, baseId: sp.baseId, tag: sp.tag, cost: cost };
+  };
+  Core.variantDeckPenalty = function (cards) { return MD.variantPenaltyOf ? MD.variantPenaltyOf(cards || []) : { count: 0, startHp: 25, startHpPenalty: 0, levelupPct: 0.25, levelupPctPenalty: 0 }; };
   Core.saveDecks = function () { S.set('md_decks', Core.decks); };
   Core.saveStory = function () { S.set('md_story', Core.story); };
   Core.saveArena = function () { S.set('md_arena', Core.arena); };
@@ -636,8 +730,15 @@
   Core.addGold = function (n) { Core.wallet.gold = Math.max(0, Core.wallet.gold + n); Core.saveWallet(); };
   Core.addGems = function (n) { Core.wallet.gems = Math.max(0, Core.wallet.gems + n); Core.saveWallet(); };
   Core.addStarlight = function (n) { Core.wallet.starlight = Math.max(0, Core.wallet.starlight + n); Core.saveWallet(); };
-  Core.hasCard = function (id) { return (Core.owned[id] || 0) > 0; };
-  Core.ownCount = function (id) { return Core.owned[id] || 0; };
+  Core.hasCard = function (id) {
+    /* v63: 변종 카드도 보유 카드로 친다 (md_variants) */
+    if (MD.isVariantId && MD.isVariantId(id)) return Core.hasVariant(id);
+    return (Core.owned[id] || 0) > 0;
+  };
+  Core.ownCount = function (id) {
+    if (MD.isVariantId && MD.isVariantId(id)) return Core.variants[id] || 0;
+    return Core.owned[id] || 0;
+  };
   Core.addCard = function (id) {
     // returns { isNew, starlight }
     const c = MD.CARD[id]; if (!c) return { isNew: false, starlight: 0 };
@@ -676,7 +777,7 @@
      · 소모 후 보유 0장이 되는 카드가 편성된 덱(slots)에 있으면 자동 조정:
        합성 → 덱에서 제외 · 진화 → 상위 카드로 자동 치환(같은 속성 3속성 규칙을 지킬 때), 불가하면 제외
      · md_forge_gauge 는 md_ 접두사라 v34 백업·복원(Core.exportSaveData/importSaveData)에 자동 포함
-     · v53 전투 중 융합·진화(engine.js/battle.js)는 그대로 유지
+     · v63 원작 전장 룰: 전투 중 즉석 손패 융합·레벨업 각성은 제거됐고, 보조 영구 공방(Core.fusePermanent · Core.evolvePermanent)만 이 데이터를 그대로 쓴다.
      ============================================================ */
   Core.FORGE_FUSE_COST = 200;
   Core.FORGE_EVO_COST_LV2 = 300;
@@ -1944,9 +2045,18 @@
     try {
       var catalog = (typeof MD !== 'undefined' && MD.CARD) ? MD.CARD : null;
       Object.keys(ownedRaw).forEach(function (id) {
-        if ((Number(ownedRaw[id]) || 0) > 0 && (!catalog || catalog[id])) cardCount++;
+        var isVar = (typeof MD !== 'undefined' && MD.isVariantId && MD.isVariantId(id));
+        if (!isVar && (Number(ownedRaw[id]) || 0) > 0 && (!catalog || catalog[id])) cardCount++;
       });
     } catch (e) { cardCount = 0; }
+    /* v63: 🧬 보유 변종 수(md_variants) 요약 */
+    var varRaw = saveMaybeJson(data['md_variants'], null);
+    var variantCount = 0;
+    if (varRaw && typeof varRaw === 'object' && !Array.isArray(varRaw)) {
+      Object.keys(varRaw).forEach(function (vid) {
+        if ((Number(varRaw[vid]) || 0) > 0 && (!MD.isVariantId || MD.isVariantId(vid))) variantCount++;
+      });
+    }
     var st = saveMaybeJson(data['md_story'], null);
     if (!st || typeof st !== 'object') st = {};
     var cleared = Array.isArray(st.cleared) ? st.cleared : [];
@@ -1983,7 +2093,7 @@
       cardCount: cardCount,
       gold: Math.max(0, Number(w.gold) || 0), gems: Math.max(0, Number(w.gems) || 0), starlight: Math.max(0, Number(w.starlight) || 0),
       diffLevel: diffLv, attendanceDay: Math.max(0, Math.min(31, Math.floor(Number(att.day) || 0))),
-      forgeGauge: forgeGauge, items: items,
+      forgeGauge: forgeGauge, items: items, variants: variantCount,
       gm: gmUnlocked, gmAuto: gmAuto, keyCount: keys
     };
   };

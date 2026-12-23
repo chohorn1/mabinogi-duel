@@ -5591,4 +5591,128 @@ window.MD = window.MD || {};
     });
     return out;
   };
+
+  /* ============================================================
+     🧬 v63: 원작 변종 카드 시스템 (+1 / -1 / 속성 변종)
+     ------------------------------------------------------------
+     · 카드 키 형식: '<baseId>#<tag>' — tag ∈ '+1' | '-1' | 'G' | 'M' | 'L' | 'D' | 'N'
+       (예: 'g_goblin_ten#+1' · 'n_hunt#L' · 'n_hound#-1')
+     · 원작 룰
+       - -1 변종: 카드 레벨 = 영웅 레벨 - 1  (영웅 Lv.1 발동 불가 · Lv.2→Lv.1 · Lv.3→Lv.2 능력치/비용)
+       - +1 변종: 카드 레벨 = 영웅 레벨 + 1  (Lv.1→Lv.2 · Lv.2→Lv.3 · Lv.3→Lv.4 = Lv.3 능력치 + 비용 +1)
+                  발동 시 영웅 경험치(EXP) -1 소모 (EXP 0이면 발동 불가)
+       - 속성 변종: 능력치·효과는 그대로, 발동 속성(자원)만 해당 속성으로 변경
+       - 덱 페널티: 덱에 포함된 변종 카드 1장당 시작 HP -1 · 레벨업 HP 회복률 -2%p (기본 +25% → 최소 +10%)
+     · 변종 정의는 MD.CARD Proxy 가 '기본ID#태그' 조회 시 즉석 합성해 돌려준다.
+       (MD.CARDS 배열은 기본 카드 452장 그대로 — 뽑기 풀·도감 수·백업 요약에 변종이 섞이지 않는다)
+     ============================================================ */
+  MD.VARIANT_SEP = '#';
+  MD.VARIANT_ATTRS = ['G', 'M', 'L', 'D', 'N'];
+  MD.VARIANT_TAGS = ['+1', '-1'].concat(MD.VARIANT_ATTRS);
+  MD.VARIANT_PENALTY = { hpPerCard: 1, levelupPctPerCard: 0.02, levelupMinPct: 0.10, baseStartHp: 25, baseLevelupPct: 0.25 };
+  MD.VARIANT_SHOP = {
+    plus: { tag: '+1', gold: 400, label: '+1 레벨 변종', desc: '영웅 레벨 +1 능력치로 발동 · 발동 시 영웅 EXP -1' },
+    minus: { tag: '-1', gold: 300, label: '-1 레벨 변종', desc: '영웅 레벨 -1 능력치로 발동 · 영웅 Lv.1 발동 불가' },
+    attr: { gold: 350, label: '속성 변종', desc: '발동 속성(자원)만 변경 · 능력치·효과 유지' },
+    booster: { gold: 600, label: '변종 부스터', desc: '보유 카드 1종의 변종을 무작위로 1장 획득' }
+  };
+  /* 대표 변종 3종 — 첫 부팅 때 1회 무료 지급 (고블린 십인장 +1 · 사냥 빛 속성 · 사냥개 -1) */
+  MD.VARIANT_STARTERS = ['g_goblin_ten#+1', 'n_hunt#L', 'n_hound#-1'];
+
+  MD.variantKind = function (tag) {
+    if (tag === '+1') return 'plus';
+    if (tag === '-1') return 'minus';
+    if (MD.VARIANT_ATTRS.indexOf(tag) >= 0) return 'attr';
+    return null;
+  };
+  MD.splitVariantId = function (id) {
+    if (typeof id !== 'string') return { baseId: id, tag: null };
+    const k = id.indexOf(MD.VARIANT_SEP);
+    if (k <= 0) return { baseId: id, tag: null };
+    const baseId = id.slice(0, k), tag = id.slice(k + 1);
+    if (!MD.CARD[baseId] || MD.VARIANT_TAGS.indexOf(tag) < 0) return { baseId: id, tag: null };
+    return { baseId: baseId, tag: tag };
+  };
+  MD.isVariantId = function (id) { return !!MD.splitVariantId(id).tag; };
+  MD.variantId = function (baseId, tag) { return baseId + MD.VARIANT_SEP + tag; };
+  MD.cardBaseId = function (id) { const sp = MD.splitVariantId(id); return sp.tag ? sp.baseId : id; };
+  MD.variantTagText = function (tag) { return tag === '+1' ? '+1' : (tag === '-1' ? '−1' : (MD.ATTRS[tag] ? MD.ATTRS[tag].name : String(tag || ''))); };
+  MD.variantTagTitle = function (tag) {
+    if (tag === '+1') return '+1 변종 — 영웅 레벨 +1 능력치로 발동 · 발동 시 영웅 EXP -1';
+    if (tag === '-1') return '−1 변종 — 영웅 레벨 -1 능력치로 발동 · 영웅 Lv.1 발동 불가';
+    if (MD.ATTRS[tag]) return MD.ATTRS[tag].name + '(' + tag + ') 속성 변종 — 발동 속성만 변경';
+    return '변종';
+  };
+  /* 영웅 레벨(1~3)에서 이 카드가 실제로 쓰는 카드 레벨 (변종 없으면 영웅 레벨 그대로) */
+  MD.cardEffectiveLevel = function (id, heroLv) {
+    const tag = MD.splitVariantId(id).tag;
+    if (tag === '+1') return Math.max(1, Math.min(4, (heroLv || 1) + 1));
+    if (tag === '-1') return (heroLv || 1) - 1;
+    return heroLv || 1;
+  };
+  const VARIANT_DEF_CACHE = {};
+  /* 기본 카드 + 변종 태그 → 변종 카드 정의 (def.lv[영웅레벨-1] 이 그 영웅 레벨에서의 실제 능력치/비용) */
+  MD.variantDef = function (baseId, tag) {
+    const base = MD.CARD[baseId];
+    if (!base || !MD.variantKind(tag)) return null;
+    const vid = MD.variantId(baseId, tag);
+    if (VARIANT_DEF_CACHE[vid]) return VARIANT_DEF_CACHE[vid];
+    const kind = MD.variantKind(tag);
+    let lvArr;
+    if (kind === 'plus') {
+      const lv3 = base.lv[2] || base.lv[1];
+      const lv4 = Object.assign({}, lv3, { cost: (lv3.cost || 1) + 1, lv4: true, variantShift: 1 });
+      lvArr = [
+        Object.assign({}, base.lv[1], { variantShift: 1 }),
+        Object.assign({}, base.lv[2], { variantShift: 1 }),
+        lv4
+      ];
+    } else if (kind === 'minus') {
+      lvArr = [
+        Object.assign({}, base.lv[0], { variantShift: -1, blocked: 'variant_low' }),
+        Object.assign({}, base.lv[0], { variantShift: -1 }),
+        Object.assign({}, base.lv[1], { variantShift: -1 })
+      ];
+    } else {
+      lvArr = base.lv.map(function (L) { return Object.assign({}, L); });
+    }
+    const def = Object.assign({}, base, {
+      id: vid, baseId: baseId, variant: tag, variantKind: kind, isVariant: true,
+      attr: kind === 'attr' ? tag : base.attr,
+      lv: lvArr, lvBase: base.lv, baseLv: base.lv
+    });
+    VARIANT_DEF_CACHE[vid] = def;
+    return def;
+  };
+  /* 덱 변종 페널티 — 변종 1장당 시작 HP -1 · 레벨업 회복률 -2%p (최소 +10%) */
+  MD.variantPenaltyOf = function (cards) {
+    const list = Array.isArray(cards) ? cards : [];
+    const P0 = MD.VARIANT_PENALTY;
+    let count = 0;
+    list.forEach(function (id) { if (MD.splitVariantId(id).tag) count++; });
+    const pct = Math.max(P0.levelupMinPct, P0.baseLevelupPct - count * P0.levelupPctPerCard);
+    return {
+      count: count,
+      startHpPenalty: count * P0.hpPerCard,
+      startHp: Math.max(1, P0.baseStartHp - count * P0.hpPerCard),
+      levelupPctPenalty: count * P0.levelupPctPerCard,
+      levelupPct: pct
+    };
+  };
+  /* MD.CARD Proxy — '기본ID#태그' 조회를 변종 정의로 해석 (기본 카드 452장은 그대로) */
+  try {
+    const CARD_RAW = MD.CARD;
+    MD.CARD = new Proxy(CARD_RAW, {
+      get: function (t, k) {
+        if (typeof k === 'string' && k.indexOf(MD.VARIANT_SEP) > 0 && !(k in t)) {
+          const sp = MD.splitVariantId(k);
+          if (sp.tag) return MD.variantDef(sp.baseId, sp.tag) || undefined;
+        }
+        return t[k];
+      },
+      has: function (t, k) {
+        return (k in t) || (typeof k === 'string' && !!MD.splitVariantId(k).tag);
+      }
+    });
+  } catch (e) { /* Proxy 미지원 환경 — 기본 카드는 정상, 변종 카드 조회만 불가 */ }
 })(window.MD);

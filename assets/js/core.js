@@ -658,6 +658,168 @@
     Core.saveOwned();
     return true;
   };
+
+  /* ============================================================
+     ⚗️ v54 영구 합성·진화 공방 — Core 순수 로직 (state.owned · wallet.gold · decks · localStorage 호환)
+     · Core.fusePermanent(aId, bId) : MD.FUSIONS 33레시피 · 재료 2장 각 -1 + 골드 200G → 결과 카드 +1 영구 획득
+     · Core.evolvePermanent(cardId) : evolveTo 58종 · 원본 -1 + 골드(Lv.2 각성 300G · Lv.3 각성 600G) → 상위 카드 +1 영구 변환 (연쇄 a→b→c 지원)
+     · Core.getFuseEvoInfo(cardId) : 해당 카드가 속한 융합 레시피 목록 + 진화 대상
+     · GM(isOwner)도 동일 규칙(골드 차감) — 별도 할인 없음
+     · 소모 후 보유 0장이 되는 카드가 편성된 덱(slots)에 있으면 자동 조정:
+       합성 → 덱에서 제외 · 진화 → 상위 카드로 자동 치환(같은 속성 3속성 규칙을 지킬 때), 불가하면 제외
+     · 새 localStorage 키 없음(md_owned · md_wallet · md_decks 만 사용) → v34 백업·복원 100% 호환
+     · v53 전투 중 융합·진화(engine.js/battle.js)는 그대로 유지
+     ============================================================ */
+  Core.FORGE_FUSE_COST = 200;
+  Core.FORGE_EVO_COST_LV2 = 300;
+  Core.FORGE_EVO_COST_LV3 = 600;
+  Core.FORGE_GM_SAME_RULE = true;
+  Core.forgeFuseCost = function () { return Core.FORGE_FUSE_COST; };
+  Core.forgeEvolveCost = function (cardId) {
+    const def = MD.CARD[cardId];
+    if (!def || !def.evolveTo || !def.evolveOnHeroLevel) return 0;
+    return def.evolveOnHeroLevel >= 3 ? Core.FORGE_EVO_COST_LV3 : Core.FORGE_EVO_COST_LV2;
+  };
+  Core.getFuseEvoInfo = function (cardId) {
+    const id = cardId;
+    const def = MD.CARD[id] || null;
+    const list = MD.FUSIONS || [];
+    const mapRec = function (r, idx) {
+      const partner = r.a === id ? r.b : (r.b === id ? r.a : null);
+      return { index: idx, a: r.a, b: r.b, result: r.result, label: r.label || '', partner: partner,
+        partnerDef: partner ? (MD.CARD[partner] || null) : null,
+        resultDef: MD.CARD[r.result] || null,
+        aDef: MD.CARD[r.a] || null, bDef: MD.CARD[r.b] || null, cost: Core.FORGE_FUSE_COST };
+    };
+    const fusions = [], fusionsAsResult = [];
+    list.forEach(function (r, idx) {
+      if (r.a === id || r.b === id) fusions.push(mapRec(r, idx));
+      if (r.result === id) fusionsAsResult.push(mapRec(r, idx));
+    });
+    let evolve = null;
+    if (def && def.evolveTo && def.evolveOnHeroLevel && MD.CARD[def.evolveTo]) {
+      evolve = { toId: def.evolveTo, toDef: MD.CARD[def.evolveTo], onHeroLevel: def.evolveOnHeroLevel, cost: Core.forgeEvolveCost(id) };
+    }
+    const evolvedFrom = (MD.CARDS || []).filter(function (c) { return c && c.evolveTo === id && MD.CARD[id]; }).map(function (c) {
+      return { id: c.id, name: c.name, onHeroLevel: c.evolveOnHeroLevel, cost: Core.forgeEvolveCost(c.id) };
+    });
+    return { cardId: id, def: def, fusions: fusions, fusionsAsResult: fusionsAsResult, evolve: evolve, evolvedFrom: evolvedFrom, fuseCost: Core.FORGE_FUSE_COST };
+  };
+  Core.forgeFuseCheck = function (aId, bId) {
+    const gold = Math.max(0, Number(Core.wallet.gold) || 0);
+    const cost = Core.FORGE_FUSE_COST;
+    const rec = (MD.fusionResult ? MD.fusionResult(aId, bId) : null);
+    if (!rec || !MD.CARD[rec.result] || aId === bId) {
+      return { ok: false, error: 'no_recipe', problems: [{ type: 'recipe' }], missing: [], cost: cost, gold: gold, needGold: Math.max(0, cost - gold) };
+    }
+    const problems = [], missing = [];
+    const ownA = Core.ownCount(aId), ownB = Core.ownCount(bId);
+    if (ownA < 1) { problems.push({ type: 'missing', id: aId, name: (MD.CARD[aId] || {}).name || aId }); missing.push((MD.CARD[aId] || {}).name || aId); }
+    if (ownB < 1) { problems.push({ type: 'missing', id: bId, name: (MD.CARD[bId] || {}).name || bId }); missing.push((MD.CARD[bId] || {}).name || bId); }
+    if (gold < cost) { problems.push({ type: 'gold', need: cost - gold }); }
+    const err = problems.length ? (problems[0].type === 'gold' ? 'gold' : 'owned') : null;
+    return { ok: problems.length === 0, error: err, problems: problems, missing: missing, recipe: rec, cost: cost, gold: gold, needGold: Math.max(0, cost - gold) };
+  };
+  Core.forgeEvolveCheck = function (cardId) {
+    const gold = Math.max(0, Number(Core.wallet.gold) || 0);
+    const def = MD.CARD[cardId];
+    if (!def || !def.evolveTo || !def.evolveOnHeroLevel || !MD.CARD[def.evolveTo] || def.evolveTo === cardId) {
+      return { ok: false, error: 'no_evolve', problems: [{ type: 'recipe' }], missing: [], cost: 0, gold: gold, needGold: 0 };
+    }
+    const cost = Core.forgeEvolveCost(cardId);
+    const problems = [], missing = [];
+    if (Core.ownCount(cardId) < 1) { problems.push({ type: 'missing', id: cardId, name: def.name || cardId }); missing.push(def.name || cardId); }
+    if (gold < cost) { problems.push({ type: 'gold', need: cost - gold }); }
+    const err = problems.length ? (problems[0].type === 'gold' ? 'gold' : 'owned') : null;
+    return { ok: problems.length === 0, error: err, problems: problems, missing: missing, cost: cost, gold: gold, needGold: Math.max(0, cost - gold), toId: def.evolveTo };
+  };
+  /* 덱 자동 조정 계산/적용 — consumedIds 중 보유 0장이 된 카드만 넘긴다.
+     apply=false 이면 변경 예고 목록만 반환(확인 모달 안내용). */
+  Core._forgeDeckPlan = function (consumedIds, replaceWith, apply) {
+    const ids = (consumedIds || []).filter(Boolean);
+    const changes = [];
+    if (!ids.length) return changes;
+    const slots = (Core.decks && Array.isArray(Core.decks.slots)) ? Core.decks.slots : [];
+    slots.forEach(function (slot, si) {
+      if (!slot || !Array.isArray(slot.cards)) return;
+      const had = ids.filter(function (id) { return slot.cards.indexOf(id) >= 0; });
+      if (!had.length) return;
+      let next = slot.cards.slice();
+      had.forEach(function (id) {
+        const idx = next.indexOf(id);
+        if (idx < 0) return;
+        let replaced = false;
+        if (replaceWith && replaceWith !== id && next.indexOf(replaceWith) < 0) {
+          const trial = next.slice(); trial[idx] = replaceWith;
+          if (Core.deckAttrSet(trial).size <= 3) { next = trial; replaced = true; }
+        }
+        if (!replaced) next.splice(next.indexOf(id), 1);
+        changes.push({ slot: si, slotName: slot.name || ('슬롯 ' + (si + 1)), card: id,
+          cardName: (MD.CARD[id] || {}).name || id, type: replaced ? 'replace' : 'remove',
+          to: replaced ? replaceWith : null, toName: replaced ? ((MD.CARD[replaceWith] || {}).name || replaceWith) : null });
+      });
+      if (apply) {
+        slot.cards = next;
+        if (Array.isArray(slot.hold)) slot.hold = slot.hold.filter(function (h) { return ids.indexOf(h) < 0; });
+      }
+    });
+    return changes;
+  };
+  Core.planDeckAdjustForForge = function (consumedIds, replaceWith) { return Core._forgeDeckPlan(consumedIds, replaceWith, false); };
+  Core.adjustDecksForForge = function (consumedIds, replaceWith) {
+    const changes = Core._forgeDeckPlan(consumedIds, replaceWith, true);
+    if (changes.length) Core.saveDecks();
+    return changes;
+  };
+  Core.fusePermanent = function (aId, bId) {
+    const chk = Core.forgeFuseCheck(aId, bId);
+    if (!chk.ok) return { ok: false, error: chk.error, problems: chk.problems, missing: chk.missing, cost: chk.cost, gold: chk.gold, needGold: chk.needGold };
+    const rec = chk.recipe;
+    const cost = chk.cost;
+    const ownBefore = { a: Core.ownCount(aId), b: Core.ownCount(bId), result: Core.ownCount(rec.result) };
+    Core.owned[aId] = ownBefore.a - 1; if (Core.owned[aId] <= 0) delete Core.owned[aId];
+    Core.owned[bId] = (Core.owned[bId] || 0) - 1; if (Core.owned[bId] <= 0) delete Core.owned[bId];
+    Core.owned[rec.result] = (Core.owned[rec.result] || 0) + 1;
+    Core.wallet.gold = Math.max(0, (Number(Core.wallet.gold) || 0) - cost);
+    Core.saveOwned(); Core.saveWallet();
+    const consumedZero = [];
+    if (!Core.hasCard(aId)) consumedZero.push(aId);
+    if (bId !== aId && !Core.hasCard(bId)) consumedZero.push(bId);
+    const deckAdjust = Core.adjustDecksForForge(consumedZero, null);
+    return { ok: true, aId: aId, bId: bId, result: rec.result, name: (MD.CARD[rec.result] || {}).name || rec.result,
+      cost: cost, goldAfter: Core.wallet.gold, ownBefore: ownBefore,
+      ownAfter: { a: Core.ownCount(aId), b: Core.ownCount(bId), result: Core.ownCount(rec.result) },
+      consumedZero: consumedZero, deckAdjust: deckAdjust };
+  };
+  Core.evolvePermanent = function (cardId) {
+    const chk = Core.forgeEvolveCheck(cardId);
+    if (!chk.ok) return { ok: false, error: chk.error, problems: chk.problems, missing: chk.missing, cost: chk.cost, gold: chk.gold, needGold: chk.needGold };
+    const def = MD.CARD[cardId], toId = def.evolveTo, toDef = MD.CARD[toId], cost = chk.cost;
+    const ownBefore = { from: Core.ownCount(cardId), to: Core.ownCount(toId) };
+    Core.owned[cardId] = ownBefore.from - 1; if (Core.owned[cardId] <= 0) delete Core.owned[cardId];
+    Core.owned[toId] = (Core.owned[toId] || 0) + 1;
+    Core.wallet.gold = Math.max(0, (Number(Core.wallet.gold) || 0) - cost);
+    Core.saveOwned(); Core.saveWallet();
+    const consumedZero = Core.hasCard(cardId) ? [] : [cardId];
+    const deckAdjust = Core.adjustDecksForForge(consumedZero, toId);
+    const chain = (toDef && toDef.evolveTo && toDef.evolveOnHeroLevel && MD.CARD[toDef.evolveTo]) ? { toId: toDef.evolveTo, name: (MD.CARD[toDef.evolveTo] || {}).name || toDef.evolveTo, cost: Core.forgeEvolveCost(toId) } : null;
+    return { ok: true, fromId: cardId, fromName: def.name, toId: toId, toName: toDef.name, cost: cost, goldAfter: Core.wallet.gold,
+      ownBefore: ownBefore, ownAfter: { from: Core.ownCount(cardId), to: Core.ownCount(toId) }, consumedZero: consumedZero, deckAdjust: deckAdjust, chain: chain };
+  };
+  Core.forgeAvailableCounts = function () {
+    const gold = Math.max(0, Number(Core.wallet.gold) || 0);
+    let fuse = 0, evolve = 0;
+    (MD.FUSIONS || []).forEach(function (r) {
+      if (r && r.a !== r.b && MD.CARD[r.result] && Core.ownCount(r.a) >= 1 && Core.ownCount(r.b) >= 1 && gold >= Core.FORGE_FUSE_COST) fuse++;
+    });
+    (MD.CARDS || []).forEach(function (c) {
+      if (c && c.evolveTo && c.evolveOnHeroLevel && c.evolveTo !== c.id && MD.CARD[c.evolveTo]) {
+        const cost = Core.forgeEvolveCost(c.id);
+        if (Core.ownCount(c.id) >= 1 && gold >= cost) evolve++;
+      }
+    });
+    return { fuse: fuse, evolve: evolve, total: fuse + evolve, gold: gold };
+  };
   Core.collectionCount = function () { return MD.CARDS.filter(c => Core.hasCard(c.id)).length; };
   Core.level = function () { return 1 + Math.floor(Math.max(0, Number(Core.me.exp) || 0) / 100); };
   Core.addExp = function (n) { Core.me.exp = Math.max(0, (Number(Core.me.exp) || 0) + (Number(n) || 0)); Core.saveProfile(); };

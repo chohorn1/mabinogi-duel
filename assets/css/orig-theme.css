@@ -1333,3 +1333,128 @@ button.orig-stamina:active{transform:translateY(1px);}
 
 /* 카드 상세 도구 버튼 (퍼거스 수리 · 고양이 상인 매입) */
 #orig-cd-fergus-btn, #orig-cd-cat-btn{font-weight:800; letter-spacing:0;}
+
+/* ============================================================
+   v54: ⚗️ 합성·진화 공방 — 덱·도감 상단 버튼 · 카드 미니 배지 · 공방/확인 모달 · 카드 상세 섹션
+   (원작 양피지 #e9e2d2 · 남색 #141b2e · 금박 #d8b25a 토큰)
+   ============================================================ */
+.forge-bar{display:flex; min-width:0;}
+.forge-open-btn{
+  flex:1 1 auto; display:flex; align-items:center; gap:9px; min-width:0; min-height:54px; padding:7px 10px;
+  border-radius:13px; background:linear-gradient(180deg,#263353 0%,#141b2e 100%);
+  border:1.5px solid rgba(216,178,90,.85); color:#f2ead6; text-align:left; cursor:pointer;
+  box-shadow:0 3px 9px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.14); font:inherit;
+}
+.forge-open-btn:active{transform:translateY(1px);}
+.fob-ico{flex:0 0 auto; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; font-size:19px;
+  background:radial-gradient(circle at 34% 28%,#fff3c4,#e0b04c 55%,#8a5c14); border:1px solid #fff0bd; box-shadow:0 2px 5px rgba(0,0,0,.45);}
+.fob-txt{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px;}
+.fob-txt b{font-family:var(--f-head); font-size:15.5px; line-height:1.2; color:#ffe9b0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.fob-txt em{font-style:normal; font-size:10px; font-weight:600; color:#cfc7b4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.fob-badge{flex:0 0 auto; font-family:var(--f-num); font-weight:800; font-size:11px; line-height:1; padding:5px 8px; border-radius:99px;
+  background:rgba(4,8,18,.65); border:1px solid rgba(216,178,90,.5); color:#d9d2c0; white-space:nowrap;}
+.fob-badge.on{background:linear-gradient(180deg,#ffe98a,#e0a83a); border-color:#fff2c2; color:#231705; box-shadow:0 0 10px rgba(255,200,90,.35);}
+.fob-arrow{flex:0 0 auto; font-size:20px; line-height:1; color:#ffe9b0; font-weight:800;}
+
+/* 카드 그리드 미니 배지 (⚗ 합성 재료 · ✨ 진화 원본) — 클릭·레이아웃 방해 금지 */
+.forge-mini-row{position:absolute; left:3px; bottom:3px; z-index:23; display:flex; gap:2px; pointer-events:none;}
+.forge-mini{display:inline-grid; place-items:center; width:17px; height:17px; border-radius:50%; font-size:9.5px; line-height:1;
+  background:rgba(20,27,46,.92); border:1px solid rgba(160,150,120,.55); color:#a8a08c; box-shadow:0 1px 2px rgba(0,0,0,.5);}
+.forge-mini.fuse.ready{background:linear-gradient(180deg,#ffe98a,#d9a538); border-color:#fff2c2; color:#231705;}
+.forge-mini.evo.ready{background:linear-gradient(180deg,#e9d8ff,#a678e8); border-color:#f3e9ff; color:#2a1148;}
+
+/* ---- 공방 모달 ---- */
+.modal.md-forge-modal{
+  --dim:#6f6450; background:linear-gradient(180deg,#f5efe3 0%,#e9e2d2 52%,#dcd2bb 100%);
+  border:2px solid #b99b55; color:#2a2318; padding-top:16px; max-width:560px;
+  box-shadow:0 20px 60px rgba(0,0,0,.82), 0 0 0 2px rgba(216,178,90,.35), inset 0 1px 0 rgba(255,250,235,.85);
+}
+.modal.md-forge-modal h3{color:#241c10; text-shadow:0 1px 0 rgba(255,250,235,.85); padding-right:44px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:20px; line-height:1.25;}
+.forge-wallet{margin-left:auto; font-family:var(--f-num); font-size:12px; font-weight:800; color:#ffe9b0; background:#243055; border:1px solid #d8b25a; border-radius:99px; padding:3px 9px; text-shadow:none; white-space:nowrap;}
+.modal.md-forge-modal .close-x{background:#243055; border:1px solid #d8b25a; color:#ffe9a8;}
+.forge-sub-note{font-size:11.5px; line-height:1.5; color:#4c3f28; margin:0 0 10px; word-break:keep-all;}
+.forge-sub-note b{color:#8a5a12;}
+.forge-tabs{display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:4px; border-radius:13px; background:#243055; border:1px solid #d8b25a;}
+.forge-tab{min-height:40px; border-radius:9px; border:1px solid transparent; background:transparent; color:#e2d9c4; font:800 13px/1.2 var(--f-body); cursor:pointer; padding:6px 4px;}
+.forge-tab.active{color:#231705; background:linear-gradient(180deg,#ffe98a,#e0a83a); border-color:#fff2c2; box-shadow:inset 0 1px 0 rgba(255,255,255,.6), 0 0 10px rgba(255,200,90,.35);}
+.forge-tools{display:flex; align-items:center; justify-content:space-between; gap:8px; margin:9px 0 8px; flex-wrap:wrap;}
+.forge-only-label{display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:700; color:#3a2c14; cursor:pointer;}
+.forge-avail{font-size:11px; font-weight:800; color:#6a3a0c; background:#fff1c9; border:1px solid #c7ad74; border-radius:99px; padding:2px 8px; white-space:nowrap;}
+.forge-list{display:flex; flex-direction:column; gap:8px;}
+.forge-row{display:flex; flex-direction:column; gap:6px; padding:9px 10px; border-radius:12px; background:#fffaf0; border:1.5px solid #cdb88a; box-shadow:0 2px 5px rgba(40,26,8,.12);}
+.forge-row.can{border-color:#b8913a; background:linear-gradient(180deg,#fffdf4,#fff3d6);}
+.forge-arts-row{display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0;}
+.forge-arts{display:flex; align-items:center; gap:4px; flex:0 0 auto;}
+.forge-thumb{position:relative; width:46px; height:46px; border-radius:8px; overflow:hidden; background:#141b2e; border:1.5px solid #b99b55; box-shadow:0 1px 3px rgba(0,0,0,.35); flex:0 0 auto; display:block;}
+.forge-thumb img{width:100%; height:100%; object-fit:cover; display:block;}
+.forge-thumb.res{border-color:#e0a83a; box-shadow:0 0 0 1px rgba(224,168,58,.55), 0 1px 4px rgba(0,0,0,.35);}
+.forge-thumb-cnt{position:absolute; left:2px; bottom:2px; font-style:normal; font-family:var(--f-num); font-size:9px; font-weight:800; line-height:1; padding:1px 3px; border-radius:4px; background:rgba(4,8,16,.85); color:#ffe9b0;}
+.forge-thumb-cnt.lack{color:#ff9fae; box-shadow:inset 0 0 0 1px rgba(255,120,140,.55);}
+.forge-op{font-family:var(--f-num); font-weight:800; font-size:12px; color:#7a5a18; flex:0 0 auto;}
+.forge-op.arrow{color:#b97a14; font-size:14px;}
+.forge-title{font-size:12px; font-weight:800; color:#241c10; line-height:1.35; word-break:keep-all;}
+.forge-title .res{color:#8a4a06;}
+.forge-chips{display:flex; flex-wrap:wrap; gap:3px;}
+.forge-chip{font-size:9.5px; font-weight:700; line-height:1.25; padding:1px 5px; border-radius:99px; background:#f1e6c8; border:1px solid #cdb88a; color:#4c3f28; white-space:nowrap;}
+.forge-chip.lack{background:#ffe2e2; border-color:#e59a9a; color:#8a1f2c;}
+.forge-chip.res{background:#fff0c4; border-color:#d9a538; color:#7a4200;}
+.forge-row-act{display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:36px;}
+.forge-cost{font-family:var(--f-num); font-weight:800; font-size:12.5px; color:#7a4a08; white-space:nowrap;}
+.forge-cost.lack{color:#b02538;}
+.forge-go{min-width:104px; min-height:36px; font-size:12.5px; font-weight:800; padding:4px 10px;}
+.forge-go:disabled, .forge-go.dis{opacity:.55; filter:grayscale(.65); pointer-events:none;}
+.forge-reason{flex:1 1 auto; min-width:0; font-size:10.5px; font-weight:700; line-height:1.35; color:#a82538; word-break:keep-all;}
+.forge-reason.ok{color:#1f6b3a;}
+.forge-empty{padding:22px 10px; text-align:center; font-size:12px; line-height:1.6; color:#6f6450; border:1px dashed #c7ad74; border-radius:12px; background:#fffaf0;}
+.forge-empty span{font-size:10.5px; color:#8a7e68;}
+.forge-foot{margin-top:10px; font-size:10px; line-height:1.5; color:#6f6450; word-break:keep-all;}
+.forge-foot b{color:#7a2a1a;}
+
+/* ---- 확인 모달 ---- */
+.modal.md-forge-confirm{
+  --dim:#6f6450; background:linear-gradient(180deg,#f5efe3,#e9e2d2 55%,#dcd2bb); border:2px solid #b99b55; color:#2a2318; max-width:460px;
+  box-shadow:0 20px 60px rgba(0,0,0,.82), 0 0 0 2px rgba(216,178,90,.35), inset 0 1px 0 rgba(255,250,235,.85);
+}
+.modal.md-forge-confirm h3{color:#241c10; text-shadow:0 1px 0 rgba(255,250,235,.85); padding-right:44px; font-size:20px;}
+.modal.md-forge-confirm .close-x{background:#243055; border:1px solid #d8b25a; color:#ffe9a8;}
+.forge-cf-box{display:flex; flex-direction:column; gap:8px; align-items:center; padding:10px; border-radius:12px; background:#fffaf0; border:1.5px solid #cdb88a;}
+.forge-cf-box .forge-thumb{width:52px; height:52px;}
+.forge-cf-line{font-size:13px; font-weight:800; color:#241c10; text-align:center; line-height:1.5; word-break:keep-all;}
+.forge-cf-note{font-size:11px; line-height:1.45; color:#6f6450; text-align:center; word-break:keep-all;}
+.forge-cf-warn{width:100%; font-size:11.5px; font-weight:700; line-height:1.45; color:#8a1f2c; background:#ffe9e9; border:1px solid #e0a0a0; border-radius:8px; padding:6px 8px; word-break:keep-all;}
+.modal.md-forge-confirm .btn.ghost{color:#3a2c14; background:linear-gradient(180deg,#fff7e2,#e0d5b8); border:1px solid #b99b55; box-shadow:0 2px 0 #b8a26a; text-shadow:none;}
+.modal.md-forge-confirm .modal-actions .btn{min-height:42px;}
+
+/* ---- 카드 상세 모달 — 합성·진화 섹션 ---- */
+.orig-cd-forge{display:flex; flex-direction:column; gap:6px; margin-top:8px; padding:9px 10px 10px; border-radius:12px; background:linear-gradient(180deg,#243055 0%,#141b2e 100%); border:1.5px solid rgba(216,178,90,.85); color:#f2ead6; box-shadow:0 3px 8px rgba(40,26,8,.22);}
+.ocd-f-head{display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0;}
+.ocd-f-head > span:first-child{font-family:var(--f-head); font-size:14px; color:#ffe9b0; white-space:nowrap;}
+.ocd-f-sub{font-size:9.5px; font-weight:600; color:#d8d2c4; line-height:1.35; word-break:keep-all;}
+.ocd-f-sec-lbl{font-size:10.5px; font-weight:800; color:#ffe08a; letter-spacing:.02em; margin-top:1px;}
+.ocd-f-row{display:flex; flex-direction:column; align-items:stretch; gap:6px; padding:7px 8px; border-radius:10px; background:rgba(8,12,24,.55); border:1px solid rgba(216,178,90,.4); min-width:0;}
+.ocd-f-main{display:flex; align-items:center; gap:8px; min-width:0;}
+.ocd-f-row.can{border-color:rgba(255,216,120,.8); background:rgba(30,40,70,.75);}
+.ocd-f-row .forge-thumb{width:36px; height:36px; border-radius:6px;}
+.ocd-f-row .forge-thumb-cnt{font-size:8px; padding:0 2px;}
+.ocd-f-row .forge-op{font-size:11px;}
+.ocd-f-txt{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px;}
+.ocd-f-txt b{font-size:11.5px; font-weight:800; color:#ffe9b0; line-height:1.3; word-break:keep-all;}
+.ocd-f-txt span{font-size:9.5px; line-height:1.35; color:#d8d2c4; word-break:keep-all;}
+.ocd-f-txt span.lack{color:#ff9fae;}
+.ocd-f-go{width:100%; min-height:36px; font-size:12px; font-weight:800; padding:4px 8px; white-space:normal; line-height:1.2;}
+.ocd-f-go:disabled, .ocd-f-go.dis{opacity:.55; filter:grayscale(.65); pointer-events:none;}
+.ocd-f-note{font-size:9.5px; line-height:1.4; color:#cfc7b4; word-break:keep-all;}
+
+@media (max-width:380px){
+  .fob-txt b{font-size:14px;}
+  .forge-thumb{width:40px; height:40px;}
+  .forge-row{padding:8px 8px;}
+  .modals .forge-thumb{width:40px; height:40px;}
+  .ocd-f-go{font-size:11px;}
+  .ocd-f-row .forge-thumb{width:32px; height:32px;}
+}
+@media (min-width:600px){
+  .forge-thumb{width:52px; height:52px;}
+  .forge-title{font-size:13px;}
+  .forge-go{min-width:116px; min-height:38px; font-size:13px;}
+}

@@ -13,6 +13,9 @@
   }
   function bindBack(el) { el.querySelectorAll('[data-back]').forEach(b => { b.onclick = () => { AU.click(); UI.show('lobby'); }; }); }
   function attrDots(cards) { return S.attrDots(cards); }
+  /* v54: ⚗️ 합성·진화 공방 상단 버튼 + 카드 미니 배지 (orig-forge.js 로드 전에도 안전) */
+  function forgeBarHTML() { return (MD.Orig && MD.Orig.Forge && MD.Orig.Forge.barHTML) ? MD.Orig.Forge.barHTML() : ''; }
+  function forgeMiniBadge(id) { return (MD.Orig && MD.Orig.Forge && MD.Orig.Forge.cardBadges) ? MD.Orig.Forge.cardBadges(id) : ''; }
 
   /* ============================================================
      PvP — 방 코드 실시간 대전 · 랭킹 · 공유 덱
@@ -358,7 +361,7 @@
 
   function deckGridHTML(gridCards, deckCards) {
     if (!gridCards.length) return `<div class="search-empty" id="search-empty">🔍 검색 결과가 없습니다<br><span>다른 검색어로 찾거나 ✕ 를 눌러 초기화하세요</span></div>`;
-    return gridCards.map(c => `<div class="grid-cell" data-add="${c.id}" style="position:relative">${UI.cardEl(c.id, { lv: 1, noText: true, cls: (Core.hasCard(c.id) ? '' : 'locked') + (deckCards.includes(c.id) ? ' in-deck' : '') }).outerHTML}${Core.ownCount(c.id) > 1 ? `<span class="own-cnt">×${Core.ownCount(c.id)}</span>` : ''}</div>`).join('');
+    return gridCards.map(c => `<div class="grid-cell" data-add="${c.id}" style="position:relative">${UI.cardEl(c.id, { lv: 1, noText: true, cls: (Core.hasCard(c.id) ? '' : 'locked') + (deckCards.includes(c.id) ? ' in-deck' : '') }).outerHTML}${Core.ownCount(c.id) > 1 ? `<span class="own-cnt">×${Core.ownCount(c.id)}</span>` : ''}${forgeMiniBadge(c.id)}</div>`).join('');
   }
   function collectionGridHTML(list) {
     if (!list.length) return `<div class="search-empty" id="search-empty">🔍 검색 결과가 없습니다<br><span>다른 검색어로 찾거나 ✕ 를 눌러 초기화하세요</span></div>`;
@@ -370,7 +373,7 @@
       const dur = durTool ? durTool.get(c.id) : 4;
       const worn = own && dur <= 0;
       const durBadge = own ? `<span class="orig-dur-badge${worn ? ' worn' : ''}" data-dur="${dur}" title="내구도 ${worn ? '낡음 0/4 — 거래 잠금' : dur + '/4'}">${worn ? '낡음 0/4' : dur + '/4'}</span>` : '';
-      return `<div class="grid-cell${masked ? ' hidden-mask-cell' : ''}${worn ? ' orig-worn' : ''}" data-codex="${c.id}"${masked ? ' data-hidden-mask="1"' : ''} data-dur="${own ? dur : ''}" style="position:relative">${UI.cardEl(c.id, { lv: 1, noText: true, cls: (own ? '' : 'locked') + (masked ? ' card-hidden-mask' : '') }).outerHTML}${masked ? '<span class="hidden-mask-lbl">???</span>' : ''}${Core.ownCount(c.id) > 1 ? `<span class="own-cnt">×${Core.ownCount(c.id)}</span>` : ''}${durBadge}</div>`;
+      return `<div class="grid-cell${masked ? ' hidden-mask-cell' : ''}${worn ? ' orig-worn' : ''}" data-codex="${c.id}"${masked ? ' data-hidden-mask="1"' : ''} data-dur="${own ? dur : ''}" style="position:relative">${UI.cardEl(c.id, { lv: 1, noText: true, cls: (own ? '' : 'locked') + (masked ? ' card-hidden-mask' : '') }).outerHTML}${masked ? '<span class="hidden-mask-lbl">???</span>' : ''}${Core.ownCount(c.id) > 1 ? `<span class="own-cnt">×${Core.ownCount(c.id)}</span>` : ''}${durBadge}${masked ? '' : forgeMiniBadge(c.id)}</div>`;
     }).join('');
   }
 
@@ -437,6 +440,7 @@
     const p = MD.PRESETS.find(x => x.id === DK.viewingPreset) || MD.PRESETS[0];
     const st = Core.getPresetStats(p.id);
     el.innerHTML = subHead('🃏 추천 덱 미리보기', p.name + ' · ' + p.desc) + `<div class="sub-body">
+      ${forgeBarHTML()}
       <div class="glass deck-panel">
         <div class="deck-head"><div style="font-family:var(--f-serif);font-weight:800;font-size:18px;color:#ffe9b0">${UI.esc(p.name)} ${attrDots(p.cards)}</div>
         <div class="deck-status">${st.w + st.l ? `<span class="chip">전적 ${st.w}승 ${st.l}패 · 승률 ${Math.round(st.w / (st.w + st.l) * 100)}%</span>` : '<span class="chip">아직 전적 없음</span>'}</div></div>
@@ -498,6 +502,7 @@
 
     el.innerHTML = subHead('🃏 덱 빌더', `5슬롯 저장 · 12장 · 최대 3속성 · 카드 보호(HOLD)`) +
       `<div class="sub-body">
+        ${forgeBarHTML()}
         <div class="deck-tabs">${slots.map((s, i) => `<button class="deck-tab ${i === DK.editing ? 'active' : ''}" data-tab="${i}">슬롯 ${i + 1} · ${UI.esc(s.name)}${Core.decks.activeKey === 'slot:' + s.id ? ' ⭐' : ''}</button>`).join('')}</div>
         <div class="glass deck-panel">
           <div class="deck-head">
@@ -986,6 +991,7 @@
     const bossR = byRarity.find(x => x.r === 'boss');
     el.innerHTML = subHead('📚 카드 도감', `수집 진행률 ${owned}/${total} (${pct}%) · 카드 가치 · 주문 8종 분류`) +
       `<div class="sub-body">
+        ${forgeBarHTML()}
         <div class="glass" style="padding:12px;display:flex;flex-direction:column;gap:8px">
           <div style="display:flex;align-items:center;gap:10px"><b style="font-family:var(--f-head);font-size:20px;color:#ffe9b0">${pct}%</b>
             <div class="hp-bar-wrap" style="flex:1;height:12px"><div class="hp-bar" style="width:${pct}%;background:linear-gradient(90deg,#ffe27a,#ffb347)"></div></div></div>
@@ -1725,7 +1731,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v53' : 'app v53'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v54' : 'app v54'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */
@@ -2086,6 +2092,8 @@
     UI.renderers.profile = () => S.renderProfile();
     /* v50: S.renderShop 내부의 모든 재렌더(구매·개봉·조합·장착)에도 원작 카드샵 도구 스트립이 유지되도록 래핑 */
     try { if (MD.Orig && MD.Orig.Shop && MD.Orig.Shop.install) MD.Orig.Shop.install(); } catch (e) { }
+    /* v54: ⚗️ 합성·진화 공방 — 카드 상세 보강 + 덱/도감 상단 버튼 위임 (orig-social 보강 뒤에 설치) */
+    try { if (MD.Orig && MD.Orig.Forge && MD.Orig.Forge.install) MD.Orig.Forge.install(); } catch (e) { }
     UI.show('lobby');
     /* v20: 첫 접속 닉네임(아이디) 입력 모달 — 이름을 정하기 전까지 다른 모달·닫기를 막는다 */
     try { S.maybeAskNickname(); } catch (e) { }

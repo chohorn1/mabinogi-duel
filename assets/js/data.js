@@ -54,6 +54,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'g_knight', name: '성실한 기사', attr: 'G', type: 'creature', rarity: 'common',
     lore: '에린의 변경을 지키는 젊은 기사. 새벽마다 검을 닦는 것이 유일한 습관이다.',
+    evolveOnHeroLevel: 3, evolveTo: 'g_captain',
     lv: [
       { cost: 1, atk: 2, hp: 3, kw: [], text: '—' },
       { cost: 2, atk: 4, hp: 5, kw: ['guard'], text: '수호' },
@@ -63,6 +64,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'g_bomber', name: '폭탄 고블린', attr: 'G', type: 'creature', rarity: 'common',
     lore: '안전핀을 뽑고도 웃는 걸 보면, 녀석은 처음부터 돌아올 생각이 없다.',
+    evolveOnHeroLevel: 2, evolveTo: 'g_goblin_bomber',
     lv: [
       { cost: 1, atk: 2, hp: 1, death: [{ op: 'dmgEnemyHero', v: 2 }], text: '유언: 상대 영웅에게 2 피해.' },
       { cost: 2, atk: 4, hp: 2, death: [{ op: 'dmgEnemyHero', v: 3 }], text: '유언: 상대 영웅에게 3 피해.' },
@@ -81,6 +83,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'g_captain', name: '용병 대장', attr: 'G', type: 'creature', rarity: 'rare',
     lore: '"돈만 준다면, 용맹까지 덤으로 팔지." — 어깨에 낡은 흉터가 말을 대신한다.',
+    evolveOnHeroLevel: 3, evolveTo: 'g_warlord',
     lv: [
       { cost: 3, atk: 3, hp: 4, entry: [{ op: 'buffRandomAlly', atk: 1, hp: 1, n: 1 }], text: '등장: 무작위 아군 크리처 1명 +1/+1.' },
       { cost: 4, atk: 5, hp: 6, entry: [{ op: 'buffAllAlly', atk: 1, hp: 1 }], text: '등장: 내 크리처 모두 +1/+1.' },
@@ -146,6 +149,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'm_ice_mage', name: '얼음 마법사', attr: 'M', type: 'creature', rarity: 'common',
     lore: '스치는 숨결마다 서리가 내린다. 그녀가 지나간 자리엔 얼음꽃이 핀다.',
+    evolveOnHeroLevel: 3, evolveTo: 'm_icegiant',
     lv: [
       { cost: 1, atk: 1, hp: 2, kw: ['mres:1'], entry: [{ op: 'dmgRandomEnemy', v: 1, n: 1 }], text: '마법 내성 1. 등장: 무작위 적 크리처 1명에게 1 피해.' },
       { cost: 2, atk: 2, hp: 3, kw: ['mres:2'], entry: [{ op: 'dmgRandomEnemy', v: 2, n: 1 }], text: '마법 내성 2. 등장: 무작위 적 크리처 1명에게 2 피해.' },
@@ -164,6 +168,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'm_scholar', name: '비전 학자', attr: 'M', type: 'creature', rarity: 'rare',
     lore: '금지된 서고의 책장을 손수 정리한 사람. 마력의 흐름을 손끝에서 읽어낸다.',
+    evolveOnHeroLevel: 3, evolveTo: 'm_archmage',
     lv: [
       { cost: 2, atk: 1, hp: 3, entry: [{ op: 'addRes', attr: 'M', v: 1 }], text: '등장: 마나 +1.' },
       { cost: 3, atk: 2, hp: 4, entry: [{ op: 'addRes', attr: 'M', v: 2 }, { op: 'recallRandom', n: 1 }], text: '등장: 마나 +2, 내 묘지에서 무작위 카드 1장을 손패로.' },
@@ -238,6 +243,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'l_priest', name: '빛의 사제', attr: 'L', type: 'creature', rarity: 'common',
     lore: '기도 한 마디에 상처가 아물곤 한다. 그녀가 웃으면 병사들도 일어선다.',
+    evolveOnHeroLevel: 2, evolveTo: 'l_cleric',
     lv: [
       { cost: 1, atk: 1, hp: 2, entry: [{ op: 'healHero', v: 2 }], text: '등장: 내 영웅 2 회복.' },
       { cost: 2, atk: 2, hp: 3, entry: [{ op: 'healHero', v: 4 }, { op: 'buffRandomAlly', atk: 1, hp: 1, n: 1 }], text: '등장: 내 영웅 4 회복, 무작위 아군 1명 +1/+1.' },
@@ -247,6 +253,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'l_acolyte', name: '빛의 수련생', attr: 'L', type: 'creature', rarity: 'common',
     lore: '아직 축복의 주문은 서툴지만, 손끝의 온기는 진심이다.',
+    evolveOnHeroLevel: 2, evolveTo: 'l_priest',
     lv: [
       { cost: 1, atk: 1, hp: 2, entry: [{ op: 'buffRandomAlly', atk: 1, hp: 1, n: 1 }], text: '등장: 무작위 아군 크리처 1명 +1/+1.' },
       { cost: 2, atk: 2, hp: 3, entry: [{ op: 'buffRandomAlly', atk: 1, hp: 1, n: 2 }], text: '등장: 무작위 아군 크리처 2명 +1/+1.' },
@@ -330,6 +337,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'd_skeleton', name: '해골 전사', attr: 'D', type: 'creature', rarity: 'common',
     lore: '한 번 쓰러져도 뼈가 다시 맞춰지면 일어나 검을 쥔다.',
+    evolveOnHeroLevel: 2, evolveTo: 'd_skeleton_knight',
     lv: [
       { cost: 1, atk: 2, hp: 1, kw: ['reborn:1'], text: '부활 1' },
       { cost: 2, atk: 3, hp: 2, kw: ['reborn:2'], text: '부활 2' },
@@ -339,6 +347,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'd_ghoul', name: '묘지의 구울', attr: 'D', type: 'creature', rarity: 'common',
     lore: '무덤의 흙을 파헤치며 자라난 시체. 죽어서도 어둠의 힘을 남긴다.',
+    evolveOnHeroLevel: 3, evolveTo: 'd_soul_harvester',
     lv: [
       { cost: 1, atk: 1, hp: 3, death: [{ op: 'addRes', attr: 'D', v: 1 }], text: '유언: 어둠 +1.' },
       { cost: 2, atk: 2, hp: 4, death: [{ op: 'addRes', attr: 'D', v: 2 }], text: '유언: 어둠 +2.' },
@@ -348,6 +357,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'd_assassin', name: '그림자 암살자', attr: 'D', type: 'creature', rarity: 'common',
     lore: '소리도, 그림자도 없이 다가와 단검을 꽂는다. 속공으로 즉시 덤빈다.',
+    evolveOnHeroLevel: 2, evolveTo: 'd_silent_assassin',
     lv: [
       { cost: 1, atk: 2, hp: 1, kw: ['rush'], text: '속공' },
       { cost: 2, atk: 3, hp: 2, kw: ['rush'], text: '속공' },
@@ -413,6 +423,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'n_archer', name: '엘프 궁수', attr: 'N', type: 'creature', rarity: 'common',
     lore: '나뭇잎 사이로 숨을 죽인 채 시위를 당긴다. 바람이 화살의 방향을 알려 준다.',
+    evolveOnHeroLevel: 2, evolveTo: 'n_stag_knight',
     lv: [
       { cost: 1, atk: 2, hp: 2, entry: [{ op: 'dmgRandomEnemy', v: 1, n: 1 }], text: '등장: 무작위 적 크리처 1명에게 1 피해.' },
       { cost: 2, atk: 3, hp: 3, entry: [{ op: 'dmgRandomEnemy', v: 2, n: 1 }], text: '등장: 무작위 적 크리처 1명에게 2 피해.' },
@@ -422,6 +433,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'n_wolf', name: '늑대 전사', attr: 'N', type: 'creature', rarity: 'common',
     lore: '달빛 아래에서 가장 먼저 뛰어드는 사냥꾼. 이빨에 강철을 덧대었다.',
+    evolveOnHeroLevel: 2, evolveTo: 'n_spirit_wolf',
     lv: [
       { cost: 2, atk: 3, hp: 2, kw: ['rush'], text: '속공' },
       { cost: 3, atk: 4, hp: 4, kw: ['rush'], text: '속공' },
@@ -527,6 +539,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'g_shieldmaiden', name: '방패의 여기사 브리나', attr: 'G', type: 'creature', rarity: 'rare',
     lore: '한 손에는 큰 방패, 한 손에는 동료의 손을. 그녀가 선 곳이 언제나 방어선이 된다.',
+    evolveOnHeroLevel: 3, evolveTo: 'g_gilded_lion',
     lv: [
       { cost: 3, atk: 2, hp: 4, kw: ['guard'], text: '수호' },
       { cost: 5, atk: 4, hp: 7, kw: ['guard'], entry: [{ op: 'healHero', v: 3 }], text: '수호. 등장: 내 영웅 3 회복.' },
@@ -565,6 +578,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'm_mirror_mage', name: '거울 마법사 미라', attr: 'M', type: 'creature', rarity: 'common',
     lore: '거울 속의 그녀가 눈을 깜빡이면, 적의 주문이 거꾸로 되돌아간다.',
+    evolveOnHeroLevel: 2, evolveTo: 'm_mage_miri',
     lv: [
       { cost: 2, atk: 1, hp: 3, kw: ['mres:2'], text: '마법 내성 2' },
       { cost: 4, atk: 2, hp: 5, kw: ['mres:2'], entry: [{ op: 'addRes', attr: 'M', v: 1 }], text: '마법 내성 2. 등장: 마나 +1.' },
@@ -650,6 +664,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'd_wraith', name: '비명의 망령', attr: 'D', type: 'creature', rarity: 'common',
     lore: '달빛이 비치지 않는 폐허에서, 이름을 잃은 망령들이 조용히 노래를 부른다.',
+    evolveOnHeroLevel: 2, evolveTo: 'd_wraith_summoner',
     lv: [
       { cost: 3, atk: 2, hp: 3, kw: ['mres:1'], text: '마법 내성 1' },
       { cost: 5, atk: 3, hp: 5, kw: ['mres:2'], text: '마법 내성 2' },
@@ -706,6 +721,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'n_venom_spider', name: '독거미 여왕', attr: 'N', type: 'creature', rarity: 'common',
     lore: '잘 자란 정원의 비밀. 그 그물에 걸린 것은 한 방울의 독으로 조용히 잠든다.',
+    evolveOnHeroLevel: 3, evolveTo: 'n_arachne',
     lv: [
       { cost: 2, atk: 1, hp: 3, entry: [{ op: 'poisonAllEnemy', v: 1 }], text: '등장: 모든 적 크리처에게 독 1.' },
       { cost: 4, atk: 3, hp: 4, entry: [{ op: 'poisonAllEnemy', v: 1 }, { op: 'dmgRandomEnemy', v: 1, n: 1 }], text: '등장: 모든 적 크리처에게 독 1, 무작위 적 크리처 1명에게 1 피해.' },
@@ -1082,6 +1098,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'g_recruiter', name: '황금 징집관', attr: 'G', type: 'creature', rarity: 'common',
     lore: '황금빛 깃털 모자만큼이나 말솜씨가 좋다. 그가 붓을 놀리면 촌부도 기사가 되어 대열에 선다.',
+    evolveOnHeroLevel: 2, evolveTo: 'g_captain',
     lv: [
       { cost: 1, atk: 1, def: 0, hp: 2, kw: [], turnRes: { attr: 'G', v: 1 }, text: '매 내 턴 시작 시 골드 +1.' },
       { cost: 2, atk: 2, def: 0, hp: 3, kw: [], entry: [{ op: 'addRes', attr: 'G', v: 1 }], turnRes: { attr: 'G', v: 1 }, text: '등장: 골드 +1. 매 내 턴 시작 시 골드 +1.' },
@@ -1138,6 +1155,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'm_mana_amp', name: '마력 증폭기', attr: 'M', type: 'creature', rarity: 'common',
     lore: '보이지 않는 마력의 흐름을 증폭시켜 결정에 모아 둔다. 한 방울이면 불꽃 하나, 세 방울이면 폭풍 하나.',
+    evolveOnHeroLevel: 2, evolveTo: 'm_spellscribe',
     lv: [
       { cost: 1, atk: 0, def: 0, hp: 2, kw: [], turnRes: { attr: 'M', v: 1 }, text: '매 내 턴 시작 시 마나 +1.' },
       { cost: 2, atk: 0, def: 0, hp: 4, kw: [], entry: [{ op: 'addRes', attr: 'M', v: 1 }], turnRes: { attr: 'M', v: 1 }, text: '등장: 마나 +1. 매 내 턴 시작 시 마나 +1.' },
@@ -1147,6 +1165,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'm_arcane_warden', name: '비전 수호령', attr: 'M', type: 'creature', rarity: 'common',
     lore: '고대 서고의 주인이 남긴 수호 마법이 형체를 얻었다. 주문을 되받아치는 푸른 방패.',
+    evolveOnHeroLevel: 2, evolveTo: 'm_storm_tuner',
     lv: [
       { cost: 2, atk: 1, def: 1, hp: 3, kw: ['guard', 'mres:2'], spellReflect: 1, text: '수호, 마법 내성 2. 주문 피해를 받으면 상대 영웅에게 1 피해.' },
       { cost: 3, atk: 2, def: 1, hp: 4, kw: ['guard', 'mres:2'], spellReflect: 1, text: '수호, 마법 내성 2. 주문 피해를 받으면 상대 영웅에게 1 피해.' },
@@ -1194,6 +1213,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'l_healing_nun', name: '치유의 수녀', attr: 'L', type: 'creature', rarity: 'common',
     lore: '상처 입은 자를 보면 기도가 먼저 흘러나온다. 그녀의 손끝에서 따뜻한 빛이 쏟아진다.',
+    evolveOnHeroLevel: 2, evolveTo: 'l_priest_light',
     lv: [
       { cost: 2, atk: 1, def: 0, hp: 2, kw: [], entry: [{ op: 'healAllAllyCreatures', v: 2 }], text: '등장: 내 크리처 모두 2 회복.' },
       { cost: 3, atk: 1, def: 0, hp: 4, kw: [], entry: [{ op: 'healAllAllyCreatures', v: 3 }, { op: 'healHero', v: 1 }], text: '등장: 내 크리처 모두 3 회복, 내 영웅 1 회복.' },
@@ -1315,6 +1335,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'n_forest_tuner', name: '숲의 조율사', attr: 'N', type: 'creature', rarity: 'common',
     lore: '나무와 바람의 소리를 듣고 이끄는 자. 그녀의 노랫소리에 숲 전체가 숨을 고른다.',
+    evolveOnHeroLevel: 2, evolveTo: 'n_elder_spirit',
     lv: [
       { cost: 2, atk: 1, def: 0, hp: 2, kw: [], entry: [{ op: 'addRes', attr: 'N', v: 1 }, { op: 'healAllAllyCreatures', v: 1 }], text: '등장: 자연 +1, 내 크리처 모두 1 회복.' },
       { cost: 3, atk: 1, def: 0, hp: 4, kw: [], entry: [{ op: 'addRes', attr: 'N', v: 1 }, { op: 'healAllAllyCreatures', v: 2 }, { op: 'healHero', v: 1 }], text: '등장: 자연 +1, 내 크리처 모두 2 회복, 내 영웅 1 회복.' },
@@ -1485,6 +1506,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'l_paladin_light', name: '팔라딘', attr: 'L', type: 'creature', rarity: 'rare', pack: 'G1',
     lore: '성스러운 맹세를 한 기사. 그가 방패를 들면 영웅의 상처도 빛으로 메워진다.',
+    evolveOnHeroLevel: 3, evolveTo: 'l_crusader',
     lv: [
       {"cost": 3, "atk": 2, "hp": 4, "kw": ["guard"], "turnHealHero": 1, "text": "수호. 매 내 턴 시작 시 내 영웅 1 회복.", "def": 1},
       {"cost": 4, "atk": 3, "hp": 5, "kw": ["guard"], "turnHealHero": 2, "text": "수호. 매 내 턴 시작 시 내 영웅 2 회복.", "def": 1},
@@ -1600,6 +1622,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'g_goblin_archer', name: '고블린 궁수', attr: 'G', type: 'creature', rarity: 'common', pack: 'G1',
     lore: '겨누는 솜씨는 형편없지만, 유독 약해 빠진 상대만 골라 맞히는 눈썰미가 있다.',
+    evolveOnHeroLevel: 2, evolveTo: 'g_goblin_bomber',
     lv: [
       {"cost": 1, "atk": 2, "hp": 1, "kw": [], "entry": [{"op": "dmgRandomEnemy", "v": 1, "n": 1}], "text": "등장: 무작위 적 크리처 1명에게 1 피해.", "def": 0},
       {"cost": 2, "atk": 3, "hp": 2, "kw": [], "entry": [{"op": "dmgRandomEnemy", "v": 1, "n": 1}], "text": "등장: 무작위 적 크리처 1명에게 1 피해.", "def": 0},
@@ -1692,6 +1715,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'l_archer', name: '궁수', attr: 'L', type: 'creature', rarity: 'common', pack: 'G1',
     lore: '성벽 위에서 가장 위험한 적부터 노린다. 갑옷 따위에 화살을 낭비하지 않는다.',
+    evolveOnHeroLevel: 3, evolveTo: 'l_archer_mari',
     lv: [
       {"cost": 1, "atk": 2, "hp": 1, "kw": [], "ignoreDef": true, "text": "공격 시 방어 무시.", "def": 0},
       {"cost": 2, "atk": 2, "hp": 2, "kw": [], "ignoreDef": true, "text": "공격 시 방어 무시.", "def": 0},
@@ -1738,6 +1762,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'd_grave_rat', name: '무덤쥐', attr: 'D', type: 'creature', rarity: 'common', pack: 'G2',
     lore: '무덤을 파헤쳐 뼈를 물어 오는 못된 쥐. 가끔 상대의 귀금속도 함께 물어 온다.',
+    evolveOnHeroLevel: 2, evolveTo: 'd_hellhound',
     lv: [
       {"cost": 1, "atk": 1, "hp": 1, "kw": [], "entry": [{"op": "drainEnemyRes", "v": 1}, {"op": "addRes", "attr": "D", "v": 1}], "text": "등장: 상대 자원 1 감소, 어둠 +1.", "def": 0},
       {"cost": 2, "atk": 2, "hp": 2, "kw": [], "entry": [{"op": "drainEnemyRes", "v": 1}, {"op": "addRes", "attr": "D", "v": 1}], "text": "등장: 상대 자원 1 감소, 어둠 +1.", "def": 0},
@@ -1756,6 +1781,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'd_curse_doll', name: '저주인형', attr: 'D', type: 'creature', rarity: 'rare', pack: 'G2',
     lore: '바늘을 꽂을 때마다 누군가 비명을 지른다. 인형을 부수면 저주는 되돌아간다.',
+    evolveOnHeroLevel: 2, evolveTo: 'd_ghost_tracker',
     lv: [
       {"cost": 2, "atk": 0, "hp": 3, "kw": [], "thorns": 2, "text": "가시: 공격받을 때 공격자에게 2 피해.", "def": 0},
       {"cost": 3, "atk": 0, "hp": 5, "kw": [], "thorns": 2, "text": "가시: 공격받을 때 공격자에게 2 피해.", "def": 0},
@@ -1784,6 +1810,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'n_slime', name: '슬라임', attr: 'N', type: 'creature', rarity: 'rare', pack: 'G1',
     lore: '칼로 베면 두 동강이 나서, 두 마리가 된다. 그게 더 귀찮아진다.',
+    evolveOnHeroLevel: 2, evolveTo: 'n_king_mandrake',
     lv: [
       {"cost": 3, "atk": 1, "hp": 3, "kw": [], "death": [{"op": "summonToken", "token": "tok_slime", "count": 1}], "text": "유언: 빈 칸에 1/1 슬라임 1마리 소환.", "def": 0},
       {"cost": 4, "atk": 1, "hp": 5, "kw": [], "death": [{"op": "summonToken", "token": "tok_slime", "count": 1}], "text": "유언: 빈 칸에 1/1 슬라임 1마리 소환.", "def": 0},
@@ -1861,6 +1888,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'g_pirate_domingo', name: '해적:도밍고', attr: 'G', type: 'creature', rarity: 'common', pack: 'G4',
     lore: "부러진 칼날을 물고 웃는 해적. 빼앗은 배의 선장 자리를 오늘도 노린다.",
+    evolveOnHeroLevel: 2, evolveTo: 'g_pirate_coin',
     lv: [
       {"cost": 2, "atk": 2, "hp": 2, "kw": [], "onEnemyDeath": {"res": 1, "heroDmg": 0}, "text": "적 크리처가 죽을 때마다 골드 +1.", "def": 0},
       {"cost": 3, "atk": 3, "hp": 3, "kw": [], "onEnemyDeath": {"res": 1, "heroDmg": 0}, "text": "적 크리처가 죽을 때마다 골드 +1.", "def": 0},
@@ -1916,6 +1944,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'm_water_servant', name: '물의 하수인', attr: 'M', type: 'creature', rarity: 'common', pack: 'G1',
     lore: "물방울이 뭉쳐 사람 모양이 되었다. 맞을수록 단단해지는 것이 신기하다.",
+    evolveOnHeroLevel: 3, evolveTo: 'm_merfolk_seris',
     lv: [
       {"cost": 1, "atk": 1, "hp": 1, "kw": [], "turnDefGrow": 1, "text": "매 내 턴 시작 시 방어력 +1.", "def": 1},
       {"cost": 2, "atk": 2, "hp": 3, "kw": [], "turnDefGrow": 1, "text": "매 내 턴 시작 시 방어력 +1.", "def": 1},
@@ -1944,6 +1973,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'l_angel_mika', name: '천사:미카', attr: 'L', type: 'creature', rarity: 'epic', pack: 'G2',
     lore: "짧은 날개를 가진 천사. 쓰러지면서도 무덤 속의 동료를 손짓해 불러낸다.",
+    evolveOnHeroLevel: 3, evolveTo: 'l_angel',
     lv: [
       {"cost": 3, "atk": 2, "hp": 4, "kw": [], "death": [{"op": "recallRandom", "n": 1}], "text": "유언: 내 묘지에서 무작위 카드 1장을 손패로.", "def": 0},
       {"cost": 4, "atk": 3, "hp": 5, "kw": [], "death": [{"op": "recallRandom", "n": 1}], "text": "유언: 내 묘지에서 무작위 카드 1장을 손패로.", "def": 0},
@@ -1962,6 +1992,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'l_shield_soldier', name: '방패병', attr: 'L', type: 'creature', rarity: 'common', pack: 'G1',
     lore: "“뒤로 물러서지 않는다.” 방패를 맞댄 채 그가 외치면 옆의 동료도 대열을 굳힌다.",
+    evolveOnHeroLevel: 2, evolveTo: 'l_paladin_light',
     lv: [
       {"cost": 2, "atk": 1, "hp": 3, "kw": ["guard"], "entry": [{"op": "buffAllAlly", "atk": 0, "hp": 0, "def": 1}], "text": "수호. 등장: 내 크리처 모두 방어력 +1.", "def": 1},
       {"cost": 3, "atk": 2, "hp": 4, "kw": ["guard"], "entry": [{"op": "buffAllAlly", "atk": 0, "hp": 0, "def": 1}], "text": "수호. 등장: 내 크리처 모두 방어력 +1.", "def": 2},
@@ -1999,6 +2030,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'd_zombie', name: '좀비', attr: 'D', type: 'creature', rarity: 'rare', pack: 'G1',
     lore: "쓰러뜨려도, 불태워도, 조금 있으면 다시 일어난다. 고약한 것은 그것뿐이 아니다.",
+    evolveOnHeroLevel: 3, evolveTo: 'd_zombie_dragon',
     lv: [
       {"cost": 2, "atk": 2, "hp": 2, "kw": ["reborn:1"], "text": "부활 1.", "def": 0},
       {"cost": 3, "atk": 3, "hp": 3, "kw": ["reborn:2"], "text": "부활 2.", "def": 0},
@@ -2068,6 +2100,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'g_goblin', name: '고블린', attr: 'G', type: 'creature', rarity: 'common', pack: 'G1',
     lore: "에린의 길가 어디서나 굴러다니는 못된 장난꾼. 떼로 몰리면 꽤 성가시다.",
+    evolveOnHeroLevel: 2, evolveTo: 'g_goblin_ten',
     lv: [
       {"cost": 1, "atk": 2, "hp": 2, "kw": [], "text": "—", "def": 0},
       {"cost": 2, "atk": 3, "hp": 4, "kw": [], "text": "—", "def": 0},
@@ -2114,6 +2147,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'm_black_spirit', name: '블랙 스피리트', attr: 'M', type: 'creature', rarity: 'common', pack: 'G1',
     lore: "그림자에 깃든 작은 악령. 얕보면 한 방에 무언가를 잃는다.",
+    evolveOnHeroLevel: 3, evolveTo: 'm_soul_reaper_fraus',
     lv: [
       {"cost": 1, "atk": 2, "hp": 1, "kw": [], "text": "—", "def": 0},
       {"cost": 2, "atk": 3, "hp": 2, "kw": [], "text": "—", "def": 0},
@@ -2132,6 +2166,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'm_golem', name: '골렘', attr: 'M', type: 'creature', rarity: 'common', pack: 'G2',
     lore: "돌과 흙이 스스로 일어선 것이다. 느리지만 묵직하게 길을 막아선다.",
+    evolveOnHeroLevel: 2, evolveTo: 'm_stone_golem',
     lv: [
       {"cost": 4, "atk": 2, "hp": 6, "kw": [], "text": "—", "def": 1},
       {"cost": 5, "atk": 3, "hp": 8, "kw": [], "text": "—", "def": 1},
@@ -2160,6 +2195,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'l_citizen', name: '시민', attr: 'L', type: 'creature', rarity: 'common', pack: 'G1',
     lore: "평범한 마을 사람. 마지막 숨이 떨어지는 순간에도 손에 든 횃불을 놓지 않는다.",
+    evolveOnHeroLevel: 2, evolveTo: 'l_knight',
     lv: [
       {"cost": 1, "atk": 1, "hp": 2, "kw": [], "death": [{"op": "addRes", "attr": "L", "v": 1}], "text": "유언: 빛 +1.", "def": 0},
       {"cost": 2, "atk": 2, "hp": 3, "kw": [], "death": [{"op": "addRes", "attr": "L", "v": 1}], "text": "유언: 빛 +1.", "def": 0},
@@ -2169,6 +2205,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'l_angel_basic', name: '천사', attr: 'L', type: 'creature', rarity: 'common', pack: 'G2',
     lore: "하늘에서 내려온 작은 사자. 그가 지나간 자리에는 따뜻한 바람이 남는다.",
+    evolveOnHeroLevel: 2, evolveTo: 'l_angel_mika',
     lv: [
       {"cost": 2, "atk": 1, "hp": 3, "kw": [], "entry": [{"op": "healAllAllyCreatures", "v": 1}], "text": "등장: 내 크리처 모두 1 회복.", "def": 0},
       {"cost": 3, "atk": 2, "hp": 4, "kw": [], "entry": [{"op": "healAllAllyCreatures", "v": 2}], "text": "등장: 내 크리처 모두 2 회복.", "def": 0},
@@ -2233,6 +2270,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'd_lizardman', name: '리자드맨', attr: 'D', type: 'creature', rarity: 'common', pack: 'G3',
     lore: "늪지대의 비늘 인간. 무리 지어 몰려오면 대열이 순식간에 무너진다.",
+    evolveOnHeroLevel: 2, evolveTo: 'd_lizard_jindairo',
     lv: [
       {"cost": 2, "atk": 2, "hp": 2, "kw": [], "text": "—", "def": 0},
       {"cost": 3, "atk": 3, "hp": 3, "kw": [], "text": "—", "def": 0},
@@ -2252,6 +2290,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'n_fox', name: '여우', attr: 'N', type: 'creature', rarity: 'common', pack: 'G1',
     lore: "눈보다 빠르게 숲을 가른다. 가만히 있어도 꼬리 끝이 아른거린다.",
+    evolveOnHeroLevel: 2, evolveTo: 'n_druid',
     lv: [
       {"cost": 1, "atk": 2, "hp": 2, "kw": [], "text": "—", "def": 0},
       {"cost": 2, "atk": 3, "hp": 3, "kw": [], "text": "—", "def": 0},
@@ -2261,6 +2300,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'n_elf', name: '엘프', attr: 'N', type: 'creature', rarity: 'common', pack: 'G1',
     lore: "숲의 가호를 받은 종족. 겉보기보다 훨씬 질기다.",
+    evolveOnHeroLevel: 3, evolveTo: 'n_elf_knight',
     lv: [
       {"cost": 1, "atk": 1, "hp": 3, "kw": [], "text": "—", "def": 0},
       {"cost": 2, "atk": 2, "hp": 5, "kw": [], "text": "—", "def": 0},
@@ -2270,6 +2310,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'n_hound', name: '사냥개', attr: 'N', type: 'creature', rarity: 'common', pack: 'G2',
     lore: "주인의 한마디에 곧바로 달려 나간다. 사냥감의 앞자리를 노리는 영리한 사냥개.",
+    evolveOnHeroLevel: 2, evolveTo: 'n_wolf_perry',
     lv: [
       {"cost": 1, "atk": 2, "hp": 2, "kw": [], "text": "—", "def": 0},
       {"cost": 2, "atk": 3, "hp": 4, "kw": [], "text": "—", "def": 0},
@@ -2384,6 +2425,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'm_penguin', name: '펭귄', attr: 'M', type: 'creature', rarity: 'common', pack: 'WNB',
     lore: "뒤뚱뒤뚱 걸어 다니지만, 아군을 지키는 일에는 진심이다.",
+    evolveOnHeroLevel: 3, evolveTo: 'm_frost_giant',
     lv: [
       {"cost": 1, "atk": 1, "hp": 3, "def": 0, "kw": [], "text": "—"},
       {"cost": 2, "atk": 1, "hp": 4, "def": 0, "kw": ["guard"], "text": "수호."},
@@ -2467,6 +2509,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'd_skeleton_soldier', name: '스켈레톤 병사', attr: 'D', type: 'creature', rarity: 'common', pack: 'G2',
     lore: "무덤에서 기어 나온 평범한 해골 병사. 녹슨 검을 들었지만 충성심만은 진짜다.",
+    evolveOnHeroLevel: 2, evolveTo: 'd_cursed_knight',
     lv: [
       {"cost": 1, "atk": 2, "hp": 2, "def": 0, "kw": [], "text": "—"},
       {"cost": 2, "atk": 3, "hp": 3, "def": 0, "kw": [], "text": "—"},
@@ -2513,6 +2556,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'n_eagle', name: '독수리', attr: 'N', type: 'creature', rarity: 'rare', pack: 'G2',
     lore: "푸른 하늘을 가르는 독수리. 날카로운 발톱으로 적의 급소를 노린다.",
+    evolveOnHeroLevel: 2, evolveTo: 'n_hawk',
     lv: [
       {"cost": 3, "atk": 3, "hp": 2, "def": 0, "kw": ["rush"], "entry": [{"op": "dmgRandomEnemy", "v": 2, "n": 1}], "text": "속공. 등장: 무작위 적 크리처 1명에게 2 피해."},
       {"cost": 4, "atk": 4, "hp": 3, "def": 0, "kw": ["rush"], "entry": [{"op": "dmgRandomEnemy", "v": 3, "n": 1}], "text": "속공. 등장: 무작위 적 크리처 1명에게 3 피해."},
@@ -2655,6 +2699,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'l_hammer_warrior', name: '해머 전사', attr: 'L', type: 'creature', rarity: 'rare', pack: 'G1',
     lore: "묵직한 전쟁 망치를 든 노련한 전사. 방패 따위는 망치 한 방에 부서진다.",
+    evolveOnHeroLevel: 2, evolveTo: 'l_twinblade_zark',
     lv: [
       {"cost": 2, "atk": 3, "hp": 3, "def": 1, "kw": ["pierce"], "text": "관통."},
       {"cost": 3, "atk": 4, "hp": 4, "def": 1, "kw": ["pierce"], "text": "관통."},
@@ -2747,6 +2792,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'n_boar', name: '멧돼지', attr: 'N', type: 'creature', rarity: 'common', pack: 'G1',
     lore: "엄니를 세운 야생 멧돼지. 숲길을 지키는 든든한 앞잡이다.",
+    evolveOnHeroLevel: 2, evolveTo: 'n_horn_boar',
     lv: [
       {"cost": 2, "atk": 2, "hp": 4, "def": 0, "kw": [], "text": "—"},
       {"cost": 3, "atk": 3, "hp": 5, "def": 0, "kw": [], "text": "—"},
@@ -2756,6 +2802,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'n_giant_ant', name: '거대개미', attr: 'N', type: 'creature', rarity: 'common', pack: 'G2',
     lore: "줄지어 행진하는 거대개미. 하나는 약하지만, 숲의 질서를 지키는 일꾼이다.",
+    evolveOnHeroLevel: 2, evolveTo: 'n_thorn_hunter',
     lv: [
       {"cost": 1, "atk": 2, "hp": 2, "def": 0, "kw": [], "text": "—"},
       {"cost": 2, "atk": 3, "hp": 3, "def": 0, "kw": [], "text": "—"},
@@ -2788,6 +2835,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'g_dwarf', name: '드워프', attr: 'G', type: 'creature', rarity: 'common', pack: 'G2',
     lore: "단단한 갑옷과 수염만큼 믿음직한 드워프 장인. 손에 쥔 망치가 그의 명함이다.",
+    evolveOnHeroLevel: 2, evolveTo: 'g_goldarmor',
     lv: [
       {"cost": 1, "atk": 1, "hp": 3, "def": 0, "kw": [], "text": "—"},
       {"cost": 2, "atk": 2, "hp": 4, "def": 0, "kw": [], "text": "—"},
@@ -2905,6 +2953,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'g_barbarian', name: '바바리안', attr: 'G', type: 'creature', rarity: 'common', pack: 'G1',
     lore: "북부 설원의 거친 전사. 몸에 상처가 늘수록 오히려 더 사나워진다.",
+    evolveOnHeroLevel: 2, evolveTo: 'g_barbarian_shasha',
     lv: [
       {"cost": 2, "atk": 2, "hp": 3, "def": 0, "kw": [], "turnAtkGrow": 1, "text": "매 내 턴 시작 시 공격력 +1."},
       {"cost": 3, "atk": 3, "hp": 4, "def": 0, "kw": [], "turnAtkGrow": 1, "text": "매 내 턴 시작 시 공격력 +1."},
@@ -2932,6 +2981,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'g_mud', name: '머드', attr: 'G', type: 'creature', rarity: 'common', pack: 'G1',
     lore: "머드 부족의 평범한 전사. 진흙을 뒤집어쓰고도 씩씩하게 창을 든다.",
+    evolveOnHeroLevel: 2, evolveTo: 'g_mud_pyromancer',
     lv: [
       {"cost": 1, "atk": 2, "hp": 2, "def": 0, "kw": [], "text": "—"},
       {"cost": 2, "atk": 3, "hp": 4, "def": 0, "kw": [], "text": "—"},
@@ -3023,6 +3073,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'm_wisp', name: '윌오위습', attr: 'M', type: 'creature', rarity: 'common', pack: 'G1',
     lore: "길 잃은 자의 등불로 따라오는 작은 푸른 불꽃. 소환되면 맑은 마력을 한 모금 남긴다.",
+    evolveOnHeroLevel: 2, evolveTo: 'm_lightning_servant',
     lv: [
       {"cost": 1, "atk": 1, "hp": 2, "def": 0, "kw": [], "entry": [{"op": "addRes", "attr": "M", "v": 1}], "text": "등장: 마나 +1."},
       {"cost": 2, "atk": 2, "hp": 3, "def": 0, "kw": [], "entry": [{"op": "addRes", "attr": "M", "v": 1}], "text": "등장: 마나 +1."},
@@ -3095,6 +3146,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'm_imp', name: '임프', attr: 'M', type: 'creature', rarity: 'common', pack: 'G2',
     lore: "작은 뿔이 달린 장난꾸러기 마물. 얕보면 발목을 물린다.",
+    evolveOnHeroLevel: 2, evolveTo: 'm_fire_servant',
     lv: [
       {"cost": 1, "atk": 2, "hp": 2, "def": 0, "kw": [], "text": "—"},
       {"cost": 2, "atk": 3, "hp": 3, "def": 0, "kw": [], "text": "—"},
@@ -3249,6 +3301,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'l_dancer', name: '무희', attr: 'L', type: 'creature', rarity: 'common', pack: 'WNB',
     lore: "축제의 광장에서 춤추는 무희. 화려한 치맛자락이 바람에 휘날린다.",
+    evolveOnHeroLevel: 2, evolveTo: 'l_merna',
     lv: [
       {"cost": 1, "atk": 2, "hp": 2, "def": 0, "kw": [], "text": "—"},
       {"cost": 2, "atk": 3, "hp": 3, "def": 0, "kw": [], "text": "—"},
@@ -3376,6 +3429,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'd_vampire_thirst', name: '뱀파이어', attr: 'D', type: 'creature', rarity: 'common', pack: 'G1',
     lore: "밤마다 마을을 습격하는 흡혈귀. 물린 상대의 피를 나눠 마시며 상처를 아물린다.",
+    evolveOnHeroLevel: 2, evolveTo: 'd_vampire_goblin',
     lv: [
       {"cost": 2, "atk": 2, "hp": 2, "def": 0, "kw": ["vamp"], "text": "흡혈."},
       {"cost": 3, "atk": 3, "hp": 3, "def": 0, "kw": ["vamp"], "text": "흡혈."},
@@ -3403,6 +3457,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'd_blood_bat', name: '흡혈박쥐', attr: 'D', type: 'creature', rarity: 'common', pack: 'G2',
     lore: "어둠 속을 팔락이는 작은 흡혈박쥐. 한 번 물리면 피가 쏙 빠진다.",
+    evolveOnHeroLevel: 2, evolveTo: 'd_vampire',
     lv: [
       {"cost": 1, "atk": 1, "hp": 2, "def": 0, "kw": ["vamp"], "text": "흡혈."},
       {"cost": 2, "atk": 2, "hp": 3, "def": 0, "kw": ["vamp"], "text": "흡혈."},
@@ -3412,6 +3467,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'd_dark_elf', name: '다크엘프', attr: 'D', type: 'creature', rarity: 'common', pack: 'G1',
     lore: "지하 도시의 다크엘프 궁수. 보랏빛 눈동자가 어둠 속에서 빛난다.",
+    evolveOnHeroLevel: 2, evolveTo: 'd_witch_jaina',
     lv: [
       {"cost": 2, "atk": 2, "hp": 3, "def": 0, "kw": [], "text": "—"},
       {"cost": 3, "atk": 3, "hp": 4, "def": 0, "kw": [], "text": "—"},
@@ -3575,6 +3631,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'n_wolf_beast', name: '늑대', attr: 'N', type: 'creature', rarity: 'common', pack: 'G1',
     lore: "숲의 무리에서 길러진 회색 늑대. 무리의 발소리를 따라 묵묵히 달려간다.",
+    evolveOnHeroLevel: 2, evolveTo: 'n_lion_croa',
     lv: [
       {"cost": 1, "atk": 2, "hp": 2, "def": 0, "kw": [], "text": "—"},
       {"cost": 2, "atk": 3, "hp": 3, "def": 0, "kw": [], "text": "—"},
@@ -4777,9 +4834,39 @@ window.MD = window.MD || {};
   /* ---------------- 융합/진화 (선택 카드 전용) ---------------- */
   // 손패의 카드 2장을 행동 1회로 융합해 결과 카드 1장을 손패에 만든다. (일부 카드만)
   MD.FUSIONS = [
-    { a: 'm_ice_mage', b: 'm_storm', result: 'm_witchlady', label: '얼음+번개 = 폭풍의 탑주' },
-    { a: 'n_wolf', b: 'n_fox', result: 'n_avatar', label: '늑대+여우 = 자연의 화신' },
-    { a: 'd_skeleton', b: 'd_ghoul', result: 'd_vampire', label: '해골+구울 = 밤의 뱀파이어' }
+    { a: 'm_ice_mage', b: 'm_storm', result: 'm_witchlady', label: '얼음+번개=폭풍의 탑주' },
+    { a: 'n_wolf', b: 'n_fox', result: 'n_avatar', label: '늑대+여우=자연의화신' },
+    { a: 'd_skeleton', b: 'd_ghoul', result: 'd_vampire', label: '해골+구울=밤의뱀파이어' },
+    { a: 'g_knight', b: 'g_squire', result: 'g_captain', label: '기사+신출내기=용병대장' },
+    { a: 'g_bomber', b: 'g_goblin_bomber', result: 'g_golem', label: '폭탄고블린+고블린폭탄병=기계골렘' },
+    { a: 'g_goblin', b: 'g_goblin_archer', result: 'g_goblin_ten', label: '고블린+고블린궁수=고블린십인장' },
+    { a: 'g_mud', b: 'g_mud_archer', result: 'g_mud_pyromancer', label: '머드+머드궁수=머드화염술사' },
+    { a: 'g_barbarian', b: 'g_barbarian_shasha', result: 'g_barbarian_king_tanak', label: '바바리안+샤샤=바바리안왕타낙' },
+    { a: 'g_dwarf', b: 'g_goldarmor', result: 'g_golem', label: '드워프+황금갑옷=기계골렘' },
+    { a: 'g_goblin_treasurer', b: 'g_pirate_domingo', result: 'g_pirate_coin', label: '보물지기+도밍고=해적코인' },
+    { a: 'm_water_servant', b: 'm_fire_servant', result: 'm_storm', label: '물하수인+불하수인=번개정령' },
+    { a: 'm_ice_mage', b: 'm_scholar', result: 'm_icegiant', label: '얼음마법사+비전학자=얼음거인' },
+    { a: 'm_wisp', b: 'm_imp', result: 'm_storm', label: '윌오위습+임프=번개정령' },
+    { a: 'm_mirror_mage', b: 'm_mana_thief', result: 'm_spellscribe', label: '거울마법사+마나도둑=주문학자' },
+    { a: 'm_penguin', b: 'm_jellyfish', result: 'm_dolphin', label: '펭귄+해파리=돌고래' },
+    { a: 'm_golem', b: 'm_stone_golem', result: 'm_metal_golem', label: '골렘+스톤골렘=메탈골렘' },
+    { a: 'l_acolyte', b: 'l_priest', result: 'l_paladin', label: '수련생+사제=성기사' },
+    { a: 'l_priest', b: 'l_healer', result: 'l_cleric', label: '사제+힐러=치유사리나' },
+    { a: 'l_paladin', b: 'l_shield_soldier', result: 'l_crusader', label: '성기사+방패병=성전기사단장' },
+    { a: 'l_angel_basic', b: 'l_angel_mika', result: 'l_angel', label: '천사+미카=수호천사' },
+    { a: 'l_archer', b: 'l_hammer_warrior', result: 'l_knight', label: '궁수+해머전사=기사' },
+    { a: 'l_dancer', b: 'l_bard', result: 'l_mage_seimora', label: '무희+음유시인=마법사세이모라' },
+    { a: 'd_skeleton', b: 'd_skeleton_soldier', result: 'd_skeleton_knight', label: '해골전사+해골병사=스켈레톤기사' },
+    { a: 'd_wraith', b: 'd_wraith_summoner', result: 'd_reaper', label: '망령+망령소환사=사신' },
+    { a: 'd_blood_bat', b: 'd_vampire_thirst', result: 'd_vampire', label: '흡혈박쥐+뱀파이어=밤의뱀파이어' },
+    { a: 'd_grave_rat', b: 'd_black_cat', result: 'd_hellhound', label: '무덤쥐+검은고양이=헬하운드' },
+    { a: 'd_zombie', b: 'd_ghoul', result: 'd_soul_harvester', label: '좀비+구울=영혼수확자' },
+    { a: 'd_lizardman', b: 'd_lizardman_archer', result: 'd_lizard_jindairo', label: '리자드맨+리자드맨궁수=진다이로' },
+    { a: 'n_archer', b: 'n_hound', result: 'n_stag_knight', label: '엘프궁수+사냥개=사슴뿔기사' },
+    { a: 'n_wolf', b: 'n_spirit_wolf', result: 'n_wolfking_boro', label: '늑대+정령늑대=늑대왕보로' },
+    { a: 'n_fox', b: 'n_wolf_beast', result: 'n_druid', label: '여우+늑대=숲의드루이드' },
+    { a: 'n_venom_spider', b: 'n_giant_ant', result: 'n_arachne', label: '독거미여왕+거대개미=아라우네' },
+    { a: 'n_elf', b: 'n_archer', result: 'n_elf_knight', label: '엘프+엘프궁수=엘프기사' },
   ];
   MD.fusionResult = function (idA, idB) {
     if (!idA || !idB || idA === idB) return null;

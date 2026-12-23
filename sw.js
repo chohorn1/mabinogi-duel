@@ -1,9 +1,14 @@
-/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커
-   · 앱 셸(HTML·매니페스트·CSS·JS·아이콘)을 캐시해 설치 요건을 충족하고 오프라인에서도 열리게 한다.
-   · 페이지 이동은 네트워크 우선(실패 시 캐시된 index.html), 정적 자산은 캐시 우선.
+/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v52)
+   · 페이지 이동(navigate)과 .html · .js · .css · .webmanifest: 네트워크 우선.
+     fetch(req, { cache: 'no-cache' }) 로 서버에 재확인 → 성공 시 캐시 갱신, 오프라인 실패 시에만 캐시 폴백.
+   · 이미지(.webp · .png · .jpg · .jpeg · .svg): 캐시 우선(빠른 로딩 · 용량 절약).
+   · v52: 예전 ignoreSearch 캐시 우선이 ?v=N 쿼리를 무시하고 옛 data.js 를 계속 돌려주던 문제를 고침.
+     캐시 키는 쿼리(?v=)를 뺀 경로(url.origin + url.pathname)로 통일해 CORE 캐시와 같은 자리를 쓴다.
+   · install: addAll 에 cache:'reload'(HTTP 캐시 우회) + skipWaiting() / activate: 구버전 mabinogi-duel-* 캐시 전부 삭제 + clients.claim()
    · /api/* 는 페이지 안의 web-api.js(fetch 가로채기)가 처리하므로 여기까지 오지 않는다.
    · 파일을 고쳐 다시 배포할 때는 아래 CACHE 이름의 버전을 올려 주세요. */
-const CACHE = 'mabinogi-duel-v51';
+const CACHE = 'mabinogi-duel-v52';
+const CACHE_PREFIX = 'mabinogi-duel-';
 const CORE = [
   './',
   './index.html',
@@ -47,10 +52,18 @@ const CORE = [
   './assets/classic/bg/emblem.webp'
 ];
 
+function scopeUrl(u) { return new URL(u, self.registration.scope).href; }
+function cacheKey(url) { return url.origin + url.pathname; }          /* ?v=N 쿼리를 뺀 정규 캐시 키 */
+function isImagePath(p) { return /\.(webp|png|jpg|jpeg|svg)$/i.test(p); }
+function isCodePath(p) { return /\.(html|js|css|webmanifest)$/i.test(p); }
+
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE)
-      .then(function (c) { return c.addAll(CORE); })
+      .then(function (c) {
+        /* HTTP 캐시를 건너뛰고(cache:'reload') 서버에서 새 파일을 받아 둔다 */
+        return c.addAll(CORE.map(function (u) { return new Request(scopeUrl(u), { cache: 'reload' }); }));
+      })
       .catch(function () { })
       .then(function () { return self.skipWaiting(); })
   );
@@ -60,11 +73,48 @@ self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys()
       .then(function (keys) {
-        return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+        /* 구버전 mabinogi-duel-v1~v51 캐시 전면 삭제(다른 앱의 캐시는 건드리지 않는다) */
+        return Promise.all(keys.filter(function (k) {
+          return k !== CACHE && k.indexOf(CACHE_PREFIX) === 0;
+        }).map(function (k) { return caches.delete(k); }));
       })
       .then(function () { return self.clients.claim(); })
   );
 });
+
+self.addEventListener('message', function (e) {
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
+/* 네트워크 우선: 서버에 재확인(fetch, cache:'no-cache') → 성공하면 캐시 갱신, 오프라인 실패 시에만 캐시 폴백 */
+function networkFirst(e, req, url) {
+  const isNav = req.mode === 'navigate';
+  const key = cacheKey(url);
+  const storeKey = isNav ? './index.html' : key;
+  /* navigate Request 는 init 을 주면 다시 만들 수 없어 URL 로 요청한다 */
+  const remote = isNav ? fetch(req.url, { cache: 'no-cache' }) : fetch(req, { cache: 'no-cache' });
+  e.respondWith(
+    remote.then(function (res) {
+      if (res && res.ok) {
+        const copy = res.clone();
+        e.waitUntil(
+          caches.open(CACHE)
+            .then(function (c) { return c.put(storeKey, copy); })
+            .catch(function () { })
+        );
+      }
+      return res;
+    }).catch(function () {
+      return caches.match(storeKey).then(function (hit) {
+        if (hit) return hit;
+        return caches.match(key, { ignoreSearch: true }).then(function (hit2) {
+          if (hit2) return hit2;
+          return isNav ? caches.match('./') : Response.error();
+        });
+      });
+    })
+  );
+}
 
 self.addEventListener('fetch', function (e) {
   const req = e.request;
@@ -74,36 +124,38 @@ self.addEventListener('fetch', function (e) {
   if (url.origin !== self.location.origin) return;        /* MQTT(WSS)·외부 자원은 그대로 통과 */
   if (url.pathname.indexOf('/api/') >= 0) return;          /* 백엔드 API 자리 — 건드리지 않는다 */
 
-  /* 페이지 이동: 네트워크 우선, 실패하면 캐시된 앱 셸 */
-  if (req.mode === 'navigate') {
+  /* 1) 페이지 이동 + HTML · JS · CSS · 매니페스트: 네트워크 우선 (v52) */
+  if (req.mode === 'navigate' || isCodePath(url.pathname)) {
+    networkFirst(e, req, url);
+    return;
+  }
+
+  /* 2) 이미지: 캐시 우선(있으면 바로, 없으면 받아서 캐시) — 빠른 로딩 · 용량 절약 */
+  if (isImagePath(url.pathname)) {
+    const key = cacheKey(url);
     e.respondWith(
-      fetch(req)
-        .then(function (res) {
+      caches.match(key).then(function (hit) {
+        if (hit) return hit;
+        return fetch(req).then(function (res) {
           if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE).then(function (c) { c.put('./index.html', copy); });
+            e.waitUntil(
+              caches.open(CACHE)
+                .then(function (c) { return c.put(key, copy); })
+                .catch(function () { })
+            );
           }
           return res;
-        })
-        .catch(function () {
-          return caches.match('./index.html').then(function (hit) { return hit || caches.match('./'); });
-        })
+        });
+      })
     );
     return;
   }
 
-  /* 이미지·CSS·JS 등 정적 자산: 캐시 우선(없으면 받아서 캐시)
-     v51: index.html 자산 ?v=51 쿼리와 CORE 캐시(쿼리 없음)를 함께 매칭하도록 ignoreSearch 사용 */
+  /* 3) 그 밖의 같은 출처 GET: 네트워크 우선, 실패 시 캐시 */
   e.respondWith(
-    caches.match(req, { ignoreSearch: true }).then(function (hit) {
-      if (hit) return hit;
-      return fetch(req).then(function (res) {
-        if (res && res.ok && /\.(png|jpg|jpeg|svg|webp|css|js|json|webmanifest)$/.test(url.pathname)) {
-          const copy = res.clone();
-          caches.open(CACHE).then(function (c) { c.put(req, copy); });
-        }
-        return res;
-      });
+    fetch(req).catch(function () {
+      return caches.match(req, { ignoreSearch: true }).then(function (hit) { return hit || Response.error(); });
     })
   );
 });

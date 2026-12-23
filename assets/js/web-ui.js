@@ -596,10 +596,11 @@
 
   /* ---------- 5. PWA 서비스 워커 ---------- */
   function registerSW() {
+    if (window.__mdSwRegistered) return;   /* v52: index.html 인라인 등록이 updateViaCache:'none' + 자동 새로고침까지 처리 */
     if (!('serviceWorker' in navigator)) return;
     if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
     try {
-      navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () { });
+      navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch(function () { });
     } catch (e) { }
   }
 

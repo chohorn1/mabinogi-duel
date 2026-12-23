@@ -18,8 +18,8 @@
 <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
-<link rel="stylesheet" href="assets/css/style.css?v=51">
-<link rel="stylesheet" href="assets/css/orig-theme.css?v=51">
+<link rel="stylesheet" href="assets/css/style.css?v=52">
+<link rel="stylesheet" href="assets/css/orig-theme.css?v=52">
 </head>
 <body>
 <div id="app">
@@ -42,26 +42,75 @@
   <div id="modal-root"></div>
   <div id="toast-root"></div>
 </div>
-<script src="assets/js/data.js?v=51"></script>
-<script src="assets/js/orig-data.js?v=51"></script>
-<script src="assets/js/classic-map.js?v=51"></script>
-<script src="assets/js/engine.js?v=51"></script>
-<script src="assets/js/fx.js?v=51"></script>
-<script src="assets/js/audio.js?v=51"></script>
-<script src="assets/js/battlefx.js?v=51"></script>
-<script src="vendor/mqtt.min.js?v=51"></script>
-<script src="assets/js/web-api.js?v=51"></script>
-<script src="assets/js/core.js?v=51"></script>
-<script src="assets/js/dom.js?v=51"></script>
-<script src="assets/js/packs.js?v=51"></script>
-<script src="assets/js/battle.js?v=51"></script>
-<script src="assets/js/screens.js?v=51"></script>
-<script src="assets/js/orig-ui.js?v=51"></script>
-<script src="assets/js/orig-quest.js?v=51"></script>
-<script src="assets/js/orig-arena.js?v=51"></script>
-<script src="assets/js/orig-social.js?v=51"></script>
-<script src="assets/js/screens2.js?v=51"></script>
-<script src="assets/js/web-ui.js?v=51"></script>
-<script src="assets/js/web-stats.js?v=51"></script>
+<script src="assets/js/data.js?v=52"></script>
+<script src="assets/js/orig-data.js?v=52"></script>
+<script src="assets/js/classic-map.js?v=52"></script>
+<script src="assets/js/engine.js?v=52"></script>
+<script src="assets/js/fx.js?v=52"></script>
+<script src="assets/js/audio.js?v=52"></script>
+<script src="assets/js/battlefx.js?v=52"></script>
+<script src="vendor/mqtt.min.js?v=52"></script>
+<script src="assets/js/web-api.js?v=52"></script>
+<script src="assets/js/core.js?v=52"></script>
+<script src="assets/js/dom.js?v=52"></script>
+<script src="assets/js/packs.js?v=52"></script>
+<script src="assets/js/battle.js?v=52"></script>
+<script src="assets/js/screens.js?v=52"></script>
+<script src="assets/js/orig-ui.js?v=52"></script>
+<script src="assets/js/orig-quest.js?v=52"></script>
+<script src="assets/js/orig-arena.js?v=52"></script>
+<script src="assets/js/orig-social.js?v=52"></script>
+<script src="assets/js/screens2.js?v=52"></script>
+<script src="assets/js/web-ui.js?v=52"></script>
+<script src="assets/js/web-stats.js?v=52"></script>
+<script>
+/* v52 PWA: 서비스 워커 등록 — browser 가 sw.js 자체를 오래 캐시하지 않도록 updateViaCache:'none'.
+   새 SW 가 활성화(controllerchange)되면 무한 루프 방지 플래그(30초 1회)를 두고 1회만 자동 새로고침한다. */
+(function () {
+  if (!('serviceWorker' in navigator)) return;
+  if (!document.querySelector('link[rel="manifest"]')) return;   /* 매니페스트·sw.js 가 있는 공개 웹 빌드에서만 */
+  var host = location.hostname;
+  if (location.protocol !== 'https:' && host !== 'localhost' && host !== '127.0.0.1') return;
+  var STAMP_KEY = 'md_sw_autoreload_at';
+  var hadController = !!navigator.serviceWorker.controller;   /* 첫 설치 때는 새로고침하지 않는다 */
+  var reloading = false;
+  function reloadOnce() {
+    if (reloading) return;
+    reloading = true;
+    var now = Date.now(), last = 0;
+    try { last = parseInt(sessionStorage.getItem(STAMP_KEY) || '0', 10) || 0; } catch (e) { }
+    if (last && (now - last) < 30000) return;                 /* 30초 안 반복 새로고침 금지(무한 루프 방지) */
+    try { sessionStorage.setItem(STAMP_KEY, String(now)); } catch (e) { }
+    location.reload();
+  }
+  try {
+    window.__mdSwRegistered = true;
+    navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
+      .then(function (r) {
+        try { r.update(); } catch (e) { }
+        r.addEventListener('updatefound', function () {
+          var sw = r.installing;
+          if (!sw) return;
+          sw.addEventListener('statechange', function () {
+            if (sw.state === 'installed' && navigator.serviceWorker.controller) {
+              try { sw.postMessage({ type: 'SKIP_WAITING' }); } catch (e) { }
+              try { r.update(); } catch (e) { }
+            }
+          });
+        });
+      })
+      .catch(function () { });
+  } catch (e) { }
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!hadController) { hadController = true; return; }
+    reloadOnce();
+  });
+  /* 앱을 다시 앞으로 가져올 때마다 SW 업데이트 확인 */
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    try { navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }); } catch (e) { }
+  });
+})();
+</script>
 </body>
 </html>

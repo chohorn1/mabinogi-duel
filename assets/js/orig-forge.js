@@ -1,5 +1,5 @@
 /* ============================================================
-   마비노기 듀얼: 에린 아레나 — v59 🔥 하드코어 공방(진화 재료 카드 · 고등급 합성 실패 2장 전소 · 합성/진화 게이지) (orig-forge.js)
+   마비노기 듀얼: 에린 아레나 — v60 🛍️ 아이템 상점 연동 공방(파괴 방지 부적 · 확률 상승 주문서 · 장인의 망치) (orig-forge.js)
    ------------------------------------------------------------
    · 덱 편성(deck) · 도감(collection) 상단의 「⚗️ 합성·진화 공방」 버튼 + 가능 건수 배지
    · 공방 모달: 상단 합성·진화 게이지 바 + [합성 (38)] / [진화 (63)] 서브 탭 + 「가능한 것만 보기」 토글
@@ -9,6 +9,9 @@
      - 진화 실행: 같은 속성 재료 카드 N장 선택 시트(자동 선택 · 선택 초기화 · N / M장 선택됨) → 확인 모달 → 결과 토스트 + 확대 오버레이
    · v57 확률제: 결과 카드 등급별 기본 성공 확률(80/65/50/35%) + v59 게이지 보너스(실효 확률 = min(100, 기본 + 게이지))
    · v59 게이지: 실패 누적 · 성공 시 0% 초기화 · 100% 면 「100% 확정 성공!」 골든 배지
+   · v60 아이템 연동: 게이지 바 옆 🔨 +20%p 충전 버튼(장인의 망치 · 0개면 상점 이동) ·
+     확인 모달의 🛡️ 파괴 방지 부적(실패 시에만 소모 · 카드 보존) / 📜 확률 상승 주문서(+15%p · 도전 1회 소모) 체크 토글 ·
+     결과 오버레이의 「🛡️ 파괴 방지 부적 발동! 모든 카드 보존됨」 배지 · 📜 주문서 사용 배지
    · 성공/실패 확대 오버레이(#forge-result-overlay):
      - 성공: 금빛 후광 + 팝인 + 「✨ 합성/진화 성공! (확률%)」 + 결과 카드 + 「✨ 게이지 초기화 (N% → 0%)」
      - 고등급 합성 실패: 소모된 재료 카드 2장 모두 붉게 흔들림·흑백·금 간 카드 + 「🔥 실패 시 재료 2장 모두 소멸!」 + 게이지 상승 배지
@@ -21,7 +24,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v59';
+  O.VERSION = 'v60';
   const RATE_WARN_FUSE = '⚠ 실패 시 골드·재료 1장 소모';
   const RATE_WARN_FUSE_HIGH = '🔥 실패 시 재료 2장 모두 소멸!';
 
@@ -91,6 +94,15 @@
     }).filter(Boolean).join(' · ');
   }
 
+  /* v60: 아이템 부족 등 fusePermanent/evolvePermanent 전용 오류 문구 */
+  function itemErrText(res) {
+    const e = res && res.error;
+    if (e === 'protect') return '🛡️ 파괴 방지 부적이 부족합니다 — 아이템 상점에서 구입하세요';
+    if (e === 'scroll') return '📜 확률 상승 주문서가 부족합니다 — 아이템 상점에서 구입하세요';
+    return reasonText(res);
+  }
+  function itemOwnTxt(C, id) { return (C.itemCount ? C.itemCount(id) : 0); }
+
   function thumbHTML(id, count, extraCls, lackZero) {
     const def = MD.CARD[id] || {};
     const lack = lackZero && !(count > 0);
@@ -117,22 +129,35 @@
     return picked;
   }
 
-  /* v59: 공방 상단 게이지 바 (합성 · 진화) */
+  /* v60: 게이지 바 오른쪽 🔨 장인의 망치 버튼 (보유 0개면 상점 이동) */
+  function hammerBtnHTML(C, kind) {
+    const n = itemOwnTxt(C, 'artisan_hammer');
+    const kn = kind === 'fuse' ? '합성' : '진화';
+    const k2 = kind === 'fuse' ? 'fuse' : 'evolve';
+    if (n > 0) {
+      return `<button type="button" class="forge-hammer-btn" data-forge-hammer="${k2}" aria-label="장인의 망치로 ${kn} 게이지 +20%p 충전">🔨 +20%p <em>×${n}</em></button>`;
+    }
+    return `<button type="button" class="forge-hammer-btn empty" data-forge-hammer-shop="1" aria-label="장인의 망치가 없습니다 — 아이템 상점으로 이동">🔨 상점 가기</button>`;
+  }
+  /* v59: 공방 상단 게이지 바 (합성 · 진화) + v60 🔨 장인의 망치 버튼 */
   function gaugeBarsHTML(C) {
     const g = C.forgeGauge();
     const one = function (kind, label, val, notes) {
       const guar = val >= 100;
       return `<div class="forge-gauge fg-${kind}${guar ? ' guar' : ''}" data-gauge-kind="${kind}" data-gauge-val="${val}">` +
         `<div class="fg-head"><span class="fg-name">${label}</span>` +
-          (guar ? `<span class="fg-guar">100% 확정 성공!</span>` : `<b class="fg-val">${val}% <em>(+${val}%p)</em></b>`) +
+          `<span class="fg-tools">` +
+            (guar ? `<span class="fg-guar">100% 확정 성공!</span>` : `<b class="fg-val">${val}% <em>(+${val}%p)</em></b>`) +
+            hammerBtnHTML(C, kind) +
+          `</span>` +
         `</div>` +
         `<div class="fg-bar" role="progressbar" aria-label="${kind === 'fuse' ? '합성' : '진화'} 게이지" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${val}"><i style="width:${val}%"></i></div>` +
         `<div class="fg-note">${notes}</div>` +
       `</div>`;
     };
     return `<div class="forge-gauges" id="forge-gauges">` +
-      one('fuse', '⚗️ 합성 게이지', g.fuse, '실패 시 누적 (일반~영웅급 +10%p · 고등급 2장 전소 +15%p) · 성공 시 0% 초기화') +
-      one('evo', '✨ 진화 게이지', g.evo, '실패 시 누적 (일반~영웅급 +10%p · 전설 +15%p · 신화 이상 +20%p) · 성공 시 0% 초기화') +
+      one('fuse', '⚗️ 합성 게이지', g.fuse, '실패 시 누적 (일반~영웅급 +10%p · 고등급 2장 전소 +15%p) · 성공 시 0% 초기화 · 🔨 장인의 망치 +20%p') +
+      one('evo', '✨ 진화 게이지', g.evo, '실패 시 누적 (일반~영웅급 +10%p · 전설 +15%p · 신화 이상 +20%p) · 성공 시 0% 초기화 · 🔨 장인의 망치 +20%p') +
     `</div>`;
   }
 
@@ -333,6 +358,7 @@
     const gaugeKind = isFuse ? 'fuse' : 'evo';
     let cards = [];
     let banner, nameHTML, subHTML = '', detail = '', matsHTML = '';
+    const protectedHit = !success && !!res.protected;
     if (success) {
       banner = `✨ ${kindLabel} 성공! (${rate}%)`;
       const cid = isFuse ? res.result : res.toId;
@@ -344,9 +370,25 @@
         const matTxt = (res.materialSummary || []).map(function (m) { return esc(m.name) + ' ×' + m.count; }).join(' · ');
         detail = `💰 ${fmt(res.cost)} G 차감 · ${esc(res.fromName)} ×${res.ownBefore.from}→×${res.ownAfter.from} · 재료 ${res.matCount || 0}장 소모${matTxt ? ' (' + matTxt + ')' : ''} · ${esc(res.toName)} ×${res.ownBefore.to}→×${res.ownAfter.to}`;
       }
+      if (res.protectRequested) detail += ` · 🛡️ 부적 ×${res.charmLeft != null ? res.charmLeft : '—'} 유지 (성공 시 미소모)`;
     } else {
       banner = `💥 ${kindLabel} 실패… (${rate}%)`;
-      if (isFuse) {
+      if (protectedHit) {
+        /* 🛡️ v60 파괴 방지 부적 발동 — 모든 카드 보존 */
+        if (isFuse) {
+          cards = [{ id: res.aId, lost: false, kept: true }, { id: res.bId, lost: false, kept: true }];
+          nameHTML = `<div class="forge-res-name kept">모든 카드 보존됨</div>`;
+          subHTML = `<div class="forge-res-charm" data-protected="1">🛡️ 파괴 방지 부적 발동! 모든 카드 보존됨</div>`;
+          detail = `💰 ${fmt(res.cost)} G 차감 · ${esc(nm(res.aId))} ×${res.ownBefore.a}→×${res.ownAfter.a} · ${esc(nm(res.bId))} ×${res.ownBefore.b}→×${res.ownAfter.b} · 🛡️ 부적 1개 소모 (남은 ${res.charmLeft != null ? res.charmLeft : '—'}개) · 남은 골드 ${fmt(res.goldAfter)} G`;
+        } else {
+          const matTxt = (res.materialSummary || []).map(function (m) { return esc(m.name) + ' ×' + m.count + ' (' + m.before + '→' + m.after + ')'; }).join(' · ');
+          cards = [{ id: res.fromId, lost: false, kept: true }];
+          nameHTML = `<div class="forge-res-name kept">${esc(res.fromName)} 포함 모든 카드 보존됨</div>`;
+          subHTML = `<div class="forge-res-charm" data-protected="1">🛡️ 파괴 방지 부적 발동! 모든 카드 보존됨</div>`;
+          matsHTML = `<div class="forge-res-mats saved" data-mats="">재료 ${res.matCount || 0}장 보존: ${matTxt || '—'}</div>`;
+          detail = `💰 ${fmt(res.cost)} G 차감 · ${esc(res.fromName)} ×${res.ownBefore.from}→×${res.ownAfter.from} · 재료 ${res.matCount || 0}장 보존 · 🛡️ 부적 1개 소모 (남은 ${res.charmLeft != null ? res.charmLeft : '—'}개) · 남은 골드 ${fmt(res.goldAfter)} G`;
+        }
+      } else if (isFuse) {
         if (both || high) {
           const ids = (res.lostIds && res.lostIds.length) ? res.lostIds : [res.aId, res.bId];
           cards = ids.map(function (id) { return { id: id, lost: true }; });
@@ -377,6 +419,8 @@
     const gaugeHTML = success
       ? `<div class="forge-res-gauge reset" data-gauge-kind="${gaugeKind}">✨ 게이지 초기화 (${res.gaugeBefore || 0}% → 0%)</div>`
       : `<div class="forge-res-gauge up" data-gauge-kind="${gaugeKind}" data-gain="${res.gaugeGain || 0}" data-after="${res.gaugeAfter || 0}">${isFuse ? '⚗️' : '✨'} ${kindLabel} 게이지 +${res.gaugeGain || 0}%p 상승! (현재 ${res.gaugeAfter || 0}%)</div>`;
+    const scrollHTML = res.scrollUsed ? `<div class="forge-res-scroll" data-scroll-used="1">📜 확률 상승 주문서 사용 (+15%p) — 실효 ${rate}%</div>` : '';
+    const charmHTML = (res.charmUsed && !protectedHit) ? `<div class="forge-res-scroll" data-charm-used="1">🛡️ 파괴 방지 부적 1개 소모 (남은 ${res.charmLeft != null ? res.charmLeft : '—'}개)</div>` : '';
     const two = cards.length > 1;
     const cardsHTML = cards.map(function (c) {
       const def = MD.CARD[c.id] || {};
@@ -388,8 +432,12 @@
     }).join('');
     const ov = document.createElement('div');
     ov.id = 'forge-result-overlay';
-    ov.className = 'forge-result-overlay show ' + (success ? 'success' : 'fail') + (!success && high ? ' high-tier' : '') + (two ? ' two-cards' : '');
+    ov.className = 'forge-result-overlay show ' + (success ? 'success' : 'fail') + (!success && high ? ' high-tier' : '') + (protectedHit ? ' protected' : '') + (two ? ' two-cards' : '');
     ov.dataset.forgeResult = success ? 'success' : 'fail';
+    ov.dataset.protected = protectedHit ? '1' : '0';
+    ov.dataset.charmUsed = res.charmUsed ? '1' : '0';
+    ov.dataset.scrollUsed = res.scrollUsed ? '1' : '0';
+    ov.dataset.extraBonus = String(res.extraBonus || 0);
     ov.dataset.kind = kind;
     ov.dataset.cardId = success ? (isFuse ? res.result : res.toId) : (isFuse ? (res.lostId || res.aId) : res.fromId);
     ov.dataset.rate = String(rate);
@@ -410,7 +458,7 @@
         `<div class="forge-res-cards${two ? ' two' : ''}">${cardsHTML}</div>` +
         nameHTML + subHTML + matsHTML +
         `<div class="forge-res-detail">${detail}</div>` +
-        gaugeHTML +
+        gaugeHTML + scrollHTML + charmHTML +
         `<button type="button" class="btn forge-res-ok" data-forge-res-close="1">확인</button>` +
       `</div>`;
     ov.addEventListener('click', function (e) {
@@ -444,7 +492,7 @@
       const C = Core();
       const html =
         `<h3>⚗️ 합성·진화 공방 <span class="forge-wallet" id="forge-wallet"></span></h3>` +
-        `<div class="forge-sub-note">보유 재료 카드와 💰 골드를 소비해 상위 카드를 <b>영구 획득</b>합니다. 전투 중 융합·각성은 그대로 유지됩니다. <b>⚗️ 공방 전용</b> 카드 10종은 오직 이 공방에서만 얻을 수 있습니다.<br><b>🔥 고등급(전설 이상·공방 전용)</b> 합성은 실패 시 <b>재료 2장 모두 소멸</b> · 진화는 <b>같은 속성 재료 카드</b>가 추가로 필요합니다. 실패할수록 <b>합성/진화 게이지</b>가 차올라 성공 확률을 높여 줍니다!</div>` +
+        `<div class="forge-sub-note">보유 재료 카드와 💰 골드를 소비해 상위 카드를 <b>영구 획득</b>합니다. 전투 중 융합·각성은 그대로 유지됩니다. <b>⚗️ 공방 전용</b> 카드 10종은 오직 이 공방에서만 얻을 수 있습니다.<br><b>🔥 고등급(전설 이상·공방 전용)</b> 합성은 실패 시 <b>재료 2장 모두 소멸</b> · 진화는 <b>같은 속성 재료 카드</b>가 추가로 필요합니다. 실패할수록 <b>합성/진화 게이지</b>가 차올라 성공 확률을 높여 줍니다!<br>🛍️ <b>아이템</b>: 🔨 장인의 망치(게이지 바 옆 버튼 +20%p) · 🛡️ 파괴 방지 부적 / 📜 확률 상승 주문서(확인 창 토글)는 <b>상점 → 🛍️ 아이템 상점</b>에서 구입합니다.</div>` +
         gaugeBarsHTML(C) +
         `<div class="forge-tabs" role="tablist" aria-label="공방 종류">` +
           `<button type="button" class="forge-tab" data-forge-tab="fuse" role="tab" aria-selected="false">⚗ 합성 (${(MD.FUSIONS || []).length})</button>` +
@@ -458,6 +506,12 @@
         `<div class="forge-foot" id="forge-foot"></div>` +
         `<div class="modal-actions"><button type="button" class="btn ghost" data-forge-close="1">닫기</button></div>`;
       U.modal(html, { cls: 'md-forge-modal', onMount: function (m) {
+        m.addEventListener('click', function (e) {
+          const hb = e.target.closest ? e.target.closest('[data-forge-hammer]') : null;
+          if (hb) { clickSfx(); Forge.useHammer(hb.dataset.forgeHammer, m); return; }
+          const sb = e.target.closest ? e.target.closest('[data-forge-hammer-shop]') : null;
+          if (sb) { clickSfx(); toast('🔨 장인의 망치가 없습니다 — 🛍️ 아이템 상점으로 이동합니다', 2400); Forge.gotoItemShop(); return; }
+        });
         m.querySelectorAll('[data-forge-tab]').forEach(function (b) {
           b.onclick = function () { clickSfx(); Forge.state.tab = b.dataset.forgeTab; paintForge(m); };
         });
@@ -476,6 +530,42 @@
       } });
     },
 
+    /* v60: 🔨 장인의 망치로 합성/진화 게이지 +20%p 충전 */
+    useHammer: function (kind, m) {
+      const C = Core();
+      const k = (kind === 'evolve' || kind === 'evo') ? 'evo' : 'fuse';
+      const kn = k === 'fuse' ? '합성' : '진화';
+      const r = C.useArtisanHammer(k);
+      if (!r.ok) {
+        if (r.error === 'insufficient') { toast('🔨 장인의 망치가 없습니다 — 🛍️ 아이템 상점에서 구입하세요', 2600); Forge.gotoItemShop(); }
+        else if (r.error === 'max') toast('이미 ' + kn + ' 게이지가 100% 최대치입니다', 2200);
+        else toast('사용할 수 없습니다: ' + r.error, 2200);
+        return r;
+      }
+      try { const a = MD.Audio; if (a && a.chime) a.chime(); } catch (e) { }
+      toast('🔨 장인의 망치 사용! ' + kn + ' 게이지 +' + r.gain + '%p (' + r.before + '% → ' + r.after + '%) · 남은 망치 ×' + r.count, 2800);
+      if (m && document.body.contains(m)) paintForge(m);
+      return r;
+    },
+    gotoItemShop: function () {
+      const U = UI();
+      try {
+        if (U && U.closeModal) U.closeModal();
+        if (U && U.show) U.show('shop');
+        setTimeout(function () {
+          try {
+            if (MD.Screens && MD.Screens.scrollToItemShop) { MD.Screens.scrollToItemShop(); return; }
+            const el = document.getElementById('screen-shop');
+            const sec = document.getElementById('item-shop-section');
+            if (el && sec) {
+              const top = sec.getBoundingClientRect().top - el.getBoundingClientRect().top;
+              el.scrollTop = Math.max(0, el.scrollTop + top - 60);
+            }
+          } catch (e) { }
+        }, 120);
+      } catch (e) { }
+    },
+
     confirmFuse: function (i, opts) {
       opts = opts || {};
       const C = Core(), U = UI();
@@ -487,34 +577,59 @@
       const ownA = C.ownCount(r.a), ownB = C.ownCount(r.b), ownR = C.ownCount(r.result);
       const gold = Math.max(0, Number(C.wallet.gold) || 0);
       const high = !!chk.highTier;
-      const base = chk.baseRate, eff = chk.rate, gauge = chk.gaugeBonus;
+      const base = chk.baseRate, gauge = chk.gaugeBonus, gainPct = C.forgeGaugeGain('fuse', r.result);
+      const charmHave = itemOwnTxt(C, 'protect_charm'), scrollHave = itemOwnTxt(C, 'rate_scroll');
+      const state = { protect: !!opts.protect && charmHave > 0, scroll: !!opts.scroll && scrollHave > 0 };
+      const extra = state.scroll ? C.FORGE_SCROLL_BONUS : 0;
+      const eff = Math.min(100, base + gauge + extra);
       const willZero = [];
       if (ownA - 1 <= 0) willZero.push(r.a);
       if (ownB - 1 <= 0) willZero.push(r.b);
       const plan = C.planDeckAdjustForForge(willZero, null);
       const warn = plan.length ? `<div class="forge-cf-warn">⚠ 덱 자동 조정: ${plan.map(function (p) { return esc('슬롯 ' + (p.slot + 1) + ' 「' + p.slotName + '」에서 ' + p.cardName + ' 제외'); }).join(' · ')}</div>` : '';
       const risky = eff < 50 || ownA <= 1 || ownB <= 1 || high;
+      const gaugeLine = `<div class="forge-cf-gauge" id="forge-cf-gauge" data-gauge-kind="fuse" data-base="${base}" data-eff="${eff}" data-gauge="${gauge}" data-extra="${extra}">` +
+        (eff >= 100 ? `⚗️ <b>합성 게이지 ${gauge}%${extra ? ' + 📜 주문서 +15%p' : ''} — 100% 확정 성공!</b>`
+          : ((gauge > 0 ? `⚗️ 합성 게이지 보너스 <b>+${gauge}%p</b>` : `⚗️ 합성 게이지 보너스 없음 (0%p)`) +
+             (extra ? ` + 📜 주문서 <b>+15%p</b>` : '') + ` — 기본 ${base}% → 실효 <b>${eff}%</b>`)) +
+        ` · 실패 시 게이지 +${gainPct}%p</div>`;
+      const charmLine = `<b class="forge-charm-on">🛡️ 파괴 방지 부적 사용 — 실패해도 카드 보존!</b><span>실패 시 🛡️ 부적 1개 소모 · ${esc(aDef.name || r.a)} · ${esc(bDef.name || r.b)} <b>카드 소모 0</b> · 💰 ${fmt(chk.cost)} G만 차감 · 게이지 +${gainPct}%p 상승 · <b>성공 시 부적은 소모되지 않습니다.</b></span>`;
       const riskHTML = high
-        ? `<div class="forge-cf-risk danger high"><b class="forge-burn">${RATE_WARN_FUSE_HIGH}</b><span>영구 합성 실패 시 💰 ${fmt(chk.cost)} G와 <b>${esc(aDef.name || r.a)} · ${esc(bDef.name || r.b)} 2장 모두</b>가 소모되며, 결과 카드 ${esc(rDef.name || r.result)}은(는) 획득하지 못합니다.</span></div>`
-        : `<div class="forge-cf-risk${risky ? ' danger' : ''}">${rateBadgeHTML(base, eff)}<span>⚠ 영구 합성 실패 시 💰 ${fmt(chk.cost)} G와 재료 1장(${esc(aDef.name || r.a)} / ${esc(bDef.name || r.b)} 중 무작위 1장)이 소모되며, 나머지 1장은 유지됩니다.${(ownA <= 1 || ownB <= 1) ? ' 보유 1장뿐인 재료는 실패 시 0장이 되어 덱에서 제외될 수 있습니다.' : ''}</span></div>`;
-      const gaugeLine = `<div class="forge-cf-gauge" data-gauge-kind="fuse" data-base="${base}" data-eff="${eff}">` +
-        (eff >= 100 ? `⚗️ <b>합성 게이지 ${gauge}% 보너스 — 100% 확정 성공!</b>`
-          : (gauge > 0 ? `⚗️ 합성 게이지 보너스 <b>+${gauge}%p</b> 적용 — 기본 ${base}% → 실효 <b>${eff}%</b>`
-            : `⚗️ 합성 게이지 보너스 없음 (0%p) — 실효 ${eff}%`)) +
-        ` · 실패 시 게이지 +${C.forgeGaugeGain('fuse', r.result)}%p</div>`;
-      const failNote = high
-        ? `실패 시: ${esc(aDef.name || r.a)} ${ownA}→${Math.max(0, ownA - 1)} · ${esc(bDef.name || r.b)} ${ownB}→${Math.max(0, ownB - 1)} (2장 모두 소모)`
-        : `실패 시: 재료 2장 중 무작위 1장만 소모(1장 보존)`;
+        ? (state.protect
+            ? `<div class="forge-cf-risk danger high"><div class="forge-cf-rate">${rateBadgeHTML(base, eff)}</div>${charmLine}</div>`
+            : `<div class="forge-cf-risk danger high"><div class="forge-cf-rate">${rateBadgeHTML(base, eff)}</div><b class="forge-burn">${RATE_WARN_FUSE_HIGH}</b><span>영구 합성 실패 시 💰 ${fmt(chk.cost)} G와 <b>${esc(aDef.name || r.a)} · ${esc(bDef.name || r.b)} 2장 모두</b>가 소모되며, 결과 카드 ${esc(rDef.name || r.result)}은(는) 획득하지 못합니다. 🛡️ 파괴 방지 부적을 쓰면 카드를 지킬 수 있습니다.</span></div>`)
+        : (state.protect
+            ? `<div class="forge-cf-risk${risky ? ' danger' : ''}"><div class="forge-cf-rate">${rateBadgeHTML(base, eff)}</div>${charmLine}</div>`
+            : `<div class="forge-cf-risk${risky ? ' danger' : ''}"><div class="forge-cf-rate">${rateBadgeHTML(base, eff)}</div><span>⚠ 영구 합성 실패 시 💰 ${fmt(chk.cost)} G와 재료 1장(${esc(aDef.name || r.a)} / ${esc(bDef.name || r.b)} 중 무작위 1장)이 소모되며, 나머지 1장은 유지됩니다.${(ownA <= 1 || ownB <= 1) ? ' 보유 1장뿐인 재료는 실패 시 0장이 되어 덱에서 제외될 수 있습니다.' : ''} 🛡️ 부적을 쓰면 카드를 지킬 수 있습니다.</span></div>`);
+      const failNote = state.protect
+        ? `실패 시 (🛡️ 부적): 카드 소모 0 · ${esc(aDef.name || r.a)} ${ownA}→${ownA} · ${esc(bDef.name || r.b)} ${ownB}→${ownB} · 🛡️ 부적 1개 소모 · 골드 ${fmt(gold)}→${fmt(gold - chk.cost)} G`
+        : (high
+            ? `실패 시: ${esc(aDef.name || r.a)} ${ownA}→${Math.max(0, ownA - 1)} · ${esc(bDef.name || r.b)} ${ownB}→${Math.max(0, ownB - 1)} (2장 모두 소모)`
+            : `실패 시: 재료 2장 중 무작위 1장만 소모(1장 보존)`);
+      const toggleHTML =
+        `<div class="forge-item-toggles" id="forge-item-toggles">` +
+          `<label class="forge-item-toggle${charmHave > 0 ? '' : ' dis'}${state.protect ? ' on' : ''}" data-toggle="protect">` +
+            `<input type="checkbox" id="forge-use-protect"${state.protect ? ' checked' : ''}${charmHave > 0 ? '' : ' disabled'}>` +
+            `<span class="fit-txt"><b>🛡️ 파괴 방지 부적 사용 <em>(보유 ${charmHave}개)</em></b><small>실패 시 카드 보호! 실패할 때만 1개 소모 · 성공 시 소모 안 함 · 골드만 차감 · 게이지 정상 상승</small></span>` +
+          `</label>` +
+          `<label class="forge-item-toggle${scrollHave > 0 ? '' : ' dis'}${state.scroll ? ' on' : ''}" data-toggle="scroll">` +
+            `<input type="checkbox" id="forge-use-scroll"${state.scroll ? ' checked' : ''}${scrollHave > 0 ? '' : ' disabled'}>` +
+            `<span class="fit-txt"><b>📜 확률 상승 주문서 사용 <em>(보유 ${scrollHave}개)</em></b><small>성공 확률 +15%p! 성공·실패 관계없이 이번 도전 1회에 1개 소모</small></span>` +
+          `</label>` +
+        `</div>`;
       const html =
         `<h3>⚗️ 영구 합성 확인</h3>` +
         `<div class="forge-cf-box">` +
           `<div class="forge-arts">` + thumbHTML(r.a, ownA, '', true) + `<span class="forge-op">+</span>` + thumbHTML(r.b, ownB, '', true) + `<span class="forge-op arrow">→</span>` + thumbHTML(r.result, ownR, 'res', false) + `</div>` +
           `<div class="forge-cf-line">${esc(aDef.name || r.a)} ×1 + ${esc(bDef.name || r.b)} ×1 + 💰 ${fmt(chk.cost)} G<br>→ <span style="color:#8a4a06">${esc(rDef.name || r.result)}</span> ×1 영구 획득</div>` +
           `<div class="forge-cf-note">보유 변화(성공): ${esc(aDef.name || r.a)} ${ownA}→${ownA - 1} · ${esc(bDef.name || r.b)} ${ownB}→${ownB - 1} · ${esc(rDef.name || r.result)} ${ownR}→${ownR + 1} · 골드 ${fmt(gold)}→${fmt(gold - chk.cost)} G<br>${failNote}</div>` +
-          gaugeLine + riskHTML + warn +
+          gaugeLine + riskHTML + toggleHTML + warn +
         `</div>` +
-        `<div class="modal-actions"><button type="button" class="btn ghost" id="forge-confirm-cancel">취소</button><button type="button" class="btn" id="forge-confirm-ok" data-forge-kind="fuse">영구 합성 실행</button></div>`;
+        `<div class="modal-actions"><button type="button" class="btn ghost" id="forge-confirm-cancel">취소</button><button type="button" class="btn" id="forge-confirm-ok" data-forge-kind="fuse" data-protect="${state.protect ? '1' : '0'}" data-scroll="${state.scroll ? '1' : '0'}" data-base="${base}" data-eff="${eff}">영구 합성 실행</button></div>`;
       U.modal(html, { cls: 'md-forge-confirm', onMount: function (m) {
+        const cbP = m.querySelector('#forge-use-protect'), cbS = m.querySelector('#forge-use-scroll');
+        if (cbP) cbP.onchange = function () { clickSfx(); Forge.confirmFuse(i, Object.assign({}, opts, { protect: !!cbP.checked, scroll: cbS ? !!cbS.checked : state.scroll })); };
+        if (cbS) cbS.onchange = function () { clickSfx(); Forge.confirmFuse(i, Object.assign({}, opts, { protect: cbP ? !!cbP.checked : state.protect, scroll: !!cbS.checked })); };
         m.querySelector('#forge-confirm-cancel').onclick = function () {
           clickSfx();
           if (opts.from === 'forge') Forge.open(Forge.state.tab);
@@ -523,15 +638,17 @@
         };
         m.querySelector('#forge-confirm-ok').onclick = function () {
           clickSfx();
-          const res = C.fusePermanent(r.a, r.b);
-          if (!res.ok) { toast('❌ ' + reasonText(res)); if (opts.from === 'forge') Forge.open(Forge.state.tab); else U.closeModal(); return; }
+          const res = C.fusePermanent(r.a, r.b, { useProtect: state.protect, useScroll: state.scroll });
+          if (!res.ok) { toast('❌ ' + itemErrText(res)); if (opts.from === 'forge') Forge.open(Forge.state.tab); else U.closeModal(); return; }
           if (res.succeeded) {
             revealSfx(rDef.rarity || 'rare');
-            toast('✨ 영구 합성 성공! 「' + res.name + '」 획득 (💰' + fmt(res.cost) + ' G · 성공 ' + res.rate + '%)' + (res.gaugeBefore > 0 ? ' · 게이지 초기화' : ''), 3000);
+            toast('✨ 영구 합성 성공! 「' + res.name + '」 획득 (💰' + fmt(res.cost) + ' G · 성공 ' + res.rate + '%)' + (res.gaugeBefore > 0 ? ' · 게이지 초기화' : '') + (res.scrollUsed ? ' · 📜 주문서 사용' : ''), 3000);
+          } else if (res.protected) {
+            toast('🛡️ 파괴 방지 부적 발동! 모든 카드 보존됨 · 💰 ' + fmt(res.cost) + ' G 차감 · 게이지 +' + res.gaugeGain + '%p (현재 ' + res.gaugeAfter + '%)' + (res.scrollUsed ? ' · 📜 주문서 사용' : ''), 3400);
           } else if (res.bothConsumed) {
-            toast('💥 영구 합성 실패… 재료 2장 모두 소멸 (' + res.lostNames.join(' · ') + ') · 게이지 +' + res.gaugeGain + '%p (현재 ' + res.gaugeAfter + '%)', 3200);
+            toast('💥 영구 합성 실패… 재료 2장 모두 소멸 (' + res.lostNames.join(' · ') + ') · 게이지 +' + res.gaugeGain + '%p (현재 ' + res.gaugeAfter + '%)' + (res.scrollUsed ? ' · 📜 주문서 사용' : ''), 3200);
           } else {
-            toast('💥 영구 합성 실패… 「' + res.lostName + '」 소모됨 · 「' + res.keptName + '」 보존됨 (' + res.rate + '%) · 게이지 +' + res.gaugeGain + '%p (현재 ' + res.gaugeAfter + '%)', 3200);
+            toast('💥 영구 합성 실패… 「' + res.lostName + '」 소모됨 · 「' + res.keptName + '」 보존됨 (' + res.rate + '%) · 게이지 +' + res.gaugeGain + '%p (현재 ' + res.gaugeAfter + '%)' + (res.scrollUsed ? ' · 📜 주문서 사용' : ''), 3200);
           }
           if (opts.from === 'forge') { refreshScreens(); Forge.open(Forge.state.tab); }
           else { U.closeModal(); refreshScreens(); if (opts.onDone) { try { opts.onDone(res); } catch (e) { } } }
@@ -670,42 +787,68 @@
       const ownF = C.ownCount(cardId), ownT = C.ownCount(def.evolveTo);
       const gold = Math.max(0, Number(C.wallet.gold) || 0);
       const high = !!chk.highTier, need = chk.matCount;
-      const base = chk.baseRate, eff = chk.rate, gauge = chk.gaugeBonus;
+      const base = chk.baseRate, gauge = chk.gaugeBonus, gainPct = C.forgeGaugeGain('evolve', def.evolveTo);
+      const charmHave = itemOwnTxt(C, 'protect_charm'), scrollHave = itemOwnTxt(C, 'rate_scroll');
+      const state = { protect: !!opts.protect && charmHave > 0, scroll: !!opts.scroll && scrollHave > 0 };
+      const extra = state.scroll ? C.FORGE_SCROLL_BONUS : 0;
+      const eff = Math.min(100, base + gauge + extra);
       const matCount = {};
       materialIds.forEach(function (id) { matCount[id] = (matCount[id] || 0) + 1; });
       const matList = Object.keys(matCount).map(function (id) { return { id: id, name: nm(id), n: matCount[id], owned: C.ownCount(id) }; });
       const matThumbs = materialIds.map(function (id) { return `<span class="forge-mat-mini" data-mat-id="${esc(id)}">` + thumbHTML(id, C.ownCount(id), '', false) + `</span>`; }).join('');
       const matNote = matList.map(function (x) { return `${esc(x.name)} ×${x.n} (${x.owned}→${x.owned - x.n})`; }).join(' · ');
-      /* 덱 자동 조정 예고 — 성공/고등급 실패 시 원본·재료가 0장이 되면 제외/치환 */
+      /* 덱 자동 조정 예고 — 성공/고등급 실패 시 원본·재료가 0장이 되면 제외/치환 (부적 발동 시 전부 보존 → 조정 없음) */
       const use = {};
       materialIds.forEach(function (id) { use[id] = (use[id] || 0) + 1; });
       const zeroIds = [];
       Object.keys(use).forEach(function (id) { const dec = use[id] + ((id === cardId) ? 1 : 0); if (C.ownCount(id) - dec <= 0) zeroIds.push(id); });
       if (!(cardId in use) && C.ownCount(cardId) - 1 <= 0) zeroIds.push(cardId);
-      const plan = C.planDeckAdjustForForge(zeroIds, def.evolveTo);
+      const plan = state.protect ? [] : C.planDeckAdjustForForge(zeroIds, def.evolveTo);
       const warn = plan.length ? `<div class="forge-cf-warn">⚠ 덱 자동 조정: ${plan.map(function (p) {
         return esc('슬롯 ' + (p.slot + 1) + ' 「' + p.slotName + '」에서 ' + (p.type === 'replace' ? (p.cardName + ' → ' + p.toName + ' 자동 치환') : (p.cardName + ' 제외')));
       }).join(' · ')}</div>` : '';
       const chainNext = (toDef.evolveTo && toDef.evolveOnHeroLevel && MD.CARD[toDef.evolveTo])
         ? `<div class="forge-cf-note">연쇄 진화 가능: ${esc(toDef.name)} → ${esc(MD.CARD[toDef.evolveTo].name)} (💰${fmt(C.forgeEvolveCost(toDef.id))} G)</div>` : '';
+      const gaugeLine = `<div class="forge-cf-gauge" id="forge-cf-gauge" data-gauge-kind="evo" data-base="${base}" data-eff="${eff}" data-gauge="${gauge}" data-extra="${extra}">` +
+        (eff >= 100 ? `✨ <b>진화 게이지 ${gauge}%${extra ? ' + 📜 주문서 +15%p' : ''} — 100% 확정 성공!</b>`
+          : ((gauge > 0 ? `✨ 진화 게이지 보너스 <b>+${gauge}%p</b>` : `✨ 진화 게이지 보너스 없음 (0%p)`) +
+             (extra ? ` + 📜 주문서 <b>+15%p</b>` : '') + ` — 기본 ${base}% → 실효 <b>${eff}%</b>`)) +
+        ` · 실패 시 게이지 +${gainPct}%p</div>`;
+      const charmLine = `<b class="forge-charm-on">🛡️ 파괴 방지 부적 사용 — 실패해도 카드 보존!</b><span>실패 시 🛡️ 부적 1개 소모 · ${esc(def.name)} 원본 + 재료 ${need}장 <b>카드 소모 0</b> · 💰 ${fmt(chk.cost)} G만 차감 · 게이지 +${gainPct}%p 상승 · <b>성공 시 부적은 소모되지 않습니다.</b></span>`;
       const riskHTML = high
-        ? `<div class="forge-cf-risk danger high"><b class="forge-burn">🔥 실패 시 원본 1장 + 재료 ${need}장 모두 소모!</b><span>영구 진화 실패 시 💰 ${fmt(chk.cost)} G, ${esc(def.name)} 1장과 재료 ${need}장이 모두 소모되며, 상위 카드 ${esc(toDef.name)}은(는) 획득하지 못합니다.${ownF <= 1 ? ' 보유 1장뿐이라 실패 시 0장이 되어 덱에서 제외될 수 있습니다.' : ''}</span></div>`
-        : `<div class="forge-cf-risk"><span>⚠ 영구 진화 실패 시 💰 ${fmt(chk.cost)} G와 재료 ${need}장이 소모되며, 원본 ${esc(def.name)}은(는) <b>보존</b>됩니다. 상위 카드 ${esc(toDef.name)}은(는) 획득하지 못합니다.</span></div>`;
-      const gaugeLine = `<div class="forge-cf-gauge" data-gauge-kind="evo" data-base="${base}" data-eff="${eff}">` +
-        (eff >= 100 ? `✨ <b>진화 게이지 ${gauge}% 보너스 — 100% 확정 성공!</b>`
-          : (gauge > 0 ? `✨ 진화 게이지 보너스 <b>+${gauge}%p</b> 적용 — 기본 ${base}% → 실효 <b>${eff}%</b>`
-            : `✨ 진화 게이지 보너스 없음 (0%p) — 실효 ${eff}%`)) +
-        ` · 실패 시 게이지 +${C.forgeGaugeGain('evolve', def.evolveTo)}%p</div>`;
+        ? (state.protect
+            ? `<div class="forge-cf-risk danger high"><div class="forge-cf-rate">${rateBadgeHTML(base, eff)}</div>${charmLine}</div>`
+            : `<div class="forge-cf-risk danger high"><div class="forge-cf-rate">${rateBadgeHTML(base, eff)}</div><b class="forge-burn">🔥 실패 시 원본 1장 + 재료 ${need}장 모두 소모!</b><span>영구 진화 실패 시 💰 ${fmt(chk.cost)} G, ${esc(def.name)} 1장과 재료 ${need}장이 모두 소모되며, 상위 카드 ${esc(toDef.name)}은(는) 획득하지 못합니다.${ownF <= 1 ? ' 보유 1장뿐이라 실패 시 0장이 되어 덱에서 제외될 수 있습니다.' : ''} 🛡️ 파괴 방지 부적을 쓰면 카드를 지킬 수 있습니다.</span></div>`)
+        : (state.protect
+            ? `<div class="forge-cf-risk"><div class="forge-cf-rate">${rateBadgeHTML(base, eff)}</div>${charmLine}</div>`
+            : `<div class="forge-cf-risk"><div class="forge-cf-rate">${rateBadgeHTML(base, eff)}</div><span>⚠ 영구 진화 실패 시 💰 ${fmt(chk.cost)} G와 재료 ${need}장이 소모되며, 원본 ${esc(def.name)}은(는) <b>보존</b>됩니다. 상위 카드 ${esc(toDef.name)}은(는) 획득하지 못합니다. 🛡️ 부적을 쓰면 재료까지 지킬 수 있습니다.</span></div>`);
+      const failLine = state.protect
+        ? `실패 시 (🛡️ 부적): 카드 소모 0 · ${esc(def.name)} ${ownF}→${ownF} + 재료 ${need}장 보존 · 🛡️ 부적 1개 소모 · 골드 ${fmt(gold)}→${fmt(gold - chk.cost)} G`
+        : (high ? `실패 시: 원본 ${ownF}→${ownF - 1} + 재료 ${need}장 모두 소모` : `실패 시: 원본 보존 · 재료 ${need}장만 소모`);
+      const toggleHTML =
+        `<div class="forge-item-toggles" id="forge-item-toggles">` +
+          `<label class="forge-item-toggle${charmHave > 0 ? '' : ' dis'}${state.protect ? ' on' : ''}" data-toggle="protect">` +
+            `<input type="checkbox" id="forge-use-protect"${state.protect ? ' checked' : ''}${charmHave > 0 ? '' : ' disabled'}>` +
+            `<span class="fit-txt"><b>🛡️ 파괴 방지 부적 사용 <em>(보유 ${charmHave}개)</em></b><small>실패 시 카드 보호! 실패할 때만 1개 소모 · 성공 시 소모 안 함 · 골드만 차감 · 게이지 정상 상승</small></span>` +
+          `</label>` +
+          `<label class="forge-item-toggle${scrollHave > 0 ? '' : ' dis'}${state.scroll ? ' on' : ''}" data-toggle="scroll">` +
+            `<input type="checkbox" id="forge-use-scroll"${state.scroll ? ' checked' : ''}${scrollHave > 0 ? '' : ' disabled'}>` +
+            `<span class="fit-txt"><b>📜 확률 상승 주문서 사용 <em>(보유 ${scrollHave}개)</em></b><small>성공 확률 +15%p! 성공·실패 관계없이 이번 도전 1회에 1개 소모</small></span>` +
+          `</label>` +
+        `</div>`;
       const html =
         `<h3>✨ 영구 진화 확인</h3>` +
         `<div class="forge-cf-box">` +
           `<div class="forge-arts">` + thumbHTML(cardId, ownF, '', true) + `<span class="forge-op">+</span><span class="forge-mat-mini-row">${matThumbs}</span><span class="forge-op arrow">→</span>` + thumbHTML(def.evolveTo, ownT, 'res', false) + `</div>` +
           `<div class="forge-cf-line">${esc(def.name)} ×1 + 같은 속성 재료 ${need}장 + 💰 ${fmt(chk.cost)} G<br>→ <span style="color:#8a4a06">${esc(toDef.name)}</span> ×1 영구 변환</div>` +
-          `<div class="forge-cf-note">재료: ${matNote}<br>보유 변화(성공): ${esc(def.name)} ${ownF}→${ownF - 1} · ${esc(toDef.name)} ${ownT}→${ownT + 1} · 골드 ${fmt(gold)}→${fmt(gold - chk.cost)} G<br>${high ? `실패 시: 원본 ${ownF}→${ownF - 1} + 재료 ${need}장 모두 소모` : `실패 시: 원본 보존 · 재료 ${need}장만 소모`}</div>` +
-          gaugeLine + riskHTML + chainNext + warn +
+          `<div class="forge-cf-note">재료: ${matNote}<br>보유 변화(성공): ${esc(def.name)} ${ownF}→${ownF - 1} · ${esc(toDef.name)} ${ownT}→${ownT + 1} · 골드 ${fmt(gold)}→${fmt(gold - chk.cost)} G<br>${failLine}</div>` +
+          gaugeLine + riskHTML + toggleHTML + chainNext + warn +
         `</div>` +
-        `<div class="modal-actions"><button type="button" class="btn ghost" id="forge-confirm-cancel">취소</button><button type="button" class="btn" id="forge-confirm-ok" data-forge-kind="evolve">영구 진화 실행</button></div>`;
+        `<div class="modal-actions"><button type="button" class="btn ghost" id="forge-confirm-cancel">취소</button><button type="button" class="btn" id="forge-confirm-ok" data-forge-kind="evolve" data-protect="${state.protect ? '1' : '0'}" data-scroll="${state.scroll ? '1' : '0'}" data-base="${base}" data-eff="${eff}">영구 진화 실행</button></div>`;
       U.modal(html, { cls: 'md-forge-confirm', onMount: function (m) {
+        const cbP = m.querySelector('#forge-use-protect'), cbS = m.querySelector('#forge-use-scroll');
+        if (cbP) cbP.onchange = function () { clickSfx(); Forge.confirmEvolve(cardId, Object.assign({}, opts, { materialIds: materialIds.slice(), protect: !!cbP.checked, scroll: cbS ? !!cbS.checked : state.scroll })); };
+        if (cbS) cbS.onchange = function () { clickSfx(); Forge.confirmEvolve(cardId, Object.assign({}, opts, { materialIds: materialIds.slice(), protect: cbP ? !!cbP.checked : state.protect, scroll: !!cbS.checked })); };
         m.querySelector('#forge-confirm-cancel').onclick = function () {
           clickSfx();
           if (opts.from === 'forge') Forge.open(Forge.state.tab);
@@ -714,13 +857,15 @@
         };
         m.querySelector('#forge-confirm-ok').onclick = function () {
           clickSfx();
-          const res = C.evolvePermanent(cardId, { materialIds: materialIds });
-          if (!res.ok) { toast('❌ ' + reasonText(res)); if (opts.from === 'forge') Forge.open(Forge.state.tab); else U.closeModal(); return; }
+          const res = C.evolvePermanent(cardId, { materialIds: materialIds, useProtect: state.protect, useScroll: state.scroll });
+          if (!res.ok) { toast('❌ ' + itemErrText(res)); if (opts.from === 'forge') Forge.open(Forge.state.tab); else U.closeModal(); return; }
           if (res.succeeded) {
             revealSfx(toDef.rarity || 'rare');
-            toast('✨ 영구 진화 성공! 「' + res.fromName + '」 → 「' + res.toName + '」 (💰' + fmt(res.cost) + ' G · 재료 ' + res.matCount + '장 소모 · 성공 ' + res.rate + '%)' + (res.gaugeBefore > 0 ? ' · 게이지 초기화' : ''), 3200);
+            toast('✨ 영구 진화 성공! 「' + res.fromName + '」 → 「' + res.toName + '」 (💰' + fmt(res.cost) + ' G · 재료 ' + res.matCount + '장 소모 · 성공 ' + res.rate + '%)' + (res.gaugeBefore > 0 ? ' · 게이지 초기화' : '') + (res.scrollUsed ? ' · 📜 주문서 사용' : ''), 3200);
+          } else if (res.protected) {
+            toast('🛡️ 파괴 방지 부적 발동! 모든 카드 보존됨 · 💰 ' + fmt(res.cost) + ' G 차감 · 게이지 +' + res.gaugeGain + '%p (현재 ' + res.gaugeAfter + '%)' + (res.scrollUsed ? ' · 📜 주문서 사용' : ''), 3400);
           } else {
-            toast('💥 영구 진화 실패… ' + (res.originalConsumed ? ('「' + res.fromName + '」 + 재료 ' + res.matCount + '장 소모됨') : ('원본 「' + res.fromName + '」 보존 · 재료 ' + res.matCount + '장 소모됨')) + ' (' + res.rate + '%) · 게이지 +' + res.gaugeGain + '%p (현재 ' + res.gaugeAfter + '%)', 3400);
+            toast('💥 영구 진화 실패… ' + (res.originalConsumed ? ('「' + res.fromName + '」 + 재료 ' + res.matCount + '장 소모됨') : ('원본 「' + res.fromName + '」 보존 · 재료 ' + res.matCount + '장 소모됨')) + ' (' + res.rate + '%) · 게이지 +' + res.gaugeGain + '%p (현재 ' + res.gaugeAfter + '%)' + (res.scrollUsed ? ' · 📜 주문서 사용' : ''), 3400);
           }
           if (opts.from === 'forge') { refreshScreens(); Forge.open(Forge.state.tab); }
           else { U.closeModal(); refreshScreens(); if (opts.onDone) { try { opts.onDone(res); } catch (e) { } } }

@@ -19,7 +19,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v59';
+  O.VERSION = 'v60';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -417,6 +417,7 @@
         '<button type="button" class="orig-tool-btn" id="orig-fergus-btn"><span class="otb-ico">🔨</span><span class="otb-txt"><b>퍼거스 수리</b><small>보석으로 내구도 4/4 복구</small></span><span class="otb-go">▶</span></button>' +
         '<button type="button" class="orig-tool-btn" id="orig-cat-btn"><span class="otb-ico">🐱</span><span class="otb-txt"><b>고양이 상인</b><small>중복 카드 골드 매입</small></span><span class="otb-go">▶</span></button>' +
         '<button type="button" class="orig-tool-btn" id="orig-shop-personal-btn"><span class="otb-ico">🏪</span><span class="otb-txt"><b>개인상점 코드</b><small>💎10 발급 · 수수료 10% / 20%</small></span><span class="otb-go">▶</span></button>' +
+        '<button type="button" class="orig-tool-btn" id="orig-item-shop-btn"><span class="otb-ico">🛍️</span><span class="otb-txt"><b>아이템 상점</b><small>부적 · 망치 · 주문서 · 포션 · 수리 키트</small></span><span class="otb-go">▶</span></button>' +
       '</div>' +
       '</div>';
   }
@@ -431,6 +432,13 @@
     bind('orig-fergus-btn', function () { clickSfx(); openFergusModal(); });
     bind('orig-cat-btn', function () { clickSfx(); openCatModal(); });
     bind('orig-shop-personal-btn', function () { clickSfx(); if (O.Soul && O.Soul.setView) { O.Soul.setView('shop'); UI().show('pvp'); } });
+    bind('orig-item-shop-btn', function () {
+      clickSfx();
+      if (MD.Screens && MD.Screens.scrollToItemShop) { MD.Screens.scrollToItemShop(); return; }
+      const sec = document.getElementById('item-shop-section');
+      const scr = document.getElementById('screen-shop');
+      if (sec && scr) { const top = sec.getBoundingClientRect().top - scr.getBoundingClientRect().top; scr.scrollTop = Math.max(0, scr.scrollTop + top - 60); }
+    });
   }
 
   /* ---- 개인상점 코드 뷰 (소울링크 → 🏪 개인상점 코드) ---- */

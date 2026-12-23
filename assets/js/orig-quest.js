@@ -31,9 +31,10 @@
   /* ============================================================
      1. 스태미나 (원작: 랭크마다 최대 +2 · 5분마다 +1 · 보석 7개 즉시 충전 · GM ∞)
      ============================================================ */
-  const ST_CUR = 'md_st_cur', ST_TS = 'md_st_ts', ST_REGEN_MS = 5 * 60 * 1000, ST_GEM_COST = 7;
+  /* v60: 🧪 스태미나 포션 — 최대치를 넘겨서 최대 +30까지 회복 허용 */
+  const ST_CUR = 'md_st_cur', ST_TS = 'md_st_ts', ST_REGEN_MS = 5 * 60 * 1000, ST_GEM_COST = 7, ST_OVER_CAP = 30;
   const Stamina = O.Stamina = {
-    CUR_KEY: ST_CUR, TS_KEY: ST_TS, REGEN_MS: ST_REGEN_MS, GEM_COST: ST_GEM_COST,
+    CUR_KEY: ST_CUR, TS_KEY: ST_TS, REGEN_MS: ST_REGEN_MS, GEM_COST: ST_GEM_COST, OVER_CAP: ST_OVER_CAP,
     max: function () {
       const C = Core();
       const lv = (C && C.level) ? C.level() : 1;
@@ -67,7 +68,12 @@
       let cur = r.cur, ts = r.ts;
       if (cur == null) { cur = max; ts = now; this._write(cur, ts); return { cur: cur, max: max, ts: ts }; }
       if (ts == null) ts = now;
-      if (cur >= max) { cur = max; ts = now; this._write(cur, ts); return { cur: cur, max: max, ts: ts }; }
+      if (cur >= max) {
+        /* v60: 최대치 초과분(포션 +30까지)은 그대로 유지하고 자연 회복은 멈춘다 */
+        const cap = max + ST_OVER_CAP;
+        if (cur > cap) cur = cap;
+        ts = now; this._write(cur, ts); return { cur: cur, max: max, ts: ts };
+      }
       let dirty = false;
       if (now > ts) {
         const gained = Math.floor((now - ts) / ST_REGEN_MS);
@@ -88,7 +94,7 @@
       const max = s.max;
       const cur = inf ? max : s.cur;
       const nextInMs = (inf || s.cur >= max) ? 0 : Math.max(0, s.ts + ST_REGEN_MS - now);
-      return { cur: cur, raw: s.cur, max: max, unlimited: inf, nextInMs: nextInMs, ratio: max > 0 ? cur / max : 0 };
+      return { cur: cur, raw: s.cur, max: max, unlimited: inf, nextInMs: nextInMs, ratio: max > 0 ? Math.min(1, cur / max) : 0 };
     },
     /* 스태미나 소모 — 모자라면 {ok:false} (GM 은 무제한이라 그대로 통과) */
     spend: function (n) {
@@ -109,6 +115,18 @@
       const cur = Math.min(s.max, s.cur + Math.max(0, Math.round(Number(n) || 0)));
       this._write(cur, cur >= s.max ? now : s.ts);
       return { ok: true, cur: cur };
+    },
+    /* v60: 🧪 스태미나 포션 — 최대치를 넘겨 회복(최대 max+30). 한계면 {ok:false, reason:'cap'} */
+    addOver: function (n) {
+      if (this.unlimited()) return { ok: true, unlimited: true };
+      const now = Date.now();
+      const s = this.sync(now);
+      const cap = s.max + ST_OVER_CAP;
+      const want = Math.max(0, Math.round(Number(n) || 0));
+      const cur = Math.min(cap, s.cur + want);
+      if (cur <= s.cur) return { ok: false, reason: 'cap', cur: s.cur, max: s.max, cap: cap, gained: 0 };
+      this._write(cur, now);
+      return { ok: true, cur: cur, max: s.max, cap: cap, gained: cur - s.cur };
     },
     /* 💎 보석 7개로 즉시 완충 */
     refillWithGems: function () {

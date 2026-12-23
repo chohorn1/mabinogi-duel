@@ -795,6 +795,7 @@
           </div>
           <div class="prim-no-craft">✦ 태초(primordial) 등급은 <b>조합 불가 · 뽑기 전용</b> — 오직 부스터 팩의 초희귀 추첨으로만 등장합니다.</div>
         </div>
+        ${S.itemShopHTML()}
         <div class="glass ko-fx-section" id="ko-fx-section" style="padding:12px;display:flex;flex-direction:column;gap:8px;border-color:rgba(200,170,255,.42)">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <b style="font-family:var(--f-head);font-size:18px;color:#ffe9b0">✨ 처치 이펙트</b>
@@ -835,7 +836,181 @@
     el.querySelectorAll('[data-ko-preview]').forEach(b => { b.onclick = () => S.previewKoFx(b.dataset.koPreview); });
     el.querySelectorAll('[data-ko-buy]').forEach(b => { b.onclick = () => S.buyKoFxUI(b.dataset.koBuy); });
     el.querySelectorAll('[data-ko-equip]').forEach(b => { b.onclick = () => S.equipKoFxUI(b.dataset.koEquip); });
+    el.querySelectorAll('[data-buy-item]').forEach(b => { b.onclick = () => { try { AU.click(); } catch (e) { } S.buyItemShop(b.dataset.buyItem, b.dataset.currency); }; });
+    el.querySelectorAll('[data-use-hammer]').forEach(b => { b.onclick = () => { try { AU.click(); } catch (e) { } S.useHammerUI(b.dataset.useHammer); }; });
+    el.querySelectorAll('[data-use-stamina]').forEach(b => { b.onclick = () => { try { AU.click(); } catch (e) { } S.useStaminaPotionUI(); }; });
+    el.querySelectorAll('[data-use-repair]').forEach(b => { b.onclick = () => { try { AU.click(); } catch (e) { } S.openRepairKitModal(); }; });
     if (UI.current === 'shop' && el.scrollTop > 0) { /* keep */ }
+  };
+
+  /* ============================================================
+     v60: 🛍️ 아이템 상점 · 🎒 내 가방 (보유 아이템)
+     ============================================================ */
+  S.itemShopHTML = function () {
+    const C = Core;
+    if (!C || !C.SHOP_ITEMS) return '';
+    const w = C.wallet;
+    const owned = C.items ? C.items() : {};
+    const gold = Math.max(0, Number(w.gold) || 0), gems = Math.max(0, Number(w.gems) || 0);
+    const cards = C.SHOP_ITEMS.map(it => {
+      const n = owned[it.id] || 0;
+      const canG = gold >= it.gold, canM = gems >= it.gems;
+      return `<div class="item-card" data-item-card="${it.id}">
+        <div class="item-ico" aria-hidden="true">${it.icon}</div>
+        <div class="item-info">
+          <div class="item-name-row"><b class="item-name">${UI.esc(it.name)}</b><span class="item-own" data-item-owned="${it.id}">보유 <b>${n}</b>개</span></div>
+          <div class="item-desc">${UI.esc(it.desc)}</div>
+          <div class="item-buy-row">
+            <button type="button" class="item-buy-btn gold${canG ? '' : ' dis'}" data-buy-item="${it.id}" data-currency="gold" data-price="${it.gold}"${canG ? '' : ' disabled'}>💰 ${fmt(it.gold)} G</button>
+            <button type="button" class="item-buy-btn gem${canM ? '' : ' dis'}" data-buy-item="${it.id}" data-currency="gems" data-price="${it.gems}"${canM ? '' : ' disabled'}>💎 ${fmt(it.gems)}</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+    const st = (MD.Orig && MD.Orig.Stamina) ? MD.Orig.Stamina.info() : null;
+    const g = C.forgeGauge ? C.forgeGauge() : { fuse: 0, evo: 0 };
+    const damaged = (MD.Orig && MD.Orig.Durability) ? MD.Orig.Durability.damagedIds().length : 0;
+    const bagRow = (icon, name, n, ctl, note) => `<div class="item-bag-row" data-bag-item="${name.id}">
+        <div class="item-bag-info"><b>${icon} ${UI.esc(name.name)}</b><span>보유 <b class="ib-count" data-bag-count="${name.id}">${n}</b>개${note ? ' · ' + note : ''}</span></div>
+        <div class="item-bag-ctl">${ctl}</div>
+      </div>`;
+    const it = id => (C.shopItem(id) || { id: id, name: id });
+    const nH = owned.artisan_hammer || 0, nP = owned.stamina_potion || 0, nR = owned.repair_kit || 0;
+    const stTxt = st ? (st.unlimited ? '⚡ GM 무제한' : `⚡ ${st.raw}/${st.max}`) : '';
+    const stMaxed = !st || st.unlimited || st.raw >= st.max + 30;
+    const bag =
+      bagRow('🛡️', it('protect_charm'), owned.protect_charm || 0, `<span class="item-bag-note">공방 확인 창에서 🛡️ 토글로 사용</span>`, '실패 시에만 1개 소모') +
+      bagRow('🔨', it('artisan_hammer'), nH,
+        `<button type="button" class="item-use-btn" data-use-hammer="fuse"${(nH > 0 && g.fuse < 100) ? '' : ' disabled'}>⚗️ 합성 +20%p</button>` +
+        `<button type="button" class="item-use-btn evo" data-use-hammer="evolve"${(nH > 0 && g.evo < 100) ? '' : ' disabled'}>✨ 진화 +20%p</button>`,
+        `⚗️${g.fuse}% ✨${g.evo}%`) +
+      bagRow('📜', it('rate_scroll'), owned.rate_scroll || 0, `<span class="item-bag-note">공방 확인 창에서 📜 토글로 사용</span>`, '+15%p · 1회 소모') +
+      bagRow('🧪', it('stamina_potion'), nP,
+        (st ? `<span class="item-bag-cur" data-stamina-cur="${st.unlimited ? 'inf' : st.raw + '/' + st.max}">${stTxt}</span>` : '') +
+        `<button type="button" class="item-use-btn sta" data-use-stamina="1"${(nP > 0 && !stMaxed) ? '' : ' disabled'}>즉시 +30</button>`, '최대치 +30까지') +
+      bagRow('🔧', it('repair_kit'), nR,
+        `<span class="item-bag-cur" data-damaged-count="${damaged}">손상 ${damaged}종</span>` +
+        `<button type="button" class="item-use-btn rep" data-use-repair="1"${(nR > 0 && damaged > 0) ? '' : ' disabled'}>내구도 수리</button>`, '골드 무료 4/4');
+    return `<div class="glass item-shop-box" id="item-shop-section">
+        <div class="item-shop-head">
+          <div class="item-shop-title"><b>🛍️ 아이템 상점</b><span>공방·모험을 돕는 소비 아이템 5종 · 골드/보석 구매</span></div>
+          <div class="item-shop-wallet"><span class="chip gold" id="item-shop-gold">💰 ${fmt(gold)} G</span><span class="chip" id="item-shop-gems" style="color:#1b5a86">💎 ${fmt(gems)}</span></div>
+        </div>
+        <div class="item-shop-note">💰 골드 또는 💎 보석 중 원하는 재화로 구매할 수 있습니다. 보유 아이템은 <b>🎒 내 가방</b>에서 바로 사용하거나, 공방 확인 창에서 토글로 켜서 사용합니다.</div>
+        <div class="item-grid">${cards}</div>
+        <div class="item-bag" id="item-bag">
+          <div class="item-bag-head"><b>🎒 내 가방 (보유 아이템)</b><span>보유 총 <b>${Object.keys(owned).reduce((s, k) => s + (owned[k] || 0), 0)}</b>개</span></div>
+          <div class="item-bag-list">${bag}</div>
+        </div>
+      </div>`;
+  };
+
+  S.scrollToItemShop = function () {
+    const el = document.getElementById('screen-shop');
+    const sec = el && el.querySelector('#item-shop-section');
+    if (!el || !sec) return;
+    const head = el.querySelector('.sub-head');
+    const off = (head ? head.offsetHeight : 52) + 8;
+    const top = sec.getBoundingClientRect().top - el.getBoundingClientRect().top;
+    el.scrollTop = Math.max(0, el.scrollTop + top - off);
+  };
+  S.refreshItemShop = function () {
+    S.renderShop();
+    S.scrollToItemShop();
+  };
+  S.buyItemShop = function (id, currency) {
+    const it = Core.shopItem ? Core.shopItem(id) : null;
+    if (!it) return null;
+    const cur = currency === 'gems' ? 'gems' : 'gold';
+    const r = Core.buyShopItem(id, cur);
+    if (!r.ok) {
+      if (r.error === 'insufficient') {
+        const needTxt = cur === 'gems' ? ('💎 ' + fmt(r.need)) : ('💰 ' + fmt(r.need) + ' G');
+        const haveTxt = cur === 'gems' ? ('💎 ' + fmt(r.have)) : ('💰 ' + fmt(r.have) + ' G');
+        UI.toast((cur === 'gems' ? '💎 보석' : '💰 골드') + '이 부족합니다 — ' + it.name + ' (' + needTxt + ' 필요 · 보유 ' + haveTxt + ')', 2800);
+      } else UI.toast('구매할 수 없습니다: ' + r.error);
+      return r;
+    }
+    try { if (AU && AU.reveal) AU.reveal('rare'); } catch (e) { }
+    const paid = cur === 'gems' ? ('💎 ' + fmt(it.gems)) : ('💰 ' + fmt(it.gold) + ' G');
+    UI.toast((cur === 'gems' ? '💎' : '💰') + ' 「' + it.name + '」 구매 완료! (' + paid + ') · 보유 ' + r.count + '개', 2600);
+    S.refreshItemShop();
+    return r;
+  };
+  S.useHammerUI = function (kind) {
+    const r = Core.useArtisanHammer(kind);
+    const k = (kind === 'evolve' || kind === 'evo') ? 'evo' : 'fuse';
+    const kn = k === 'fuse' ? '합성' : '진화';
+    if (!r.ok) {
+      if (r.error === 'insufficient') UI.toast('🔨 장인의 망치가 없습니다 — 아이템 상점에서 구입하세요', 2400);
+      else if (r.error === 'max') UI.toast('이미 ' + kn + ' 게이지가 100% 최대치입니다', 2400);
+      else UI.toast('사용할 수 없습니다: ' + r.error);
+      return r;
+    }
+    try { if (AU && AU.chime) AU.chime(); } catch (e) { }
+    UI.toast('🔨 장인의 망치 사용! ' + kn + ' 게이지 +' + r.gain + '%p (' + r.before + '% → ' + r.after + '%) · 남은 망치 ×' + r.count, 2600);
+    S.refreshItemShop();
+    return r;
+  };
+  S.useStaminaPotionUI = function () {
+    const r = Core.useStaminaPotion();
+    if (!r.ok) {
+      if (r.error === 'insufficient') UI.toast('🧪 스태미나 포션이 없습니다 — 아이템 상점에서 구입하세요', 2400);
+      else if (r.error === 'no_stamina') UI.toast('스태미나 시스템을 사용할 수 없습니다');
+      else if (r.error === 'unlimited') UI.toast('관리자(GM)는 스태미나가 무제한입니다', 2200);
+      else if (r.error === 'cap') UI.toast('스태미나가 이미 최대치(+30)까지 가득 찼습니다', 2400);
+      else UI.toast('사용할 수 없습니다: ' + r.error);
+      return r;
+    }
+    try { if (AU && AU.chime) AU.chime(); } catch (e) { }
+    UI.toast('🧪 스태미나 포션 사용! 스태미나 +' + r.gain + ' (' + r.before + ' → ' + r.after + ' / 최대 ' + r.max + ') · 남은 포션 ×' + r.count, 2800);
+    try {
+      if (MD.Orig && MD.Orig.paintStamina && MD.Orig.Stamina) {
+        const sti = MD.Orig.Stamina.info();
+        document.querySelectorAll('#orig-stamina, .orig-q-stamina').forEach(x => MD.Orig.paintStamina(x, sti));
+      }
+    } catch (e) { }
+    S.refreshItemShop();
+    return r;
+  };
+  S.openRepairKitModal = function () {
+    const D = MD.Orig && MD.Orig.Durability;
+    if (!D) { UI.toast('내구도 시스템을 사용할 수 없습니다'); return; }
+    const kits = Core.itemCount('repair_kit');
+    const ids = D.damagedIds();
+    const rows = ids.map(id => {
+      const c = MD.CARD[id] || {}; const d = D.get(id);
+      const rar = ((MD.RARITY || {})[c.rarity] || {}).name || c.rarity || '';
+      return `<div class="item-repair-row${d <= 0 ? ' worn' : ''}" data-repair-card="${UI.esc(id)}" data-dur="${d}">
+        <div class="item-repair-info"><b>${UI.esc(c.name || id)}</b><span>${UI.esc(rar)} · 내구도 <b class="irr-dur">${d <= 0 ? '낡음 0/4' : d + '/4'}</b></span></div>
+        <button type="button" class="btn sm irr-fix" data-repair-fix="${UI.esc(id)}"${kits > 0 ? '' : ' disabled'}>🔧 수리</button>
+      </div>`;
+    }).join('');
+    const empty = `<div class="item-repair-empty">🔧 수리할 카드가 없습니다 — 모든 카드가 <b>4/4</b> 상태입니다.</div>`;
+    const html = `<h3>🔧 퍼거스 수리 키트 <span class="ofm-sub">내구도 4/4 즉시 수리 · 골드 무료</span></h3>` +
+      `<div class="item-repair-note">보유 키트: 🔧 <b id="item-repair-kits">${kits}</b>개 · 수리할 카드를 고르면 내구도가 <b>4/4</b>로 회복됩니다. (키트 1개 소모)</div>` +
+      `<div class="item-repair-list" id="item-repair-list">${rows || empty}</div>` +
+      `<div class="modal-actions"><button type="button" class="btn ghost" id="item-repair-close">닫기</button></div>`;
+    UI.modal(html, { cls: 'md-repair-kit-modal', onMount: function (m) {
+      const cl = m.querySelector('#item-repair-close'); if (cl) cl.onclick = function () { try { AU.click(); } catch (e) { } UI.closeModal(); };
+      m.querySelectorAll('[data-repair-fix]').forEach(function (b) {
+        b.onclick = function () {
+          const id = b.getAttribute('data-repair-fix');
+          const r = Core.useRepairKit(id);
+          if (!r.ok) {
+            if (r.error === 'insufficient') UI.toast('🔧 퍼거스 수리 키트가 없습니다 — 아이템 상점에서 구입하세요');
+            else if (r.error === 'full') UI.toast('이미 내구도가 4/4입니다');
+            else if (r.error === 'not_owned') UI.toast('보유하지 않은 카드입니다');
+            else UI.toast('수리할 수 없습니다: ' + r.error);
+            return;
+          }
+          try { if (AU && AU.chime) AU.chime(); } catch (e) { }
+          UI.toast('🔧 퍼거스 수리 키트 사용! 「' + r.name + '」 내구도 ' + r.before + '/4 → 4/4 회복 · 남은 키트 ×' + r.count, 2800);
+          UI.closeModal();
+          S.refreshItemShop();
+        };
+      });
+    } });
   };
 
   /* ============================================================
@@ -1733,7 +1908,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v59' : 'app v59'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v60' : 'app v60'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */

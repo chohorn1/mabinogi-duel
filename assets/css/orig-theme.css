@@ -27,6 +27,8 @@
 /* 하단 5탭이 보이는 화면(전투 제외)은 탭 높이 + 홈 인디케이터(safe-area) + 여유 여백을 확보 → 콘텐츠 가림 0 (v68: 여유 여백 14px 추가) */
 #app.orig-tabs-on .screen{padding-bottom:calc(var(--orig-tab-h) + env(safe-area-inset-bottom, 0px) + var(--orig-tab-gap));}
 #app.orig-tabs-on .screen.battle{padding-bottom:0;}
+/* v70: 로비 스크롤 컨테이너(#screen-lobby)의 하단 여백 영역까지 양피지 색으로 이어져 탭 바 뒤로 끊김 없이 이어진다 */
+#app.orig-tabs-on #screen-lobby{background:#e2dac7;}
 
 /* ============================================================
    로비 — 전체 골격
@@ -34,7 +36,8 @@
 .orig-lobby{position:relative; flex:1 1 auto; min-width:0; display:flex; flex-direction:column; background:var(--orig-paper); color:var(--orig-ink);}
 
 /* ---- 상단(어두운 키아트 영역): 상태 바 + G1 시즌 배너 ---- */
-.orig-hero{position:relative; overflow:hidden; background:#0e1424; padding:calc(6px + env(safe-area-inset-top, 0px)) 10px 12px; display:flex; flex-direction:column; gap:9px; border-bottom:3px solid #bda86e;}
+/* v70: 아이폰 15/16 Pro(393×852 · safe-top 59 / safe-bottom 34) 한 화면 수납을 위해 여백·시즌 배너 높이만 슬림화 */
+.orig-hero{position:relative; overflow:hidden; background:#0e1424; padding:calc(4px + env(safe-area-inset-top, 0px)) 10px 8px; display:flex; flex-direction:column; gap:6px; border-bottom:3px solid #bda86e;}
 .orig-hero-bg{position:absolute; inset:0; background-position:center 30%; background-size:cover; background-repeat:no-repeat; opacity:.55;}
 .orig-hero::after{content:''; position:absolute; inset:0; z-index:0; pointer-events:none; background:linear-gradient(180deg, rgba(6,10,20,.86) 0%, rgba(10,15,28,.5) 42%, rgba(14,20,36,.9) 100%);}
 .orig-hero > *{position:relative; z-index:1;}
@@ -79,21 +82,21 @@
 .orig-coin.star .ci{background:radial-gradient(circle at 32% 28%,#fff,#d9b6ff 45%,#7a3bc4); color:#2a1148;}
 
 /* ---- G1 시즌 배너 (보유 카드 아트 배경) ---- */
-.orig-season{position:relative; display:block; width:100%; height:152px; padding:0; border-radius:12px; overflow:hidden; text-align:left; color:#fff; background:#101827; border:2px solid rgba(216,178,90,.85); box-shadow:0 6px 18px rgba(0,0,0,.55);}
+.orig-season{position:relative; display:block; width:100%; height:128px; padding:0; border-radius:12px; overflow:hidden; text-align:left; color:#fff; background:#101827; border:2px solid rgba(216,178,90,.85); box-shadow:0 6px 18px rgba(0,0,0,.55);}
 .orig-season-art{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 28%; filter:saturate(1.08) brightness(.84);}
 .orig-season-shade{position:absolute; inset:0; background:linear-gradient(90deg, rgba(6,10,20,.9) 0%, rgba(6,10,20,.56) 46%, rgba(6,10,20,.1) 100%), linear-gradient(180deg, rgba(0,0,0,.08) 0%, rgba(4,7,14,.74) 100%);}
-.orig-season-txt{position:absolute; left:12px; right:88px; bottom:10px; display:flex; flex-direction:column; gap:1px; min-width:0;}
-.orig-season-g{font-family:var(--f-num); font-weight:800; font-size:38px; line-height:.88; letter-spacing:.02em; color:var(--orig-gold-hi); text-shadow:0 2px 0 #2a1c05, 0 0 16px rgba(255,200,90,.55);}
-.orig-season-title{font-family:var(--f-head); font-size:21px; line-height:1.12; color:#fff; text-shadow:0 2px 4px rgba(0,0,0,.9); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-season-txt{position:absolute; left:12px; right:88px; bottom:8px; display:flex; flex-direction:column; gap:1px; min-width:0;}
+.orig-season-g{font-family:var(--f-num); font-weight:800; font-size:34px; line-height:.88; letter-spacing:.02em; color:var(--orig-gold-hi); text-shadow:0 2px 0 #2a1c05, 0 0 16px rgba(255,200,90,.55);}
+.orig-season-title{font-family:var(--f-head); font-size:20px; line-height:1.12; color:#fff; text-shadow:0 2px 4px rgba(0,0,0,.9); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
 .orig-season-sub{font-size:11px; color:#d8d2c4; margin-top:2px; text-shadow:0 1px 2px #000; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-.orig-season-go{position:absolute; right:10px; bottom:12px; padding:5px 10px; border-radius:99px; font-size:12px; font-weight:800; color:#221605; background:linear-gradient(180deg,#ffe7a0,#f4c964 42%,#b9852a); border:1px solid #7c5a18; box-shadow:0 2px 0 #4a3410; white-space:nowrap;}
+.orig-season-go{position:absolute; right:10px; bottom:10px; padding:5px 10px; border-radius:99px; font-size:12px; font-weight:800; color:#221605; background:linear-gradient(180deg,#ffe7a0,#f4c964 42%,#b9852a); border:1px solid #7c5a18; box-shadow:0 2px 0 #4a3410; white-space:nowrap;}
 
 /* ---- 양피지 패널 ---- */
-.orig-paper{flex:1 1 auto; display:flex; flex-direction:column; padding:10px 10px 14px; background:linear-gradient(180deg, var(--orig-paper-hi) 0%, var(--orig-paper) 42%, #e2dac7 100%);}
-.orig-paper-inner{display:flex; flex-direction:column; gap:9px; width:100%; min-width:0;}
+.orig-paper{flex:1 1 auto; display:flex; flex-direction:column; padding:8px 10px 12px; background:linear-gradient(180deg, var(--orig-paper-hi) 0%, var(--orig-paper) 42%, #e2dac7 100%);}
+.orig-paper-inner{display:flex; flex-direction:column; gap:6px; width:100%; min-width:0;}
 
 /* 공지 티커 (1줄) */
-.orig-ticker{display:flex; align-items:center; gap:6px; min-width:0; height:30px; padding:0 8px 0 4px; border-radius:8px; background:var(--orig-navy-2); color:#f2ead6; border:1px solid rgba(216,178,90,.55); font-size:11.5px; overflow:hidden;}
+.orig-ticker{display:flex; align-items:center; gap:6px; min-width:0; height:28px; padding:0 8px 0 4px; border-radius:8px; background:var(--orig-navy-2); color:#f2ead6; border:1px solid rgba(216,178,90,.55); font-size:11.5px; overflow:hidden;}
 .orig-ticker-tag{flex:0 0 auto; font-weight:800; font-size:10.5px; color:#1d263e; background:linear-gradient(180deg,#ffe7a0,var(--orig-gold)); padding:2px 6px; border-radius:99px;}
 .orig-ticker-track{flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
 
@@ -105,16 +108,16 @@
 
 /* 섹션 헤더 */
 .orig-sec-head{display:flex; align-items:center; gap:8px; min-width:0;}
-.orig-sec-title{font-family:var(--f-head); font-size:16px; color:var(--orig-ink); letter-spacing:.01em;}
-.orig-sec-more{margin-left:auto; flex:0 0 auto; font-size:11.5px; font-weight:800; color:#7a5a18; padding:5px 9px; border-radius:99px; border:1px solid #b99b55; background:#fff7e2; min-height:32px;}
+.orig-sec-title{font-family:var(--f-head); font-size:15px; color:var(--orig-ink); letter-spacing:.01em;}
+.orig-sec-more{margin-left:auto; flex:0 0 auto; font-size:11.5px; font-weight:800; color:#7a5a18; padding:4px 9px; border-radius:99px; border:1px solid #b99b55; background:#fff7e2; min-height:30px;}
 
 /* 추천/화제 카드 3장 */
 .orig-featured{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:7px;}
 .orig-feature{position:relative; display:flex; flex-direction:column; min-width:0; border-radius:10px; overflow:hidden; background:linear-gradient(180deg,#fffaf0,#e8dfca); border:1.5px solid #b99b55; box-shadow:0 2px 6px rgba(60,40,10,.22); text-align:left; padding:0; color:var(--orig-ink);}
-.orig-feature-img{position:relative; display:block; width:100%; aspect-ratio:4/3; overflow:hidden; background:#1a2238;}
+.orig-feature-img{position:relative; display:block; width:100%; aspect-ratio:16/11; overflow:hidden; background:#1a2238;}
 .orig-feature-img img{width:100%; height:100%; object-fit:cover; display:block;}
 .orig-feature-rar{position:absolute; left:4px; top:4px; max-width:calc(100% - 8px); font-size:9.5px; font-weight:800; padding:1px 5px; border-radius:99px; color:#1a1206; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-.orig-feature-body{display:flex; flex-direction:column; gap:1px; padding:5px 6px 6px; min-width:0;}
+.orig-feature-body{display:flex; flex-direction:column; gap:1px; padding:4px 6px 5px; min-width:0;}
 .orig-feature-name{font-size:11.5px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
 .orig-feature-sub{font-size:10px; color:#7a6a4e; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
 
@@ -2019,7 +2022,7 @@ button.orig-stamina:active{transform:translateY(1px);}
    v66 🎄 2026 크리스마스 이벤트 — 로비 상단 이벤트 배너(금박·레드) / 수령 완료 칩
    ============================================================ */
 .orig-xmas-banner{
-  display:flex; align-items:center; gap:8px; width:100%; min-height:50px; padding:5px 10px; border-radius:10px;
+  display:flex; align-items:center; gap:8px; width:100%; min-height:46px; padding:4px 10px; border-radius:10px;
   background:linear-gradient(90deg,#5c0d1a 0%,#8b1628 46%,#a8342a 72%,#5c0d1a 100%);
   border:1px solid #ffd76a; color:#fff3d8; text-align:left; position:relative; overflow:hidden;
   box-shadow:0 2px 8px rgba(0,0,0,.28), 0 0 16px rgba(255,190,90,.28), inset 0 1px 0 rgba(255,255,255,.18);
@@ -2033,7 +2036,7 @@ button.orig-stamina:active{transform:translateY(1px);}
   border-radius:99px; padding:4px 8px; box-shadow:0 1px 3px rgba(0,0,0,.3);}
 .orig-xmas-banner:active{transform:translateY(1px);}
 .orig-xmas-done{
-  display:flex; align-items:center; gap:6px; width:100%; min-height:34px; padding:0 10px; border-radius:9px;
+  display:flex; align-items:center; gap:6px; width:100%; min-height:32px; padding:0 10px; border-radius:9px;
   background:rgba(60,38,26,.62); border:1px solid rgba(255,215,106,.35); color:#e9dcc0; text-align:left; opacity:.92;
 }
 .orig-xmas-done .oxd-tag{flex:0 0 auto; font-size:13px;}

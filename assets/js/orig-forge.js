@@ -24,7 +24,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v69';
+  O.VERSION = 'v70';
   const RATE_WARN_FUSE = '⚠ 실패 시 골드·재료 1장 소모';
   const RATE_WARN_FUSE_HIGH = '🔥 실패 시 재료 2장 모두 소멸!';
 

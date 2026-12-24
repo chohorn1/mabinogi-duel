@@ -355,7 +355,8 @@ img{display:block; -webkit-user-drag:none;}
 /* ============================================================
    LOBBY
    ============================================================ */
-#screen-lobby{overflow:hidden;}
+/* v70: 로비가 화면보다 조금이라도 길어지면(작은 화면·아이폰 주소창/노치·홈바) 세로 스크롤로 빠른 대전·렌탈 랜덤덱까지 온전히 닿을 수 있게 한다. */
+#screen-lobby{overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch;}
 .lobby-bg{position:absolute; inset:0; background:#05060c center/cover no-repeat; transform:scale(1.04);}
 .lobby-bg::after{content:''; position:absolute; inset:0;
   background:

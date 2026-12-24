@@ -2070,7 +2070,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v67' : 'app v67'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v68' : 'app v68'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */

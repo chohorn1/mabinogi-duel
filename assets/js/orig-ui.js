@@ -19,7 +19,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v67';
+  O.VERSION = 'v68';
 
   /* ---------------- v47: 원작 요일 효과 옵션 토글 (기본 OFF · 스토리/PvP 제외) ---------------- */
   O.DAY_KEY = 'md_orig_dayeffect';
@@ -252,7 +252,7 @@
         row('market', IC.market, '거래소', '') +
         row('craft', IC.craft, '카드 조합소', '✦ ' + fmt(w.starlight)) +
       '</div>' +
-      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v67<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
+      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v68<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
   };
 
   function handleSheetAction(act) {
@@ -438,12 +438,7 @@
               '<button type="button" class="orig-sec-more" id="orig-shop-link">상점 ▶</button>' +
             '</div>' +
             '<div class="orig-featured" id="orig-featured">' + featHTML + '</div>' +
-            /* v61: 원작 로비 메인 3버튼 — 퀘스트 · 아레나 · 소울링크 */
-            '<div class="orig-main3" id="orig-main3" role="navigation" aria-label="주요 모드">' +
-              '<button type="button" class="orig-main3-btn" id="orig-main3-story" data-main3="story"><span class="om3-ico">📖</span><span class="om3-lb">퀘스트</span><span class="om3-sub">G1 · 오늘의 미션</span></button>' +
-              '<button type="button" class="orig-main3-btn" id="orig-main3-arena" data-main3="arena"><span class="om3-ico">🏆</span><span class="om3-lb">아레나</span><span class="om3-sub">뉴비~베테랑</span></button>' +
-              '<button type="button" class="orig-main3-btn" id="orig-main3-pvp" data-main3="pvp"><span class="om3-ico">🔗</span><span class="om3-lb">소울링크</span><span class="om3-sub">교환 · 상점</span></button>' +
-            '</div>' +
+            /* v68: 로비 메인 3버튼(퀘스트 · 아레나 · 소울링크) 제거 — 하단 고정 5탭과 중복되어 가려지던 문제 해소 */
             '<div class="orig-quick">' +
               '<button type="button" class="orig-btn orig-btn-blue" id="orig-quick-btn">⚔ 빠른 대전</button>' +
               '<button type="button" class="orig-btn orig-btn-gray" id="orig-rental-btn">🎴 렌탈 랜덤덱</button>' +
@@ -476,9 +471,6 @@
     bind('orig-shop-link', function () { clickSfx(); UI().show('shop'); });
     bind('orig-quick-btn', function () { clickSfx(); if (MD.Screens && MD.Screens.openQuickModal) MD.Screens.openQuickModal(); });
     bind('orig-rental-btn', function () { clickSfx(); O.openRentalModal(); });
-    el.querySelectorAll('[data-main3]').forEach(function (b) {
-      b.onclick = function () { clickSfx(); UI().show(b.dataset.main3 === 'pvp' ? 'pvp' : b.dataset.main3); };
-    });
     el.querySelectorAll('[data-feature]').forEach(function (b) {
       b.onclick = function () {
         clickSfx();

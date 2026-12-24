@@ -1,4 +1,4 @@
-/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v71)
+/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v72)
    · 페이지 이동(navigate)과 .html · .js · .css · .webmanifest: 네트워크 우선.
      fetch(req, { cache: 'no-cache' }) 로 서버에 재확인 → 성공 시 캐시 갱신, 오프라인 실패 시에만 캐시 폴백.
    · 이미지(.webp · .png · .jpg · .jpeg · .svg): 캐시 우선(빠른 로딩 · 용량 절약).
@@ -23,10 +23,11 @@
    · v69: 🔧 만렙(+1 변종 Lv.4) 소환 버그 · 액션바 버튼 세로 찌그러짐 수정(engine.js · battle.js · data.js · dom.js · screens.js · screens2.js · style.css · index.html · app.py) — 영웅 Lv.3 만렙은 경험치가 쌓이지 않아 +1 변종(Lv.4)을 영구히 못 내던 버그 수정(EXP 조건·차감 면제) + 전투 카드 선택 액션바 버튼 nowrap/flex-shrink:0 · 힌트 줄바꿈 — CACHE 이름만 v69 로 올림(정책 변화 없음).
    · v70: 📱 로비 스크롤 해제 · 아이폰 노치/홈바 한 화면 맞춤(style.css · orig-theme.css · index.html · app.py) — #screen-lobby overflow:hidden 제거(세로 스크롤 허용) + 로비 여백·시즌 배너·추천 카드 높이 슬림화(393×852 · safe-top 59 / safe-bottom 34 한 화면 수납 · 스크롤 0에서 빠른 대전·렌탈 랜덤덱이 탭 바 위에 온전히 보임) — CACHE 이름만 v70 으로 올림(정책 변화 없음).
    · v71: 🏆 아레나 주간 서버 전체 랭킹 · 주간 특별 보상(data.js · core.js · dom.js · screens.js · screens2.js · orig-ui.js · orig-quest.js · orig-social.js · orig-forge.js · orig-arena.js · web-api.js · style.css · orig-theme.css · index.html · app.py · cards/l_arena_champion.webp · 미니 cards-art-o.js append) — CACHE 이름만 v71 로 올림(정책 변화 없음).
+   · v72: 🃏 일일 50장 추가(460→510장 · 2D 마비노기 애니풍 · data.js · cards/*.webp 50장 · 미니 cards-art-o.js append) — CACHE 이름만 v72 로 올림(정책 변화 없음).
    · install: addAll 에 cache:'reload'(HTTP 캐시 우회) + skipWaiting() / activate: 구버전 mabinogi-duel-* 캐시 전부 삭제 + clients.claim()
    · /api/* 는 페이지 안의 web-api.js(fetch 가로채기)가 처리하므로 여기까지 오지 않는다.
    · 파일을 고쳐 다시 배포할 때는 아래 CACHE 이름의 버전을 올려 주세요. */
-const CACHE = 'mabinogi-duel-v71';
+const CACHE = 'mabinogi-duel-v72';
 const CACHE_PREFIX = 'mabinogi-duel-';
 const CORE = [
   './',

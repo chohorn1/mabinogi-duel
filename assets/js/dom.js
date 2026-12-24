@@ -231,7 +231,7 @@
       const cost = (Core.variantCreateCost ? Core.variantCreateCost(tag) : 0);
       const can = !owned && ownBase && gold >= cost;
       let desc = sh.desc || '';
-      if (tag === '+1') desc = '영웅 Lv.1→Lv.2 · Lv.2→Lv.3 · Lv.3→Lv.4(능력치·효과·비용 강화)로 발동 · 발동 시 영웅 EXP -1';
+      if (tag === '+1') desc = '영웅 Lv.1→Lv.2 · Lv.2→Lv.3 · Lv.3→Lv.4(능력치·효과·비용 강화)로 발동 · 발동 시 영웅 EXP -1 (영웅 Lv.3 만렙은 EXP 면제)';
       else if (tag === '-1') desc = '영웅 Lv.2→Lv.1 · Lv.3→Lv.2 능력치로 발동 · 영웅 Lv.1에서는 발동 불가';
       else if (MD.ATTRS[tag]) desc = '발동 속성(자원)만 ' + MD.ATTRS[tag].name + '(' + tag + ')로 변경 · 능력치·효과 유지';
       return `<div class="vb-row${owned ? ' owned' : ''}${curTag === tag ? ' current' : ''}" data-variant-row="${UI.esc(vid)}" data-variant-tag="${UI.esc(tag)}">
@@ -246,7 +246,7 @@
     }).join('');
     return `<div class="variant-box" id="orig-cd-variant" data-card="${UI.esc(id)}" data-base="${UI.esc(baseId)}">
       <div class="vb-head"><span>🧬 원작 변종</span><span class="vb-sub">변종 1장당 시작 HP -1 · 레벨업 회복 -2%p (최소 +10%)</span></div>
-      <div class="vb-rule"><b>-1 변종</b> 영웅 레벨 -1 능력치 (Lv.1 발동 불가) · <b>+1 변종</b> 영웅 레벨 +1 능력치 · 발동 시 EXP -1 · <b>속성 변종</b> 발동 속성만 변경</div>
+      <div class="vb-rule"><b>-1 변종</b> 영웅 레벨 -1 능력치 (Lv.1 발동 불가) · <b>+1 변종</b> 영웅 레벨 +1 능력치 · 발동 시 EXP -1 (Lv.3 만렙은 면제) · <b>속성 변종</b> 발동 속성만 변경</div>
       <div class="vb-list">${rows}</div>
     </div>`;
   };

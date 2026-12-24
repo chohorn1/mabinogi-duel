@@ -1011,7 +1011,7 @@
     const bCost = MD.VARIANT_SHOP.booster.gold;
     return `<div class="glass variant-shop-box" id="variant-shop-section">
       <div class="vsb-head"><b>🧬 변종 상점</b><span>보유 변종 ${ownedN}장 · 원작 변종 (+1 / -1 / 속성)</span></div>
-      <div class="vsb-rule">원작 변종 룰 — 덱에 넣은 변종 1장당 <b>시작 HP -1</b> · <b>레벨업 HP 회복 -2%p</b>(기본 +25%, 최소 +10%). <b>-1 변종</b>: 영웅 레벨 -1 능력치(영웅 Lv.1 발동 불가) · <b>+1 변종</b>: 영웅 레벨 +1 능력치(Lv.3→Lv.4는 능력치·효과·비용 강화), 발동 시 영웅 EXP -1 · <b>속성 변종</b>: 발동 속성만 변경.</div>
+      <div class="vsb-rule">원작 변종 룰 — 덱에 넣은 변종 1장당 <b>시작 HP -1</b> · <b>레벨업 HP 회복 -2%p</b>(기본 +25%, 최소 +10%). <b>-1 변종</b>: 영웅 레벨 -1 능력치(영웅 Lv.1 발동 불가) · <b>+1 변종</b>: 영웅 레벨 +1 능력치(Lv.3→Lv.4는 능력치·효과·비용 강화), 발동 시 영웅 EXP -1(영웅 Lv.3 만렙은 EXP 면제) · <b>속성 변종</b>: 발동 속성만 변경.</div>
       <div class="vsb-grid">${cards}</div>
       <div class="vsb-booster">
         <div class="vsb-b-info"><b>🎲 변종 부스터</b><span>보유 카드 1종의 변종(+1 / -1 / 다른 속성)을 무작위로 1장 획득 · 이미 보유한 변종은 제외</span></div>
@@ -2070,7 +2070,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v68' : 'app v68'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v69' : 'app v69'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */

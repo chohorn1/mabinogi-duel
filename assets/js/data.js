@@ -5648,7 +5648,7 @@ window.MD = window.MD || {};
      · 원작 룰
        - -1 변종: 카드 레벨 = 영웅 레벨 - 1  (영웅 Lv.1 발동 불가 · Lv.2→Lv.1 · Lv.3→Lv.2 능력치/비용)
        - +1 변종: 카드 레벨 = 영웅 레벨 + 1  (Lv.1→Lv.2 · Lv.2→Lv.3 · Lv.3→Lv.4 = Lv.4 외삽 — 능력치·효과·비용 강화)
-                  발동 시 영웅 경험치(EXP) -1 소모 (EXP 0이면 발동 불가)
+                  발동 시 영웅 경험치(EXP) -1 소모 (EXP 0이면 발동 불가 · 영웅 Lv.3 만렙은 EXP 면제 — v69)
        - 속성 변종: 능력치·효과는 그대로, 발동 속성(자원)만 해당 속성으로 변경
        - 덱 페널티: 덱에 포함된 변종 카드 1장당 시작 HP -1 · 레벨업 HP 회복률 -2%p (기본 +25% → 최소 +10%)
      · 변종 정의는 MD.CARD Proxy 가 '기본ID#태그' 조회 시 즉석 합성해 돌려준다.
@@ -5659,7 +5659,7 @@ window.MD = window.MD || {};
   MD.VARIANT_TAGS = ['+1', '-1'].concat(MD.VARIANT_ATTRS);
   MD.VARIANT_PENALTY = { hpPerCard: 1, levelupPctPerCard: 0.02, levelupMinPct: 0.10, baseStartHp: 25, baseLevelupPct: 0.25 };
   MD.VARIANT_SHOP = {
-    plus: { tag: '+1', gold: 400, label: '+1 레벨 변종', desc: '영웅 레벨 +1 능력치로 발동 · 발동 시 영웅 EXP -1' },
+    plus: { tag: '+1', gold: 400, label: '+1 레벨 변종', desc: '영웅 레벨 +1 능력치로 발동 · 발동 시 영웅 EXP -1 (영웅 Lv.3 만렙은 EXP 면제)' },
     minus: { tag: '-1', gold: 300, label: '-1 레벨 변종', desc: '영웅 레벨 -1 능력치로 발동 · 영웅 Lv.1 발동 불가' },
     attr: { gold: 350, label: '속성 변종', desc: '발동 속성(자원)만 변경 · 능력치·효과 유지' },
     booster: { gold: 600, label: '변종 부스터', desc: '보유 카드 1종의 변종을 무작위로 1장 획득' }
@@ -5686,7 +5686,7 @@ window.MD = window.MD || {};
   MD.cardBaseId = function (id) { const sp = MD.splitVariantId(id); return sp.tag ? sp.baseId : id; };
   MD.variantTagText = function (tag) { return tag === '+1' ? '+1' : (tag === '-1' ? '−1' : (MD.ATTRS[tag] ? MD.ATTRS[tag].name : String(tag || ''))); };
   MD.variantTagTitle = function (tag) {
-    if (tag === '+1') return '+1 변종 — 영웅 레벨 +1 능력치로 발동 · 발동 시 영웅 EXP -1';
+    if (tag === '+1') return '+1 변종 — 영웅 레벨 +1 능력치로 발동 · 발동 시 영웅 EXP -1 (영웅 Lv.3 만렙은 EXP 면제)';
     if (tag === '-1') return '−1 변종 — 영웅 레벨 -1 능력치로 발동 · 영웅 Lv.1 발동 불가';
     if (MD.ATTRS[tag]) return MD.ATTRS[tag].name + '(' + tag + ') 속성 변종 — 발동 속성만 변경';
     return '변종';

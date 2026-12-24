@@ -1690,10 +1690,11 @@
     if (!E.canAct(state, pIdx)) return 'inactive';
     const h = p.hand.find(x => x.iid === iid); if (!h) return 'no_card';
     const def = MD.CARD[h.id]; if (!def) return 'no_card';
-    /* v63: 원작 변종 룰 — -1 변종은 영웅 Lv.1 발동 불가 · +1 변종은 영웅 EXP -1 소모(EXP 0이면 발동 불가) */
+    /* v63: 원작 변종 룰 — -1 변종은 영웅 Lv.1 발동 불가 · +1 변종은 영웅 EXP -1 소모(EXP 0이면 발동 불가)
+       v69: 영웅 Lv.3 만렙에서는 gainXp 가 경험치를 더 쌓지 않으므로 +1 변종(Lv.4)의 EXP 조건을 면제한다 */
     const vSp = MD.splitVariantId ? MD.splitVariantId(h.id) : { tag: null };
     if (vSp.tag === '-1' && (p.lv || 1) <= 1) return 'variant_low';
-    if (vSp.tag === '+1' && (p.xp || 0) < 1) return 'exp';
+    if (vSp.tag === '+1' && (p.lv || 1) < 3 && (p.xp || 0) < 1) return 'exp';
     const L = def.lv[p.lv - 1];
     if ((p.res[def.attr] || 0) < E.cardCostNow(state, pIdx, h)) return 'res';
     if (def.type === 'creature' && !p.lanes.some(l => !l)) return 'board_full'; // board full
@@ -1819,18 +1820,19 @@
         const L = def.lv[p.lv - 1];
         const cost = E.cardCostNow(state, pIdx, card);
         if ((p.res[def.attr] || 0) < cost) return { ok: false, error: 'no_res' };
-        /* v63: 원작 변종 룰 — -1 변종 Lv.1 발동 불가 · +1 변종 EXP 0 발동 불가 */
+        /* v63: 원작 변종 룰 — -1 변종 Lv.1 발동 불가 · +1 변종 EXP 0 발동 불가
+           v69: 영웅 Lv.3 만렙은 EXP 조건 면제(경험치가 쌓이지 않으므로 +1 변종 Lv.4를 영구히 못 내던 버그 수정) */
         const vSp = MD.splitVariantId ? MD.splitVariantId(card.id) : { tag: null };
         if (vSp.tag === '-1' && (p.lv || 1) <= 1) return { ok: false, error: 'variant_low' };
-        if (vSp.tag === '+1' && (p.xp || 0) < 1) return { ok: false, error: 'exp' };
+        if (vSp.tag === '+1' && (p.lv || 1) < 3 && (p.xp || 0) < 1) return { ok: false, error: 'exp' };
         const vEffLv = MD.cardEffectiveLevel ? MD.cardEffectiveLevel(card.id, p.lv) : p.lv;
         const vTagTxt = vSp.tag ? (' [' + (MD.variantTagText ? MD.variantTagText(vSp.tag) : vSp.tag) + ' 변종]') : '';
         if (def.type === 'creature') {
           if (action.lane == null || action.lane < 0 || action.lane > 4) return { ok: false, error: 'no_lane' };
           if (p.lanes[action.lane]) return { ok: false, error: 'lane_full' };
           p.res[def.attr] -= cost;
-          /* v63: +1 변종 — 발동 시 영웅 경험치 -1 소모 */
-          if (vSp.tag === '+1') {
+          /* v63: +1 변종 — 발동 시 영웅 경험치 -1 소모 · v69: 영웅 Lv.3 만렙은 EXP 면제(차감·방출 없음) */
+          if (vSp.tag === '+1' && (p.lv || 1) < 3) {
             p.xp = Math.max(0, (p.xp || 0) - 1);
             emit(state, { t: 'variantXp', p: pIdx, iid: card.iid, cid: card.id, xp: p.xp, v: -1 });
           }
@@ -1888,8 +1890,8 @@
             if (action.mode === 'range' && (action.endLane == null || action.endLane < 0 || action.endLane > 4)) return { ok: false, error: 'bad_target' };
           }
           p.res[def.attr] -= cost;
-          /* v63: +1 변종 — 발동 시 영웅 경험치 -1 소모 */
-          if (vSp.tag === '+1') {
+          /* v63: +1 변종 — 발동 시 영웅 경험치 -1 소모 · v69: 영웅 Lv.3 만렙은 EXP 면제(차감·방출 없음) */
+          if (vSp.tag === '+1' && (p.lv || 1) < 3) {
             p.xp = Math.max(0, (p.xp || 0) - 1);
             emit(state, { t: 'variantXp', p: pIdx, iid: card.iid, cid: card.id, xp: p.xp, v: -1 });
           }

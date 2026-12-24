@@ -424,7 +424,7 @@
       chip.title = blockReason === 'board_full' ? '필드에 빈 레인이 없어 지금은 낼 수 없습니다'
         : (blockReason === 'no_target' ? '지정할 대상이 없어 지금은 낼 수 없습니다'
         : (blockReason === 'variant_low' ? '-1 변종은 영웅 Lv.1에서 발동할 수 없습니다 (Lv.2부터 Lv.1 능력치로 발동)'
-        : (blockReason === 'exp' ? '+1 변종은 발동 시 영웅 EXP -1이 필요합니다 (현재 EXP ' + (me.xp || 0) + ')' : '지금은 낼 수 없습니다')));
+        : (blockReason === 'exp' ? '+1 변종은 발동 시 영웅 EXP -1이 필요합니다 (현재 EXP ' + (me.xp || 0) + ' · 영웅 Lv.3 만렙은 EXP 면제)' : '지금은 낼 수 없습니다')));
       el.appendChild(chip);
     }
     return el;
@@ -481,7 +481,7 @@
         const tag = def.type === 'creature' ? '크리처' : '주문';
         /* v63: 원작 전장 — 손패 합체 힌트 제거 · 대신 변종 카드 안내 */
         const vSp = MD.splitVariantId ? MD.splitVariantId(h.id) : { tag: null };
-        const vTip = vSp.tag ? `<div class="sel-variant-tip">🧬 <b>${UI.esc(MD.variantTagText(vSp.tag))} 변종</b> · 영웅 Lv.${me.lv} 기준 Lv.${MD.cardEffectiveLevel(h.id, me.lv)} ${def.type === 'creature' ? '능력치' : '비용'}${vSp.tag === '+1' ? ' · 발동 시 영웅 EXP -1' : (vSp.tag === '-1' && me.lv <= 1 ? ' · 영웅 Lv.1 발동 불가' : '')}</div>` : '';
+        const vTip = vSp.tag ? `<div class="sel-variant-tip">🧬 <b>${UI.esc(MD.variantTagText(vSp.tag))} 변종</b> · 영웅 Lv.${me.lv} 기준 Lv.${MD.cardEffectiveLevel(h.id, me.lv)} ${def.type === 'creature' ? '능력치' : '비용'}${vSp.tag === '+1' ? (me.lv >= 3 ? ' · 영웅 Lv.3 만렙 EXP 면제 (차감 없음)' : ' · 발동 시 영웅 EXP -1') : (vSp.tag === '-1' && me.lv <= 1 ? ' · 영웅 Lv.1 발동 불가' : '')}</div>` : '';
         selBar = `<div class="sel-bar"><span class="sel-name">${UI.esc(def.name)} <small>Lv.${me.lv} · ${L.cost}${def.attr} · ${tag}${def.spellCat ? ' · ' + def.spellCat + '/' + def.castMode : ''}${def.spellCats ? ' · ' + def.spellCats.join('/') : ''}</small></span>` +
           `<button class="btn ${okPlay ? '' : 'dis'}" id="btn-use">${def.type === 'creature' ? '소환' : '시전'}</button>` +
           `<button class="btn blue" id="btn-discard">버리기 <small>+1${def.attr}</small></button>` +
@@ -656,7 +656,7 @@
     if (!E.canPlay(s, my, h.iid)) {
       const why = E.playBlockReason ? E.playBlockReason(s, my, h.iid) : '';
       if (why === 'variant_low') UI.toast('-1 변종은 영웅 Lv.1에서 발동할 수 없습니다 — Lv.2부터 Lv.1 능력치로 발동합니다', 2600);
-      else if (why === 'exp') UI.toast('+1 변종은 발동 시 영웅 EXP -1이 필요합니다 (현재 EXP ' + (me.xp || 0) + ')', 2600);
+      else if (why === 'exp') UI.toast('+1 변종은 발동 시 영웅 EXP -1이 필요합니다 (현재 EXP ' + (me.xp || 0) + ' · 영웅 Lv.3 만렙은 EXP 면제)', 2600);
       else if ((me.res[def.attr] || 0) < costNow) UI.toast(MD.ATTRS[def.attr].name + ' 자원이 부족합니다 (필요 ' + costNow + (h.graveCost ? ' = ' + L.cost + '+무덤 ' + h.graveCost : '') + ')');
       else if (def.type === 'creature' && !me.lanes.some(l => !l)) UI.toast('빈 레인이 없습니다');
       else if (def.type === 'spell' && (L.eff || []).some(o => o.op === 'summonThreeHeroes') && !me.lanes.some(l => !l)) UI.toast('빈 레인이 없어 3용사를 소환할 수 없습니다');

@@ -970,6 +970,7 @@
     (MD.CARDS || []).forEach(function (c) {
       if (!c || c.attr !== def.attr) return;
       if (c.eventOnly) return;   /* v66: 🎄 이벤트 한정 카드는 공방 재료로 사용하지 않는다 */
+      if (c.arenaOnly) return;   /* v71: 🏆 아레나 한정 카드는 공방 재료로 사용하지 않는다 */
       const owned = Core.ownCount(c.id);
       if (owned <= 0) return;
       const reserve = (c.id === cardId) ? 1 : 0;   /* 원본 1장은 진화에 쓰고 남는 여분만 재료 가능 */
@@ -1873,7 +1874,7 @@
     /* v13: 👑 보스 한정(storyOnly) 카드는 rarity 'boss' 이면서 storyOnly — 뽑기 어디에서도 절대 등장하지 않는다
        v26: 📅 출석 한정(attendanceOnly) 카드(도르마무)도 팩·조합소·아레나·거래소 등장 0%
        v58: ⚗️ 공방 전용(forgeOnly) 카드 10장도 모든 팩·조합소·아레나·상점 등장 0% — 오직 영구 공방 합성/진화로만 획득 */
-    const rollable = c => !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly;   /* v66: 🎄 이벤트 한정(eventOnly) 카드도 팩 등장 0% */
+    const rollable = c => !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !c.arenaOnly;   /* v66: 🎄 이벤트 한정(eventOnly) 카드도 팩 등장 0% · v71: 🏆 아레나 한정(arenaOnly) 카드도 팩 등장 0% */
     const pool = MD.CARDS.filter(c => rollable(c) && (!pack.attr || c.attr === pack.attr));
     /* ✦ 태초(primordial)는 일반 등급 확률표(odds)에 넣지 않는다.
        오직 pack.primordialOdds(카드 1장당 %)의 별도 독립 추첨으로만 등장하며,
@@ -1904,7 +1905,7 @@
   /* ---------- ⚗️ 카드 조합소 — 상위 등급 확정 조합 (✦ 태초·👑 보스는 절대 나오지 않음) ---------- */
   Core.rollCraft = function (toRarity) {
     if (!toRarity || toRarity === 'primordial' || toRarity === 'boss' || toRarity === 'mythic') return null;   // ✦ 태초 · 👑 보스 · 📅 초월은 조합 불가
-    const pool = MD.CARDS.filter(c => c.rarity === toRarity && c.rarity !== 'primordial' && c.rarity !== 'boss' && c.rarity !== 'mythic' && !c.storyOnly && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly);
+    const pool = MD.CARDS.filter(c => c.rarity === toRarity && c.rarity !== 'primordial' && c.rarity !== 'boss' && c.rarity !== 'mythic' && !c.storyOnly && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !c.arenaOnly);
     if (!pool.length) return null;
     const unowned = pool.filter(c => !Core.hasCard(c.id));      // 미보유 우선
     const pick = unowned.length ? unowned : pool;               // 전부 보유 시 중복

@@ -305,7 +305,9 @@
       /* v58: ⚗️ 공방 전용(forgeOnly) 카드 — '공방' / '공방 전용' 검색으로 바로 조회 */
       c.forgeOnly ? '공방 전용 공방전용 forgeOnly 공방' : '',
       /* v66: 🎄 2026 크리스마스 이벤트 한정 — '크리스마스' / '이벤트' / '성탄' 검색으로 바로 조회 */
-      c.eventOnly ? '크리스마스 이벤트 eventOnly xmas 성탄 성탄의 약속' : ''
+      c.eventOnly ? '크리스마스 이벤트 eventOnly xmas 성탄 성탄의 약속' : '',
+      /* v71: 🏆 아레나 주간 랭킹 한정 — '아레나' / '챔피언' 검색으로 바로 조회 */
+      c.arenaOnly ? '아레나 한정 arena arenaOnly 주간 랭킹 챔피언 에린의 패자' : ''
     ];
     ix = { text: parts.join(' \n ').toLowerCase(), nameChoseong: toChoseong(c.name) };
     SEARCH_INDEX_CACHE[c.id] = ix;
@@ -1441,7 +1443,7 @@
     } else if (MK.tab === 'mine') {
       const rows = MK.mine || [];
       /* v13: 👑 보스 한정(storyOnly) 카드는 거래소 판매·교환 불가 (최고 난이도 격파 전용) · v58: ⚗️ 공방 전용(forgeOnly)도 거래소 판매·교환 불가 */
-      const tradable = c => !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly;   /* v66: 🎄 이벤트 한정(eventOnly) 카드도 거래소 판매 불가 */
+      const tradable = c => !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !c.arenaOnly;   /* v66: 🎄 이벤트 한정(eventOnly) 카드도 거래소 판매 불가 · v71: 🏆 아레나 한정(arenaOnly) 카드도 거래소 판매 불가 */
       const sellable = MD.CARDS.filter(c => Core.ownCount(c.id) > 0 && tradable(c)).sort((a, b) => Core.ownCount(b.id) - Core.ownCount(a.id));
       box.innerHTML = `
         <div class="glass" style="padding:12px;display:flex;flex-direction:column;gap:8px">
@@ -1894,6 +1896,7 @@
             ${isRemoteSub ? `<div style="margin-top:5px"><span class="chip gold" id="prof-subadmin-chip" title="관리자 페이지에서 원격으로 지정된 서브 관리자 — 전체 GM 권한" style="font-size:11px;font-weight:800;background:linear-gradient(90deg, rgba(255,200,80,.22), rgba(170,110,255,.25));border-color:rgba(255,215,120,.75);color:#ffe9b0">👑 서브 관리자</span></div>` : ''}
             <div style="font-size:12px;color:var(--dim)">Lv.${lvl} · EXP ${Core.me.exp || 0} · 🏆 레이팅 ${fmt(Core.me.rating)} · ${Core.me.wins}승 ${Core.me.losses}패</div>
             ${Core.hasHiddenTitle() ? `<div class="title-badge" id="prof-title-badge" title="시즌 5 「침묵의 경계」 완주 특별 칭호">${UI.esc(MD.HIDDEN_TITLE)}</div>` : ''}
+            ${(function () { const at = (MD.Orig && MD.Orig.Arena && MD.Orig.Arena.activeTitle) ? MD.Orig.Arena.activeTitle() : null; return at ? `<div class="arena-title-badge t-${at.id}" id="prof-arena-title" title="${UI.esc(at.desc)}">${UI.esc(at.label)} · 주간 아레나 칭호</div>` : ''; })()}
             <div class="hp-bar-wrap" style="height:9px;margin-top:5px"><div class="hp-bar" style="width:${expPct}%;background:linear-gradient(90deg,#9fdcff,#5b8cff)"></div></div>
           </div>
         </div>
@@ -2070,7 +2073,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v70' : 'app v70'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v71' : 'app v71'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */
@@ -2178,7 +2181,7 @@
       g('#gm-packN', () => { const contents = Core.grantPackCards(Core.rollPack('normal')); Packs.open(contents, { pack: MD.PACK_BY_ID.normal, title: 'GM 지급 — 기본 부스터 팩', onDone: () => S.renderProfile() }); });
       g('#gm-packP', () => { const contents = Core.grantPackCards(Core.rollPack('premium')); Packs.open(contents, { pack: MD.PACK_BY_ID.premium, title: 'GM 지급 — 프리미엄 팩', onDone: () => S.renderProfile() }); });
       g('#gm-packR', () => { const contents = Core.grantPackCards(Core.rollPack('royal')); Packs.open(contents, { pack: MD.PACK_BY_ID.royal, title: 'GM 지급 — 황실 전설 확정 팩', onDone: () => S.renderProfile() }); });
-      g('#gm-unlock', async () => { const ok = await UI.confirm('전체 카드 해금', '일반 카드를 모두 1장씩 보유하게 합니다. (👑 보스 한정 ' + bossExclTotal + '종과 ⚗️ 공방 전용 10종은 제외 — 별도 버튼 또는 스토리 최고 난이도 격파 · 공방 합성/진화로만)', '해금'); if (!ok) return; MD.CARDS.forEach(c => { if (!c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !Core.owned[c.id]) Core.owned[c.id] = 1; }); Core.saveOwned(); UI.toast('🃏 ' + MD.CARDS.filter(c => !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly).length + '종 전체 해금 완료! (👑 보스 한정 ' + bossExclTotal + '종 · 📅 출석 한정 도르마무 · ⚗️ 공방 전용 10종 제외)'); S.renderProfile(); });
+      g('#gm-unlock', async () => { const ok = await UI.confirm('전체 카드 해금', '일반 카드를 모두 1장씩 보유하게 합니다. (👑 보스 한정 ' + bossExclTotal + '종과 ⚗️ 공방 전용 10종은 제외 — 별도 버튼 또는 스토리 최고 난이도 격파 · 공방 합성/진화로만)', '해금'); if (!ok) return; MD.CARDS.forEach(c => { if (!c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !c.arenaOnly && !Core.owned[c.id]) Core.owned[c.id] = 1; }); Core.saveOwned(); UI.toast('🃏 ' + MD.CARDS.filter(c => !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !c.arenaOnly).length + '종 전체 해금 완료! (👑 보스 한정 ' + bossExclTotal + '종 · 📅 출석 한정 도르마무 · ⚗️ 공방 전용 10종 · 🏆 아레나 한정 1종 제외)'); S.renderProfile(); });
       g('#gm-prim', () => { const prims = MD.CARDS.filter(c => c.rarity === 'primordial' && !c.forgeOnly); prims.forEach(c => { if (!Core.owned[c.id]) Core.owned[c.id] = 1; }); Core.saveOwned(); AU.reveal('primordial'); UI.toast('✦ 태초 카드 ' + prims.length + '종을 지급했습니다'); S.renderProfile(); });
       g('#gm-boss', async () => { const ok = await UI.confirm('👑 보스 한정 ' + bossExclTotal + '종 해금 (GM 테스트)', '일반 유저는 스토리 🔥 최고 난이도 보스 격파로만 얻습니다. GM 테스트용으로만 지급합니다.', '지급'); if (!ok) return; MD.CARDS.filter(c => c.storyOnly && c.rarity === 'boss').forEach(c => { if (!Core.owned[c.id]) Core.owned[c.id] = 1; }); Core.saveOwned(); AU.reveal('hero'); UI.toast('👑 보스 한정 카드 ' + bossExclTotal + '종을 지급했습니다 (GM 테스트 전용)'); S.renderProfile(); });
       g('#gm-web-logout', async () => {

@@ -105,6 +105,7 @@
     if (def && def.storyOnly) el.classList.add('story-only');
     if (def && def.forgeOnly) el.classList.add('forge-only-card');
     if (def && def.eventOnly) el.classList.add('xmas-event-card');   /* v66: 🎄 2026 크리스마스 이벤트 한정 */
+    if (def && def.arenaOnly) el.classList.add('arena-only-card');   /* v71: 🏆 아레나 주간 랭킹 1위 한정 */
     if (vtag) { el.classList.add('has-variant', 'v-' + (vKind || 'attr')); el.dataset.variant = vtag; }
     if (isMasked) { el.classList.add('card-hidden-mask'); el.dataset.hiddenMask = '1'; }
     if (opt.w != null) el.style.setProperty('--w', typeof opt.w === 'number' ? opt.w + 'px' : opt.w);
@@ -171,6 +172,7 @@
       ((def && def.attendanceOnly) ? `<div class="myth-badge">📅 출석 한정 📅</div>` : '') +
       ((def && def.forgeOnly) ? `<div class="forge-only-seal" data-forge-kind="${UI.esc(def.forgeKind || '')}">⚗️ 공방 전용</div>` : '') +
       ((def && def.eventOnly) ? `<div class="xmas-event-seal">🎄 크리스마스 이벤트</div>` : '') +
+      ((def && def.arenaOnly) ? `<div class="arena-only-seal">🏆 아레나 한정</div>` : '') +
       (vtag ? `<div class="variant-badge vb-${vKind}${vBlocked ? ' blocked' : ''}" title="${UI.esc(MD.variantTagTitle ? MD.variantTagTitle(vtag) : ('변종 ' + vtag))}">${vKind === 'attr' ? `<i class="vb-dot" style="background:${(MD.ATTRS[vtag] || {}).color || '#fff'}"></i>${UI.esc(MD.ATTRS[vtag] ? MD.ATTRS[vtag].name : vtag)}<small>${UI.esc(vtag)}</small>` : ('🧬 ' + UI.esc(vtag === '+1' ? '+1' : '−1'))}</div>` : '') +
       `<div class="fc tl"></div><div class="fc tr"></div><div class="fc bl"></div><div class="fc br"></div>` +
       `<div class="foil"></div>`;
@@ -356,7 +358,13 @@
       `<b class="dex-main">획득처: 🎄 2026 크리스마스 이벤트 — 로비 이벤트 배너에서 1장 확정 지급</b>` +
       `<span class="dex-note">팩 뽑기 · 카드 조합소 · 아레나 드래프트 · 거래소 · 일일 미션 보상 등에서는 등장하지 않는 이벤트 한정 카드입니다. 도감 · 덱 편성 · 전투 · 변종(+1/-1/속성) 조회는 정상 동작합니다.</span>` +
       `</div>` : '';
-    const exclBox = forgeExclBox || xmasExclBox || (def.attendanceOnly ? `<div class="detail-excl-box att-excl-box">` +
+    /* v71: 🏆 아레나 주간 서버 전체 랭킹 1위 한정 — 획득처 안내 */
+    const arenaExclBox = def.arenaOnly ? `<div class="detail-excl-box arena-excl-box">` +
+      `<span class="arena-only-badge">🏆 아레나 한정</span>` +
+      `<b class="dex-main">획득처: 🏆 주간 아레나 서버 전체 랭킹 1위 보상 — 지난주 보상 수령 시 1장 확정 지급</b>` +
+      `<span class="dex-note">팩 뽑기 · 카드 조합소 · 렌탈 랜덤덱 · 아레나 드래프트 · 거래소 · 일일 미션 보상 등에서는 등장하지 않는 아레나 한정 카드입니다. 이미 보유 중이면 보석 <b>+30</b>으로 대체 지급됩니다.</span>` +
+      `</div>` : '';
+    const exclBox = forgeExclBox || xmasExclBox || arenaExclBox || (def.attendanceOnly ? `<div class="detail-excl-box att-excl-box">` +
       `<span class="att-badge">📅 출석 한정</span>` +
       `<b class="dex-main">획득처: 31일 출석 보상 최종일 — 31일차 확정 지급</b>` +
       `<span class="dex-note">팩 · 카드 조합소 · 아레나 드래프트 · 거래소에서는 획득할 수 없습니다. 매일 1회(한국 시간 자정 기준) 출석하여 <b>31일</b>을 채우면 반드시 얻을 수 있습니다.</span>` +
@@ -383,6 +391,7 @@
           (def.storyOnly ? ` <span class="boss-excl-badge sm">👑 보스 한정</span>` : '') +
           (def.forgeOnly ? ` <span class="forge-only-badge sm" data-forge-kind="${UI.esc(def.forgeKind || '')}">⚗️ 공방 전용 · ${forgeKindLbl}</span>` : '') +
           (def.eventOnly ? ` <span class="xmas-badge sm">🎄 크리스마스 이벤트</span>` : '') +
+          (def.arenaOnly ? ` <span class="arena-only-badge sm">🏆 아레나 한정</span>` : '') +
           (def.timeWarpTo ? ` <span class="chip elem-chip warp-chip">⏳ 시간 돌리기 → ${UI.esc((MD.TOKENS[def.timeWarpTo] || MD.CARD[def.timeWarpTo] || {}).name || '천년용')}</span>` : '') +
           (def.timeAegis ? ` <span class="chip elem-chip warp-chip">⏳ 시간의 가호 — 내 크리처 노화 면역</span>` : '') + `</div>` +
         cats +

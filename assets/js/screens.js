@@ -882,7 +882,7 @@
     const picked = new Set(run.cards);
     /* v13: 👑 보스 한정(storyOnly) · 보스 등급 카드는 아레나 드래프트에서 절대 등장하지 않는다
        v58: ⚗️ 공방 전용(forgeOnly) 카드도 아레나 드래프트에서 절대 등장하지 않는다 */
-    const pool = MD.CARDS.filter(c => !picked.has(c.id) && !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly);
+    const pool = MD.CARDS.filter(c => !picked.has(c.id) && !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !c.arenaOnly);
     const offer = []; const usedAttr = {};
     let guard = 0;
     while (offer.length < 3 && guard++ < 200) {
@@ -902,7 +902,7 @@
   function arenaAiDeck(run) {
     const rng = arenaSeedRng(run.seed + 999, run.wins + run.losses + 1);
     const attrs = MD.ATTR_ORDER.slice().sort(() => rng() - .5).slice(0, 2 + (rng() < 0.5 ? 1 : 0));
-    const pool = MD.CARDS.filter(c => attrs.includes(c.attr) && !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly);
+    const pool = MD.CARDS.filter(c => attrs.includes(c.attr) && !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !c.arenaOnly);
     const deck = [];
     let guard = 0;
     while (deck.length < 12 && guard++ < 300) {
@@ -999,6 +999,7 @@
     const run = Core.arena.run; if (!run) { UI.show('arena'); return; }
     if (win) run.wins++; else run.losses++;
     const streak = recordCommon(win, 'arena', {}, win ? 50 : 15);
+    try { if (MD.Orig && MD.Orig.Arena && MD.Orig.Arena.recordWeekly) MD.Orig.Arena.recordWeekly(win, { gain: win ? 80 : 0, streak: win ? run.wins : 0, mode: 'classic' }); } catch (e) { }   /* v71: 클래식 아레나도 주간 랭킹 자동 제출 */
     const pw = MD.ARENA.perWin || { gold: 120, gems: 8, starlight: 20 };
     const pl = MD.ARENA.perLoss || { gold: 40, starlight: 5 };
     const rewards = [];

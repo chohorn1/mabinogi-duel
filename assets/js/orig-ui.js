@@ -19,7 +19,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v70';
+  O.VERSION = 'v71';
 
   /* ---------------- v47: 원작 요일 효과 옵션 토글 (기본 OFF · 스토리/PvP 제외) ---------------- */
   O.DAY_KEY = 'md_orig_dayeffect';
@@ -252,7 +252,7 @@
         row('market', IC.market, '거래소', '') +
         row('craft', IC.craft, '카드 조합소', '✦ ' + fmt(w.starlight)) +
       '</div>' +
-      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v70<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
+      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v71<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
   };
 
   function handleSheetAction(act) {
@@ -394,7 +394,9 @@
                 '<span class="orig-name" id="orig-name">' + esc(name) + '</span>' +
                 '<span class="orig-rank" id="orig-rank">급수 Lv.' + lv + '</span>' +
                 '<span class="orig-rating" id="orig-rating">🏆 ' + fmt(rating) + '</span>' +
-              '</div></div>' +
+              '</div>' +
+              (function () { const at = (O.Arena && O.Arena.activeTitle) ? O.Arena.activeTitle() : null; return at ? '<span class="orig-arena-title-badge t-' + at.id + '" id="orig-arena-title">' + esc(at.label) + '</span>' : ''; })() +
+              '</div>' +
               '<button type="button" class="orig-menu-btn" id="orig-menu-btn" aria-label="메뉴 열기" title="메뉴">☰</button>' +
             '</div>' +
             '<div class="orig-tb-row orig-tb-sub">' +
@@ -495,7 +497,7 @@
   O.rollRentalDeck = function () {
     const C = Core();
     const base = MD.CARDS.filter(function (c) {
-      return !c.storyOnly && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !(C && C.isCardMasked && C.isCardMasked(c.id, c));
+      return !c.storyOnly && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !c.arenaOnly && !(C && C.isCardMasked && C.isCardMasked(c.id, c));
     });
     const owned = base.filter(function (c) { return C && C.hasCard && C.hasCard(c.id); });
     const pool = owned.length >= 12 ? owned : base;

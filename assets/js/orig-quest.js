@@ -16,7 +16,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v70';
+  O.VERSION = 'v71';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -882,7 +882,7 @@
     S: { diff: 'beginner', board: [], locked: -1, rerolls: 3, exclude: null, allowed: null, stage: 0, charged: false, extra: 0, inited: false },
     _pool: function (attrs) {
       return MD.CARDS.filter(function (c) {
-        if (!c || c.storyOnly || c.attendanceOnly || c.forgeOnly || c.eventOnly) return false;
+        if (!c || c.storyOnly || c.attendanceOnly || c.forgeOnly || c.eventOnly || c.arenaOnly) return false;
         if (attrs && attrs.length && attrs.indexOf(c.attr) < 0) return false;
         return true;
       }).map(function (c) { return c.id; });
@@ -982,7 +982,7 @@
     },
     pickRewardCard: function (def) {
       const tiers = def.cardTier || ['rare'];
-      const pool = MD.CARDS.filter(function (c) { return !c.storyOnly && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && tiers.indexOf(c.rarity) >= 0; });
+      const pool = MD.CARDS.filter(function (c) { return !c.storyOnly && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !c.arenaOnly && tiers.indexOf(c.rarity) >= 0; });
       if (!pool.length) return null;
       return pool[rnd(pool.length)].id;
     },
@@ -1135,7 +1135,7 @@
     },
     themeDeck: function (diff, date) {
       const theme = this.themeFor(date); const def = DAILY_DIFFS[diff] || DAILY_DIFFS.beginner;
-      const pool = MD.CARDS.filter(function (c) { return c && !c.storyOnly && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && c.attr === theme.attr; });
+      const pool = MD.CARDS.filter(function (c) { return c && !c.storyOnly && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !c.arenaOnly && c.attr === theme.attr; });
       const sorted = pool.slice().sort(function (a, b) { return ((a.lv && a.lv[0] && a.lv[0].cost) || 0) - ((b.lv && b.lv[0] && b.lv[0].cost) || 0) || String(a.id).localeCompare(String(b.id)); });
       /* 난이도별 코스트 대역: 초급=저코스트, 중급=중간, 상급=전체 */
       let band;
@@ -1211,7 +1211,7 @@
             if (def.gems) { C.addGems(def.gems); rewards.push({ txt: '💎 +' + def.gems }); }
             if (def.card) {
               const tiers = ['epic', 'legend'];
-              const pool = MD.CARDS.filter(function (c) { return !c.storyOnly && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && tiers.indexOf(c.rarity) >= 0; });
+              const pool = MD.CARDS.filter(function (c) { return !c.storyOnly && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !c.arenaOnly && tiers.indexOf(c.rarity) >= 0; });
               if (pool.length) { const c = pool[rnd(pool.length)]; const r = C.addCard(c.id); rewards.push({ txt: '🃏 ' + c.name + (r.isNew ? ' (NEW!)' : ' → ✨+' + r.starlight) }); }
             }
             try { C.addExp(30); rewards.push({ txt: '⭐ EXP +30' }); } catch (e) { }

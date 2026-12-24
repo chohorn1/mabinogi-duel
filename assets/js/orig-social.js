@@ -19,7 +19,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v70';
+  O.VERSION = 'v71';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -102,7 +102,7 @@
     eligible: function (id) {
       const c = MD.CARD[id]; if (!c) return false;
       const C = Core(); if (!C || !C.hasCard || !C.hasCard(id)) return false;
-      if (c.storyOnly || c.rarity === 'boss' || c.rarity === 'mythic' || c.attendanceOnly || c.forgeOnly || c.eventOnly || id === 's_dormammu') return false;
+      if (c.storyOnly || c.rarity === 'boss' || c.rarity === 'mythic' || c.attendanceOnly || c.forgeOnly || c.eventOnly || c.arenaOnly || id === 's_dormammu') return false;
       return true;
     },
     isTradable: function (id) { return this.eligible(id) && this.get(id) > 0; },
@@ -209,7 +209,7 @@
     let p = null;
     try { p = b64uDecode(raw.slice(SHOP_CODE_PREFIX.length)); } catch (e) { return { ok: false, error: 'format' }; }
     if (!p || typeof p !== 'object' || p.t !== 'shop') return { ok: false, error: 'format' };
-    if (!p.c || !MD.CARD[p.c] || MD.CARD[p.c].forgeOnly || MD.CARD[p.c].eventOnly) return { ok: false, error: 'card' };
+    if (!p.c || !MD.CARD[p.c] || MD.CARD[p.c].forgeOnly || MD.CARD[p.c].eventOnly || MD.CARD[p.c].arenaOnly) return { ok: false, error: 'card' };
     const price = Math.round(Number(p.p) || 0);
     if (price < 10 || price > 99999) return { ok: false, error: 'price' };
     if (p.exp && Date.now() > Number(p.exp)) return { ok: false, error: 'expired', payload: p };
@@ -221,7 +221,7 @@
     const C = Core(); const c = MD.CARD[cardId];
     if (!c) return { ok: false, error: 'no_card' };
     if (!C.hasCard(cardId)) return { ok: false, error: 'not_owned' };
-    if (c.storyOnly || c.rarity === 'boss' || c.rarity === 'mythic' || c.attendanceOnly || c.forgeOnly || c.eventOnly || cardId === 's_dormammu') return { ok: false, error: 'exclusive' };
+    if (c.storyOnly || c.rarity === 'boss' || c.rarity === 'mythic' || c.attendanceOnly || c.forgeOnly || c.eventOnly || c.arenaOnly || cardId === 's_dormammu') return { ok: false, error: 'exclusive' };
     if (Durability.get(cardId) <= 0) return { ok: false, error: 'worn' };
     const p = Math.round(Number(price) || 0);
     if (!isFinite(p) || p < 10 || p > 99999) return { ok: false, error: 'price' };
@@ -758,7 +758,7 @@
     let p = null;
     try { p = b64uDecode(raw.slice(TRADE_CODE_PREFIX.length)); } catch (e) { return { ok: false, error: 'format' }; }
     if (!p || typeof p !== 'object' || p.t !== 'trade') return { ok: false, error: 'format' };
-    if (!p.c || !MD.CARD[p.c] || MD.CARD[p.c].forgeOnly || MD.CARD[p.c].eventOnly) return { ok: false, error: 'card' };
+    if (!p.c || !MD.CARD[p.c] || MD.CARD[p.c].forgeOnly || MD.CARD[p.c].eventOnly || MD.CARD[p.c].arenaOnly) return { ok: false, error: 'card' };
     const d = Math.max(0, Math.min(DUR_MAX, Math.round(Number(p.d) || 0)));
     p.d = d;
     return { ok: true, payload: p, code: raw };

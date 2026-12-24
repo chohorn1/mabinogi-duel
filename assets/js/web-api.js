@@ -188,7 +188,7 @@
     setJSON(LS + 'decks', decks);
 
     /* 거래소 시드 — NPC 판매 상품 12종 (v13: 👑 보스 한정 카드 · v58: ⚗️ 공방 전용(forgeOnly) 카드는 거래소에 등장하지 않는다) */
-    var cards = MD.CARDS.filter(function (c) { return !c.token && !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly; });
+    var cards = MD.CARDS.filter(function (c) { return !c.token && !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !c.arenaOnly; });
     var listings = safeArr(getJSON(LS + 'listings', []));
     for (var i = 0; i < 12 && cards.length; i++) {
       var c = cards[(i * 4 + 3) % cards.length];
@@ -226,7 +226,8 @@
     TOPIC_ROOT + 'hub/rank/+',
     TOPIC_ROOT + 'hub/decks/+',
     TOPIC_ROOT + 'hub/market/+',
-    TOPIC_ROOT + 'hub/trade/+'
+    TOPIC_ROOT + 'hub/trade/+',
+    TOPIC_ROOT + 'hub/arena/+/+'   /* v71: 🏆 주간 서버 전체 랭킹 — hub/arena/{weekId}/{uid} (retained) */
   ];
 
   function hubLiveCount() {
@@ -278,6 +279,7 @@
         if (dead) return;
         publishMyRank();
         republishMine();
+        publishMyArena();
       }, 700);
     });
     c.on('message', function (topic, payload) {
@@ -345,6 +347,28 @@
         /* 60일 지난 항목 정리 */
         ranks = ranks.filter(function (r) { return now() - toInt(r.updated, 0) < HUB_TTL * 2; }).slice(-60);
         setJSON(LS + 'ranks', ranks);
+        return;
+      }
+      if (topic.indexOf(TOPIC_ROOT + 'hub/arena/') === 0) {
+        /* v71: 🏆 주간 서버 전체 랭킹 — hub/arena/{weekId}/{uid} retained */
+        var rest = topic.slice((TOPIC_ROOT + 'hub/arena/').length).split('/');
+        var wId = rest[0] || msg.weekId || '';
+        if (!/^\d{4}-W\d{2}$/.test(wId)) return;
+        var curW = arenaWeekId(), prevW = arenaPrevWeekId();
+        if (wId !== curW && wId !== prevW) return;
+        if (!msg.uid || msg.uid === myUid()) return;
+        var incA = normArenaEntry(msg, wId);
+        if (incA.wins + incA.losses <= 0 && incA.score <= 0) return;
+        var cacheA = arenaCache();
+        if (!cacheA.weeks[wId]) cacheA.weeks[wId] = {};
+        var oldA = cacheA.weeks[wId][incA.uid] || null;
+        var mergedA = mergeArenaEntry(oldA, incA);
+        var changedA = !oldA || mergedA.score !== oldA.score || mergedA.bestStreak !== oldA.bestStreak || mergedA.wins !== oldA.wins || mergedA.losses !== oldA.losses || mergedA.updated !== oldA.updated || mergedA.name !== oldA.name || mergedA.avatar !== oldA.avatar;
+        if (changedA) {
+          cacheA.weeks[wId][incA.uid] = mergedA;
+          pruneArenaCache(cacheA, curW, prevW);
+          saveArenaCache(cacheA);
+        }
         return;
       }
       if (topic.indexOf(TOPIC_ROOT + 'hub/decks/') === 0) {
@@ -712,6 +736,269 @@
     });
   };
 
+
+  /* ============================================================
+     v71: 🏆 아레나 주간 서버 전체 랭킹 · 주간 특별 보상 (웹 빌드)
+     ------------------------------------------------------------
+     · 주간 시즌: 매주 월요일 00:00:00 ~ 일요일 23:59:59 (Asia/Seoul, UTC+9) · ISO 주 코드
+     · 전체 서버 공유: 공개 MQTT 허브 토픽 hub/arena/{weekId}/{uid} (retain: true)
+       → 접속한 모든 브라우저가 이번 주 + 지난주 스냅샷을 mdweb_arena_weekly 에 병합·정렬
+     · 저장 캐시 mdweb_arena_weekly(현재 주 + 직전 주) 는 공개 허브 캐시 → v34 백업(mdweb_own_keys)에서 제외
+     · 중복 수령 1차 차단: mdweb_arena_weekly.claims[weekId][uid] · 2차 차단: 클라이언트 md_arena_weekly_claimed
+     · 허브(브로커) 미연결 시에는 로컬 기록만으로 동작하고 화면에 "연결 중 · 로컬 기록" 배지로 솔직히 표시한다.
+     ============================================================ */
+  var ARENA_WK_KEY = LS + 'arena_weekly';
+  var WEEK_MS = 7 * 24 * 3600 * 1000;
+  var KST_OFF = 9 * 3600 * 1000;
+  var ARENA_CHAMPION_CARD = 'l_arena_champion';
+  var ARENA_TITLES = {
+    arena_champion: { id: 'arena_champion', label: '🏆 주간 아레나 제왕' },
+    arena_runnerup: { id: 'arena_runnerup', label: '🥈 주간 아레나 준우승' },
+    arena_bronze: { id: 'arena_bronze', label: '🥉 주간 아레나 동메달' }
+  };
+  /* 주간 특별 보상 티어 (Option 1 종합 보상) — orig-arena.js · app.py 와 동일 규칙 */
+  var ARENA_REWARDS = [
+    { tier: 'champion', rankLabel: '1위', tierName: '🥇 챔피언', titleId: 'arena_champion', gems: 50, gold: 5000,
+      items: { protect_charm: 3, artisan_hammer: 2, rate_scroll: 3 }, card: ARENA_CHAMPION_CARD, cardFallbackGems: 30,
+      summary: '🃏 한정 신화 카드 1장 · 🏆 칭호 · 💎 50 · 💰 5,000 G · 🛡️×3 🔨×2 📜×3' },
+    { tier: 'runnerup', rankLabel: '2위', tierName: '🥈 준우승', titleId: 'arena_runnerup', gems: 30, gold: 3000,
+      items: { protect_charm: 2, artisan_hammer: 1, rate_scroll: 2 }, summary: '🥈 칭호 · 💎 30 · 💰 3,000 G · 🛡️×2 🔨×1 📜×2' },
+    { tier: 'bronze', rankLabel: '3위', tierName: '🥉 동메달', titleId: 'arena_bronze', gems: 20, gold: 2000,
+      items: { protect_charm: 1, artisan_hammer: 1, rate_scroll: 1 }, summary: '🥉 칭호 · 💎 20 · 💰 2,000 G · 🛡️×1 🔨×1 📜×1' },
+    { tier: 'top10', rankLabel: '4~10위', tierName: '🏅 TOP 10', gems: 10, gold: 1000,
+      items: { rate_scroll: 1 }, summary: '💎 10 · 💰 1,000 G · 📜×1' },
+    { tier: 'top50', rankLabel: '11~50위', tierName: '🎖 TOP 50', gems: 5, gold: 500,
+      items: { stamina_potion: 2 }, summary: '💎 5 · 💰 500 G · 🧪×2' },
+    { tier: 'participation', rankLabel: '참여 (51위 이하)', tierName: '🎁 참여 보상', gems: 0, gold: 200,
+      items: { stamina_potion: 1 }, summary: '💰 200 G · 🧪×1 (주간 1경기 이상)' }
+  ];
+  function arenaPad2(n) { return (n < 10 ? '0' : '') + n; }
+  function arenaWeekId(ms) {
+    var t = (ms == null) ? now() : Number(ms);
+    var d = new Date(t + KST_OFF);
+    var day = d.getUTCDay() || 7;
+    var th = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + (4 - day)));
+    var y = th.getUTCFullYear();
+    var jan1 = Date.UTC(y, 0, 1);
+    var wn = Math.ceil((((th.getTime() - jan1) / 86400000) + 1) / 7);
+    return y + '-W' + arenaPad2(wn);
+  }
+  function arenaNextResetAt(ms) {
+    var t = (ms == null) ? now() : Number(ms);
+    var d = new Date(t + KST_OFF);
+    var day = d.getUTCDay() || 7;
+    var addDays = 8 - day;
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + addDays) - KST_OFF;
+  }
+  function arenaPrevWeekId(ms) {
+    var t = (ms == null) ? now() : Number(ms);
+    return arenaWeekId(t - WEEK_MS);
+  }
+  function arenaCache() {
+    var c = getJSON(ARENA_WK_KEY, null);
+    if (!c || typeof c !== 'object') c = {};
+    if (!c.weeks || typeof c.weeks !== 'object') c.weeks = {};
+    if (!c.claims || typeof c.claims !== 'object') c.claims = {};
+    return c;
+  }
+  function saveArenaCache(c) { setJSON(ARENA_WK_KEY, c); }
+  function pruneArenaCache(c, cur, prev) {
+    Object.keys(c.weeks).forEach(function (w) { if (w !== cur && w !== prev) delete c.weeks[w]; });
+    Object.keys(c.claims).forEach(function (w) { if (w !== cur && w !== prev) delete c.claims[w]; });
+  }
+  function normArenaEntry(e, weekId) {
+    return {
+      uid: str(e && e.uid, 40), name: str(e && e.name, 16) || '모험가', avatar: str(e && e.avatar, 24),
+      score: Math.max(0, toInt(e && e.score, 0)), bestStreak: Math.max(0, toInt(e && e.bestStreak, 0)),
+      wins: Math.max(0, toInt(e && e.wins, 0)), losses: Math.max(0, toInt(e && e.losses, 0)),
+      updated: Math.max(0, toInt(e && e.updated, 0))
+    };
+  }
+  function mergeArenaEntry(old, inc) {
+    if (!old) return normArenaEntry(inc);
+    var out = normArenaEntry(old);
+    out.score = Math.max(out.score, toInt(inc.score, 0));
+    out.bestStreak = Math.max(out.bestStreak, toInt(inc.bestStreak, 0));
+    out.wins = Math.max(out.wins, toInt(inc.wins, 0));
+    out.losses = Math.max(out.losses, toInt(inc.losses, 0));
+    if (toInt(inc.updated, 0) >= out.updated) {
+      if (inc.name) out.name = str(inc.name, 16) || out.name;
+      if (inc.avatar != null) out.avatar = str(inc.avatar, 24);
+      out.updated = Math.max(out.updated, toInt(inc.updated, 0));
+    }
+    return out;
+  }
+  /* 정렬: 주간 점수 내림차순 → 최고 연승 내림차순 → 최근 갱신 순 */
+  function arenaSorted(map) {
+    var out = [];
+    if (map && typeof map === 'object') {
+      Object.keys(map).forEach(function (uid) {
+        var e = normArenaEntry(map[uid]);
+        e.uid = e.uid || uid;
+        if (e.wins + e.losses > 0 || e.score > 0) out.push(e);
+      });
+    }
+    out.sort(function (a, b) {
+      return (b.score - a.score) || (b.bestStreak - a.bestStreak) || (b.updated - a.updated) || (String(a.uid) < String(b.uid) ? -1 : 1);
+    });
+    return out;
+  }
+  function arenaRewardForRank(rank) {
+    rank = Math.max(1, Math.floor(Number(rank) || 0));
+    var def;
+    if (rank === 1) def = ARENA_REWARDS[0];
+    else if (rank === 2) def = ARENA_REWARDS[1];
+    else if (rank === 3) def = ARENA_REWARDS[2];
+    else if (rank <= 10) def = ARENA_REWARDS[3];
+    else if (rank <= 50) def = ARENA_REWARDS[4];
+    else def = ARENA_REWARDS[5];
+    var titleLabel = def.titleId && ARENA_TITLES[def.titleId] ? ARENA_TITLES[def.titleId].label : '';
+    return {
+      tier: def.tier, tierName: def.tierName, rank: rank, rankLabel: def.rankLabel,
+      gems: def.gems, gold: def.gold, items: clone(def.items),
+      card: def.card || null, cardFallbackGems: def.card ? def.cardFallbackGems : 0,
+      titleId: def.titleId || null, titleLabel: titleLabel, summary: def.summary
+    };
+  }
+  function arenaLocal() {
+    var w = getJSON('md_arena_weekly', null);
+    return (w && typeof w === 'object') ? w : null;
+  }
+  function arenaTopic(weekId, uid) {
+    return TOPIC_ROOT + 'hub/arena/' + weekId + '/' + String(uid || '').replace(/[^A-Za-z0-9_.-]/g, '_');
+  }
+  function arenaPub(weekId, entry) {
+    if (!entry || !entry.uid) return;
+    hubPub(arenaTopic(weekId, entry.uid), {
+      t: 'arena', weekId: weekId, uid: entry.uid, name: entry.name, avatar: entry.avatar,
+      score: entry.score, bestStreak: entry.bestStreak, wins: entry.wins, losses: entry.losses, updated: entry.updated
+    }, true);
+  }
+  function publishMyArena() {
+    var p = ensurePlayer();
+    var cur = arenaWeekId(), prev = arenaPrevWeekId();
+    var c = arenaCache();
+    var lw = arenaLocal();
+    if (lw && lw.weekId === cur && (toInt(lw.wins, 0) + toInt(lw.losses, 0)) > 0) {
+      arenaPub(cur, {
+        uid: p.uid, name: str(lw.name || p.name, 16) || '모험가', avatar: str(lw.avatar != null ? lw.avatar : getJSON('md_avatar_card', ''), 24),
+        score: toInt(lw.score, 0), bestStreak: toInt(lw.bestStreak, 0), wins: toInt(lw.wins, 0), losses: toInt(lw.losses, 0),
+        updated: toInt(lw.updated, 0) || now()
+      });
+    }
+    var prevMine = c.weeks[prev] && c.weeks[prev][p.uid];
+    if (prevMine) arenaPub(prev, prevMine);
+  }
+  function arenaRankEntry(e, rank) {
+    return { uid: e.uid, name: e.name, avatar: e.avatar, rank: rank, score: e.score, bestStreak: e.bestStreak, wins: e.wins, losses: e.losses, updated: e.updated };
+  }
+
+  handlers['arena/rank'] = function (ctx) {
+    ensureHub();
+    var cur = arenaWeekId(), prev = arenaPrevWeekId();
+    var week = str(ctx.query.get('week'), 12) || cur;
+    if (!/^\d{4}-W\d{2}$/.test(week)) week = cur;
+    var p = ensurePlayer();
+    var c = arenaCache();
+    var map = {};
+    var src = (c.weeks[week] && typeof c.weeks[week] === 'object') ? c.weeks[week] : {};
+    Object.keys(src).forEach(function (k) { map[k] = normArenaEntry(src[k]); });
+    if (week === cur) {
+      /* 내 로컬 주간 기록(아직 제출 전이거나 더 최신)을 병합 — 오프라인·신규 방문자도 내 기록은 항상 보인다 */
+      var lw = arenaLocal();
+      if (lw && lw.weekId === cur && (toInt(lw.wins, 0) + toInt(lw.losses, 0)) > 0) {
+        var mine = {
+          uid: p.uid, name: str(lw.name || p.name, 16) || '모험가', avatar: str(lw.avatar != null ? lw.avatar : getJSON('md_avatar_card', ''), 24),
+          score: toInt(lw.score, 0), bestStreak: toInt(lw.bestStreak, 0), wins: toInt(lw.wins, 0), losses: toInt(lw.losses, 0),
+          updated: toInt(lw.updated, 0) || now()
+        };
+        map[p.uid] = mergeArenaEntry(map[p.uid], mine);
+      }
+    }
+    var sorted = arenaSorted(map);
+    var entries = sorted.slice(0, 50).map(function (e, i) { return arenaRankEntry(e, i + 1); });
+    var myRank = 0, myEntry = null;
+    for (var i = 0; i < sorted.length; i++) {
+      if (sorted[i].uid === p.uid) { myRank = i + 1; myEntry = arenaRankEntry(sorted[i], myRank); break; }
+    }
+    var live = hubLiveCount();
+    return {
+      ok: true, weekId: week, prevWeekId: prev, nextResetAt: arenaNextResetAt(), serverTime: now(),
+      entries: entries, myRank: myRank, myEntry: myEntry, total: sorted.length,
+      hubLive: live, transport: live > 0 ? 'hub' : 'local'
+    };
+  };
+
+  handlers['arena/submit'] = function (ctx) {
+    ensureHub();
+    var b = ctx.body || {};
+    var cur = arenaWeekId(), prev = arenaPrevWeekId();
+    var p = ensurePlayer();
+    var week = str(b.weekId, 12) || cur;
+    if (week !== cur) return { ok: false, error: 'week_closed', weekId: cur, prevWeekId: prev, nextResetAt: arenaNextResetAt(), serverTime: now() };
+    var inc = normArenaEntry({
+      uid: p.uid, name: str(b.name, 16) || p.name, avatar: str(b.avatar, 24),
+      score: b.score, bestStreak: b.bestStreak, wins: b.wins, losses: b.losses, updated: now()
+    });
+    var c = arenaCache();
+    if (!c.weeks[cur]) c.weeks[cur] = {};
+    var old = c.weeks[cur][p.uid] || null;
+    var merged = mergeArenaEntry(old, inc);
+    var improved = !old || merged.score > old.score || merged.bestStreak > old.bestStreak || merged.wins > old.wins || merged.losses > old.losses || merged.name !== old.name || merged.avatar !== old.avatar;
+    if (improved) merged.updated = now();
+    c.weeks[cur][p.uid] = merged;
+    pruneArenaCache(c, cur, prev);
+    saveArenaCache(c);
+    arenaPub(cur, merged);
+    var sorted = arenaSorted(c.weeks[cur]);
+    var myRank = 0;
+    for (var i = 0; i < sorted.length; i++) if (sorted[i].uid === p.uid) { myRank = i + 1; break; }
+    return { ok: true, weekId: cur, prevWeekId: prev, entry: merged, myRank: myRank, total: sorted.length, nextResetAt: arenaNextResetAt(), serverTime: now(), hubLive: hubLiveCount() };
+  };
+
+  handlers['arena/claim-status'] = function (ctx) {
+    ensureHub();
+    var prev = arenaPrevWeekId();
+    var week = str(ctx.query.get('week'), 12) || prev;
+    var p = ensurePlayer();
+    var c = arenaCache();
+    if (week !== prev) {
+      return { ok: true, weekId: prev, claimed: false, claim: null, rank: 0, entry: null, total: 0, reward: null, serverTime: now(), hubLive: hubLiveCount() };
+    }
+    var sorted = arenaSorted(c.weeks[prev] || {});
+    var rank = 0, entry = null;
+    for (var i = 0; i < sorted.length; i++) if (sorted[i].uid === p.uid) { rank = i + 1; entry = arenaRankEntry(sorted[i], rank); break; }
+    var claim = (c.claims[prev] && c.claims[prev][p.uid]) ? c.claims[prev][p.uid] : null;
+    var reward = rank > 0 ? arenaRewardForRank(rank) : null;
+    return {
+      ok: true, weekId: prev, prevWeekId: prev, claimed: !!claim, claim: claim, rank: rank, entry: entry,
+      total: sorted.length, reward: claim ? (claim.reward || reward) : reward, serverTime: now(), hubLive: hubLiveCount(), transport: hubLiveCount() > 0 ? 'hub' : 'local'
+    };
+  };
+
+  handlers['arena/claim'] = function (ctx) {
+    ensureHub();
+    var b = ctx.body || {};
+    var cur = arenaWeekId(), prev = arenaPrevWeekId();
+    var p = ensurePlayer();
+    var week = str(b.weekId, 12) || prev;
+    if (week !== prev) return { ok: false, error: 'not_claimable', weekId: prev, serverTime: now() };
+    var c = arenaCache();
+    if (!c.claims[week]) c.claims[week] = {};
+    if (c.claims[week][p.uid]) return { ok: false, error: 'already_claimed', claim: c.claims[week][p.uid], weekId: week };
+    var sorted = arenaSorted(c.weeks[week] || {});
+    var idx = -1;
+    for (var i = 0; i < sorted.length; i++) if (sorted[i].uid === p.uid) { idx = i; break; }
+    if (idx < 0) return { ok: false, error: 'no_entry', weekId: week };
+    var rank = idx + 1;
+    var reward = arenaRewardForRank(rank);
+    var claim = { rank: rank, tier: reward.tier, tierName: reward.tierName, reward: reward, claimedAt: now() };
+    c.claims[week][p.uid] = claim;
+    pruneArenaCache(c, cur, prev);
+    saveArenaCache(c);
+    return { ok: true, weekId: week, rank: rank, total: sorted.length, tier: reward.tier, tierName: reward.tierName, reward: reward, claim: claim, serverTime: now() };
+  };
+
   /* ---------- 공유 덱 ---------- */
   handlers['decks'] = function (ctx) {
     ensureHub(); ensureSeeded();
@@ -950,6 +1237,8 @@
     if (MD.CARD && MD.CARD[card_id] && MD.CARD[card_id].forgeOnly) return { ok: false, error: 'forge_exclusive' };
     /* v66: 🎄 이벤트 한정(eventOnly) 카드도 거래소 판매·교환 불가 */
     if (MD.CARD && MD.CARD[card_id] && MD.CARD[card_id].eventOnly) return { ok: false, error: 'event_exclusive' };
+    /* v71: 🏆 아레나 한정(arenaOnly) 카드도 거래소 판매 불가 */
+    if (MD.CARD && MD.CARD[card_id] && MD.CARD[card_id].arenaOnly) return { ok: false, error: 'arena_exclusive' };
     if (!card_id) fail(400, 'no_card');
     if (price < 10 || price > 99999) fail(400, 'bad_price');
     var p = ensurePlayer();
@@ -1019,6 +1308,8 @@
     if ((MD.CARD && MD.CARD[offer_card] && MD.CARD[offer_card].forgeOnly) || (MD.CARD && MD.CARD[want_card] && MD.CARD[want_card].forgeOnly)) return { ok: false, error: 'forge_exclusive' };
     /* v66: 🎄 이벤트 한정(eventOnly) 카드도 카드 교환 불가 */
     if ((MD.CARD && MD.CARD[offer_card] && MD.CARD[offer_card].eventOnly) || (MD.CARD && MD.CARD[want_card] && MD.CARD[want_card].eventOnly)) return { ok: false, error: 'event_exclusive' };
+    /* v71: 🏆 아레나 한정(arenaOnly) 카드도 카드 교환 불가 */
+    if ((MD.CARD && MD.CARD[offer_card] && MD.CARD[offer_card].arenaOnly) || (MD.CARD && MD.CARD[want_card] && MD.CARD[want_card].arenaOnly)) return { ok: false, error: 'arena_exclusive' };
     if (!to_name || !offer_card || !want_card) fail(400, 'missing');
     var p = ensurePlayer();
     if (p.name === to_name) return { ok: false, error: 'self_trade' };
@@ -1151,6 +1442,11 @@
         return { live: hubLiveCount(), clients: out, started: hub.started };
       },
       wait: function (ms) { ensureHub(); return hubWait(ms || 4000); }
+    },
+    arena: {
+      weekId: arenaWeekId, prevWeekId: arenaPrevWeekId, nextResetAt: arenaNextResetAt,
+      cache: arenaCache, sorted: function (week) { var c = arenaCache(); return arenaSorted(c.weeks[week || arenaWeekId()] || {}); },
+      live: function () { return hubLiveCount(); }
     },
     room: {
       connStatus: function (code) {

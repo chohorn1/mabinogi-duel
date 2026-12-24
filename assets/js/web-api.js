@@ -188,7 +188,7 @@
     setJSON(LS + 'decks', decks);
 
     /* 거래소 시드 — NPC 판매 상품 12종 (v13: 👑 보스 한정 카드 · v58: ⚗️ 공방 전용(forgeOnly) 카드는 거래소에 등장하지 않는다) */
-    var cards = MD.CARDS.filter(function (c) { return !c.token && !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly; });
+    var cards = MD.CARDS.filter(function (c) { return !c.token && !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly; });
     var listings = safeArr(getJSON(LS + 'listings', []));
     for (var i = 0; i < 12 && cards.length; i++) {
       var c = cards[(i * 4 + 3) % cards.length];
@@ -948,6 +948,8 @@
     if (rarity === 'mythic' || card_id === 's_dormammu') return { ok: false, error: 'attendance_exclusive' };
     /* v58: ⚗️ 공방 전용(forgeOnly) 카드는 거래소 판매·교환 불가 */
     if (MD.CARD && MD.CARD[card_id] && MD.CARD[card_id].forgeOnly) return { ok: false, error: 'forge_exclusive' };
+    /* v66: 🎄 이벤트 한정(eventOnly) 카드도 거래소 판매·교환 불가 */
+    if (MD.CARD && MD.CARD[card_id] && MD.CARD[card_id].eventOnly) return { ok: false, error: 'event_exclusive' };
     if (!card_id) fail(400, 'no_card');
     if (price < 10 || price > 99999) fail(400, 'bad_price');
     var p = ensurePlayer();
@@ -1015,6 +1017,8 @@
     if (offer_card === 's_dormammu' || want_card === 's_dormammu') return { ok: false, error: 'attendance_exclusive' };
     /* v58: ⚗️ 공방 전용(forgeOnly) 카드는 거래소 판매·교환 불가 */
     if ((MD.CARD && MD.CARD[offer_card] && MD.CARD[offer_card].forgeOnly) || (MD.CARD && MD.CARD[want_card] && MD.CARD[want_card].forgeOnly)) return { ok: false, error: 'forge_exclusive' };
+    /* v66: 🎄 이벤트 한정(eventOnly) 카드도 카드 교환 불가 */
+    if ((MD.CARD && MD.CARD[offer_card] && MD.CARD[offer_card].eventOnly) || (MD.CARD && MD.CARD[want_card] && MD.CARD[want_card].eventOnly)) return { ok: false, error: 'event_exclusive' };
     if (!to_name || !offer_card || !want_card) fail(400, 'missing');
     var p = ensurePlayer();
     if (p.name === to_name) return { ok: false, error: 'self_trade' };

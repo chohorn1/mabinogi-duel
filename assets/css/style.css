@@ -2472,3 +2472,48 @@ img{display:block; -webkit-user-drag:none;}
 
 /* ===================== v63: 전투 중 커스텀 융합 제거 (원작 전장 룰) =====================
    fuse-cand 금색 테두리 · 융합 배지 · 🤝 융합 가능 힌트는 v63에서 제거됐다 (보조 영구 공방은 orig-forge.js). */
+
+/* ============================================================
+   v66 🎄 2026 크리스마스 이벤트 — 특별 신화 「성탄의 약속」
+   카드 씰 · 배지 · 상세 획득처 박스 · 수령 축하 모달 (금박·레드)
+   ============================================================ */
+.card > .xmas-event-seal{
+  position:absolute; left:3.2cqw; top:30.4cqw; z-index:15;
+  display:inline-flex; align-items:center; gap:.35cqw; max-width:calc(100% - 6.4cqw);
+  font-family:var(--f-body); font-weight:900; font-size:3.05cqw; line-height:1.1; letter-spacing:-.01em;
+  padding:.5cqw 1.55cqw; border-radius:99cqw; color:#fff6dc; white-space:nowrap;
+  background:linear-gradient(180deg,#c22a3e,#8b1628 55%,#5c0d1a);
+  border:.3cqw solid #ffd76a;
+  box-shadow:0 .45cqw 1cqw rgba(0,0,0,.65), 0 0 1.3cqw rgba(255,180,80,.55);
+  pointer-events:none;
+}
+.xmas-badge{
+  display:inline-flex; align-items:center; gap:.35em; padding:.28em .8em; border-radius:99px;
+  font-family:var(--f-head); font-weight:800; font-size:12px; letter-spacing:.02em; line-height:1.1;
+  color:#fff6dc; background:linear-gradient(90deg,#8b1628,#c22a3e 48%,#8b1628);
+  border:1px solid #ffd76a; box-shadow:0 0 10px rgba(200,40,60,.45), inset 0 1px 0 rgba(255,255,255,.25);
+  white-space:nowrap;
+}
+.xmas-badge.sm{font-size:10.5px; padding:.2em .62em;}
+.detail-excl-box.xmas-excl-box{
+  background:linear-gradient(135deg, rgba(194,42,62,.18), rgba(255,215,106,.16) 52%, rgba(139,22,40,.18));
+  border-color:rgba(255,215,106,.6); box-shadow:inset 0 1px 0 rgba(255,255,255,.14), 0 0 14px rgba(255,170,80,.22);
+}
+.detail-excl-box.xmas-excl-box .dex-note b{color:#ffe3a0;}
+.modal.orig-card-detail .detail-excl-box.xmas-excl-box{background:#fdf1dc; border-color:#d8a53a; box-shadow:none;}
+.modal.orig-card-detail .detail-excl-box.xmas-excl-box .dex-main{color:#6b1a1a;}
+.modal.orig-card-detail .detail-excl-box.xmas-excl-box .dex-note{color:#6b4a2a;}
+.modal.orig-card-detail .detail-excl-box.xmas-excl-box .dex-note b{color:#8b1628;}
+.modal.orig-card-detail .xmas-badge{box-shadow:none;}
+
+/* 🎄 이벤트 수령 축하 모달 */
+.modal.xmas-gift-modal{border:1px solid #ffd76a; box-shadow:0 0 0 1px rgba(255,215,106,.35), 0 18px 50px rgba(0,0,0,.6), 0 0 34px rgba(200,40,60,.35);}
+.xmas-gift-celebration{display:flex; flex-direction:column; align-items:center; text-align:center;}
+.xmas-gift-celebration .xmas-snow{font-size:14px; letter-spacing:.35em; color:#ffd76a; opacity:.95; margin-bottom:2px;}
+.xmas-gift-celebration h3{font-family:var(--f-head); font-size:21px; color:#ffe9b0; margin:2px 0 4px; letter-spacing:.01em;}
+.xmas-gift-sub{font-size:13.5px; color:#f3ead6; margin-bottom:10px;}
+.xmas-gift-sub b{color:#ffd76a;}
+.xmas-gift-card{display:flex; justify-content:center; margin:2px 0 8px;}
+.xmas-gift-desc{font-size:12.5px; line-height:1.55; color:#ffe3a0; font-weight:700;}
+.xmas-gift-note{font-size:11.5px; color:var(--dim); margin:6px 0 12px;}
+.xmas-gift-celebration .modal-actions{width:100%; justify-content:center;}

@@ -19,7 +19,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v65';
+  O.VERSION = 'v66';
 
   /* ---------------- v47: 원작 요일 효과 옵션 토글 (기본 OFF · 스토리/PvP 제외) ---------------- */
   O.DAY_KEY = 'md_orig_dayeffect';
@@ -252,7 +252,7 @@
         row('market', IC.market, '거래소', '') +
         row('craft', IC.craft, '카드 조합소', '✦ ' + fmt(w.starlight)) +
       '</div>' +
-      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v65<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
+      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v66<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
   };
 
   function handleSheetAction(act) {
@@ -374,6 +374,11 @@
     }).join('');
 
     const ticker = '카드 ' + MD.CARDS.length + ' / 1,000장 · 오늘도 듀얼! · 출석 ' + attSt.day + '/31' + (claimable ? ' · 받을 일일 미션 ' + claimable + '개' : '') + ' · 도감 ' + coll + '/' + MD.CARDS.length;
+    /* v66: 🎄 2026 크리스마스 이벤트 — 아직 안 받았으면 금박·레드 배너, 수령 후엔 컴팩트 수령 완료 칩 */
+    const xmasClaimed = !!(C && C.xmasGiftClaimed && C.xmasGiftClaimed());
+    const xmasBannerHTML = xmasClaimed
+      ? '<button type="button" class="orig-xmas-done" id="orig-xmas-done" title="성탄의 약속 카드 상세 보기"><span class="oxd-tag">🎄</span><span class="oxd-txt">크리스마스 이벤트 · 「성탄의 약속」 수령 완료</span><span class="oxd-go">카드 보기 ▶</span></button>'
+      : '<button type="button" class="orig-xmas-banner" id="orig-xmas-banner" aria-label="2026 크리스마스 이벤트 — 특별 신화 성탄의 약속 받기"><span class="oxb-tag">🎄</span><span class="oxb-txt">2026 크리스마스 이벤트 · 특별 신화 「성탄의 약속」 받기</span><span class="oxb-go">받기 ▶</span></button>';
 
     el.innerHTML =
       '<div class="orig-lobby" id="orig-lobby">' +
@@ -422,6 +427,7 @@
         '<section class="orig-paper">' +
           '<div class="orig-paper-inner">' +
             '<div class="orig-ticker" id="orig-ticker"><span class="orig-ticker-tag">공지</span><span class="orig-ticker-track">' + esc(ticker) + '</span></div>' +
+            xmasBannerHTML +
             '<button type="button" class="orig-event" id="orig-event-banner">' +
               '<span class="oe-tag">이벤트</span>' +
               '<span class="oe-txt">일일 미션 · 31일 출석 보상' + (claimable ? ' — 받을 보상 ' + claimable + '개!' : ' — 매일 보상을 챙기세요!') + '</span>' +
@@ -454,6 +460,19 @@
     bind('orig-menu-btn', function () { clickSfx(); O.openSheet(); });
     bind('orig-season-banner', function () { clickSfx(); UI().show('story'); });
     bind('orig-event-banner', function () { clickSfx(); UI().show('missions'); });
+    /* v66: 🎄 2026 크리스마스 이벤트 — 배너 클릭 시 1장 수령 + 축하 모달 → 로비 재렌더(수령 완료 칩으로 축소) */
+    bind('orig-xmas-banner', function () {
+      clickSfx();
+      const res = (C && C.claimXmasGift) ? C.claimXmasGift() : { ok: false, error: 'no_api' };
+      if (res && res.ok) {
+        if (MD.Screens && MD.Screens.openXmasGift) MD.Screens.openXmasGift(res);
+        else if (MD.UI && MD.UI.toast) MD.UI.toast('🎄 특별 신화 카드 「성탄의 약속」을 받았습니다');
+      } else if (MD.UI && MD.UI.toast) {
+        MD.UI.toast(res && res.error === 'already' ? '🎄 성탄의 약속은 이미 받았습니다' : '🎄 이벤트 카드를 받을 수 없습니다');
+      }
+      O.renderLobby(el);
+    });
+    bind('orig-xmas-done', function () { clickSfx(); if (MD.UI && MD.UI.showCardDetail) MD.UI.showCardDetail('l_christmas_promise', { curLv: 1 }); });
     bind('orig-shop-link', function () { clickSfx(); UI().show('shop'); });
     bind('orig-quick-btn', function () { clickSfx(); if (MD.Screens && MD.Screens.openQuickModal) MD.Screens.openQuickModal(); });
     bind('orig-rental-btn', function () { clickSfx(); O.openRentalModal(); });
@@ -484,7 +503,7 @@
   O.rollRentalDeck = function () {
     const C = Core();
     const base = MD.CARDS.filter(function (c) {
-      return !c.storyOnly && !c.attendanceOnly && !c.forgeOnly && !(C && C.isCardMasked && C.isCardMasked(c.id, c));
+      return !c.storyOnly && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !(C && C.isCardMasked && C.isCardMasked(c.id, c));
     });
     const owned = base.filter(function (c) { return C && C.hasCard && C.hasCard(c.id); });
     const pool = owned.length >= 12 ? owned : base;

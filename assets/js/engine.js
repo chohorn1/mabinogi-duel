@@ -113,7 +113,7 @@
       holySword: null, holyJudgment: null, manaOverload: null, attackDelay: 0, rootRot: null, killHarvest: null, obsidianRage: false, obsidianBleed: null,
       /* v56: 순환·조건부 변신 패시브 (스카하 · 타르라크 · 데이빗 · 유르겐 · 한조) */
       transformAfterTurns: null, transformTurns: 0, transformJustSet: false, fatalUsed: false, immortalMin1: false,
-      onAttackMaxHpGrow: 0, turnHeal: 0, turnHealFull: false, turnEndFrontDmg: 0,
+      onAttackMaxHpGrow: 0, turnHeal: 0, turnHealFull: false, turnHealAllAlly: 0, turnEndFrontDmg: 0,
       witchHarvest: null, onFatalTransform: null, onSpellTargetSwapLog: null, formOf: null,
       summonedTurn: state.turn, fresh: true, attacked: false, tag: opts.tag || ''
     };
@@ -165,6 +165,8 @@
       c.onAttackMaxHpGrow = Lc.onAttackMaxHpGrow || 0;
       c.turnHeal = Lc.turnHeal || 0;
       c.turnHealFull = !!Lc.turnHealFull;
+      /* v66: 성탄의 약속 — 매 내 턴 시작 시 아군 전체(자신 포함) 체력 +N */
+      c.turnHealAllAlly = Lc.turnHealAllAlly || 0;
       c.turnEndFrontDmg = Lc.turnEndFrontDmg || 0;
       c.witchHarvest = Lc.witchHarvest ? Object.assign({}, Lc.witchHarvest) : null;
       c.onFatalTransform = Lc.onFatalTransform ? Object.assign({}, Lc.onFatalTransform) : null;
@@ -641,6 +643,18 @@
         const bTHF = c.hp; c.hp = c.maxHp;
         emit(state, { t: 'heal', p: idx, lane, amount: c.hp - bTHF, hp: c.hp });
         if (c.hp > bTHF) applyHealBuff(state, idx, lane);
+      }
+      /* v66: 성탄의 약속 — 매 내 턴 시작 시 아군 전체(자신 포함) 체력 +N (turnHealAllAlly · 침묵 시 무효) */
+      if (c.turnHealAllAlly > 0 && !c.silenced && c.hp > 0) {
+        const amtHA = c.turnHealAllAlly;
+        livingAllies(state, idx).forEach(function (l) {
+          const a = p.lanes[l]; if (!a || a.hp <= 0 || a.hp >= a.maxHp) return;
+          const bHA = a.hp; a.hp = Math.min(a.maxHp, a.hp + amtHA);
+          if (a.hp > bHA) {
+            emit(state, { t: 'heal', p: idx, lane: l, amount: a.hp - bHA, hp: a.hp, xmas: true });
+            applyHealBuff(state, idx, l);
+          }
+        });
       }
       /* v37: 성역의 파수꾼 — 턴 시작 시 영웅 치유 */
       if (c.turnHealHero) healHero(state, idx, c.turnHealHero);
@@ -1439,7 +1453,7 @@
               c.holySword = null; c.holyJudgment = null; c.manaOverload = null; c.attackDelay = 0; c.rootRot = null; c.killHarvest = null; c.obsidianRage = false; c.obsidianBleed = null;
               /* v56: 순환·조건부 변신 패시브도 침묵으로 해제 */
               c.transformAfterTurns = null; c.transformTurns = 0; c.transformJustSet = false;
-              c.immortalMin1 = false; c.onAttackMaxHpGrow = 0; c.turnHeal = 0; c.turnHealFull = false; c.turnEndFrontDmg = 0;
+              c.immortalMin1 = false; c.onAttackMaxHpGrow = 0; c.turnHeal = 0; c.turnHealFull = false; c.turnHealAllAlly = 0; c.turnEndFrontDmg = 0;
               c.witchHarvest = null; c.onFatalTransform = null; c.onSpellTargetSwapLog = null;
               emit(state, { t: 'silence', p: en, lane: ctx.targetLane });
             }
@@ -2665,6 +2679,8 @@
         if (L.spellTrigger) val += 1.2;
         if (L.spellReflect) val += 0.5;
         if (L.turnHealHero) val += L.turnHealHero * 0.7;
+        /* v66: 성탄의 약속 — 매 턴 아군 전체 회복 가치 */
+        if (L.turnHealAllAlly) val += L.turnHealAllAlly * 0.55 * Math.max(1, livingAllies(state, pIdx).length);
         if (L.healBuff) val += 0.8;
         if (L.atkPerGrave) val += 0.8;
         if (L.onEnemyDeath) val += 1.0;

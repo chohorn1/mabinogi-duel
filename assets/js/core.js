@@ -424,6 +424,32 @@
     Core.saveAttendance(st);
     return { ok: true, day: next, reward: Core.attendanceReward(next), got: got, state: st, complete: next >= 31 };
   };
+  /* ---------- v66: 🎄 2026 크리스마스 이벤트 — 특별 신화 「성탄의 약속」 1장 지급 ----------
+     · localStorage['md_xmas_2026_gift'] 플래그가 없으면 로비 상단 이벤트 배너에서 1장 수령(자동 지급 아님).
+     · xmasGiftClaimed()   — 이미 수령했는지 (true 또는 { claimed:true } 둘 다 인정)
+     · canClaimXmasGift()  — 아직 안 받았으면 true
+     · claimXmasGift()     — l_christmas_promise 1장 지급 + md_xmas_2026_gift 저장 (재호출·재로딩 시 중복 지급 0)
+     · 기존 카드/저장값은 건드리지 않고 Core.addCard 만 사용 · md_ 접두사라 v34 백업에도 자동 포함된다. */
+  Core.XMAS_GIFT_KEY = 'md_xmas_2026_gift';
+  Core.XMAS_GIFT_CARD = 'l_christmas_promise';
+  Core.xmasGiftClaimed = function () {
+    let v = null;
+    try { v = S.get(Core.XMAS_GIFT_KEY, null); } catch (e) { v = null; }
+    if (v === true) return true;
+    return !!(v && typeof v === 'object' && v.claimed);
+  };
+  Core.canClaimXmasGift = function () { return !Core.xmasGiftClaimed(); };
+  Core.claimXmasGift = function () {
+    if (Core.xmasGiftClaimed()) return { ok: false, error: 'already' };
+    const def = MD.CARD[Core.XMAS_GIFT_CARD];
+    if (!def) return { ok: false, error: 'no_card' };
+    const res = Core.addCard(Core.XMAS_GIFT_CARD);
+    let at = '';
+    try { at = new Date().toISOString(); } catch (e) { at = ''; }
+    S.set(Core.XMAS_GIFT_KEY, { claimed: true, at: at, card: Core.XMAS_GIFT_CARD });
+    return { ok: true, card: def, id: Core.XMAS_GIFT_CARD, isNew: !!res.isNew, starlight: res.starlight || 0, count: Core.owned[Core.XMAS_GIFT_CARD] || 0 };
+  };
+
   /* ---------- v26: 🎚️ 스토리 난이도 1~10단계 (localStorage['md_story_diff_level'] · 기본 6단계 ×1.12) ----------
      · storyDiffLevel()      — 저장된 단계(1~10), 없으면 기본 6
      · setStoryDiffLevel(lv) — 1~10 으로 정규화해 즉시 저장
@@ -943,6 +969,7 @@
     const out = [];
     (MD.CARDS || []).forEach(function (c) {
       if (!c || c.attr !== def.attr) return;
+      if (c.eventOnly) return;   /* v66: 🎄 이벤트 한정 카드는 공방 재료로 사용하지 않는다 */
       const owned = Core.ownCount(c.id);
       if (owned <= 0) return;
       const reserve = (c.id === cardId) ? 1 : 0;   /* 원본 1장은 진화에 쓰고 남는 여분만 재료 가능 */
@@ -1846,7 +1873,7 @@
     /* v13: 👑 보스 한정(storyOnly) 카드는 rarity 'boss' 이면서 storyOnly — 뽑기 어디에서도 절대 등장하지 않는다
        v26: 📅 출석 한정(attendanceOnly) 카드(도르마무)도 팩·조합소·아레나·거래소 등장 0%
        v58: ⚗️ 공방 전용(forgeOnly) 카드 10장도 모든 팩·조합소·아레나·상점 등장 0% — 오직 영구 공방 합성/진화로만 획득 */
-    const rollable = c => !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly;
+    const rollable = c => !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly;   /* v66: 🎄 이벤트 한정(eventOnly) 카드도 팩 등장 0% */
     const pool = MD.CARDS.filter(c => rollable(c) && (!pack.attr || c.attr === pack.attr));
     /* ✦ 태초(primordial)는 일반 등급 확률표(odds)에 넣지 않는다.
        오직 pack.primordialOdds(카드 1장당 %)의 별도 독립 추첨으로만 등장하며,
@@ -1877,7 +1904,7 @@
   /* ---------- ⚗️ 카드 조합소 — 상위 등급 확정 조합 (✦ 태초·👑 보스는 절대 나오지 않음) ---------- */
   Core.rollCraft = function (toRarity) {
     if (!toRarity || toRarity === 'primordial' || toRarity === 'boss' || toRarity === 'mythic') return null;   // ✦ 태초 · 👑 보스 · 📅 초월은 조합 불가
-    const pool = MD.CARDS.filter(c => c.rarity === toRarity && c.rarity !== 'primordial' && c.rarity !== 'boss' && c.rarity !== 'mythic' && !c.storyOnly && !c.attendanceOnly && !c.forgeOnly);
+    const pool = MD.CARDS.filter(c => c.rarity === toRarity && c.rarity !== 'primordial' && c.rarity !== 'boss' && c.rarity !== 'mythic' && !c.storyOnly && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly);
     if (!pool.length) return null;
     const unowned = pool.filter(c => !Core.hasCard(c.id));      // 미보유 우선
     const pick = unowned.length ? unowned : pool;               // 전부 보유 시 중복

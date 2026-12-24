@@ -104,6 +104,7 @@
       ((rarity === 'epic' || rarity === 'legend' || rarity === 'hero' || rarity === 'primordial' || rarity === 'boss' || rarity === 'mythic') ? ' gloss' : '');
     if (def && def.storyOnly) el.classList.add('story-only');
     if (def && def.forgeOnly) el.classList.add('forge-only-card');
+    if (def && def.eventOnly) el.classList.add('xmas-event-card');   /* v66: 🎄 2026 크리스마스 이벤트 한정 */
     if (vtag) { el.classList.add('has-variant', 'v-' + (vKind || 'attr')); el.dataset.variant = vtag; }
     if (isMasked) { el.classList.add('card-hidden-mask'); el.dataset.hiddenMask = '1'; }
     if (opt.w != null) el.style.setProperty('--w', typeof opt.w === 'number' ? opt.w + 'px' : opt.w);
@@ -169,6 +170,7 @@
       (isBoss ? `<div class="boss-badge">👑 보스 👑</div>` : '') +
       ((def && def.attendanceOnly) ? `<div class="myth-badge">📅 출석 한정 📅</div>` : '') +
       ((def && def.forgeOnly) ? `<div class="forge-only-seal" data-forge-kind="${UI.esc(def.forgeKind || '')}">⚗️ 공방 전용</div>` : '') +
+      ((def && def.eventOnly) ? `<div class="xmas-event-seal">🎄 크리스마스 이벤트</div>` : '') +
       (vtag ? `<div class="variant-badge vb-${vKind}${vBlocked ? ' blocked' : ''}" title="${UI.esc(MD.variantTagTitle ? MD.variantTagTitle(vtag) : ('변종 ' + vtag))}">${vKind === 'attr' ? `<i class="vb-dot" style="background:${(MD.ATTRS[vtag] || {}).color || '#fff'}"></i>${UI.esc(MD.ATTRS[vtag] ? MD.ATTRS[vtag].name : vtag)}<small>${UI.esc(vtag)}</small>` : ('🧬 ' + UI.esc(vtag === '+1' ? '+1' : '−1'))}</div>` : '') +
       `<div class="fc tl"></div><div class="fc tr"></div><div class="fc bl"></div><div class="fc br"></div>` +
       `<div class="foil"></div>`;
@@ -348,7 +350,13 @@
         : `<b class="dex-main">획득처: ⚗️ 합성·진화 공방 — 영구 합성 (💰${(MD.Core && MD.Core.FORGE_FUSE_COST ? MD.Core.FORGE_FUSE_COST : 200).toLocaleString()}G · 성공 ${forgeRate}%)</b>` +
           `<span class="dex-note">보석 뽑기 · 부스터 팩 · 상점 · 카드 조합소 · 아레나 드래프트 · 거래소 · 전투 중 융합에서는 획득·등장할 수 없습니다. <b>공방에서 재료 카드 2장을 영구 합성</b>해야만 얻을 수 있는 전용 카드!${forgeHigh ? ' <b>🔥 실패 시 재료 2장 모두 소멸!</b>' : ''}</span>`) +
       `</div>` : '';
-    const exclBox = forgeExclBox || (def.attendanceOnly ? `<div class="detail-excl-box att-excl-box">` +
+    /* v66: 🎄 2026 크리스마스 이벤트 한정 — 획득처 안내 */
+    const xmasExclBox = def.eventOnly ? `<div class="detail-excl-box xmas-excl-box">` +
+      `<span class="xmas-badge">🎄 크리스마스 이벤트</span>` +
+      `<b class="dex-main">획득처: 🎄 2026 크리스마스 이벤트 — 로비 이벤트 배너에서 1장 확정 지급</b>` +
+      `<span class="dex-note">팩 뽑기 · 카드 조합소 · 아레나 드래프트 · 거래소 · 일일 미션 보상 등에서는 등장하지 않는 이벤트 한정 카드입니다. 도감 · 덱 편성 · 전투 · 변종(+1/-1/속성) 조회는 정상 동작합니다.</span>` +
+      `</div>` : '';
+    const exclBox = forgeExclBox || xmasExclBox || (def.attendanceOnly ? `<div class="detail-excl-box att-excl-box">` +
       `<span class="att-badge">📅 출석 한정</span>` +
       `<b class="dex-main">획득처: 31일 출석 보상 최종일 — 31일차 확정 지급</b>` +
       `<span class="dex-note">팩 · 카드 조합소 · 아레나 드래프트 · 거래소에서는 획득할 수 없습니다. 매일 1회(한국 시간 자정 기준) 출석하여 <b>31일</b>을 채우면 반드시 얻을 수 있습니다.</span>` +
@@ -374,6 +382,7 @@
           (def.attendanceOnly ? ` <span class="att-badge sm">📅 출석 한정</span>` : '') +
           (def.storyOnly ? ` <span class="boss-excl-badge sm">👑 보스 한정</span>` : '') +
           (def.forgeOnly ? ` <span class="forge-only-badge sm" data-forge-kind="${UI.esc(def.forgeKind || '')}">⚗️ 공방 전용 · ${forgeKindLbl}</span>` : '') +
+          (def.eventOnly ? ` <span class="xmas-badge sm">🎄 크리스마스 이벤트</span>` : '') +
           (def.timeWarpTo ? ` <span class="chip elem-chip warp-chip">⏳ 시간 돌리기 → ${UI.esc((MD.TOKENS[def.timeWarpTo] || MD.CARD[def.timeWarpTo] || {}).name || '천년용')}</span>` : '') +
           (def.timeAegis ? ` <span class="chip elem-chip warp-chip">⏳ 시간의 가호 — 내 크리처 노화 면역</span>` : '') + `</div>` +
         cats +

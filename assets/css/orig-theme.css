@@ -2024,3 +2024,28 @@ button.orig-stamina:active{transform:translateY(1px);}
 .vsb-booster .vsb-b-info b{ font-size:12.5px; color:#e9deff; }
 .vsb-booster .vsb-b-info span{ font-size:10.5px; color:#cfd2e8; line-height:1.4; }
 .vsb-note{ font-size:10.5px; color:#a9a3c4; line-height:1.45; }
+
+/* ============================================================
+   v66 🎄 2026 크리스마스 이벤트 — 로비 상단 이벤트 배너(금박·레드) / 수령 완료 칩
+   ============================================================ */
+.orig-xmas-banner{
+  display:flex; align-items:center; gap:8px; width:100%; min-height:50px; padding:5px 10px; border-radius:10px;
+  background:linear-gradient(90deg,#5c0d1a 0%,#8b1628 46%,#a8342a 72%,#5c0d1a 100%);
+  border:1px solid #ffd76a; color:#fff3d8; text-align:left; position:relative; overflow:hidden;
+  box-shadow:0 2px 8px rgba(0,0,0,.28), 0 0 16px rgba(255,190,90,.28), inset 0 1px 0 rgba(255,255,255,.18);
+}
+.orig-xmas-banner::after{content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(115deg, transparent 30%, rgba(255,224,150,.28) 46%, transparent 62%);}
+.orig-xmas-banner .oxb-tag{flex:0 0 auto; font-size:17px; line-height:1;}
+.orig-xmas-banner .oxb-txt{flex:1 1 auto; min-width:0; font-family:var(--f-head); font-size:12px; font-weight:800; color:#fff6dc;
+  line-height:1.22; white-space:normal; word-break:keep-all; overflow:visible; text-shadow:0 1px 0 rgba(0,0,0,.45);}
+.orig-xmas-banner .oxb-go{flex:0 0 auto; font-size:11px; font-weight:800; color:#3a1a06; background:linear-gradient(180deg,#ffe9a8,#ffc94d);
+  border-radius:99px; padding:4px 8px; box-shadow:0 1px 3px rgba(0,0,0,.3);}
+.orig-xmas-banner:active{transform:translateY(1px);}
+.orig-xmas-done{
+  display:flex; align-items:center; gap:6px; width:100%; min-height:34px; padding:0 10px; border-radius:9px;
+  background:rgba(60,38,26,.62); border:1px solid rgba(255,215,106,.35); color:#e9dcc0; text-align:left; opacity:.92;
+}
+.orig-xmas-done .oxd-tag{flex:0 0 auto; font-size:13px;}
+.orig-xmas-done .oxd-txt{flex:1 1 auto; min-width:0; font-size:11.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-xmas-done .oxd-go{flex:0 0 auto; font-size:10.5px; color:#ffd76a;}

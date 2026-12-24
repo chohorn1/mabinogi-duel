@@ -1,4 +1,4 @@
-/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v66)
+/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v67)
    · 페이지 이동(navigate)과 .html · .js · .css · .webmanifest: 네트워크 우선.
      fetch(req, { cache: 'no-cache' }) 로 서버에 재확인 → 성공 시 캐시 갱신, 오프라인 실패 시에만 캐시 폴백.
    · 이미지(.webp · .png · .jpg · .jpeg · .svg): 캐시 우선(빠른 로딩 · 용량 절약).
@@ -18,10 +18,11 @@
    · v64: 🔧 +1 변종 Lv.4 능력치·효과 실제 스케일링 핫픽스(data.js · engine.js · dom.js · screens.js · screens2.js · index.html · app.py · orig-ui/orig-arena/orig-social/orig-forge/orig-quest O.VERSION) — Lv.3→Lv.4 외삽(크리처 공/방/체·효과 수치·패시브·키워드·문구 숫자·변신 폼 토큰) + 변종 레벨 표 표시 — CACHE 이름만 v64 로 올림(정책 변화 없음).
    · v65: 🐉 어린용·천년용·시간 돌리기·원소 상성 팩(data.js · engine.js · battle.js · dom.js · style.css · cards/*.webp 7장 · 미니 cards-art-o.js append · index.html · app.py) — 원소 상성(water 면역 · earth/fire 50% 경감) + 시간 돌리기(timeWarp) — CACHE 이름만 v65 로 올림(정책 변화 없음).
    · v66: 🎄 2026 크리스마스 이벤트 — 특별 신화 「성탄의 약속」(data.js · engine.js · core.js · dom.js · screens.js · screens2.js · orig-ui.js · orig-quest.js · orig-arena.js · orig-social.js · orig-forge.js · web-api.js · style.css · orig-theme.css · cards/l_christmas_promise.webp · 미니 cards-art-o.js append · index.html · app.py) — eventOnly 이벤트 한정 1장(459장) + 매 턴 아군 전체 회복(turnHealAllAlly) — CACHE 이름만 v66 으로 올림(정책 변화 없음).
+   · v67: 🎨 성탄의 약속 일러스트 구도 보정 — 기본 = 클래식 유화풍(상단 여백 넉넉 · 두 사람 얼굴이 이름판 아래) · 보조(클래식 화풍 토글) = 구도 보정 애니풍(cards/l_christmas_promise.webp · classic/cards/l_christmas_promise.webp · classic-map.js · 미니 cards-art-o.js/classic-art.js · index.html · app.py) — CACHE 이름만 v67 로 올림(정책 변화 없음).
    · install: addAll 에 cache:'reload'(HTTP 캐시 우회) + skipWaiting() / activate: 구버전 mabinogi-duel-* 캐시 전부 삭제 + clients.claim()
    · /api/* 는 페이지 안의 web-api.js(fetch 가로채기)가 처리하므로 여기까지 오지 않는다.
    · 파일을 고쳐 다시 배포할 때는 아래 CACHE 이름의 버전을 올려 주세요. */
-const CACHE = 'mabinogi-duel-v66';
+const CACHE = 'mabinogi-duel-v67';
 const CACHE_PREFIX = 'mabinogi-duel-';
 const CORE = [
   './',

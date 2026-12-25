@@ -499,6 +499,9 @@
     const enLeftN = Math.max(0, op.actionsLeft || 0);
     const turnLabel = s.winner != null ? '전투 종료' : (myActive ? (leftN <= 0 ? '행동 완료 — 턴 종료!' : '내 턴 — 행동 ' + leftN + '회 남음') : '상대 턴… (행동 ' + enLeftN + '/' + op.lv + ')');
 
+    /* v74: 선택/해제·재렌더 때 손패 가로 스크롤 위치가 0으로 튀지 않게 보존 (뒤쪽 카드 선택 시 '맨앞으로 가버림' 방지) */
+    const prevHandEl = document.getElementById('hand-strip');
+    const prevHandScroll = prevHandEl ? prevHandEl.scrollLeft : 0;
     screen.classList.add('orig-battle');
     const enReq = E.levelReq(op.lv);
     const enXp = Math.min(enReq || 0, op.xp || 0);
@@ -574,12 +577,14 @@
           `</div>` +
           `<div class="hand-zone">` +
             selBar +
-            `<div class="hand-strip" id="hand-strip">${handCards}</div>` +
+            `<div class="hand-strip hand-n${Math.min(handOrder.length, 8)}" id="hand-strip" data-count="${handOrder.length}">${handCards}</div>` +
           `</div>` +
         `</div>` +
       `</div>` +
       `<div class="battle-subtitle" id="battle-subtitle"></div>`;
 
+    /* v74: 재렌더 직후 이전 손패 스크롤 위치 복원 */
+    if (prevHandScroll) { const nh = document.getElementById('hand-strip'); if (nh) nh.scrollLeft = prevHandScroll; }
 
     // bindings
     const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };

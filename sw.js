@@ -1,4 +1,4 @@
-/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v73)
+/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v74)
    · 페이지 이동(navigate)과 .html · .js · .css · .webmanifest: 네트워크 우선.
      fetch(req, { cache: 'no-cache' }) 로 서버에 재확인 → 성공 시 캐시 갱신, 오프라인 실패 시에만 캐시 폴백.
    · 이미지(.webp · .png · .jpg · .jpeg · .svg): 캐시 우선(빠른 로딩 · 용량 절약).
@@ -25,10 +25,11 @@
    · v71: 🏆 아레나 주간 서버 전체 랭킹 · 주간 특별 보상(data.js · core.js · dom.js · screens.js · screens2.js · orig-ui.js · orig-quest.js · orig-social.js · orig-forge.js · orig-arena.js · web-api.js · style.css · orig-theme.css · index.html · app.py · cards/l_arena_champion.webp · 미니 cards-art-o.js append) — CACHE 이름만 v71 로 올림(정책 변화 없음).
    · v72: 🃏 일일 50장 추가(460→510장 · 2D 마비노기 애니풍 · data.js · cards/*.webp 50장 · 미니 cards-art-o.js append) — CACHE 이름만 v72 로 올림(정책 변화 없음).
    · v73: 🌌 클래식 시즌 6 「균열 너머」(31~36장 · 보스 6명 · 숨은 보상 3장 · 510→513장 · data.js · core.js · screens.js · screens2.js · orig-quest.js · index.html · assets/bg/portraits/boss31~36.webp · assets/cards/b_rizet/b_lumina/b_akasha.webp · 미니 cards-art-o.js append · 성탄의 약속 하향) — CACHE 이름만 v73 으로 올림(정책 변화 없음).
+   · v74: 📱 전투 손패 잘림·선택 카드 튀는 현상 핫픽스(battle.js · style.css · orig-theme.css · index.html · app.py) — .sel-bar 를 hand-zone 예약 슬롯에 absolute 로 띄워 선택/해제 때 손패·보드·HUD 가 밀리지 않게 + 손패 하단 패딩에 safe-area-inset-bottom 반영 · 양 끝 카드 처짐(--fy)·부채꼴 회전 축소로 카드 하단 잘림 0 + 5~7장 겹침 자동 조절·scroll-snap 제거·render() scrollLeft 보존 + 선택 카드 -9px/1.03 금빛 테두리 강조 — CACHE 이름만 v74 로 올림(정책 변화 없음).
    · install: addAll 에 cache:'reload'(HTTP 캐시 우회) + skipWaiting() / activate: 구버전 mabinogi-duel-* 캐시 전부 삭제 + clients.claim()
    · /api/* 는 페이지 안의 web-api.js(fetch 가로채기)가 처리하므로 여기까지 오지 않는다.
    · 파일을 고쳐 다시 배포할 때는 아래 CACHE 이름의 버전을 올려 주세요. */
-const CACHE = 'mabinogi-duel-v73';
+const CACHE = 'mabinogi-duel-v74';
 const CACHE_PREFIX = 'mabinogi-duel-';
 const CORE = [
   './',

@@ -2166,3 +2166,63 @@ button.orig-stamina:active{transform:translateY(1px);}
   .ow-rw-list{display:grid; grid-template-columns:repeat(2,minmax(0,1fr));}
   .ow-rw.t-champion{grid-column:1 / -1;}
 }
+
+/* ============================================================
+   v74 — 전투 손패 하단 잘림 · 선택 카드 튀는 현상 핫픽스 (제보: 내토끼)
+   · .sel-bar 를 절대 위치(예약 슬롯 hand-zone padding-top)에 띄워
+     카드를 골라도 손패·보드·HUD 가 1px도 밀리거나 출렁이지 않는다
+   · 손패 하단 패딩에 env(safe-area-inset-bottom) 반영 + 양 끝 카드 처짐(--fy ≤2px)·
+     부채꼴 회전(≤4.5deg) 축소 → 카드 하단(코스트/공격/체력 포함) 잘림 0px
+   · 5~7장(8장+) 손패는 겹침(--hm)·폭(--w)을 자동 조절해 가로 스크롤 없이 한 화면에
+   · scroll-snap 제거 + battle.js render() 가 scrollLeft 보존 → 선택 시 홱 점프 0
+   · .card.selected 는 -9px/1.03 + 금빛 테두리·발광으로 은은하게 강조(순서·위치 유지)
+   ============================================================ */
+#screen-battle.orig-battle .battle-bottom-v2.orig-my-zone{padding-bottom:2px;}
+#screen-battle.orig-battle .hand-zone{position:relative; padding-top:58px; gap:0;}
+#screen-battle.orig-battle .hand-zone > .sel-bar{position:absolute; top:2px; left:6px; right:6px; z-index:30; padding:2px 8px;
+  box-shadow:0 3px 14px rgba(0,0,0,.65), 0 -1px 0 rgba(255,225,150,.12);}
+#screen-battle.orig-battle .hand-zone > .sel-bar .sel-variant-tip{font-size:10px; line-height:1.15; padding:0 2px 0; margin-top:-4px;}
+#screen-battle.orig-battle .hand-strip{
+  padding:16px 6px calc(8px + env(safe-area-inset-bottom, 0px));
+  overflow-x:auto; overflow-y:hidden; scroll-snap-type:none; -webkit-overflow-scrolling:touch;
+  justify-content:safe center; align-items:flex-end;
+}
+#screen-battle.orig-battle .hand-strip .card{
+  --w:clamp(80px, 22.4vw, 104px); --hm:-20px; --fy:0px;
+  margin-left:var(--hm); scroll-snap-align:none;
+  transform:translateY(var(--fy,0px)) rotate(var(--fan,0deg));
+  transform-origin:50% 135%;
+  transition:transform .14s ease-out, filter .14s ease-out, box-shadow .14s ease-out;
+}
+#screen-battle.orig-battle .hand-strip .card:first-child{margin-left:0;}
+#screen-battle.orig-battle .hand-strip .card:nth-child(1){--fan:-3.5deg; --fy:2px;}
+#screen-battle.orig-battle .hand-strip .card:nth-child(2){--fan:-1.8deg; --fy:1px;}
+#screen-battle.orig-battle .hand-strip .card:nth-child(3){--fan:0deg; --fy:0px;}
+#screen-battle.orig-battle .hand-strip .card:nth-child(4){--fan:1.2deg; --fy:0px;}
+#screen-battle.orig-battle .hand-strip .card:nth-child(5){--fan:2.6deg; --fy:1px;}
+#screen-battle.orig-battle .hand-strip .card:nth-child(6){--fan:3.6deg; --fy:1px;}
+#screen-battle.orig-battle .hand-strip .card:nth-child(n+7){--fan:4.2deg; --fy:2px;}
+#screen-battle.orig-battle .hand-strip .card.cant,
+#screen-battle.orig-battle .hand-strip .card.dim{
+  transform:translateY(var(--fy,0px)) rotate(var(--fan,0deg));
+}
+#screen-battle.orig-battle .hand-strip .card.selected{
+  --fy:0px;
+  transform:translateY(-9px) scale(1.03) rotate(0deg);
+  z-index:5;
+  filter:drop-shadow(0 0 9px rgba(255,214,120,.85)) drop-shadow(0 2px 5px rgba(0,0,0,.55));
+  box-shadow:0 0 0 2px rgba(255,233,170,.92), 0 0 14px rgba(255,206,110,.5);
+}
+/* 6장·7장·8장 이상 — 카드 폭을 줄이고 겹침을 키워 가로 스크롤 없이 한 화면에 */
+#screen-battle.orig-battle .hand-strip.hand-n6 .card{--w:clamp(76px, 20.5vw, 96px); --hm:-26px;}
+#screen-battle.orig-battle .hand-strip.hand-n7 .card{--w:clamp(72px, 19vw, 92px); --hm:-31px;}
+#screen-battle.orig-battle .hand-strip.hand-n8 .card{--w:clamp(68px, 18vw, 88px); --hm:-34px;}
+@media (max-width:380px){
+  #screen-battle.orig-battle .hand-strip .card{--w:clamp(76px, 22vw, 96px); --hm:-19px;}
+  #screen-battle.orig-battle .hand-strip.hand-n6 .card{--w:clamp(72px, 19.6vw, 90px); --hm:-25px;}
+  #screen-battle.orig-battle .hand-strip.hand-n7 .card{--w:clamp(68px, 18.2vw, 86px); --hm:-30px;}
+}
+@media (min-width:600px){
+  #screen-battle.orig-battle .hand-zone{padding-top:68px;}
+  #screen-battle.orig-battle .hand-strip{padding-bottom:calc(10px + env(safe-area-inset-bottom, 0px));}
+}

@@ -19,7 +19,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v78';
+  O.VERSION = 'v79';
 
   /* ---------------- v47: 원작 요일 효과 옵션 토글 (기본 OFF · 스토리/PvP 제외) ---------------- */
   O.DAY_KEY = 'md_orig_dayeffect';
@@ -252,7 +252,7 @@
         row('market', IC.market, '거래소', '') +
         row('craft', IC.craft, '카드 조합소', '✦ ' + fmt(w.starlight)) +
       '</div>' +
-      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v78<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
+      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v79<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
   };
 
   function handleSheetAction(act) {
@@ -324,6 +324,319 @@
     return out.slice(0, 3);
   }
   O.pickFeatured = pickFeatured;
+
+  /* ============================================================
+     v79 📢 이벤트 통합 슬라이드 공지 — 🏆 주간 아레나 · 🎄 성탄의 약속 · 🌅 새해의 여명
+     ------------------------------------------------------------
+     · 로비 첫 진입(페이지당 1회)에 자동 표시 — localStorage 'md_event_notice_hide_date'
+       가 오늘(KST YYYY-MM-DD)과 같으면 표시하지 않는다.
+     · 3장 슬라이드: 터치/드래그 스와이프 + 좌우 화살표 + 하단 점 표시
+       ① 주간 아레나(현재 KST ISO 주 · 시즌 종료까지 실시간 카운트다운 · 1위 보상)
+       ② 2026 크리스마스 「성탄의 약속」 ③ 2027 신년 「새해의 여명」
+     · 오늘 하루 보지 않기 → md_event_notice_hide_date 저장 후 닫힘 · ✕ 닫기(오늘 숨김 아님)
+     · 로비 공지 티커의 '📢 이벤트' 버튼으로 언제든 다시 열 수 있다.
+     ============================================================ */
+  O.NOTICE_HIDE_KEY = 'md_event_notice_hide_date';
+  O.NOTICE_COUNT = 3;
+  O._noticeIdx = 0;
+  O._noticeTimer = null;
+  O._noticeAutoTimer = null;
+  O._noticeAutoDone = false;
+  O._notice = null;
+  O.kstTodayStr = function (ms) {
+    const d = new Date(((ms == null) ? Date.now() : Number(ms)) + 9 * 3600 * 1000);
+    const p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate());
+  };
+  O.eventNoticeHiddenToday = function () {
+    try { return localStorage.getItem(O.NOTICE_HIDE_KEY) === O.kstTodayStr(); } catch (e) { return false; }
+  };
+  O.hideEventNoticeToday = function () {
+    const t = O.kstTodayStr();
+    try { localStorage.setItem(O.NOTICE_HIDE_KEY, t); } catch (e) { }
+    return t;
+  };
+  O.noticeWeekInfo = function (ms) {
+    const A = (MD.Orig && MD.Orig.Arena && MD.Orig.Arena.weekly) ? MD.Orig.Arena.weekly : null;
+    const now = (ms == null) ? Date.now() : Number(ms);
+    if (A && A.isoWeekId && A.nextResetAt) {
+      const reset = A.nextResetAt(now);
+      const rem = Math.max(0, reset - now);
+      return { weekId: A.isoWeekId(now), reset: reset, remaining: rem, cd: (A.fmtCountdown ? A.fmtCountdown(rem) : '') };
+    }
+    return { weekId: '', reset: 0, remaining: 0, cd: '' };
+  };
+  O._stopNoticeTimer = function () { if (O._noticeTimer) { clearInterval(O._noticeTimer); O._noticeTimer = null; } };
+  O._startNoticeTimer = function () {
+    O._stopNoticeTimer();
+    const tick = function () {
+      const cnt = document.getElementById('orig-notice-countdown');
+      if (!cnt) { O._stopNoticeTimer(); return; }
+      const wk = O.noticeWeekInfo();
+      if (wk.cd) cnt.textContent = '시즌 종료까지 ' + wk.cd;
+      const wkEl = document.getElementById('orig-notice-week');
+      if (wkEl && wk.weekId) wkEl.textContent = wk.weekId + ' 시즌';
+      const tm = document.getElementById('orig-notice-timer');
+      if (tm) { tm.dataset.week = wk.weekId; tm.dataset.reset = String(wk.reset); tm.dataset.remaining = String(wk.remaining); }
+    };
+    tick();
+    O._noticeTimer = setInterval(tick, 1000);
+  };
+
+  O.noticeHTML = function () {
+    const C = Core();
+    const wk = O.noticeWeekInfo();
+    const xmasClaimed = !!(C && C.xmasGiftClaimed && C.xmasGiftClaimed());
+    const newyearClaimed = !!(C && C.newyearGiftClaimed && C.newyearGiftClaimed());
+    const art = function (id, p) { return (MD.Art && MD.Art.cardUrl) ? MD.Art.cardUrl(id) : p; };
+    const arenaArt = art('l_arena_champion', 'assets/cards/l_arena_champion.webp');
+    const xmasArt = art('l_christmas_promise', 'assets/cards/l_christmas_promise.webp');
+    const nyArt = art('l_newyear_dawn', 'assets/cards/l_newyear_dawn.webp');
+    const xc = (MD.CARD && MD.CARD['l_christmas_promise']) || null;
+    const nc = (MD.CARD && MD.CARD['l_newyear_dawn']) || null;
+    const xmasTxt = (xc && xc.lv && xc.lv[0] && xc.lv[0].text) ? xc.lv[0].text : '매 턴 아군 전체 체력 +1 / 사망 시 부활 1';
+    const nyTxt = (nc && nc.lv && nc.lv[0] && nc.lv[0].text) ? nc.lv[0].text : '수호. 등장: 내 크리처 모두 3 회복. 매 내 턴 시작 시 빛 +1.';
+    const xmasState = xmasClaimed
+      ? '<span class="on-state done" id="orig-notice-xmas-state" data-claimed="1">✅ 수령 완료</span>'
+      : '<span class="on-state open" id="orig-notice-xmas-state" data-claimed="0">🎁 아직 받지 않았어요</span>';
+    const nyState = newyearClaimed
+      ? '<span class="on-state done" id="orig-notice-newyear-state" data-claimed="1">✅ 수령 완료</span>'
+      : '<span class="on-state open" id="orig-notice-newyear-state" data-claimed="0">🎁 아직 받지 않았어요</span>';
+
+    return (
+      '<div class="orig-notice" id="orig-event-notice" data-slide="0" data-slides="3">' +
+        '<div class="on-top">' +
+          '<span class="on-badge">📢 이벤트 공지</span>' +
+          '<span class="on-pager" id="orig-notice-pager">1 / 3</span>' +
+          '<button type="button" class="on-close" id="orig-notice-close" aria-label="공지 닫기">✕</button>' +
+        '</div>' +
+        '<div class="on-viewport" id="orig-notice-viewport">' +
+          '<div class="on-track" id="orig-notice-track">' +
+            /* 슬라이드 1 — 🏆 주간 아레나 */
+            '<section class="on-slide on-slide-arena" data-slide="0" aria-label="주간 아레나 이벤트">' +
+              '<div class="on-art"><img src="' + arenaArt + '" data-art-path="assets/cards/l_arena_champion.webp" alt="아레나 제왕" draggable="false"><span class="on-art-tag">🏆 주간 아레나</span></div>' +
+              '<div class="on-body">' +
+                '<div class="on-kicker">🏆 주간 아레나 · 서버 전체 랭킹 이벤트</div>' +
+                '<h3 class="on-title">주간 아레나 제왕에 도전하세요!</h3>' +
+                '<div class="on-timer" id="orig-notice-timer" data-week="' + esc(wk.weekId) + '" data-reset="' + wk.reset + '" data-remaining="' + wk.remaining + '">' +
+                  '<span class="on-week" id="orig-notice-week">' + esc(wk.weekId) + ' 시즌</span>' +
+                  '<span class="on-count" id="orig-notice-countdown">시즌 종료까지 ' + esc(wk.cd) + '</span>' +
+                '</div>' +
+                '<ul class="on-rewards">' +
+                  '<li><b>🥇 1위 한정 신화 「아레나 제왕」</b> 1장 확정</li>' +
+                  '<li><b>🏆 칭호</b> 「주간 아레나 제왕」</li>' +
+                  '<li><b>💎 50 · 💰 5,000 G</b> · 아이템 3종 🛡️×3 🔨×2 📜×3</li>' +
+                '</ul>' +
+                '<button type="button" class="on-cta arena" id="orig-notice-arena-go">아레나 바로 가기 ▶</button>' +
+              '</div>' +
+            '</section>' +
+            /* 슬라이드 2 — 🎄 2026 크리스마스 */
+            '<section class="on-slide on-slide-xmas" data-slide="1" aria-label="2026 크리스마스 이벤트">' +
+              '<div class="on-art"><img src="' + xmasArt + '" data-art-path="assets/cards/l_christmas_promise.webp" alt="성탄의 약속" draggable="false"><span class="on-art-tag">🎄 2026 크리스마스</span></div>' +
+              '<div class="on-body">' +
+                '<div class="on-kicker">🎄 2026 크리스마스 이벤트</div>' +
+                '<h3 class="on-title">특별 신화 「성탄의 약속」</h3>' +
+                '<p class="on-desc" id="orig-notice-xmas-desc">' + esc(xmasTxt) + '</p>' +
+                xmasState +
+                '<button type="button" class="on-cta xmas' + (xmasClaimed ? ' done' : '') + '" id="orig-notice-xmas-go" data-claimed="' + (xmasClaimed ? '1' : '0') + '">' + (xmasClaimed ? '수령 완료 · 카드 보기' : '지금 받기 ▶') + '</button>' +
+              '</div>' +
+            '</section>' +
+            /* 슬라이드 3 — 🌅 2027 신년 */
+            '<section class="on-slide on-slide-newyear" data-slide="2" aria-label="2027 신년 이벤트">' +
+              '<div class="on-art"><img src="' + nyArt + '" data-art-path="assets/cards/l_newyear_dawn.webp" alt="새해의 여명" draggable="false"><span class="on-art-tag">🌅 2027 신년</span></div>' +
+              '<div class="on-body">' +
+                '<div class="on-kicker">🌅 2027 신년 이벤트</div>' +
+                '<h3 class="on-title">특별 신화 「새해의 여명」</h3>' +
+                '<p class="on-desc" id="orig-notice-newyear-desc">' + esc(nyTxt) + '</p>' +
+                nyState +
+                '<button type="button" class="on-cta newyear' + (newyearClaimed ? ' done' : '') + '" id="orig-notice-newyear-go" data-claimed="' + (newyearClaimed ? '1' : '0') + '">' + (newyearClaimed ? '수령 완료 · 카드 보기' : '지금 받기 ▶') + '</button>' +
+              '</div>' +
+            '</section>' +
+          '</div>' +
+          '<button type="button" class="on-arrow on-prev" id="orig-notice-prev" aria-label="이전 슬라이드">‹</button>' +
+          '<button type="button" class="on-arrow on-next" id="orig-notice-next" aria-label="다음 슬라이드">›</button>' +
+        '</div>' +
+        '<div class="on-foot">' +
+          '<div class="on-dots" id="orig-notice-dots" role="tablist" aria-label="이벤트 슬라이드">' +
+            '<button type="button" class="on-dot active" data-dot="0" role="tab" aria-selected="true" aria-label="1. 주간 아레나"></button>' +
+            '<button type="button" class="on-dot" data-dot="1" role="tab" aria-selected="false" aria-label="2. 성탄의 약속"></button>' +
+            '<button type="button" class="on-dot" data-dot="2" role="tab" aria-selected="false" aria-label="3. 새해의 여명"></button>' +
+          '</div>' +
+          '<button type="button" class="on-hide" id="orig-notice-hide">오늘 하루 보지 않기</button>' +
+        '</div>' +
+      '</div>'
+    );
+  };
+
+  O._bindNotice = function (m) {
+    const root = m.querySelector('#orig-event-notice');
+    if (!root) return;
+    const track = m.querySelector('#orig-notice-track');
+    const viewport = m.querySelector('#orig-notice-viewport');
+    const prev = m.querySelector('#orig-notice-prev');
+    const next = m.querySelector('#orig-notice-next');
+    const dots = Array.prototype.slice.call(m.querySelectorAll('.on-dot'));
+    const pager = m.querySelector('#orig-notice-pager');
+    const st = { idx: Math.max(0, Math.min(2, O._noticeIdx || 0)), dragging: false, startX: 0, startY: 0, dx: 0, pid: null, horiz: false };
+    O._notice = { root: root, track: track, viewport: viewport };
+
+    function apply(animate) {
+      if (track) {
+        track.style.transition = (animate === false) ? 'none' : '';
+        track.style.transform = 'translateX(' + (-st.idx * 100) + '%)';
+      }
+      root.dataset.slide = String(st.idx);
+      dots.forEach(function (d, i) {
+        const on = i === st.idx;
+        d.classList.toggle('active', on);
+        d.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      if (pager) pager.textContent = (st.idx + 1) + ' / 3';
+      if (prev) prev.disabled = st.idx <= 0;
+      if (next) next.disabled = st.idx >= 2;
+      O._noticeIdx = st.idx;
+    }
+    function go(i) {
+      const n = Math.max(0, Math.min(2, i));
+      if (n === st.idx) return;
+      st.idx = n; apply(true); clickSfx();
+    }
+
+    function endDrag(e) {
+      if (!st.dragging) return;
+      st.dragging = false;
+      if (e && e.pointerId != null && st.pid != null && e.pointerId !== st.pid) return;
+      const dx = st.dx;
+      if (st.horiz && Math.abs(dx) >= 40) {
+        st.idx = Math.max(0, Math.min(2, st.idx + (dx < 0 ? 1 : -1)));
+      }
+      st.horiz = false; st.dx = 0; st.pid = null;
+      apply(true);
+      if (Math.abs(dx) >= 40) clickSfx();
+    }
+    if (viewport) {
+      viewport.addEventListener('pointerdown', function (e) {
+        if (e.target && e.target.closest && e.target.closest('.on-arrow')) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        st.dragging = true; st.horiz = false; st.dx = 0;
+        st.startX = e.clientX; st.startY = e.clientY; st.pid = e.pointerId;
+      });
+      viewport.addEventListener('pointermove', function (e) {
+        if (!st.dragging || e.pointerId !== st.pid) return;
+        const dx = e.clientX - st.startX, dy = e.clientY - st.startY;
+        if (!st.horiz) {
+          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+          if (Math.abs(dx) <= Math.abs(dy)) { st.dragging = false; return; }
+          st.horiz = true;
+          /* 수평 드래그가 시작된 뒤에만 포인터를 캡처 — 탭(버튼 클릭)은 그대로 버튼으로 전달 */
+          try { viewport.setPointerCapture(e.pointerId); } catch (err3) { }
+        }
+        st.dx = dx;
+        if (track) {
+          track.style.transition = 'none';
+          track.style.transform = 'translateX(calc(' + (-st.idx * 100) + '% + ' + dx + 'px))';
+        }
+        if (e.cancelable) { try { e.preventDefault(); } catch (err2) { } }
+      });
+      viewport.addEventListener('pointerup', endDrag);
+      viewport.addEventListener('pointercancel', endDrag);
+    }
+
+    dots.forEach(function (d) {
+      d.onclick = function () { go(Number(d.dataset.dot) || 0); };
+    });
+    if (prev) prev.onclick = function () { if (st.idx > 0) go(st.idx - 1); };
+    if (next) next.onclick = function () { if (st.idx < 2) go(st.idx + 1); };
+
+    const closeBtn = m.querySelector('#orig-notice-close');
+    if (closeBtn) closeBtn.onclick = function () { clickSfx(); O._stopNoticeTimer(); UI().closeModal(); };
+    const hideBtn = m.querySelector('#orig-notice-hide');
+    if (hideBtn) hideBtn.onclick = function () { clickSfx(); O.hideEventNoticeToday(); O._stopNoticeTimer(); UI().closeModal(); };
+
+    /* 슬라이드 1 CTA — 모달 닫고 아레나 주간 전체 랭킹 탭으로 이동 */
+    const arenaGo = m.querySelector('#orig-notice-arena-go');
+    if (arenaGo) arenaGo.onclick = function () {
+      clickSfx(); O._stopNoticeTimer(); O._notice = null; UI().closeModal();
+      try { if (MD.Orig && MD.Orig.Arena && MD.Orig.Arena.setView) MD.Orig.Arena.setView('weekly'); } catch (err) { }
+      UI().show('arena');
+    };
+
+    /* 슬라이드 2 CTA — 미수령: 지급 + 축하 모달 / 수령 완료: 카드 상세 */
+    const xmasGo = m.querySelector('#orig-notice-xmas-go');
+    if (xmasGo) xmasGo.onclick = function () {
+      clickSfx();
+      const C = Core();
+      const claimed = !!(C && C.xmasGiftClaimed && C.xmasGiftClaimed());
+      O._stopNoticeTimer(); O._notice = null;
+      if (claimed) {
+        UI().closeModal();
+        if (MD.UI && MD.UI.showCardDetail) MD.UI.showCardDetail('l_christmas_promise', { curLv: 1 });
+        return;
+      }
+      const res = (C && C.claimXmasGift) ? C.claimXmasGift() : { ok: false, error: 'no_api' };
+      if (res && res.ok) {
+        if (MD.Screens && MD.Screens.openXmasGift) MD.Screens.openXmasGift(res);
+        else if (MD.UI && MD.UI.toast) MD.UI.toast('🎄 특별 신화 카드 「성탄의 약속」을 받았습니다');
+      } else {
+        if (MD.UI && MD.UI.toast) MD.UI.toast(res && res.error === 'already' ? '🎄 성탄의 약속은 이미 받았습니다' : '🎄 이벤트 카드를 받을 수 없습니다');
+        UI().closeModal();
+      }
+      try { O.renderLobby(); } catch (err2) { }
+    };
+
+    /* 슬라이드 3 CTA — 미수령: 지급 + 축하 모달 / 수령 완료: 카드 상세 */
+    const nyGo = m.querySelector('#orig-notice-newyear-go');
+    if (nyGo) nyGo.onclick = function () {
+      clickSfx();
+      const C = Core();
+      const claimed = !!(C && C.newyearGiftClaimed && C.newyearGiftClaimed());
+      O._stopNoticeTimer(); O._notice = null;
+      if (claimed) {
+        UI().closeModal();
+        if (MD.UI && MD.UI.showCardDetail) MD.UI.showCardDetail('l_newyear_dawn', { curLv: 1 });
+        return;
+      }
+      const res = (C && C.claimNewyearGift) ? C.claimNewyearGift() : { ok: false, error: 'no_api' };
+      if (res && res.ok) {
+        if (MD.Screens && MD.Screens.openNewyearGift) MD.Screens.openNewyearGift(res);
+        else if (MD.UI && MD.UI.toast) MD.UI.toast('🌅 특별 신화 카드 「새해의 여명」을 받았습니다');
+      } else {
+        if (MD.UI && MD.UI.toast) MD.UI.toast(res && res.error === 'already' ? '🌅 새해의 여명은 이미 받았습니다' : '🌅 이벤트 카드를 받을 수 없습니다');
+        UI().closeModal();
+      }
+      try { O.renderLobby(); } catch (err2) { }
+    };
+
+    apply(false);
+    O._startNoticeTimer();
+  };
+
+  O.openEventNotice = function (opts) {
+    opts = opts || {};
+    const UIx = UI();
+    if (!UIx || !UIx.modal) return null;
+    if (UIx.modalLock) return null;
+    O._stopNoticeTimer();
+    O._noticeIdx = Math.max(0, Math.min(2, opts.slide || 0));
+    return UIx.modal(O.noticeHTML(), {
+      cls: 'event-notice-modal', noClose: true,
+      onClose: function () { O._stopNoticeTimer(); O._notice = null; },
+      onMount: function (m) { O._bindNotice(m); }
+    });
+  };
+
+  /* 로비 첫 진입 1회 자동 표시 — 오늘 하루 보지 않기(md_event_notice_hide_date = 오늘 KST)면 건너뜀 */
+  O.maybeShowEventNotice = function () {
+    if (O._noticeAutoDone) return false;
+    if (O.eventNoticeHiddenToday()) { O._noticeAutoDone = true; return false; }
+    const UIx = UI();
+    if (!UIx || !UIx.modal) return false;
+    if (UIx.modalLock || UIx.modalOpen()) return false;   /* 닉네임 입력 게이트 등 다른 모달이 먼저 */
+    if (document.getElementById('orig-event-notice')) return false;
+    O._noticeAutoDone = true;
+    O.openEventNotice({ slide: 0 });
+    return true;
+  };
 
   O.renderLobby = function (el) {
     el = el || document.getElementById('screen-lobby');
@@ -435,7 +748,9 @@
         '</section>' +
         '<section class="orig-paper">' +
           '<div class="orig-paper-inner">' +
-            '<div class="orig-ticker" id="orig-ticker"><span class="orig-ticker-tag">공지</span><span class="orig-ticker-track">' + esc(ticker) + '</span></div>' +
+            '<div class="orig-ticker" id="orig-ticker"><span class="orig-ticker-tag">공지</span><span class="orig-ticker-track">' + esc(ticker) + '</span>' +
+              /* v79: 📢 이벤트 통합 슬라이드 공지 재오픈 버튼 — 티커(28px) 안에 넣어 로비 높이 변화 0px */
+              '<button type="button" class="orig-notice-reopen" id="orig-notice-btn" aria-label="이벤트 공지 다시 보기" title="이벤트 공지 다시 보기">📢 이벤트</button></div>' +
             eventStripHTML +
             '<button type="button" class="orig-event" id="orig-event-banner">' +
               '<span class="oe-tag">이벤트</span>' +
@@ -464,6 +779,8 @@
     bind('orig-menu-btn', function () { clickSfx(); O.openSheet(); });
     bind('orig-season-banner', function () { clickSfx(); UI().show('story'); });
     bind('orig-event-banner', function () { clickSfx(); UI().show('missions'); });
+    /* v79: 📢 이벤트 통합 슬라이드 공지 재오픈 */
+    bind('orig-notice-btn', function () { clickSfx(); O.openEventNotice({ slide: 0 }); });
     /* v66: 🎄 2026 크리스마스 이벤트 — 배너 클릭 시 1장 수령 + 축하 모달 → 로비 재렌더(수령 완료 칩으로 축소) */
     bind('orig-xmas-banner', function () {
       clickSfx();
@@ -500,6 +817,14 @@
         if (MD.UI && MD.UI.showCardDetail) MD.UI.showCardDetail(id, { curLv: 1 });
       };
     });
+
+    /* v79: 📢 이벤트 통합 슬라이드 공지 — 이번 페이지 첫 로비 진입에 1회 자동 표시 */
+    if (!O._noticeAutoDone && !O._noticeAutoTimer) {
+      O._noticeAutoTimer = setTimeout(function () {
+        O._noticeAutoTimer = null;
+        try { O.maybeShowEventNotice(); } catch (e) { }
+      }, 380);
+    }
 
     const ch = O.ensureChrome();
     if (ch) {

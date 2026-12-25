@@ -4583,19 +4583,19 @@ window.MD = window.MD || {};
       { cost: 4, atk: 10, hp: 22, kw: ['reborn:1'], turnHealAllAlly: 3, text: '매 턴 아군 전체 체력 +3 / 사망 시 부활 1 / 행복한 성탄절 되세요!' }
     ]
   });
-  /* ============ v71: 🏆 아레나 주간 서버 전체 랭킹 — 1위 한정 신화 「아레나 챔피언: 에린의 패자」 (459→460장) ============ */
-  /* l_arena_champion: 빛(L) · 크리처 · 신화(hero) · arenaOnly 플래그 — 아레나 주간 서버 전체 랭킹 1위 보상으로만 지급.
+  /* ============ v71: 🏆 아레나 주간 서버 전체 랭킹 — 1위 한정 신화 (459→460장) · v76: 이름·일러스트·능력치 교체 「아레나 제왕」 ============ */
+  /* l_arena_champion (v76): 빛(L) · 크리처 · 신화(hero) · arenaOnly 플래그 — 아레나 주간 서버 전체 랭킹 1위 보상으로만 지급.
      arenaOnly → 팩 뽑기 · 카드 조합소 · 렌탈 랜덤덱 · 아레나 드래프트 · 거래소 등 모든 확률 획득 경로에서 등장 0%.
      이미 보유 중이면 보석 +30 대체 지급(orig-arena.js · web-api.js · app.py 공통).
-     코스트 3 · 공격 7/9/11 · 체력 15/18/22 · 수호/관통 + 매 턴 내 영웅 회복 + 등장 아군 전체 버프(기존 엔진 op만 사용).
-     +1 변종 Lv.4는 외삽(ATK 13 · HP 26 · cost 3). */
+     v76 능력치(밸런스 최상급): 코스트 3 · 공격 8/10/12 · 체력 18/23/28 · 관통 + 부활 1 + 매 내 턴 시작 시 빛 +1 (kw pierce · reborn:1 · turnRes L+1).
+     +1 변종 Lv.4는 외삽(코스트 4 · ATK 14 · HP 33 · 같은 효과). */
   C.push({
-    id: 'l_arena_champion', name: '아레나 챔피언: 에린의 패자', attr: 'L', type: 'creature', rarity: 'hero', arenaOnly: true, pack: 'V71',
-    lore: '황금 왕관을 쓴 투기장의 패자. 하늘로 치켜든 대검에서 쏟아지는 빛에 관중의 함성이 메아리친다. 에린 최강의 자리에는 언제나 이 영웅의 이름이 새겨진다.',
+    id: 'l_arena_champion', name: '아레나 제왕', attr: 'L', type: 'creature', rarity: 'hero', arenaOnly: true, pack: 'V71',
+    lore: '황금 홀인원 트로피를 들어 올린 아레나의 제왕. 손을 뻗는 것만으로 경기장에 빛이 쏟아지고, 쓰러져도 다시 일어나 마지막까지 왕좌를 지킨다.',
     lv: [
-      { cost: 3, atk: 7, def: 1, hp: 15, kw: ['guard', 'pierce'], turnHealHero: 1, entry: [{ op: 'buffAllAlly', atk: 1, hp: 1 }], text: '수호, 관통. 매 내 턴 시작 시 내 영웅 1 회복. 등장: 내 크리처 모두 +1/+1.' },
-      { cost: 3, atk: 9, def: 1, hp: 18, kw: ['guard', 'pierce', 'mres:1'], turnHealHero: 2, entry: [{ op: 'buffAllAlly', atk: 1, hp: 1 }], text: '수호, 관통, 마법 내성 1. 매 내 턴 시작 시 내 영웅 2 회복. 등장: 내 크리처 모두 +1/+1.' },
-      { cost: 3, atk: 11, def: 2, hp: 22, kw: ['guard', 'pierce', 'mres:2', 'regen:2'], turnHealHero: 2, entry: [{ op: 'buffAllAlly', atk: 2, hp: 2 }], text: '수호, 관통, 마법 내성 2, 재생 2. 매 내 턴 시작 시 내 영웅 2 회복. 등장: 내 크리처 모두 +2/+2.' }
+      { cost: 3, atk: 8, hp: 18, kw: ['pierce', 'reborn:1'], turnRes: { attr: 'L', v: 1 }, text: '관통, 부활 1. 매 내 턴 시작 시 빛 +1.' },
+      { cost: 3, atk: 10, hp: 23, kw: ['pierce', 'reborn:1'], turnRes: { attr: 'L', v: 1 }, text: '관통, 부활 1. 매 내 턴 시작 시 빛 +1.' },
+      { cost: 3, atk: 12, hp: 28, kw: ['pierce', 'reborn:1'], turnRes: { attr: 'L', v: 1 }, text: '관통, 부활 1. 매 내 턴 시작 시 빛 +1.' }
     ]
   });
   // ============ 🃏 v72 일일 50장 추가 (460 → 510장 · 2D 마비노기 애니풍) ============

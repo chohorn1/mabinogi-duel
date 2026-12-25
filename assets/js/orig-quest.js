@@ -17,7 +17,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v75';
+  O.VERSION = 'v76';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;

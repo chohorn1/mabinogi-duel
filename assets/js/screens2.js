@@ -306,8 +306,8 @@
       c.forgeOnly ? '공방 전용 공방전용 forgeOnly 공방' : '',
       /* v66: 🎄 2026 크리스마스 이벤트 한정 — '크리스마스' / '이벤트' / '성탄' 검색으로 바로 조회 */
       c.eventOnly ? '크리스마스 이벤트 eventOnly xmas 성탄 성탄의 약속' : '',
-      /* v71: 🏆 아레나 주간 랭킹 한정 — '아레나' / '챔피언' 검색으로 바로 조회 */
-      c.arenaOnly ? '아레나 한정 arena arenaOnly 주간 랭킹 챔피언 에린의 패자' : ''
+      /* v71: 🏆 아레나 주간 랭킹 한정 — '아레나' / '제왕' 검색으로 바로 조회 (v76: 「아레나 제왕」) */
+      c.arenaOnly ? '아레나 한정 arena arenaOnly 주간 랭킹 아레나 제왕' : ''
     ];
     ix = { text: parts.join(' \n ').toLowerCase(), nameChoseong: toChoseong(c.name) };
     SEARCH_INDEX_CACHE[c.id] = ix;
@@ -2074,7 +2074,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v75' : 'app v75'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v76' : 'app v76'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */

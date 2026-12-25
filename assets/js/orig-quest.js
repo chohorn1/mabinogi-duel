@@ -3,7 +3,7 @@
    ------------------------------------------------------------
    Phase 3 — 원작 「마비노기 듀얼」(2015) 퀘스트 리뉴얼:
      1) 스태미나 시스템 (최대 58 + Lv×2 · 5분마다 +1 · 보석 7개 즉시 충전 · GM ∞)
-     2) 원작 퀘스트 허브 (스토리 G1 · 랜덤 드래프트 챌린지 · 오늘의 미션 · 클래식 30장 보존)
+     2) 원작 퀘스트 허브 (스토리 G1 · 랜덤 드래프트 챌린지 · 오늘의 미션 · 클래식 36장 보존)
      3) G1 「파르카의 제왕」 20화 (5챕터) — 대화 연출 + 조력자 대여 덱 + 특수 클리어 조건
      4) 랜덤 드래프트 챌린지 — 4×3 = 12장 보드 · 줄 고정(LOCK) · 무료 리롤 3회 · 100G 추가 리롤
         · 3속성 초과 시 속성 제외 · 초급/중급/상급 연전 (스태미나 5/10/20 · 보석 1/2/4)
@@ -16,7 +16,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v72';
+  O.VERSION = 'v73';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -1268,7 +1268,7 @@
     const nextEp = g1Next();
     const C = Core();
     const classicCleared = (C && C.visibleStoryCleared) ? C.visibleStoryCleared() : ((C && C.story) ? C.story.cleared.length : 0);
-    const classicTotal = (C && C.visibleStoryTotal) ? C.visibleStoryTotal() : (MD.STORY ? MD.STORY.length : 30);
+    const classicTotal = (C && C.visibleStoryTotal) ? C.visibleStoryTotal() : (MD.STORY ? MD.STORY.length : 36);
     const today = Daily.dayEffect();
     const deInfo = today.info || { icon: '📅', dow: '', short: '', desc: '' };
     const dailyCleared = Daily.clearedCount();
@@ -1309,10 +1309,10 @@
         '</div>' +
 
         '<details class="orig-q-more" id="orig-hub-more">' +
-          '<summary><span class="oqm-tag">보조</span><span class="oqm-txt">클래식 스토리 · 기존 30장 (에린 연대기)</span><span class="oqm-sub">' + classicCleared + '/' + classicTotal + '</span></summary>' +
+          '<summary><span class="oqm-tag">보조</span><span class="oqm-txt">클래식 스토리 · 기존 36장 · 히든 시즌 5~6 보존</span><span class="oqm-sub">' + classicCleared + '/' + classicTotal + '</span></summary>' +
           '<button type="button" class="orig-q-classic" id="orig-hub-classic" data-go="classic">' +
             '<span class="orig-q-classic-ico">📚</span>' +
-            '<span class="orig-q-classic-txt"><b>클래식 스토리 (기존 30장)</b><span>에린 연대기 · ' + classicCleared + '/' + classicTotal + ' 클리어 · 히든 시즌 5 그대로 보존</span></span>' +
+            '<span class="orig-q-classic-txt"><b>클래식 스토리 (기존 36장)</b><span>에린 연대기 · ' + classicCleared + '/' + classicTotal + ' 클리어 · 히든 시즌 5~6 보존</span></span>' +
             '<span class="orig-q-classic-go">▶</span>' +
           '</button>' +
         '</details>' +
@@ -1518,7 +1518,7 @@
     const bar = document.createElement('div');
     bar.className = 'orig-classic-hubbar';
     bar.id = 'orig-classic-hubbar';
-    bar.innerHTML = '<button type="button" id="orig-classic-to-hub">◀ 원작 퀘스트 허브</button><span>📚 클래식 스토리 — 에린 연대기 30장</span>';
+    bar.innerHTML = '<button type="button" id="orig-classic-to-hub">◀ 원작 퀘스트 허브</button><span>📚 클래식 스토리 — 에린 연대기 36장</span>';
     el.insertBefore(bar, el.firstChild);
     const b = bar.querySelector('#orig-classic-to-hub');
     if (b) b.onclick = function () { clickSfx(); questView = 'hub'; renderStoryTab(); };

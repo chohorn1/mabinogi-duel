@@ -1896,6 +1896,7 @@
             ${isRemoteSub ? `<div style="margin-top:5px"><span class="chip gold" id="prof-subadmin-chip" title="관리자 페이지에서 원격으로 지정된 서브 관리자 — 전체 GM 권한" style="font-size:11px;font-weight:800;background:linear-gradient(90deg, rgba(255,200,80,.22), rgba(170,110,255,.25));border-color:rgba(255,215,120,.75);color:#ffe9b0">👑 서브 관리자</span></div>` : ''}
             <div style="font-size:12px;color:var(--dim)">Lv.${lvl} · EXP ${Core.me.exp || 0} · 🏆 레이팅 ${fmt(Core.me.rating)} · ${Core.me.wins}승 ${Core.me.losses}패</div>
             ${Core.hasHiddenTitle() ? `<div class="title-badge" id="prof-title-badge" title="시즌 5 「침묵의 경계」 완주 특별 칭호">${UI.esc(MD.HIDDEN_TITLE)}</div>` : ''}
+            ${Core.hasSeason6Title && Core.hasSeason6Title() ? `<div class="title-badge" id="prof-season6-title-badge" title="시즌 6 「균열 너머」 완주 특별 칭호">${UI.esc(MD.SEASON6_TITLE || '👑 균열의 지배자')}</div>` : ''}
             ${(function () { const at = (MD.Orig && MD.Orig.Arena && MD.Orig.Arena.activeTitle) ? MD.Orig.Arena.activeTitle() : null; return at ? `<div class="arena-title-badge t-${at.id}" id="prof-arena-title" title="${UI.esc(at.desc)}">${UI.esc(at.label)} · 주간 아레나 칭호</div>` : ''; })()}
             <div class="hp-bar-wrap" style="height:9px;margin-top:5px"><div class="hp-bar" style="width:${expPct}%;background:linear-gradient(90deg,#9fdcff,#5b8cff)"></div></div>
           </div>
@@ -2073,7 +2074,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v72' : 'app v72'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v73' : 'app v73'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */

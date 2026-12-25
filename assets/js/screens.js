@@ -198,7 +198,7 @@
     const st = MD.STORY.find(x => x.no === no);
     /* v23: 히든 시즌 5 — 관리자(미리보기)는 시즌 4 클리어와 무관하게 전 장 플레이 가능,
        일반 유저는 24장(시즌 4 최종장) 클리어 후 25장부터 해금 */
-    if (st && MD.isHiddenSeasonId(st.season) && !hiddenSeasonUnlocked()) return false;
+    if (st && MD.isHiddenSeasonId(st.season) && !seasonUnlocked(st.season)) return false;
     if (st && MD.isHiddenSeasonId(st.season) && coreIsOwner()) return true;
     return Core.story.cleared.includes(no - 1) || Core.story.hardCleared.includes(no - 1);
   }
@@ -240,26 +240,33 @@
   function seasonClaimed(sn) { return !!(Core.story.seasonClaimed && Core.story.seasonClaimed[sn.id]); }
   S.seasonCleared = seasonCleared; S.seasonAllCleared = seasonAllCleared; S.seasonClaimed = seasonClaimed;
 
-  /* ================= v23: 히든 시즌 5 (관리자 미리보기 · 시즌 4 클리어 해금 · 숨은 보상) ================= */
+  /* ================= v23~v73: 히든 시즌 5·6 (관리자 미리보기 · 이전 시즌 클리어 해금 · 숨은 보상) ================= */
   function coreIsOwner() { return !!(Core.isOwner && Core.isOwner()); }
-  function hiddenSeasonUnlocked() { return !!(Core.isHiddenUnlocked && Core.isHiddenUnlocked()); }
+  function hiddenSeasonUnlocked() { return !!(Core.isHiddenUnlocked && Core.isHiddenUnlocked()); }   /* 시즌 5: 시즌 4 완주 or 관리자 */
+  /* v73: 히든 시즌별 해금 — 시즌 5 → 시즌 4 완주 · 시즌 6 → 시즌 5 완주 · 관리자는 전부 해금 */
+  function seasonUnlocked(sid) {
+    if (!MD.isHiddenSeasonId(sid)) return true;
+    if (Core.isSeasonUnlocked) return !!Core.isSeasonUnlocked(sid);
+    return hiddenSeasonUnlocked();
+  }
   function visibleSeasonList() {
-    return (MD.STORY_SEASONS || []).filter(sn => !MD.isHiddenSeason(sn) || hiddenSeasonUnlocked());
+    return (MD.STORY_SEASONS || []).filter(sn => !MD.isHiddenSeason(sn) || seasonUnlocked(sn.id));
   }
   function visibleStoryList() {
-    return MD.STORY.filter(st => !MD.isHiddenSeasonId(st.season) || hiddenSeasonUnlocked());
+    return MD.STORY.filter(st => !MD.isHiddenSeasonId(st.season) || seasonUnlocked(st.season));
   }
   function visibleBossNos() {
-    const unlocked = hiddenSeasonUnlocked();
     return (MD.BOSS_STORY_NOS || []).filter(no => {
       const st = MD.STORY.find(x => x.no === no);
-      return st && (unlocked || !MD.isHiddenSeasonId(st.season));
+      return st && (!MD.isHiddenSeasonId(st.season) || seasonUnlocked(st.season));
     });
   }
   let hiddenUnlockSeen = false;   /* v23: 24장 클리어 직후 해금 모달을 이미 보여 줬는지 */
-  S.coreIsOwner = coreIsOwner; S.hiddenSeasonUnlocked = hiddenSeasonUnlocked;
+  let season6UnlockSeen = false;  /* v73: 30장 클리어 직후 시즌 6 해금 모달을 이미 보여 줬는지 */
+  S.coreIsOwner = coreIsOwner; S.hiddenSeasonUnlocked = hiddenSeasonUnlocked; S.seasonUnlocked = seasonUnlocked;
   S.visibleSeasonList = visibleSeasonList; S.visibleStoryList = visibleStoryList; S.visibleBossNos = visibleBossNos;
 
+  function renderStorySafe() { if (UI.current === 'story') renderers.story(); else UI.show('story'); }
   function renderStorySafe() { if (UI.current === 'story') renderers.story(); else UI.show('story'); }
   S.claimSeasonBonus = function (sid) {
     const sn = (MD.STORY_SEASONS || []).find(x => x.id === sid); if (!sn) return;
@@ -268,7 +275,10 @@
     const isHidden = MD.isHiddenSeason(sn);
     const isOwnerNow = coreIsOwner();
     Core.story.seasonClaimed[sid] = true;
-    if (isHidden) Core.story.hiddenTitle = true;   /* v23: 🌌 경계를 넘은 자 특별 칭호 지급 */
+    const titleTxt = Number(sid) === 6 ? (MD.SEASON6_TITLE || '👑 균열의 지배자') : MD.HIDDEN_TITLE;
+    if (isHidden) {   /* v23: 🌌 경계를 넘은 자 · v73: 👑 균열의 지배자 특별 칭호 지급 */
+      if (Number(sid) === 6) Core.story.season6Title = true; else Core.story.hiddenTitle = true;
+    }
     Core.saveStory();
     Core.addGold(sn.bonus.gold); Core.addGems(sn.bonus.gems);
     const rewards = [];
@@ -278,7 +288,7 @@
       rewards.push({ txt: '👑 황실 전설 확정 팩 ×' + sn.bonus.packs, cls: 'pack' });
       rewards.push({ txt: '💎 +' + fmt(sn.bonus.gems) });
       rewards.push({ txt: '💰 +' + fmt(sn.bonus.gold) + ' G' });
-      rewards.push({ txt: MD.HIDDEN_TITLE + ' 칭호 획득!', cls: 'hidden-title' });
+      rewards.push({ txt: titleTxt + ' 칭호 획득!', cls: 'hidden-title' });
       if (isOwnerNow) rewards.push({ txt: '(관리자 확인: 미지의 대보상 — 실제 ' + sn.bonusText + ')', cls: 'admin-note' });
     } else {
       rewards.push({ txt: '💰 +' + fmt(sn.bonus.gold) + ' G' });
@@ -299,8 +309,8 @@
     Packs.showResult({
       win: true,
       title: isHidden ? '🎁 숨은 보상 개봉!' : 'SEASON CLEAR!',
-      sub: isHidden ? (sn.sub + ' 완주! ✨ ??? (미지의 대보상) → ' + sn.bonusText + ' · ' + MD.HIDDEN_TITLE + ' 칭호 획득!') : sn.sub + ' 완주 보너스!',
-      bossBanner: isHidden ? (MD.HIDDEN_TITLE + ' 칭호 획득!') : '',
+      sub: isHidden ? (sn.sub + ' 완주! ✨ ??? (미지의 대보상) → ' + sn.bonusText + ' · ' + titleTxt + ' 칭호 획득!') : sn.sub + ' 완주 보너스!',
+      bossBanner: isHidden ? (titleTxt + ' 칭호 획득!') : '',
       rewards,
       buttons: [
         { label: '👑 황실 전설 팩 열기', cls: 'lg', onClick: openNext },
@@ -401,8 +411,10 @@
         : (ownerPrev
           ? `<b>시즌 완주 보상</b> · ${UI.esc(sn.bonusText)} <span class="admin-preview-note" data-admin-preview="season-bonus">(관리자 확인: 미지의 대보상 — 실제 ${UI.esc(sn.bonusText)})</span>`
           : `<b>시즌 완주 보너스</b> · ${UI.esc(sn.bonusText)}`);
-      if (hidden && !isOwnerNow && hiddenSeasonUnlocked()) {
-        html += `<div class="hidden-unlock-banner" id="hidden-unlock-banner" data-season="${sn.id}">${UI.esc(MD.HIDDEN_UNLOCK_MSG)}</div>`;
+      if (hidden && !isOwnerNow && seasonUnlocked(sn.id)) {
+        const unlockMsg = Number(sn.id) === 6 ? (MD.SEASON6_UNLOCK_MSG || MD.HIDDEN_UNLOCK_MSG) : MD.HIDDEN_UNLOCK_MSG;
+        const bannerId = Number(sn.id) === 6 ? 'season6-unlock-banner' : 'hidden-unlock-banner';
+        html += `<div class="hidden-unlock-banner" id="${bannerId}" data-season="${sn.id}">${UI.esc(unlockMsg)}</div>`;
       }
       html += `<div class="season-head ${hidden ? 'season-hidden' : ''}" data-season-head="${sn.id}">
           <div class="sh-title"><b>${UI.esc(sn.sub)}</b>${ownerPrev ? '<span class="admin-prev-badge" id="admin-preview-badge">👑 관리자 미리보기</span>' : ''}<span class="sh-cnt">${sc}/${list.length} 클리어${hardInSeason.length ? ` · 🔥 ${hardInSeason.filter(x => Core.story.hardCleared.includes(x.no)).length}/${hardInSeason.length}` : ''}</span></div>
@@ -465,7 +477,7 @@
   S.openStoryModal = function (no) {
     const st = MD.STORY.find(x => x.no === no); if (!st) return;
     /* v23: 시즌 4 미클리어 일반 유저에게는 히든 시즌 5 장을 열어 주지 않는다 */
-    if (MD.isHiddenSeasonId(st.season) && !hiddenSeasonUnlocked()) { UI.toast('이전 스테이지를 먼저 클리어해야 해금됩니다'); return; }
+    if (MD.isHiddenSeasonId(st.season) && !seasonUnlocked(st.season)) { UI.toast('이전 스테이지를 먼저 클리어해야 해금됩니다'); return; }
     if (!stageUnlocked(no)) { UI.toast('이전 스테이지를 먼저 클리어해야 해금됩니다'); return; }
     const deck = Core.activeDeck();
     const diff = S.getStoryDiff();
@@ -600,7 +612,7 @@
   S.startStoryBattle = function (no, hard) {
     const st = MD.STORY.find(x => x.no === no); if (!st) return;
     /* v23: 시즌 4 미클리어 일반 유저는 히든 시즌 5 전투를 직접 시작할 수 없다 (관리자 미리보기·해금 후에만 허용) */
-    if (MD.isHiddenSeasonId(st.season) && !hiddenSeasonUnlocked()) { UI.toast('이전 스테이지를 먼저 클리어해야 해금됩니다'); return; }
+    if (MD.isHiddenSeasonId(st.season) && !seasonUnlocked(st.season)) { UI.toast('이전 스테이지를 먼저 클리어해야 해금됩니다'); return; }
     const isHard = !!hard;
     const deck = Core.activeDeck();
     const errs = Core.validateDeck(deck.cards); if (errs.length) { UI.toast(errs[0]); return; }
@@ -632,7 +644,9 @@
       const first = !Core.story.cleared.includes(no);
       const firstHard = isHard && !Core.story.hardCleared.includes(no);
       const wasHiddenUnlocked = hiddenSeasonUnlocked();
+      const wasSeason6Unlocked = seasonUnlocked(6);
       hiddenUnlockSeen = false;   /* v23: 새 클리어 시 해금 연출 상태 초기화 */
+      season6UnlockSeen = false;  /* v73: 시즌 6 해금 연출 상태 초기화 */
       const chHidden = MD.isHiddenSeasonId(st.season);
       const isOwnerNow = coreIsOwner();
       const mysteryOn = chHidden && !isOwnerNow;   /* v23: 일반 유저 — 시즌 5 보상은 ❓ 숨은 보상 */
@@ -671,6 +685,8 @@
       const seasonDone = sn && seasonAllCleared(sn) && !seasonClaimed(sn);
       /* v23: 시즌 4 최종장(24장) 클리어 순간 — 히든 시즌 5 해금 연출 */
       const hiddenJustUnlocked = !wasHiddenUnlocked && hiddenSeasonUnlocked() && st.season === 4 && no === 24;
+      /* v73: 시즌 5 최종장(30장) 클리어 순간 — 히든 시즌 6 해금 연출 */
+      const season6JustUnlocked = !wasSeason6Unlocked && seasonUnlocked(6) && st.season === 5 && no === 30;
       /* v23: 시즌 5 — 클리어 순간 🎁 숨은 보상 개봉! 모달로 실제 보상을 공개 */
       let pendingHiddenOpen = null;
       if (mysteryOn && first) {
@@ -679,20 +695,21 @@
         items.push('🃏 ' + MD.CARD[rw.card].name + ' (NEW!)');
         if (rw.pack) items.push('🎁 ' + ((MD.PACK_BY_ID[rw.pack] || {}).name || '보상 팩') + ' ×1');
         if (bossReward) items.push('👑 최고 난이도 보스 한정 — ' + bossReward.card.name + (bossReward.isNew ? ' (NEW!)' : ' → ✨+' + bossReward.starlight));
-        pendingHiddenOpen = { no: no, title: st.title, bossName: st.bossName, items: items, cardId: (bossReward && bossReward.card) ? bossReward.card.id : '' };
+        pendingHiddenOpen = { no: no, title: st.title, bossName: st.bossName, items: items, cardId: (bossReward && bossReward.card) ? bossReward.card.id : '', season: st.season };
       }
       const buttons = [];
-      if (hiddenJustUnlocked) buttons.push({ label: '🌌 히든 시즌 5 입장', cls: 'lg', onClick: () => { S.showHiddenSeasonUnlock(() => { UI.show('story'); setTimeout(() => S.openStoryModal(25), 80); }); } });
-      if (seasonDone) buttons.push({ label: '🎁 시즌 완주 보너스 받기!', cls: hiddenJustUnlocked ? '' : 'lg', onClick: () => { UI.show('story'); S.claimSeasonBonus(sn.id); } });
+      if (hiddenJustUnlocked) buttons.push({ label: '🌌 히든 시즌 5 입장', cls: 'lg', onClick: () => { S.showHiddenSeasonUnlock(5, () => { UI.show('story'); setTimeout(() => S.openStoryModal(25), 80); }); } });
+      if (season6JustUnlocked) buttons.push({ label: '🌌 히든 시즌 6 입장', cls: 'lg', onClick: () => { S.showHiddenSeasonUnlock(6, () => { UI.show('story'); setTimeout(() => S.openStoryModal(31), 80); }); } });
+      if (seasonDone) buttons.push({ label: '🎁 시즌 완주 보너스 받기!', cls: (hiddenJustUnlocked || season6JustUnlocked) ? '' : 'lg', onClick: () => { UI.show('story'); S.claimSeasonBonus(sn.id); } });
       if (first && rw.pack) {
-        buttons.push({ label: '🎁 보상 팩 열기', cls: (seasonDone || hiddenJustUnlocked) ? '' : 'lg', onClick: () => {
+        buttons.push({ label: '🎁 보상 팩 열기', cls: (seasonDone || hiddenJustUnlocked || season6JustUnlocked) ? '' : 'lg', onClick: () => {
           const rolled = Core.rollPack(rw.pack);
           const contents = Core.grantPackCards(rolled);
           Core.missionEvent('pack', 1); Core.stats.packs = (Core.stats.packs || 0) + 1; Core.saveStats();
           Packs.open(contents, { pack: MD.PACK_BY_ID[rw.pack], title: rw.pack === 'royal' ? '황실 전설 확정 보상 팩' : st.title + ' 보상 팩', onDone: () => { try { if (typeof S.afterStoryContinue === 'function') S.afterStoryContinue(no, next, unlockedNext); else { UI.show('story'); } } catch (e) { console.error('afterStoryContinue', e); UI.show('story'); } } });
         } });
       }
-      if (next && unlockedNext && !hiddenJustUnlocked) buttons.push({ label: '▶ ' + next.sub + ' 도전', cls: seasonDone ? '' : 'lg', onClick: () => { UI.show('story'); S.openStoryModal(next.no); } });
+      if (next && unlockedNext && !hiddenJustUnlocked && !season6JustUnlocked) buttons.push({ label: '▶ ' + next.sub + ' 도전', cls: seasonDone ? '' : 'lg', onClick: () => { UI.show('story'); S.openStoryModal(next.no); } });
       buttons.push({ label: '스토리 목록', cls: 'ghost', onClick: () => UI.show('story') });
       const newBoss = !!(bossReward && bossReward.card);
       let overlayRewards;
@@ -700,10 +717,11 @@
         overlayRewards = [{ txt: MD.HIDDEN_MYSTERY_REWARD + ' — ' + MD.HIDDEN_MYSTERY_NOTE, cls: 'mystery' }, { txt: '⭐ EXP +45' }];
       } else overlayRewards = rewards.slice();
       if (hiddenJustUnlocked) overlayRewards.push({ txt: MD.HIDDEN_UNLOCK_MSG, cls: 'hidden-unlock' });
+      if (season6JustUnlocked) overlayRewards.push({ txt: MD.SEASON6_UNLOCK_MSG, cls: 'hidden-unlock' });
       Packs.showResult({
         win: true,
         title: 'VICTORY',
-        sub: (isHard ? '🔥 최고 난이도 · ' : '') + (st.objective && s && (s.winReason === 'objective' || s.winReason === 'fatigue') ? '🎯 ' + (st.objective.winText || '특수 조건 달성!') + ' · ' : '') + `“${st.winQuote}” — ${st.bossName} 격파!` + (first && next ? ` · 🔓 ${next.sub} 「${next.title}」 해금!` : '') + (hiddenJustUnlocked ? ' · 🌌 히든 시즌 5 해금!' : ''),
+        sub: (isHard ? '🔥 최고 난이도 · ' : '') + (st.objective && s && (s.winReason === 'objective' || s.winReason === 'fatigue') ? '🎯 ' + (st.objective.winText || '특수 조건 달성!') + ' · ' : '') + `“${st.winQuote}” — ${st.bossName} 격파!` + (first && next ? ` · 🔓 ${next.sub} 「${next.title}」 해금!` : '') + (hiddenJustUnlocked ? ' · 🌌 히든 시즌 5 해금!' : '') + (season6JustUnlocked ? ' · 🌌 히든 시즌 6 해금!' : ''),
         bossBanner: newBoss ? (mysteryOn ? '??? 숨은 한정 카드 획득! — 🎁 숨은 보상 개봉에서 확인!' : '최고 난이도 보스 한정 카드 획득! — ' + bossReward.card.name) : '',
         cardShow: (newBoss && !mysteryOn) ? UI.cardEl(bossReward.card.id, { lv: 1, w: 'clamp(140px, 36vw, 185px)', cls: 'res-boss-card' }).outerHTML : '',
         rewards: overlayRewards, buttons
@@ -718,8 +736,12 @@
         setTimeout(() => { try { UI.toast(MD.HIDDEN_UNLOCK_MSG, 4200); } catch (e) { } }, 400);
         setTimeout(() => { try { if (AU.celebrate) AU.celebrate(); } catch (e) { } }, 520);
       }
+      if (season6JustUnlocked) {
+        setTimeout(() => { try { UI.toast(MD.SEASON6_UNLOCK_MSG, 4200); } catch (e) { } }, 400);
+        setTimeout(() => { try { if (AU.celebrate) AU.celebrate(); } catch (e) { } }, 520);
+      }
       if (seasonDone) { setTimeout(() => { try { if (AU.celebrate) AU.celebrate(); } catch (e) { } }, 700); setTimeout(() => UI.toast('🎉 ' + sn.name + ' 시즌 완주! 시즌 완주 보너스를 받을 수 있습니다!', 3600), 400); }
-      else if (first && next && !hiddenJustUnlocked) setTimeout(() => UI.toast('🔓 ' + next.sub + ' 「' + next.title + '」가 해금되었습니다!', 3200), 400);
+      else if (first && next && !hiddenJustUnlocked && !season6JustUnlocked) setTimeout(() => UI.toast('🔓 ' + next.sub + ' 「' + next.title + '」가 해금되었습니다!', 3200), 400);
       if (newBoss && !mysteryOn) setTimeout(() => UI.toast('👑 최고 난이도 보스 한정 카드 「' + bossReward.card.name + '」 획득!', 3600), 600);
     } else {
       Core.addGold(20); Core.addStarlight(5);
@@ -760,7 +782,7 @@
     try { if (AU.celebrate) AU.celebrate(); } catch (e) { }
     const itemsHtml = (info.items || []).map(t => `<div class="hro-item">${UI.esc(t)}</div>`).join('');
     UI.modal(`<div class="hidden-reward-open" id="hidden-reward-modal" data-stage="${info.no || ''}">
-        <div class="hro-eyebrow">HIDDEN REWARD · 시즌 5</div>
+        <div class="hro-eyebrow">HIDDEN REWARD · 시즌 ${Number(info.season) === 6 ? 6 : 5}</div>
         <h3 class="hro-title">🎁 숨은 보상 개봉!</h3>
         <div class="hro-sub">${UI.esc(info.title || '')} 「${UI.esc(info.bossName || '')}」 격파 — 봉인된 전리품의 정체가 밝혀졌습니다!</div>
         <div class="hro-items">${itemsHtml}</div>
@@ -772,20 +794,30 @@
       } });
   };
 
-  /* v23: 🌌 시즌 4 최종장(24장) 클리어 순간 — 히든 시즌 5 해금 연출 모달 */
-  S.showHiddenSeasonUnlock = function (cb) {
-    hiddenUnlockSeen = true;
+  /* v23~v73: 🌌 히든 시즌 해금 연출 모달 — 24장 클리어 → 시즌 5 · 30장 클리어 → 시즌 6 */
+  S.showHiddenSeasonUnlock = function (sid, cb) {
+    if (typeof sid === 'function') { cb = sid; sid = 5; }
+    sid = Number(sid) || 5;
+    const isS6 = sid === 6;
+    if (isS6) season6UnlockSeen = true; else hiddenUnlockSeen = true;
+    const msg = isS6 ? (MD.SEASON6_UNLOCK_MSG || '🌌 균열 너머가 열렸습니다 — 히든 시즌 6 해금!') : MD.HIDDEN_UNLOCK_MSG;
+    const desc = isS6
+      ? '경계마저 무너진 뒤, 균열 너머의 뒤집힌 세계가 열리며 <b>에린의 기록 너머 — 시즌 6 「균열 너머」</b>(31~36장)가 모습을 드러냅니다.<br>별이 거꾸로 뜨는 땅에서, 정체를 감춘 <b>??? 숨은 보상</b>들이 기다립니다.'
+      : '영원의 왕마저 잠든 뒤, 왕좌 너머의 균열이 열리며 <b>에린의 기록에 없는 미지의 영역 — 시즌 5 「침묵의 경계」</b>(25~30장)가 모습을 드러냅니다.<br>봉인된 경계 너머, 정체를 감춘 <b>??? 숨은 보상</b>들이 기다립니다.';
+    const chapters = isS6
+      ? '<span>31장 뒤집힌 하늘</span><span>32장 시계태엽 폐허</span><span>33장 무너진 정원</span><span>34장 빛의 성역 너머</span><span>35장 심연의 균열기사</span><span>36장 균열 너머</span>'
+      : '<span>25장 침묵의 회랑</span><span>26장 거울의 제단</span><span>27장 재의 성채</span><span>28장 별을 잃은 정원</span><span>29장 시간의 균열</span><span>30장 침묵의 경계</span>';
     try { if (AU.reveal) AU.reveal('legend'); } catch (e) { }
     try { if (AU.celebrate) setTimeout(() => { try { AU.celebrate(); } catch (e) { } }, 260); } catch (e) { }
-    UI.modal(`<div class="hidden-unlock-modal" id="hidden-unlock-modal">
+    UI.modal(`<div class="hidden-unlock-modal" id="hidden-unlock-modal" data-season="${sid}">
         <div class="hu-eyebrow">HIDDEN SEASON UNLOCKED</div>
-        <h3 class="hu-title">${UI.esc(MD.HIDDEN_UNLOCK_MSG)}</h3>
+        <h3 class="hu-title">${UI.esc(msg)}</h3>
         <div class="hu-emblem" aria-hidden="true">🌌</div>
-        <div class="hu-desc">영원의 왕마저 잠든 뒤, 왕좌 너머의 균열이 열리며 <b>에린의 기록에 없는 미지의 영역 — 시즌 5 「침묵의 경계」</b>(25~30장)가 모습을 드러냅니다.<br>봉인된 경계 너머, 정체를 감춘 <b>??? 숨은 보상</b>들이 기다립니다.</div>
-        <div class="hu-chapters"><span>25장 침묵의 회랑</span><span>26장 거울의 제단</span><span>27장 재의 성채</span><span>28장 별을 잃은 정원</span><span>29장 시간의 균열</span><span>30장 침묵의 경계</span></div>
+        <div class="hu-desc">${desc}</div>
+        <div class="hu-chapters">${chapters}</div>
         <div class="modal-actions" style="justify-content:center">
           <button class="btn ghost" id="hu-list" type="button">스토리 목록</button>
-          <button class="btn lg" id="hu-go" type="button">🌌 시즌 5 도전</button>
+          <button class="btn lg" id="hu-go" type="button">🌌 시즌 ${isS6 ? 6 : 5} 도전</button>
         </div>
       </div>`, { cls: 'hidden-unlock-dialog', onMount: (m) => {
         m.querySelector('#hu-go').onclick = () => { UI.closeModal(); if (cb) cb(); else UI.show('story'); };
@@ -801,10 +833,15 @@
     const sn = st ? (MD.STORY_SEASONS || []).find(x => x.id === st.season) : null;
     const seasonDone = !!(sn && seasonAllCleared(sn) && !seasonClaimed(sn));
     if (no === 24 && hiddenSeasonUnlocked() && !hiddenUnlockSeen) {
-      S.showHiddenSeasonUnlock(() => { UI.show('story'); S.openStoryModal(25); });
+      S.showHiddenSeasonUnlock(5, () => { UI.show('story'); S.openStoryModal(25); });
+      return;
+    }
+    if (no === 30 && seasonUnlocked(6) && !season6UnlockSeen) {
+      S.showHiddenSeasonUnlock(6, () => { UI.show('story'); S.openStoryModal(31); });
       return;
     }
     hiddenUnlockSeen = false;
+    season6UnlockSeen = false;
     UI.show('story');
     if (seasonDone) {
       UI.toast('🎉 ' + sn.name + ' 시즌 완주! 시즌 완주 보너스를 받을 수 있습니다!', 3600);

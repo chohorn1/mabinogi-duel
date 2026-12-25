@@ -988,6 +988,38 @@ window.MD = window.MD || {};
     ]
   });
 
+  // ============ 👑 숨은 보상 한정 · 시즌 6 (v73 · STORY ONLY · hiddenUntilOwned) — 32·34·36장 🔥 최고 난이도 격파 보상 3종 ============
+  // 시즌 6 「균열 너머」 최고 난이도 보스 격파 시에만 획득. storyOnly: true → 팩·조합소·아레나·거래소 등장 0%.
+  // hiddenUntilOwned: true → 미보유 일반 유저의 도감·덱 빌더·아바타 목록에서는 ??? 어두운 실루엣으로 가려진다(획득하거나 관리자일 때 공개).
+  // 시즌 5 보상보다 한 단계 높은 최종 엔드게임 스케일(코스트 5/6/7 · 6/7/8).
+  C.push({
+    id: 'b_rizet', name: '시계태엽 마도사 리제트', attr: 'M', type: 'creature', rarity: 'boss', storyOnly: true, hiddenUntilOwned: true, bossStage: 32,
+    lore: '무너진 시계탑에서 홀로 태엽을 감는 마도사. 멈춰 버린 시간을 되감기 위해, 지나가는 모든 이의 시간을 톱니에 걸어 두었다.',
+    lv: [
+      { cost: 5, atk: 9, def: 2, hp: 9, kw: ['mres:3'], entry: [{ op: 'dmgRandomEnemy', v: 2, n: 3 }, { op: 'drainEnemyRes', v: 1 }, { op: 'addRes', attr: 'M', v: 1 }], text: '마법 내성 3. 등장: 무작위 적 크리처 3명에게 2 피해, 상대 자원 -1, 마나 +1.' },
+      { cost: 6, atk: 12, def: 3, hp: 13, kw: ['mres:4', 'pierce'], entry: [{ op: 'dmgAllEnemy', v: 3 }, { op: 'destroyWeakRandomEnemy', maxAtk: 4 }, { op: 'drainEnemyRes', v: 1 }, { op: 'addRes', attr: 'M', v: 2 }, { op: 'discardRandomEnemy', n: 1 }], text: '마법 내성 4, 관통. 등장: 모든 적 크리처에게 3 피해, 공격력 4 이하 적 1명 제거, 상대 자원 -1, 마나 +2, 상대는 무작위로 손패 1장을 버립니다.' },
+      { cost: 7, atk: 18, def: 4, hp: 18, kw: ['mres:5', 'pierce', 'reborn:8'], entry: [{ op: 'dmgAllEnemy', v: 5 }, { op: 'destroyWeakRandomEnemy', maxAtk: 6 }, { op: 'drainEnemyRes', v: 2 }, { op: 'addRes', attr: 'M', v: 3 }, { op: 'discardRandomEnemy', n: 1 }, { op: 'recallRandom', n: 1 }], text: '마법 내성 5, 관통, 부활 8. 등장: 모든 적 크리처에게 5 피해, 공격력 6 이하 적 1명 제거, 상대 자원 -2, 마나 +3, 상대는 무작위로 손패 1장을 버리고, 내 묘지에서 무작위 카드 1장을 손패로.' }
+    ]
+  });
+  C.push({
+    id: 'b_lumina', name: '성역 너머의 대사제 루미나', attr: 'L', type: 'creature', rarity: 'boss', storyOnly: true, hiddenUntilOwned: true, bossStage: 34,
+    lore: '균열 너머에 남아 있던 마지막 성역의 대사제. 그녀의 기도는 부서진 성당을 빛으로 다시 세우고, 쓰러진 이들을 다시 일으켜 세운다.',
+    lv: [
+      { cost: 5, atk: 8, def: 3, hp: 11, kw: ['guard', 'mres:3', 'regen:2'], entry: [{ op: 'healAllAllyCreatures', v: 3 }, { op: 'healHero', v: 7 }, { op: 'addRes', attr: 'L', v: 1 }], text: '수호, 마법 내성 3, 재생 2. 등장: 내 모든 크리처 3 회복, 내 영웅 7 회복, 빛 +1.' },
+      { cost: 6, atk: 11, def: 4, hp: 15, kw: ['guard', 'mres:4', 'regen:3'], entry: [{ op: 'healAllAllyCreatures', v: 4 }, { op: 'buffAllAlly', atk: 1, hp: 1 }, { op: 'healHero', v: 10 }, { op: 'addRes', attr: 'L', v: 2 }, { op: 'cleanseAllAlly' }], text: '수호, 마법 내성 4, 재생 3. 등장: 내 모든 크리처 4 회복 및 독 정화(독 면역), 내 크리처 모두 +1/+1, 내 영웅 10 회복, 빛 +2.' },
+      { cost: 7, atk: 16, def: 5, hp: 21, kw: ['guard', 'mres:5', 'regen:4', 'reborn:8'], entry: [{ op: 'healAllAllyCreatures', v: 5 }, { op: 'buffAllAlly', atk: 2, hp: 2 }, { op: 'grantKeywordAllAlly', kw: 'guard' }, { op: 'destroyWeakRandomEnemy', maxAtk: 5 }, { op: 'healHero', v: 14 }, { op: 'addRes', attr: 'L', v: 3 }, { op: 'cleanseAllAlly' }], text: '수호, 마법 내성 5, 재생 4, 부활 8. 등장: 내 모든 크리처 5 회복 및 독 정화(독 면역), 내 크리처 모두 +2/+2 및 수호 부여, 공격력 5 이하 적 1명 제거, 내 영웅 14 회복, 빛 +3.' }
+    ]
+  });
+  C.push({
+    id: 'b_akasha', name: '균열 너머의 지배자 아카샤', attr: 'D', type: 'creature', rarity: 'boss', storyOnly: true, hiddenUntilOwned: true, bossStage: 36,
+    lore: '균열 너머의 모든 별이 꺼지고, 시간이 멈춘 자리에 홀로 앉아 있는 지배자. 그녀가 눈을 뜨면 세계의 순서가 뒤집히고, 그녀가 숨을 쉴 때마다 새로운 균열이 태어난다.',
+    lv: [
+      { cost: 6, atk: 10, def: 3, hp: 12, kw: ['pierce', 'reborn:6'], entry: [{ op: 'dmgAllEnemy', v: 3 }, { op: 'dmgEnemyHero', v: 2 }, { op: 'drainEnemyRes', v: 1 }, { op: 'addRes', attr: 'D', v: 1 }, { op: 'buffAllAlly', atk: 1, hp: 1 }], text: '관통, 부활 6. 등장: 모든 적 크리처에게 3 피해, 상대 영웅에게 2 피해, 내 크리처 모두 +1/+1, 상대 자원 -1, 어둠 +1.' },
+      { cost: 7, atk: 15, def: 4, hp: 17, kw: ['pierce', 'reborn:10', 'mres:3'], entry: [{ op: 'dmgAllEnemy', v: 4 }, { op: 'destroyWeakRandomEnemy', maxAtk: 5 }, { op: 'buffAllAlly', atk: 2, hp: 2 }, { op: 'dmgEnemyHero', v: 3 }, { op: 'addRes', attr: 'D', v: 2 }, { op: 'recallRandom', n: 1 }], text: '관통, 부활 10, 마법 내성 3. 등장: 모든 적 크리처에게 4 피해, 공격력 5 이하 적 1명 제거, 내 크리처 모두 +2/+2, 상대 영웅에게 3 피해, 어둠 +2, 내 묘지에서 무작위 카드 1장을 손패로.' },
+      { cost: 8, atk: 24, def: 5, hp: 25, kw: ['guard', 'pierce', 'reborn:14', 'mres:5'], entry: [{ op: 'dmgAllEnemy', v: 6 }, { op: 'destroyStrongestEnemy' }, { op: 'buffAllAlly', atk: 3, hp: 3 }, { op: 'grantKeywordAllAlly', kw: 'pierce' }, { op: 'dmgEnemyHero', v: 5 }, { op: 'healHero', v: 12 }, { op: 'addRes', attr: 'D', v: 3 }, { op: 'recallRandom', n: 1 }], text: '수호, 관통, 부활 14, 마법 내성 5. 등장: 모든 적 크리처에게 6 피해, 가장 강한 적 1명 제거, 내 크리처 모두 +3/+3 및 관통 부여, 상대 영웅에게 5 피해, 내 영웅 12 회복, 어둠 +3, 내 묘지에서 무작위 카드 1장을 손패로.' }
+    ]
+  });
+
   // ============ ⚡ v24 신규 스펠 4종 + 특수 크리처 4종 (95 → 103장) ============
   // COST_MAP 압축을 거치지 않도록 그 아래에 정의한다. (비용 3~7)
   // --- v24 신규 스펠: spellCat(마법·저주·약화·강화·하이브리드·필드마법·저주) · castMode(즉시·지정) ---
@@ -4540,14 +4572,15 @@ window.MD = window.MD || {};
   /* l_christmas_promise: 빛(L) · 크리처 · 신화(hero) · eventOnly 플래그 — 2026 크리스마스 이벤트 로비 배너에서 1장 확정 지급.
      eventOnly → 팩 뽑기 · 카드 조합소 · 아레나 드래프트 · 거래소 · 일일 미션 보상 풀 등 모든 확률 획득 경로에서 등장 0%.
      도감 · 덱 편성 · 전투 · 변종(+1/-1/속성) 조회는 정상 동작.
-     매 턴 아군 전체 체력 +2/+3/+4 (turnHealAllAlly, 내 턴 시작 · 자신 포함) / 사망 시 부활 1 (reborn:1) / +1 변종 Lv.4는 외삽(+5, ATK 18/HP 39, cost 2). */
+     v73 밸런스 조정(⚖️ 적당한 이벤트 신화급): 코스트 2/3/4 · 공격 6/8/10 · HP 14/18/22 · 매 턴 아군 전체 체력 +1/+2/+3 (turnHealAllAlly, 내 턴 시작 · 자신 포함) / 사망 시 부활 1 (reborn:1).
+     +1 변종 Lv.4는 외삽: 코스트 5 · ATK 12 · HP 26 · 매 턴 아군 전체 체력 +4 · 부활 1. */
   C.push({
     id: 'l_christmas_promise', name: '성탄의 약속', attr: 'L', type: 'creature', rarity: 'hero', eventOnly: true, pack: 'V66',
     lore: '눈 내리는 성탄의 밤, 금빛 트리 아래에서 두 사람이 반지를 나란히 빛낸다. 오늘 하루만큼은 누구도 지지 않는다 — 매 턴 아군 곁에 온기가 번지고, 쓰러져도 약속은 다시 눈뜬다. 행복한 성탄절 되세요!',
     lv: [
-      { cost: 1, atk: 12, hp: 25, kw: ['reborn:1'], turnHealAllAlly: 2, text: '매 턴 아군 전체 체력 +2 / 사망 시 부활 1 / 행복한 성탄절 되세요!' },
-      { cost: 1, atk: 14, hp: 29, kw: ['reborn:1'], turnHealAllAlly: 3, text: '매 턴 아군 전체 체력 +3 / 사망 시 부활 1 / 행복한 성탄절 되세요!' },
-      { cost: 1, atk: 16, hp: 34, kw: ['reborn:1'], turnHealAllAlly: 4, text: '매 턴 아군 전체 체력 +4 / 사망 시 부활 1 / 행복한 성탄절 되세요!' }
+      { cost: 2, atk: 6, hp: 14, kw: ['reborn:1'], turnHealAllAlly: 1, text: '매 턴 아군 전체 체력 +1 / 사망 시 부활 1 / 행복한 성탄절 되세요!' },
+      { cost: 3, atk: 8, hp: 18, kw: ['reborn:1'], turnHealAllAlly: 2, text: '매 턴 아군 전체 체력 +2 / 사망 시 부활 1 / 행복한 성탄절 되세요!' },
+      { cost: 4, atk: 10, hp: 22, kw: ['reborn:1'], turnHealAllAlly: 3, text: '매 턴 아군 전체 체력 +3 / 사망 시 부활 1 / 행복한 성탄절 되세요!' }
     ]
   });
   /* ============ v71: 🏆 아레나 주간 서버 전체 랭킹 — 1위 한정 신화 「아레나 챔피언: 에린의 패자」 (459→460장) ============ */
@@ -5265,6 +5298,13 @@ window.MD = window.MD || {};
       desc: '영원의 왕마저 잠든 뒤, 왕좌 너머의 균열이 열리며 드러난 에린의 기록에 없는 미지의 영역. 봉인된 경계 너머에서 여섯 수호자가 기다린다.',
       bonus: { gold: 10000, gems: 777, packs: 5 },
       bonusText: '황실 전설팩 5개 + 💎777 + 10,000G'
+    },
+    {
+      id: 6, name: '균열 너머', from: 31, to: 36, hidden: true,
+      sub: '시즌 6 · 균열 너머 (31~36장)',
+      desc: '경계마저 무너진 뒤, 균열 너머의 뒤집힌 세계가 드러난다. 별이 거꾸로 뜨고 시간이 태엽처럼 감기는 땅에서, 여섯 수호자가 최후의 문을 지킨다.',
+      bonus: { gold: 15000, gems: 1000, packs: 6 },
+      bonusText: '황실 전설팩 6개 + 💎1,000 + 15,000G'
     }
   ];
 
@@ -5908,6 +5948,151 @@ window.MD = window.MD || {};
         passiveText: '매 턴 어둠 +2 · 영웅 2 회복 · 크리처 +2/+2',
         deck: ['b_zero', 'b_mirage', 'b_sola', 'd_crom', 'd_lord', 'd_king_of_ghouls', 'd_reaper', 'd_abyss_gate', 'l_morrighan', 'm_elatha', 'n_ceridwen', 'l_crusader']
       }
+    },
+    /* ===================== 시즌 6 · 균열 너머 (31~36장 · v73 히든 시즌) ===================== */
+    {
+      no: 31, season: 6, title: '뒤집힌 하늘', sub: '시즌 6 · 균열 너머 · 제31장', bossName: '뒤집힌 하늘의 추적자 카일', bossImg: 'assets/bg/portraits/boss31.webp',
+      lore: '균열 너머로 가장 먼저 발을 들인 자리를 지키는 황금빛 추적자. 하늘과 땅이 뒤바뀐 세계에서도 그의 화살은 언제나 정확히 목표를 꿰뚫는다.',
+      quote: '하늘이 거꾸로 떠 있어도 내 활시위는 똑바로 당겨진다. 네가 설 자리는 없어.', taunt: '뒤집힌 하늘 아래에서는 도망칠 곳도 없지!',
+      desc: '시즌 6의 첫 관문. 매 턴 골드 +1, 크리처 공격력 +1의 황금 추적자. 속공과 광역으로 압박하는 골드 덱이다.',
+      guide: { attrs: ['L', 'M'], style: '수호·회복으로 받아 내고 광역으로 정리',
+        tips: [
+          '보스 크리처가 공격력 +1로 등장해 맞교환이 불리합니다. 빛(L)의 수호·회복 크리처로 전열을 지키세요.',
+          '마법(M)의 광역 주문과 제거로 저체력 속공 크리처를 한 번에 정리하면 피해가 급감합니다.',
+          '보스가 골드를 추가로 얻어 고코스트 크리처를 빠르게 꺼내니, 관통·단일 제거를 아껴 보스 영웅을 노리세요.'
+        ],
+        hardTip: '최고 난이도는 골드 +2, 크리처 +1/+1, 영웅 방어 +1까지 더해집니다. 수호 크리처를 먼저 세우고 고공격력 크리처로 보스 영웅을 빠르게 압박하세요.' },
+      deck: ['g_squire', 'g_knight', 'g_shieldmaiden', 'g_captain', 'g_golem', 'g_boomcart', 'g_warlord', 'g_gilded_lion', 'g_phoenix', 'g_relic_guardian', 'g_red_dragon', 'g_hero_kadan'],
+      passive: { resBonus: { attr: 'G', amt: 1 }, boardBuff: { atk: 1, hp: 0 } }, passiveText: '매 턴 골드 +1 · 크리처 공격력 +1', ai: 'master', bossHp: 62,
+      winQuote: '…하늘이 다시 제자리로 돌아오는군. 다음 문은, 시계 소리가 들리는 폐허 너머에 있다.', loseQuote: '뒤집힌 하늘 아래, 또 하나의 사냥감이 늘었다.',
+      reward: { gold: 5800, gems: 390, starlight: 820, card: 'g_hero_kadan', pack: 'attr_G', repeat: { gold: 2320, gems: 72, starlight: 205 } },
+      hard: {
+        bossHp: 72, ai: 'master',
+        passive: { resBonus: { attr: 'G', amt: 2 }, boardBuff: { atk: 1, hp: 1 }, heroArmor: 1 },
+        passiveText: '매 턴 골드 +2 · 크리처 +1/+1 · 영웅 방어 +1',
+        deck: ['g_nuada', 'g_hero_kadan', 'g_gilded_lion', 'g_warlord', 'g_phoenix', 'g_red_dragon', 'g_volcano_barus', 'g_ifrit_paiora', 'g_cat_merchant', 'g_oath', 'g_relic_guardian', 'g_shieldmaiden']
+      }
+    },
+    {
+      no: 32, season: 6, title: '시계태엽 폐허', sub: '시즌 6 · 균열 너머 · 제32장', bossName: '시계태엽 마도사 리제트', bossImg: 'assets/bg/portraits/boss32.webp',
+      lore: '무너진 시계탑에서 홀로 태엽을 감는 마도사. 멈춰 버린 시간을 되감기 위해, 지나가는 모든 이의 시간을 톱니에 걸어 두었다.',
+      quote: '자, 몇 시인지 맞혀 볼까요? 틀리면 당신의 시간은 영영 멈춰 버려요.', taunt: '똑딱, 똑딱 — 아직 당신의 차례는 오지 않았어요.',
+      desc: '매 턴 마나 +1, 영웅 1 회복의 시계태엽 마도사. 봉인·변신 주문으로 시간을 되감아 버티는 마나 컨트롤 덱이다.',
+      guide: { attrs: ['N', 'G'], style: '재생·수호로 주문을 버티고 속공으로 압박',
+        tips: [
+          '보스가 매 턴 마나를 추가로 얻고 영웅을 회복하며 주문을 퍼붓습니다. 자연(N)의 재생·수호 크리처로 버티세요.',
+          '마법 내성이 높은 크리처와 골드(G)의 속공으로 마나 크리처를 먼저 정리하면 주문 압박이 줄어듭니다.',
+          '봉인·변신 주문은 보스의 핵심 크리처가 나온 직후에 쓰는 것이 가장 효과적입니다.'
+        ],
+        hardTip: '최고 난이도는 마나 +2, 영웅 회복 2, 영웅 방어 +1에 보스 전용 「시계태엽 마도사 리제트」가 합류합니다. 침묵·제거로 리제트를 끊고 마법 내성 크리처로 주문을 흘려보내세요.' },
+      deck: ['m_ice_mage', 'm_mirror_mage', 'm_scholar', 'm_arcane_tome', 'm_frostshield', 'm_polymorph', 'm_seal', 'm_drain', 'm_ice_spear', 'm_freeze_ray', 'm_metal_golem', 'm_witchlady'],
+      passive: { resBonus: { attr: 'M', amt: 1 }, heroRegen: 1 }, passiveText: '매 턴 마나 +1 · 영웅 1 회복', ai: 'master', bossHp: 64,
+      winQuote: '태엽이… 멈췄어요. 이제야 흐르는 시간이 무엇인지 기억이 나네요.', loseQuote: '똑딱 — 당신의 시간은 제 톱니 위에서 멈췄어요.',
+      reward: { gold: 6100, gems: 410, starlight: 860, card: 'm_archmage', pack: 'attr_M', repeat: { gold: 2440, gems: 76, starlight: 215 } },
+      /* v73: 👑 숨은 보상 한정 카드 — 🔥 최고 난이도 격파 시에만 획득 (미보유 일반 유저 도감에서는 ??? 실루엣) */
+      rewardCard: 'b_rizet',
+      hard: {
+        bossHp: 74, ai: 'master',
+        passive: { resBonus: { attr: 'M', amt: 2 }, heroRegen: 2, heroArmor: 1 },
+        passiveText: '매 턴 마나 +2 · 영웅 2 회복 · 영웅 방어 +1',
+        deck: ['b_rizet', 'm_archmage', 'm_witchlady', 'm_elatha', 'm_meteor', 'm_doom_machine_jin', 'm_archmage_zeras', 'm_time_reversal', 'm_seal', 'm_body_synthesis', 'm_metal_golem', 'm_polymorph']
+      }
+    },
+    {
+      no: 33, season: 6, title: '무너진 정원', sub: '시즌 6 · 균열 너머 · 제33장', bossName: '무너진 정원의 맹수왕 그룸', bossImg: 'assets/bg/portraits/boss33.webp',
+      lore: '무너진 정원에 남은 마지막 수호자. 뿌리가 뒤엉킨 폐허에서 그는 아직도 꽃이 피던 시절의 주인으로 군림한다.',
+      quote: '그르르르… 이 정원에 발을 들인 자는 뿌리 아래 흙이 되어라!', taunt: '꽃은 다 졌어도, 내 이빨은 아직 살아 있다!',
+      desc: '매 턴 자연 +1, 영웅 2 회복의 맹수왕. 재생·수호 크리처로 버티며 광역 독으로 압박하는 자연 덱이다.',
+      guide: { attrs: ['G', 'D'], style: '관통·속공으로 회복 돌파',
+        tips: [
+          '보스가 매 턴 자연을 얻고 영웅을 2 회복하며 재생·수호 크리처로 버팁니다. 길게 끌면 회복 속도를 이기기 어렵습니다.',
+          '골드(G)의 관통·속공으로 보스 영웅을 계속 압박하고, 어둠(D)의 침묵·제거로 핵심 크리처를 끊으세요.',
+          '광역 주문으로 정원의 수호 크리처를 한꺼번에 정리하면 전선이 열립니다.'
+        ],
+        hardTip: '최고 난이도는 자연 +2, 영웅 2 회복, 영웅 방어 +1에 강화된 정원 군단이 쏟아집니다. 침묵·관통으로 「대지의 수호신」을 먼저 제거하세요.' },
+      deck: ['n_archer', 'n_wolf', 'n_druid', 'n_grace', 'n_call', 'n_poison', 'n_trent', 'n_thorns', 'n_bloom', 'n_venom_spider', 'n_stag_knight', 'n_elf_tris'],
+      passive: { resBonus: { attr: 'N', amt: 1 }, heroRegen: 2 }, passiveText: '매 턴 자연 +1 · 영웅 2 회복', ai: 'master', bossHp: 66,
+      winQuote: '크르르… 정원에 다시 바람이 부는구나. 다음 문은 성역 너머의 빛에서 기다린다.', loseQuote: '정원의 뿌리가 그대를 다시 흙으로 되돌렸다.',
+      reward: { gold: 6400, gems: 430, starlight: 900, card: 'n_worldtree', pack: 'attr_N', repeat: { gold: 2560, gems: 80, starlight: 225 } },
+      hard: {
+        bossHp: 78, ai: 'master',
+        passive: { resBonus: { attr: 'N', amt: 2 }, heroRegen: 2, heroArmor: 1 },
+        passiveText: '매 턴 자연 +2 · 영웅 2 회복 · 영웅 방어 +1',
+        deck: ['n_ceridwen', 'n_forest_guardian', 'n_avatar', 'n_worldtree', 'n_rainbow_dragon', 'n_summoner_raimo', 'n_tiger_hecta', 'n_great_dragon_jinbar', 'n_nature_fury', 'n_life_wave', 'n_spellweaver_elbenkier', 'n_doom_machine_cho']
+      }
+    },
+    {
+      no: 34, season: 6, title: '빛의 성역 너머', sub: '시즌 6 · 균열 너머 · 제34장', bossName: '성역 너머의 대사제 루미나', bossImg: 'assets/bg/portraits/boss34.webp',
+      lore: '균열 너머에 남아 있던 마지막 성역의 대사제. 그녀의 기도는 부서진 성당을 빛으로 다시 세우고, 쓰러진 이들을 다시 일으켜 세운다.',
+      quote: '이 빛은 심판이 아니라 자비입니다. 그러나 자비를 거부하는 이에게는, 심판이 되겠지요.', taunt: '빛 앞에서 무릎 꿇으세요. 이 성역에는 그대의 그림자조차 들어올 수 없습니다.',
+      desc: '매 턴 빛 +2의 대사제. 회복·수호·부활로 전선을 되살리며 끊임없이 심판을 내리는 빛 덱이다.',
+      guide: { attrs: ['G', 'D'], style: '속공·관통으로 회복을 뚫는 빠른 승부',
+        tips: [
+          '보스가 매 턴 빛을 2씩 얻어 회복·수호·부활을 끊임없이 되풀이합니다. 길게 끌면 결국 지는 싸움입니다.',
+          '골드(G)의 속공과 관통, 어둠(D)의 침묵·변신으로 초반부터 보스 영웅을 최대한 빠르게 깎으세요.',
+          '「수호」 크리처는 제거·변신으로 치우고, 「부활」 크리처는 침묵으로 잠가 두세요.'
+        ],
+        hardTip: '최고 난이도는 빛 +2, 영웅 회복 2, 영웅 방어 +1에 보스 전용 「성역 너머의 대사제 루미나」가 합류합니다. 고공격력 관통 크리처로 영웅을 직접 겨냥하고, 회복을 이겨 낼 한 방을 아껴 두세요.' },
+      deck: ['l_priest', 'l_acolyte', 'l_cleric', 'l_paladin', 'l_angel', 'l_valkyrie', 'l_archangel', 'l_sanctuary', 'l_sunburst', 'l_blessing', 'l_judgment', 'l_revive'],
+      passive: { resBonus: { attr: 'L', amt: 2 } }, passiveText: '매 턴 빛 +2', ai: 'master', bossHp: 68,
+      winQuote: '…성역의 빛이 꺼져 가는군요. 부디 그 빛을, 다른 이에게 건네 주세요.', loseQuote: '성역의 빛이 그대를 심판했다. 편히 잠들라.',
+      reward: { gold: 6700, gems: 450, starlight: 940, card: 'l_sanctuary', pack: 'attr_L', repeat: { gold: 2680, gems: 84, starlight: 235 } },
+      /* v73: 👑 숨은 보상 한정 카드 */
+      rewardCard: 'b_lumina',
+      hard: {
+        bossHp: 82, ai: 'master',
+        passive: { resBonus: { attr: 'L', amt: 2 }, heroRegen: 2, heroArmor: 1 },
+        passiveText: '매 턴 빛 +2 · 영웅 2 회복 · 영웅 방어 +1',
+        deck: ['b_lumina', 'l_morrighan', 'l_crusader', 'l_archangel', 'l_sanctuary', 'l_judgment_day', 'l_angel_elia', 'l_angel_mikaela', 'l_blessed_hymn', 'l_celestial_shield', 'l_sunburst', 'l_revive']
+      }
+    },
+    {
+      no: 35, season: 6, title: '심연의 균열기사', sub: '시즌 6 · 균열 너머 · 제35장', bossName: '심연의 균열기사 베리드', bossImg: 'assets/bg/portraits/boss35.webp',
+      lore: '균열이 찢어질 때마다 그 틈에서 걸어 나오는 검은 기사. 갑주 안에는 아무것도 없고, 오직 끝나지 않은 전투만이 그를 움직인다.',
+      quote: '나는 이미 한 번 죽었다. 그러나 균열은 나를 다시 불러냈다. 이번에는 누구를 베어야 하나?', taunt: '검을 잡아라. 균열은 사투를 기억하는 자만 통과시킨다.',
+      desc: '매 턴 어둠 +1, 크리처 +1/+1의 심연 균열기사. 흡혈·부활로 버티며 강력한 어둠 크리처를 쏟아 내는 덱이다.',
+      guide: { attrs: ['L', 'G'], style: '수호·회복과 화력으로 정면 대결',
+        tips: [
+          '보스 크리처가 +1/+1로 등장해 장기전이 불리합니다. 빛(L)의 수호·회복으로 버티며 전열을 유지하세요.',
+          '골드(G)의 관통·속공으로 보스 영웅을 노리고, 어둠의 부활·흡혈 크리처는 침묵·제거로 끊으세요.',
+          '보스가 어둠을 꾸준히 얻으니, 광역 주문으로 크리처를 정리하면서 짧게 승부를 내는 것이 안정적입니다.'
+        ],
+        hardTip: '최고 난이도는 어둠 +2, 영웅 2 회복, 크리처 +2/+2로 심연의 정예가 쏟아집니다. 관통·제거를 아껴 두었다가 최상위 크리처에 쓰고, 매 턴 영웅 피해를 유지하세요.' },
+      deck: ['d_skeleton', 'd_assassin', 'd_wraith', 'd_hex_doll', 'd_vampire', 'd_blood_priestess', 'd_reaper', 'd_curse', 'd_contract', 'd_soul_armor', 'd_king_of_ghouls', 'd_lord'],
+      passive: { resBonus: { attr: 'D', amt: 1 }, boardBuff: { atk: 1, hp: 1 } }, passiveText: '매 턴 어둠 +1 · 크리처 +1/+1', ai: 'master', bossHp: 70,
+      winQuote: '…균열이 잠시 닫히는구나. 그러나 너머의 지배자는, 이미 그대를 보고 있다.', loseQuote: '균열기사의 검이 그대의 이름을 새기지 못하고, 그냥 지나갔다.',
+      reward: { gold: 7000, gems: 470, starlight: 980, card: 'd_lord', pack: 'attr_D', repeat: { gold: 2800, gems: 88, starlight: 245 } },
+      hard: {
+        bossHp: 86, ai: 'master',
+        passive: { resBonus: { attr: 'D', amt: 2 }, heroRegen: 2, boardBuff: { atk: 2, hp: 2 } },
+        passiveText: '매 턴 어둠 +2 · 영웅 2 회복 · 크리처 +2/+2',
+        deck: ['d_crom', 'd_vampire_besh', 'd_doom_machine_mak', 'd_piyojenjor', 'd_beastman_jurgen', 'd_scathach_persona', 'd_vampire_hero_yura', 'd_blood_armor', 'd_shadow_burst', 'd_hell_gate', 'd_reaper_summon', 'd_lord']
+      }
+    },
+    {
+      no: 36, season: 6, title: '균열 너머', sub: '시즌 6 · 균열 너머 · 최종장', bossName: '균열 너머의 지배자 아카샤', bossImg: 'assets/bg/portraits/boss36.webp',
+      lore: '균열 너머의 모든 별이 꺼지고, 시간이 멈춘 자리에 홀로 앉아 있는 지배자. 그녀가 눈을 뜨면 세계의 순서가 뒤집히고, 그녀가 숨을 쉴 때마다 새로운 균열이 태어난다.',
+      quote: '경계를 넘어 여기까지 왔는가. 그대의 세계도 이제 내 별자리에 한 점으로 걸릴 뿐이다.', taunt: '이곳에서는 끝도 시작도 내 손 안에 있다. 소멸을 건네받아라!',
+      desc: '시즌 6 최종 보스. 매 턴 어둠 +2, 크리처 +1/+1의 최상급 균열 덱. 최고 난이도에서는 아카샤와 시즌 6 보스 카드가 모두 쏟아진다!',
+      guide: { attrs: ['G', 'L', 'M'], style: '모든 수단을 동원한 최종 결전',
+        tips: [
+          '시즌 6 최종 보스. 보스 크리처 +1/+1, 어둠 +2로 모든 크리처가 단단하고 강합니다.',
+          '관통·광역으로 보스 크리처를 정리하면서 영웅을 직접 압박하고, 아카샤·숨은 보스 카드는 침묵·변신으로 끊으세요.',
+          '골드(G) 속공·빛(L) 수호·회복·마나(M) 폭발을 섞은 3속성 균형 덱이 가장 안정적입니다.'
+        ],
+        hardTip: '최고 난이도는 어둠 +2, 영웅 2 회복, 크리처 +2/+2에 보스 전용 「균열 너머의 지배자 아카샤」와 시즌 6 숨은 보스 3종이 모두 합류합니다. 침묵·관통·제거를 아끼지 말고 매 턴 영웅 피해를 유지하세요.' },
+      deck: ['d_skeleton_knight', 'd_cursed_knight', 'd_hellhound', 'd_witch_jaina', 'd_vampire', 'd_blood_priestess', 'd_reaper', 'd_king_of_ghouls', 'd_manticore', 'd_abyss_gate', 'd_dark_ritual', 'd_lord'],
+      passive: { resBonus: { attr: 'D', amt: 2 }, boardBuff: { atk: 1, hp: 1 } }, passiveText: '매 턴 어둠 +2 · 크리처 +1/+1', ai: 'master', bossHp: 78,
+      winQuote: '…내 별자리가 무너지는구나. 그대라면, 이 너머의 끝도 열어도 좋겠다.', loseQuote: '균열이 다시 닫혔다. 그대는 그저 별자리 한 점으로 남았다.',
+      reward: { gold: 8000, gems: 520, starlight: 1080, card: 'l_morrighan', pack: 'royal', repeat: { gold: 3200, gems: 100, starlight: 270 } },
+      /* v73: 👑 숨은 보상 한정 카드 — 최종 에이스 */
+      rewardCard: 'b_akasha',
+      hard: {
+        bossHp: 92, ai: 'master',
+        passive: { resBonus: { attr: 'D', amt: 2 }, heroRegen: 2, boardBuff: { atk: 2, hp: 2 } },
+        passiveText: '매 턴 어둠 +2 · 영웅 2 회복 · 크리처 +2/+2',
+        deck: ['b_akasha', 'b_lumina', 'b_rizet', 'd_crom', 'd_lord', 'd_piyojenjor', 'd_doom_machine_mak', 'd_vampire_besh', 'd_scathach_persona', 'l_morrighan', 'm_elatha', 'n_ceridwen']
+      }
     }
   ];
 
@@ -5923,11 +6108,14 @@ window.MD = window.MD || {};
     return MD.STORY.find(x => x.no === c.bossStage) || null;
   };
 
-  /* ---------------- v23: 히든 시즌 5 헬퍼 (관리자 미리보기 · 시즌 4 클리어 해금 · 숨은 보상) ---------------- */
-  MD.HIDDEN_SEASON_IDS = (MD.STORY_SEASONS || []).filter(sn => sn.hidden).map(sn => sn.id);   // [5]
+  /* ---------------- v23~v73: 히든 시즌 5·6 헬퍼 (관리자 미리보기 · 이전 시즌 클리어 해금 · 숨은 보상) ---------------- */
+  MD.HIDDEN_SEASON_IDS = (MD.STORY_SEASONS || []).filter(sn => sn.hidden).map(sn => sn.id);   // [5, 6]
   MD.STORY_PUBLIC_COUNT = MD.STORY.filter(s => MD.HIDDEN_SEASON_IDS.indexOf(s.season) < 0).length;   // 24
   MD.HIDDEN_TITLE = '🌌 경계를 넘은 자';
   MD.HIDDEN_UNLOCK_MSG = '🌌 봉인된 경계가 열렸습니다 — 히든 시즌 5 해금!';
+  /* v73: 히든 시즌 6 「균열 너머」 완주 칭호 · 해금 문구 */
+  MD.SEASON6_TITLE = '👑 균열의 지배자';
+  MD.SEASON6_UNLOCK_MSG = '🌌 균열 너머가 열렸습니다 — 히든 시즌 6 해금!';
   MD.HIDDEN_MYSTERY_REWARD = '❓ 숨은 보상';
   MD.HIDDEN_MYSTERY_NOTE = '봉인된 전리품 — 직접 깨서 확인해 보세요';
   MD.HIDDEN_MYSTERY_CARD = '👑 ??? (숨은 한정 카드)';

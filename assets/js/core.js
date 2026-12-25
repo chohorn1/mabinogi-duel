@@ -175,6 +175,8 @@
     if (!Core.story.seasonClaimed || typeof Core.story.seasonClaimed !== 'object') Core.story.seasonClaimed = {};
     /* v23: 히든 시즌 5 완주 칭호 보관 */
     if (Core.story.hiddenTitle == null) Core.story.hiddenTitle = false;
+    /* v73: 히든 시즌 6 완주 칭호 보관 */
+    if (Core.story.season6Title == null) Core.story.season6Title = false;
     Core.arena = S.get('md_arena', { best: 0, run: null });
     Core.stats = Object.assign(Core.stats, S.get('md_stats', {}));
     /* v29: 경험치 리셋 버그 핫픽스 — 이전 버전은 재접속마다 Core.me.exp 를 0 으로 두고 saveProfile() 로 md_profile.exp 까지
@@ -683,32 +685,41 @@
     } catch (e) { }
     return n;
   };
-  /* 시즌 4(19~24장) 완주 여부 — 일반 cleared 또는 hardCleared 로 모든 장을 깼으면 true */
-  Core.isSeason4Cleared = function () {
-    const list = (MD.STORY || []).filter(s => s.season === 4);
+  /* v73: 시즌 완주 여부 — 일반 cleared 또는 hardCleared 로 모든 장을 깼으면 true */
+  Core.isSeasonCleared = function (sid) {
+    const list = (MD.STORY || []).filter(s => s.season === sid);
     if (!list.length) return false;
     const c = Core.story.cleared || [], h = Core.story.hardCleared || [];
     return list.every(s => c.includes(s.no) || h.includes(s.no));
   };
+  /* 시즌 4(19~24장) 완주 여부 */
+  Core.isSeason4Cleared = function () { return Core.isSeasonCleared(4); };
+  /* v73: 시즌 5(25~30장) 완주 여부 */
+  Core.isSeason5Cleared = function () { return Core.isSeasonCleared(5); };
   /* 히든 시즌 5 노출 조건: 시즌 4 완주 또는 관리자(미리보기) */
   Core.isHiddenUnlocked = function () { return !!(Core.isSeason4Cleared() || Core.isOwner()); };
-  /* 일반 유저에게 보여 줄 스토리 목록(시즌 4 미클리어 시 시즌 5 완전 비노출) */
+  /* v73: 히든 시즌 6 노출 조건: 시즌 5 완주 또는 관리자(미리보기) */
+  Core.isSeason6Unlocked = function () { return !!(Core.isSeason5Cleared() || Core.isOwner()); };
+  /* v73: 히든 시즌별 해금 여부 — 시즌 5 → 시즌 4 완주 · 시즌 6 → 시즌 5 완주 · 관리자는 전부 해금 */
+  Core.isSeasonUnlocked = function (sid) {
+    if (!MD.isHiddenSeasonId(sid)) return true;
+    if (Core.isOwner()) return true;
+    if (Number(sid) === 6) return Core.isSeason5Cleared();
+    return Core.isHiddenUnlocked();
+  };
+  /* 일반 유저에게 보여 줄 스토리 목록 — 미클리어 시 다음 히든 시즌 완전 비노출 */
   Core.visibleStory = function () {
-    const unlocked = Core.isHiddenUnlocked();
-    return (MD.STORY || []).filter(s => unlocked || !MD.isHiddenSeasonId(s.season));
+    return (MD.STORY || []).filter(s => !MD.isHiddenSeasonId(s.season) || Core.isSeasonUnlocked(s.season));
   };
-  Core.visibleStoryTotal = function () {
-    return Core.isHiddenUnlocked() ? MD.STORY.length : (MD.STORY_PUBLIC_COUNT || MD.STORY.length);
-  };
+  Core.visibleStoryTotal = function () { return Core.visibleStory().length; };
   Core.visibleStoryCleared = function () {
     const c = Core.story.cleared || [];
     return Core.visibleStory().filter(s => c.includes(s.no)).length;
   };
   Core.visibleBossNos = function () {
-    const unlocked = Core.isHiddenUnlocked();
     return (MD.BOSS_STORY_NOS || []).filter(no => {
       const st = MD.STORY.find(x => x.no === no);
-      return st && (unlocked || !MD.isHiddenSeasonId(st.season));
+      return st && (!MD.isHiddenSeasonId(st.season) || Core.isSeasonUnlocked(st.season));
     });
   };
   /* hiddenUntilOwned 카드 마스킹 — 미보유 일반 유저에게만 ??? 실루엣, 획득하거나 관리자면 공개 */
@@ -724,6 +735,14 @@
     if (!Core.story) return false;
     if (Core.story.hiddenTitle) return false;
     Core.story.hiddenTitle = true; Core.saveStory();
+    return true;
+  };
+  /* v73: 시즌 6 완주 특별 칭호 지급 */
+  Core.hasSeason6Title = function () { return !!(Core.story && Core.story.season6Title); };
+  Core.grantSeason6Title = function () {
+    if (!Core.story) return false;
+    if (Core.story.season6Title) return false;
+    Core.story.season6Title = true; Core.saveStory();
     return true;
   };
 

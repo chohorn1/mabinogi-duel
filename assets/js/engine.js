@@ -102,7 +102,7 @@
       lv: lv || 1, isToken: isTok, atk: 0, hp: 0, maxHp: 0, def: 0, graveCost: opts.graveCost || 0,
       /* v63: 변종 카드 표시 (배지·로그용) — null 이면 기본 카드 */
       variant: def.variant || null, baseId: def.baseId || null, baseName: def.name,
-      kw: { guard: false, rush: false, vamp: false, pierce: false, ignoreGuard: false },
+      kw: { guard: false, rush: false, vamp: false, pierce: false, ignoreGuard: false, ambush: false },
       regen: 0, mres: 0, reborn: 0, rebornUsed: false, poison: 0, silenced: false, poisonImmune: false,
       /* v24: 광란(필드마법) · 마검 광란 · 2회 공격 · 연사 · 방어 무시 · 턴 성장 · 턴 종료 광역 */
       frenzy: 0, bladeFrenzy: null, doubleStrike: false, multiHitNum: 1, ignoreDef: false, turnAtkGrow: 0, turnDefGrow: 0, turnAoeEnemy: 0,
@@ -172,6 +172,8 @@
       c.onFatalTransform = Lc.onFatalTransform ? Object.assign({}, Lc.onFatalTransform) : null;
       c.onSpellTargetSwapLog = Lc.onSpellTargetSwapLog ? Object.assign({}, Lc.onSpellTargetSwapLog) : null;
       c.formOf = def.formOf || null;
+      /* v82: ⚡ 필드 결계(fieldAura) — 크리처 등장 시 전장 결계 전개 */
+      c.fieldAura = Lc.fieldAura || def.fieldAura || null;
       /* v65: 시간의 수호자 — 시간의 가호(timeAegis) 패시브 (카드 최상위 필드 def.timeAegis) */
       c.timeAegis = !isTok && !!(def.timeAegis || Lc.timeAegis);
       if (Lc.transformAfterTurns) {
@@ -194,6 +196,7 @@
     else if (n === 'vamp') c.kw.vamp = true;
     else if (n === 'pierce') c.kw.pierce = true;
     else if (n === 'ignoreGuard') c.kw.ignoreGuard = true;
+    else if (n === 'ambush') c.kw.ambush = true;   /* v82: ⚡ 매복 */
     else if (n === 'regen') c.regen += (+v || 1);
     else if (n === 'mres') c.mres += (+v || 1);
     else if (n === 'reborn') c.reborn = Math.max(c.reborn, +v || 1);
@@ -533,7 +536,7 @@
     const state = {
       v: 2, seed: opts.seed || 12345, rng: (opts.seed || 12345) | 0,
       turn: 1, active: firstActive, firstActive: firstActive, winner: null, seq: 0,
-      winReason: null, obj: null, dayEffect: null, aiTurns: 0,
+      winReason: null, obj: null, dayEffect: null, aiTurns: 0, fieldAura: null,
       iid: 1, events: [], log: [],
       mode: opts.mode || 'quick', meta: meta,
       players: []
@@ -570,6 +573,41 @@
     p.actionsMax = p.lv; p.actionsLeft = p.lv; p.acted = null;
     // 공격 표시 초기화
     for (let pi = 0; pi < 2; pi++) P(state, pi).lanes.forEach(c => { if (c) c.attacked = false; });
+    /* v82: ⚡ 필드 결계(Field Aura) — 매 턴 시작 시 1회 발동 후 턴 수 감소, 0이면 종료 */
+    if (state.fieldAura && state.winner == null) {
+      const fa = state.fieldAura;
+      const fdef = MD.FIELD_AURA_BY_ID ? MD.FIELD_AURA_BY_ID[fa.id] : null;
+      if (fdef) {
+        if (fdef.effect === 'storm') {
+          emit(state, { t: 'fieldAuraTick', id: fa.id, name: fdef.name, icon: fdef.icon, owner: fa.owner, turns: fa.turns, kind: 'storm', p: idx });
+          for (let piA = 0; piA < 2; piA++) {
+            const plA = P(state, piA);
+            for (let lA = 0; lA < 5; lA++) {
+              const ca = plA.lanes[lA]; if (!ca) continue;
+              damageCreature(state, piA, lA, 1, { magic: true });
+            }
+          }
+          cleanupDeaths(state);
+          if (state.winner != null) return;
+        } else if (fdef.effect === 'heal') {
+          const ownA = fa.owner != null ? fa.owner : idx;
+          emit(state, { t: 'fieldAuraTick', id: fa.id, name: fdef.name, icon: fdef.icon, owner: ownA, turns: fa.turns, kind: 'heal', p: idx });
+          const plH = P(state, ownA);
+          for (let lH = 0; lH < 5; lH++) {
+            const ch = plH.lanes[lH]; if (!ch || ch.silenced || ch.hp <= 0 || ch.hp >= ch.maxHp) continue;
+            const bhH = ch.hp; ch.hp = Math.min(ch.maxHp, ch.hp + 1);
+            if (ch.hp > bhH) { emit(state, { t: 'heal', p: ownA, lane: lH, amount: ch.hp - bhH, hp: ch.hp, aura: true }); applyHealBuff(state, ownA, lH); }
+          }
+        } else {
+          emit(state, { t: 'fieldAuraTick', id: fa.id, name: fdef.name, icon: fdef.icon, owner: fa.owner, turns: fa.turns, kind: fdef.effect, p: idx });
+        }
+      }
+      fa.turns = Math.max(0, (fa.turns || 0) - 1);
+      if (fa.turns <= 0) {
+        state.fieldAura = null;
+        emit(state, { t: 'fieldAuraEnd', id: fa.id, name: fdef ? fdef.name : '' });
+      }
+    }
     // 턴 시작 자원: 덱 속성마다 +1 (선공 첫 턴 제외)
     // v27: 4~5속성 덱도 매 턴 자동 지급은 무작위 최대 3속성까지만 (+4~+5 폭주 차단) · 1~3속성 덱은 기존과 100% 동일
     if (!skipRes) {
@@ -766,6 +804,8 @@
     if (!c || state.winner != null) return 0;
     const raw = Math.max(0, Math.floor(amount || 0));
     let amt = raw;
+    /* v82: 🌑 심연의 안개 — 시전자의 어둠·마법 주문 피해 +1 */
+    if (opts.magic && state.fieldAura && state.fieldAura.id === 'abyss_mist' && state._auraSpellCaster != null && state._auraSpellCaster === state.fieldAura.owner) amt += 1;
     /* v65: 원소 상성 — 주문(마법) 피해에만 적용. 상성 배율은 마법 내성·방어력 차감 '전'의 원래 피해에 곱한다. */
     const elemKey = opts.magic ? (opts.elem || state._elemCtx || null) : null;
     if (elemKey && !opts.elemDone && MD.TAG_MAP && MD.TAG_MAP.elem_affinity) {
@@ -817,6 +857,8 @@
     const p = P(state, ownerIdx);
     if (state.winner != null) return 0;
     let amt = Math.max(0, Math.floor(amount || 0));
+    /* v82: 🌑 심연의 안개 — 시전자의 어둠·마법 주문 피해 +1 */
+    if (opts.magic && state.fieldAura && state.fieldAura.id === 'abyss_mist' && state._auraSpellCaster != null && state._auraSpellCaster === state.fieldAura.owner) amt += 1;
     const armor = (p.passive && p.passive.heroArmor) || 0;
     if (armor > 0) amt = Math.max(0, amt - armor);
     if (amt <= 0) { emit(state, { t: 'blocked', p: ownerIdx, lane: -1, amount: 0 }); return 0; }
@@ -1002,9 +1044,12 @@
     /* v65: 원소 상성 커서 — 주문(ctx.cid가 spell 카드)의 elem 을 이 applyOps 실행 동안만 실어 둔다.
        nested applyOps(유언 등)는 자기 curElem(null 포함)으로 덮어쓰고 복원하므로 상성이 새지 않는다. */
     const prevElemCtx = state._elemCtx || null;
+    const prevAuraCaster = state._auraSpellCaster;
     const curCard = ctx.cid ? MD.CARD[ctx.cid] : null;
     const curElem = (curCard && curCard.type === 'spell' && curCard.elem) || ctx.elem || null;
     state._elemCtx = curElem;
+    /* v82: 🌑 심연의 안개 — 이 주문이 시전자의 어둠·마법 주문인지 applyOps 실행 동안만 표시 */
+    state._auraSpellCaster = (curCard && curCard.type === 'spell' && (curCard.attr === 'D' || curCard.spellCat === '마법' || (curCard.spellCats || []).indexOf('마법') >= 0)) ? actorIdx : undefined;
     for (const op of (ops || [])) {
       if (state.winner != null) break;
       switch (op.op) {
@@ -1648,6 +1693,7 @@
       }
     }
     state._elemCtx = prevElemCtx;
+    state._auraSpellCaster = prevAuraCaster;
   }
 
   /* ---------- play validation ---------- */
@@ -1804,6 +1850,60 @@
   };
 
   /* ---------- apply action ---------- */
+  /* ============================================================
+     v82: ⚡ 원작 G3·G4 확장팩 신규 메커니즘
+     ① 매복(ambush) — 소환한 턴에 맞은편 레인이 비어 있으면 즉시 1회 기습 공격
+     ② 필드 결계(fieldAura) — 3턴간 전장 결계 전개 · 매 턴 시작 시 1회 발동
+     ============================================================ */
+  function setFieldAura(state, pIdx, auraId) {
+    const info = MD.FIELD_AURA_BY_ID ? MD.FIELD_AURA_BY_ID[auraId] : null;
+    if (!info || state.winner != null) return null;
+    const turns = info.turns || MD.FIELD_AURA_TURNS || 3;
+    state.fieldAura = { id: info.id, turns, owner: pIdx, setTurn: state.turn };
+    emit(state, { t: 'fieldAura', id: info.id, name: info.name, icon: info.icon, attr: info.attr, color: info.color, desc: info.desc, short: info.short, turns, owner: pIdx, p: pIdx });
+    log(state, P(state, pIdx).name + ': ' + info.icon + ' 필드 결계 「' + info.name + '」 — ' + info.desc + ' (' + turns + '턴)');
+    return info;
+  }
+  E.setFieldAura = setFieldAura;
+  E.fieldAuraOf = function (state) { return (state && state.fieldAura) ? (MD.FIELD_AURA_BY_ID[state.fieldAura.id] || null) : null; };
+
+  function runAmbushStrike(state, pIdx, lane, c) {
+    if (state.winner != null || !c || c.hp <= 0) return false;
+    const defP = foe(pIdx), enemy = P(state, defP);
+    if (enemy.lanes[lane]) return false;   /* 맞은편 레인이 비어 있을 때만 */
+    c.attacked = true;                      /* 기습으로 그 턴 공격을 마친다 */
+    let target = { kind: 'hero', lane: -1 };
+    if (!c.kw.ignoreGuard) {
+      const gi = guardIntercept(state, defP, lane);
+      if (gi != null) target = { kind: 'creature', lane: gi, intercepted: true };
+    }
+    emit(state, { t: 'ambush', p: pIdx, lane, name: c.name, atk: c.atk, tgtSide: target.kind === 'hero' ? 'hero' : 'creature', tgtLane: target.lane, intercepted: !!target.intercepted });
+    const prevKillA = killCtx; killCtx = { killer: pIdx, via: 'melee' };
+    if (target.kind === 'hero') {
+      emit(state, { t: 'attack', atkP: pIdx, atkLane: lane, tgtSide: 'hero', tgtLane: -1, atk: c.atk, defAtk: 0, hit: 0, hits: 1, ambush: true });
+      const dealtH = damageHero(state, defP, c.atk, { phys: true });
+      if (c.kw.vamp) healHero(state, pIdx, c.atk);
+      log(state, c.name + ' 매복 기습! → ' + P(state, defP).name + ' 영웅에게 ' + dealtH + ' 피해');
+    } else {
+      const tc = enemy.lanes[target.lane];
+      if (tc) {
+        emit(state, { t: 'attack', atkP: pIdx, atkLane: lane, tgtSide: 'creature', tgtLane: target.lane, atk: c.atk, defAtk: 0, tgtDef: tc.def, intercepted: !!target.intercepted, hit: 0, hits: 1, ambush: true });
+        const defBefore = tc.hp;
+        killCtx.by = c;
+        const dealtC = damageCreature(state, defP, target.lane, c.atk, { magic: false, ignoreDef: !!c.ignoreDef });
+        if (c.kw.pierce) {
+          const excess = Math.max(0, (c.atk - (c.ignoreDef ? 0 : (tc.def || 0))) - Math.max(0, defBefore));
+          if (excess > 0) damageHero(state, defP, excess, { phys: true });
+        }
+        if (c.kw.vamp) healHero(state, pIdx, Math.min(dealtC, Math.max(0, defBefore)));
+        log(state, c.name + ' 매복 기습! → ' + tc.name + '에게 ' + dealtC + ' 피해');
+      }
+    }
+    cleanupDeaths(state);
+    killCtx = prevKillA;
+    return true;
+  }
+
   E.applyAction = function (state, pIdx, action) {
     if (state.winner != null) return { ok: false, error: 'ended' };
     if (state.active !== pIdx) return { ok: false, error: 'not_your_turn' };
@@ -1961,6 +2061,15 @@
             applyOps(state, pIdx, L.entry, { cid: card.id, attr: def.attr, self: c }, c);
             cleanupDeaths(state);
           }
+          /* v82: ⚡ 매복(ambush) — 맞은편 레인이 비어 있으면 그 턴 즉시 1회 기습 공격 */
+          if (state.winner == null && p.lanes[action.lane] === c && c.hp > 0 && !c.silenced && c.kw.ambush && !P(state, foe(pIdx)).lanes[action.lane]) {
+            runAmbushStrike(state, pIdx, action.lane, c);
+          }
+          /* v82: ⚡ 필드 결계(fieldAura) — 크리처 등장 시 3턴간 결계 전개 */
+          if (state.winner == null && (p.lanes[action.lane] === c)) {
+            const faCr = (L && L.fieldAura) || def.fieldAura;
+            if (faCr) setFieldAura(state, pIdx, faCr);
+          }
         } else {
           // spell target validation
           const tgt = L.target || 'none';
@@ -2034,6 +2143,11 @@
           applyOps(state, pIdx, L.eff, { cid: card.id, attr: def.attr, targetLane, targetSide: sideOut, targetOwner,
             chainMode: (tgt === 'chain') ? action.mode : null, chainStart: action.startLane, chainEnd: action.endLane }, null);
           cleanupDeaths(state);
+          /* v82: ⚡ 필드 결계(fieldAura) 주문 — 시전 후 3턴간 결계 전개 */
+          if (state.winner == null) {
+            const faSp = (L && L.fieldAura) || def.fieldAura;
+            if (faSp) setFieldAura(state, pIdx, faSp);
+          }
           /* v47: 요일 효과 — 목(자연 주문 → 상대 랜덤 소환수 최대 체력 +1) */
           if (state.dayEffect === 4 && def.attr === 'N' && state.winner == null) {
             const les4 = livingEnemies(state, pIdx);
@@ -2419,7 +2533,7 @@
         else s += dmg * 0.5;                           // 방어력·HP 깎기
         if (e.kw.guard) s += 1.0;
       } else {
-        s += 1.4 + (c.kw.rush ? 1.5 : 0) + (c.hp * 0.04); // 빈 레인 → 영웅 직접 타격
+        s += 1.4 + (c.kw.rush ? 1.5 : 0) + (c.kw.ambush ? 2.2 : 0) + (c.hp * 0.04); // 빈 레인 → 영웅 직접 타격 (v82: 매복 가산)
       }
       if (c.kw.guard) s += (2 - Math.abs(l - 2)) * 0.8;
       s += Math.random() * 0.4;
@@ -2772,7 +2886,9 @@
       if (def.type === 'creature') {
         if (!p.lanes.some(l => !l)) return;
         let val = L.atk * 1.15 + L.hp * 0.75 + (L.def || 0) * 0.85 - cost * 0.35;
-        (L.kw || []).forEach(k => { if (k.startsWith('guard')) val += 1.2; if (k.startsWith('rush')) val += 1.0; if (k.startsWith('vamp')) val += 1.0; if (k.startsWith('pierce')) val += 0.8; if (k.startsWith('regen')) val += 1.0; if (k.startsWith('mres')) val += 0.5; if (k.startsWith('reborn')) val += 1.0; });
+        (L.kw || []).forEach(k => { if (k.startsWith('guard')) val += 1.2; if (k.startsWith('rush')) val += 1.0; if (k.startsWith('vamp')) val += 1.0; if (k.startsWith('pierce')) val += 0.8; if (k.startsWith('regen')) val += 1.0; if (k.startsWith('mres')) val += 0.5; if (k.startsWith('reborn')) val += 1.0; if (k.startsWith('ambush')) val += 1.4; });
+        /* v82: 필드 결계 크리처 가치 */
+        if (L.fieldAura || def.fieldAura) val += 1.3;
         if (L.entry) val += L.entry.length * 1.1;
         /* v38: 아군 희생 등장(데몬:파르카의 제왕) — 희생되는 다른 아군 가치만큼 감점 */
         if (L.entry && L.entry.some(function (o) { return o.op === 'sacrificeOtherAllies'; })) {
@@ -2803,7 +2919,7 @@
         if (L.thorns) val += L.thorns * 0.5;
         if (L.turnRandomEnemy) val += L.turnRandomEnemy * 0.9 * Math.max(1, livingEnemies(state, pIdx).length);
         val += 1.2; // tempo: a body on board
-        cands.push({ action: { type: 'play', iid: h.iid, lane: findLaneFor(state, pIdx, { atk: L.atk, hp: L.hp, kw: { guard: (L.kw || []).includes('guard'), rush: (L.kw || []).includes('rush') } }, diff !== 'beginner') }, score: val, isCreature: true });
+        cands.push({ action: { type: 'play', iid: h.iid, lane: findLaneFor(state, pIdx, { atk: L.atk, hp: L.hp, kw: { guard: (L.kw || []).includes('guard'), rush: (L.kw || []).includes('rush'), ambush: (L.kw || []).includes('ambush') } }, diff !== 'beginner') }, score: val, isCreature: true });
       } else {
         const tgt = L.target || 'none';
         let targetLane = null;
@@ -2889,6 +3005,8 @@
           /* v65 신규 주문 — 시간 돌리기 가치 */
           else if (o.op === 'timeWarp') val += aiTimeWarpValue(state, pIdx, o);
         });
+        /* v82: 필드 결계 주문 가치 */
+        if (L.fieldAura || def.fieldAura) val += 1.6;
         val -= cost * 0.3;
         cands.push({ action: { type: 'play', iid: h.iid, targetLane }, score: val });
       }

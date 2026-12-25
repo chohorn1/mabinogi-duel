@@ -308,6 +308,15 @@
     return `<span class="orig-day-badge ${on ? 'on' : ''}" id="orig-day-badge" data-day="${idx}" data-on="${on ? '1' : '0'}" role="button" tabindex="0" title="${UI.esc(d.name + ' — ' + d.desc)} (탭하면 설명)"><span class="odb-ico">${d.icon}</span>${d.dow}요일 · ${UI.esc(d.short)}</span>`;
   }
 
+  /* v82: ⚡ 필드 결계 배지 — 요일 배지 옆에 표시 (속성 색 · 남은 턴 수 · 탭하면 설명) */
+  function fieldAuraBadgeHTML(s) {
+    const fa = s && s.fieldAura; if (!fa) return '';
+    const info = (MD.fieldAuraInfo ? MD.fieldAuraInfo(fa.id) : null) || (MD.FIELD_AURA_BY_ID && MD.FIELD_AURA_BY_ID[fa.id]);
+    if (!info) return '';
+    const col = info.color || '#ffe9a3';
+    return `<span class="orig-aura-badge aura-${info.id}" id="orig-aura-badge" data-aura="${info.id}" data-turns="${fa.turns}" data-owner="${fa.owner}" style="--auc:${col}" role="button" tabindex="0" title="${UI.esc(info.icon + ' ' + info.name + ' — ' + info.desc + ' · 남은 ' + fa.turns + '턴')}"><span class="oab-ico">${info.icon}</span><span class="oab-nm">${UI.esc(info.name)}</span><span class="oab-turns">${fa.turns}턴</span></span>`;
+  }
+
   function boardCardHTML(c) {
     // creature on board — compact card with live stats
     const id = c.cid;
@@ -547,6 +556,7 @@
             } catch (e) { return ''; }
           })()}${gmAutoMiniHTML()}</div>` +
           dayEffectBadgeHTML(s) +
+          fieldAuraBadgeHTML(s) +
         `</div>` +
         // ---- board (5×2) ----
         `<div class="battle-board">` +
@@ -630,6 +640,13 @@
         const idx = MD.dayEffectToday ? MD.dayEffectToday() : new Date().getDay();
         const d = MD.dayEffectFor ? MD.dayEffectFor(idx) : (MD.DAY_EFFECTS || [])[idx];
         if (d) UI.toast(d.icon + ' 오늘은 ' + d.name + ' — ' + d.desc + (s.dayEffect === idx ? '' : ' (전투 메뉴에서 켜기)'), 3600);
+      } catch (err) { }
+    });
+    bind('orig-aura-badge', (e) => {
+      if (e) e.stopPropagation();
+      try {
+        const fa = s.fieldAura; const info = fa && (MD.fieldAuraInfo ? MD.fieldAuraInfo(fa.id) : (MD.FIELD_AURA_BY_ID || {})[fa.id]);
+        if (info) UI.toast(info.icon + ' 필드 결계 「' + info.name + '」 — ' + info.desc + ' · 남은 ' + fa.turns + '턴', 3200);
       } catch (err) { }
     });
     bind('btn-level', onLevel);
@@ -1232,7 +1249,9 @@
         const tColor = ev.tgtSide === 'hero' ? '#ff8a5c' : attrColor(aCard ? (aCard.className.match(/attr-(\w)/) || [0, 'G'])[1] : 'G');
         const attrName = aCard ? ((aCard.className.match(/attr-(\w)/) || [0, 'G'])[1]) : 'G';
         const col = attrColor(attrName);
-        subtitle(ev.tgtSide === 'hero' ? `${aName}${josa(aName, '이', '가')} 영웅을 공격!` : `${aName}${josa(aName, '이', '가')} 적 크리처를 공격!`);
+        /* v82: ⚡ 매복 기습 — 일반 공격 타격 연출에 ⚡ 매복 표식 */
+        if (ev.ambush) { FX.floatNum(aPos.x, aPos.y - 34, '⚡ 매복', 'buff big'); FX.ring(aPos.x, aPos.y, '#ffe9a3', 150, 'thick'); }
+        subtitle(ev.ambush ? `⚡ 매복! ${aName}${josa(aName, '이', '가')} ${ev.tgtSide === 'hero' ? '영웅을' : '적 크리처를'} 기습 공격!` : (ev.tgtSide === 'hero' ? `${aName}${josa(aName, '이', '가')} 영웅을 공격!` : `${aName}${josa(aName, '이', '가')} 적 크리처를 공격!`));
         /* v17: 전투 장면 연출 ON — 클로즈업 충돌 컷인을 먼저 재생. 컷인이 데미지·HP 감소를 보여 준 공격은
            보드 위 기존 공격/데미지 이펙트를 건너뛰어 중복되지 않게 하고, 스킵됐다면 기존 연출을 그대로 이어 간다. */
         if (MD.BattleFX && MD.BattleFX.enabled()) {
@@ -1744,6 +1763,44 @@
         });
         FX.shake(screenEl(), 'screen-shake', 320);
         await sleep(320);
+        break;
+      }
+      /* ---------- v82: ⚡ 필드 결계 · 매복 기습 이벤트 ---------- */
+      case 'fieldAura': {
+        subtitle(`${ev.icon || '✦'} 필드 결계 「${ev.name}」 전개! (${ev.turns}턴 · ${ev.desc || ''})`);
+        try { FX.banner(`${ev.icon || '✦'} ${ev.name}`, 'FIELD AURA · ' + (ev.turns || 3) + '턴', '', 1100); } catch (e) { }
+        FX.flash(innerWidth / 2, innerHeight * 0.42, ev.color || '#ffe9a3');
+        FX.ring(innerWidth / 2, innerHeight * 0.42, ev.color || '#ffe9a3', 320, 'thick');
+        FX.ring(innerWidth / 2, innerHeight * 0.42, '#ffffff', 180);
+        FX.shake(screenEl(), 'screen-shake', 280);
+        try { const ab = document.getElementById('orig-aura-badge'); if (ab) { ab.classList.remove('pulse'); void ab.offsetWidth; ab.classList.add('pulse'); } } catch (e) { }
+        await sleep(260);
+        break;
+      }
+      case 'fieldAuraTick': {
+        if (ev.kind === 'storm') subtitle('⚡ 폭풍의 해역 — 모든 크리처에게 1 피해!');
+        else if (ev.kind === 'heal') subtitle('✨ 성광의 결계 — 아군 크리처 1 회복');
+        else subtitle('🌑 심연의 안개 — 어둠·마법 주문의 힘이 깃든다');
+        try { const ab = document.getElementById('orig-aura-badge'); if (ab) { ab.classList.remove('pulse'); void ab.offsetWidth; ab.classList.add('pulse'); } } catch (e) { }
+        await sleep(110);
+        break;
+      }
+      case 'fieldAuraEnd': {
+        subtitle(`${ev.name || '필드 결계'}의 기운이 사라집니다`);
+        try { UI.toast('✦ ' + (ev.name || '필드 결계') + ' 종료', 1800); } catch (e) { }
+        await sleep(80);
+        break;
+      }
+      case 'ambush': {
+        const ap = laneCenter(ev.p, ev.lane);
+        const tp = ev.tgtSide === 'hero' ? center(orbEl(1 - ev.p)) : laneCenter(1 - ev.p, ev.tgtLane != null ? ev.tgtLane : ev.lane);
+        subtitle(`⚡ 매복! ${ev.name}${josa(ev.name || '크리처', '이', '가')} 기습 공격!`);
+        FX.floatNum(ap.x, ap.y - 30, '⚡ 매복!', 'buff big');
+        FX.ring(ap.x, ap.y, '#ffe9a3', 150, 'thick');
+        FX.slash(ap.x, ap.y, tp.x, tp.y, '#ffe9a3');
+        FX.flash(tp.x, tp.y, '#ffe9a3');
+        FX.shake(screenEl(), 'screen-shake', 260);
+        await sleep(140);
         break;
       }
       case 'heroSkill': {

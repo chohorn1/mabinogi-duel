@@ -6,6 +6,7 @@
      2) 원작 퀘스트 허브 (스토리 G1 · 랜덤 드래프트 챌린지 · 오늘의 미션 · 클래식 36장 보존)
      3) G1 「파르카의 제왕」 20화 (5챕터) — 대화 연출 + 조력자 대여 덱 + 특수 클리어 조건
      3-B) G2 「망각의 해안」 20화 (5챕터 · v75) — G1 완주/GM 해금 · 대화 연출 + 조력자 대여 덱 + 완주 보상
+     3-C) ⚡ G3·G4 확장팩 챌린지 6전 (v82) — 매복 · 필드 결계 체험전 · 완주 보상 3,000G · 💎100 · G34 확정 팩 ×1 (md_g34_claimed)
      4) 랜덤 드래프트 챌린지 — 4×3 = 12장 보드 · 줄 고정(LOCK) · 무료 리롤 3회 · 100G 추가 리롤
         · 3속성 초과 시 속성 제외 · 초급/중급/상급 연전 (스태미나 5/10/20 · 보석 1/2/4)
      5) 오늘의 미션 — 오늘의 요일 효과 자동 적용 · KST 날짜 시드 테마 NPC 연전
@@ -17,7 +18,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v81';
+  O.VERSION = 'v82';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -2084,6 +2085,13 @@
     const g2Hero = g2HeroCard ? MD.Art.cardUrl('m_merfolk_sise') : MD.Art.url('assets/bg/bg_lobby.webp');
     const g2HeroPath = g2HeroCard ? (g2HeroCard.art || 'assets/cards/m_merfolk_sise.webp') : 'assets/bg/bg_lobby.webp';
     const g2Sub = !g2Open ? ('20화 · 5챕터 · 🔒 G1 완주 해금 (' + clearedG1 + '/20)') : ('20화 · 5챕터 · ' + clearedG2 + '/20 클리어' + (nextEp2 ? (' · 다음: ' + nextEp2.chapter + '-' + nextEp2.ep + ' ' + nextEp2.title) : ' · 🏆 전 화 클리어!'));
+    /* v82: ⚡ G3·G4 확장팩 챌린지 (6전) — 허브 슬림 카드 */
+    const clearedG34 = g34Cleared().filter(function (n) { return !!g34ByNo(n); }).length;
+    const nextEp34 = g34Next();
+    const g34ArtCard = (MD.CARD && MD.CARD['l_radiant_ward_knight']) ? MD.CARD['l_radiant_ward_knight'] : null;
+    const g34Hero = g34ArtCard ? MD.Art.cardUrl('l_radiant_ward_knight') : MD.Art.url('assets/cards/l_radiant_ward_knight.webp');
+    const g34HeroPath = g34ArtCard ? (g34ArtCard.art || 'assets/cards/l_radiant_ward_knight.webp') : 'assets/cards/l_radiant_ward_knight.webp';
+    const g34Sub = clearedG34 + '/6 클리어' + (nextEp34 ? (' · 다음: ' + nextEp34.title) : ' · 🏆 6전 완주!');
     const C = Core();
     const classicCleared = (C && C.visibleStoryCleared) ? C.visibleStoryCleared() : ((C && C.story) ? C.story.cleared.length : 0);
     const classicTotal = (C && C.visibleStoryTotal) ? C.visibleStoryTotal() : (MD.STORY ? MD.STORY.length : 36);
@@ -2123,6 +2131,18 @@
           '<span class="orig-q-go">' + (g2Open ? '입장 ▶' : '🔒 잠김') + '</span>' +
         '</button>' +
 
+        /* v82: ⚡ G3·G4 확장팩 챌린지 슬림 카드 (G1·G2 아래) */
+        '<button type="button" class="orig-q-card orig-q-g34" id="orig-hub-g34" data-go="g34" data-cleared="' + clearedG34 + '">' +
+          '<span class="orig-q-g34-badge">⚡<br>G3·G4</span>' +
+          '<span class="orig-q-g34-body">' +
+            '<span class="orig-q-tag">⚡ 확장팩 챌린지 · 6전</span>' +
+            '<span class="orig-q-g34-title">G3·G4 확장팩 챌린지</span>' +
+            '<span class="orig-q-g34-sub">' + esc(g34Sub) + '</span>' +
+          '</span>' +
+          '<img class="orig-q-g34-art" src="' + g34Hero + '" data-art-path="' + esc(g34HeroPath) + '" alt="">' +
+          '<span class="orig-q-go">입장 ▶</span>' +
+        '</button>' +
+
         '<div class="orig-q-two">' +
           '<button type="button" class="orig-q-card orig-q-draft" id="orig-hub-draft" data-go="draft">' +
             '<span class="orig-q-ico">🎲</span>' +
@@ -2146,7 +2166,7 @@
             '<span class="orig-q-classic-go">▶</span>' +
           '</button>' +
         '</details>' +
-        '<div class="orig-q-foot">원작 「마비노기 듀얼」(2015) G1 파르카의 제왕 · G2 망각의 해안 · 스토리는 조력자 대여 덱으로, 오늘의 미션은 내 덱으로!</div>' +
+        '<div class="orig-q-foot">원작 「마비노기 듀얼」(2015) G1 파르카의 제왕 · G2 망각의 해안 · ⚡ G3·G4 확장팩 챌린지(6전) · 스토리는 조력자 대여 덱으로, 오늘의 미션은 내 덱으로!</div>' +
       '</div>';
     el.onclick = function (e) {
       const b = e.target.closest ? e.target.closest('[data-go],[data-qstamina],#orig-hub-stamina') : null;
@@ -2159,6 +2179,7 @@
         if (!g2SeriesUnlocked()) { toast('🔒 G1 「파르카의 제왕」 20화를 완주하면 G2가 해금됩니다'); return; }
         questView = 'g2'; renderStoryTab();
       }
+      else if (go === 'g34') { questView = 'g34'; renderStoryTab(); }
       else if (go === 'draft') { questView = 'draft'; Draft.ensureInit(); renderStoryTab(); }
       else if (go === 'daily') { questView = 'daily'; renderStoryTab(); }
       else if (go === 'classic') { questView = 'classic'; renderStoryTab(); }
@@ -2368,6 +2389,7 @@
     }
     if (questView === 'g1') { renderG1List(el); return; }
     if (questView === 'g2') { renderG2List(el); return; }
+    if (questView === 'g34') { renderG34List(el); return; }
     if (questView === 'draft') { renderDraftView(el); return; }
     if (questView === 'daily') { renderDailyView(el); return; }
     renderHub(el);
@@ -2413,6 +2435,293 @@
     );
   }
 
+  /* ============================================================
+     v82 ⚡ G3·G4 확장팩 챌린지 — 6전 (매복 · 필드 결계 체험전)
+     · 원작 G3 「천년전쟁」 · G4 「빛과 어둠의 경계」 확장팩의 신규 메커니즘(ambush / fieldAura)을 차례로 체험하는 6연전
+     · 저장 키: md_g34_cleared (진행도) · md_g34_claimed (완주 보상 수령 · 중복 차단)
+     · 완주 보상: 3,000 G · 💎100 · ⚡ G3·G4 확장팩 확정 팩 ×1 · EXP 100
+     ============================================================ */
+  const G34_KEY = 'md_g34_cleared';
+  const G34_CLAIM_KEY = 'md_g34_claimed';
+  const G34_FINAL_REWARD = { gold: 3000, gems: 100, packs: [{ id: 'G34', n: 1 }], exp: 100 };
+  const G34_STAGES = [
+    {
+      no: 1, chapter: 'G3', focus: '매복', focusIcon: '⚡', title: '첫 번째 매복', bossName: '천년전쟁 선발대',
+      bossImg: 'assets/cards/g_warhound_scout.webp', quote: '빈 레인이 보이면 바로 달려들어라!', taunt: '매복은 한 번뿐이다 — 빈틈을 노려라.',
+      loseQuote: '맞은편 빈 레인에 매복 카드를 내려 보자.',
+      desc: '⚡ 매복 — 맞은편 레인이 비어 있으면 소환한 턴 즉시 기습 공격!',
+      loanName: '천년전쟁 척후대 덱', loanDeck: ['g_warhound_scout', 'g_knight', 'g_bomber', 'g_goldarmor', 'g_squire', 'g_dwarf', 'n_forest_ambusher', 'n_elf', 'n_archer', 'n_wolf', 'n_hawk', 'n_druid'],
+      bossDeck: ['g_knight', 'g_squire', 'g_bomber', 'g_goblin_archer', 'g_dwarf', 'g_shieldmaiden', 'g_goldarmor', 'g_captain', 'g_barbarian', 'g_firebomb', 'g_health_potion', 'g_ogre'],
+      setup: { enemyField: [{ lane: 1, card: 'g_knight' }, { lane: 2, card: 'g_bomber' }, { lane: 3, card: 'g_goldarmor' }] },
+      ai: 'intermediate', bossHp: 22, stamina: 5, reward: { gold: 300, gems: 10 }
+    },
+    {
+      no: 2, chapter: 'G3', focus: '결계 · 폭풍', focusIcon: '⚡', title: '폭풍의 해역', bossName: '폭풍의 함대장',
+      bossImg: 'assets/cards/g_storm_sea_edict.webp', quote: '이 바다에 폭풍이 몰아친다!', taunt: '폭풍은 모든 크리처를 가리지 않는다.',
+      loseQuote: '폭풍의 해역을 전개하면 매 턴 모든 크리처가 1 피해를 입는다.',
+      desc: '⚡ 폭풍의 해역 — 3턴간 매 턴 시작 시 모든 크리처 1 피해.',
+      loanName: '폭풍의 해역 덱', loanDeck: ['g_storm_sea_edict', 'g_warhound_scout', 'g_knight', 'g_squire', 'g_dwarf', 'g_bomber', 'g_goldarmor', 'g_captain', 'm_arcane_scout_drone', 'm_wisp', 'm_icebolt', 'm_magic_missile'],
+      bossDeck: ['g_knight', 'g_shieldmaiden', 'g_barbarian', 'g_goblin_archer', 'g_squire', 'g_dwarf', 'g_goldarmor', 'g_captain', 'g_bomber', 'g_firebomb', 'g_health_potion', 'g_ogre'],
+      setup: { enemyField: [{ lane: 0, card: 'g_knight' }, { lane: 1, card: 'g_bomber' }, { lane: 2, card: 'g_goldarmor' }, { lane: 3, card: 'g_captain' }] },
+      ai: 'intermediate', bossHp: 24, stamina: 5, reward: { gold: 350, gems: 10 }
+    },
+    {
+      no: 3, chapter: 'G3', focus: '매복 · 마력', focusIcon: '⚡', title: '천년의 대현자', bossName: '천년전쟁 마도대장',
+      bossImg: 'assets/cards/m_elder_sage_of_ages.webp', quote: '천 년을 지켜본 마법을 보여 주마.', taunt: '빈 레인을 내어주면 기습당한다.',
+      loseQuote: '매복 카드로 빈 레인을 노리고, 대현자의 마나로 주문을 이어 가자.',
+      desc: '⚡ 매복 + 마력 — 빈 레인 기습과 마나 수급으로 전장을 굴려라.',
+      loanName: '천년의 대현자 덱', loanDeck: ['m_elder_sage_of_ages', 'm_arcane_scout_drone', 'm_wisp', 'm_imp', 'm_ice_mage', 'm_icebolt', 'm_magic_missile', 'm_frostshield', 'g_warhound_scout', 'g_storm_sea_edict', 'g_knight', 'g_bomber'],
+      bossDeck: ['g_warhound_scout', 'm_arcane_scout_drone', 'g_knight', 'g_squire', 'g_bomber', 'g_goblin_archer', 'g_dwarf', 'g_shieldmaiden', 'm_ice_mage', 'm_wisp', 'm_icebolt', 'm_magic_missile'],
+      setup: { enemyField: [{ lane: 0, card: 'g_knight' }, { lane: 2, card: 'g_bomber' }, { lane: 4, card: 'g_goldarmor' }] },
+      ai: 'master', bossHp: 26, stamina: 5, reward: { gold: 350, gems: 10 }
+    },
+    {
+      no: 4, chapter: 'G4', focus: '결계 · 성광', focusIcon: '✨', title: '성광의 결계', bossName: '성광의 수호대장',
+      bossImg: 'assets/cards/l_radiant_ward_knight.webp', quote: '성광이 우리를 감싼다.', taunt: '빛의 돔 안에서는 상처가 아물 뿐이다.',
+      loseQuote: '성광의 결계를 펼치면 매 턴 아군 크리처가 1씩 회복된다.',
+      desc: '✨ 성광의 결계 — 3턴간 매 턴 시작 시 내 크리처 모두 1 회복.',
+      loanName: '성광의 결계 덱', loanDeck: ['l_radiant_ward_knight', 'l_holy_ward_prayer', 'n_sanctuary_grove_keeper', 'l_priest', 'l_heal', 'l_blessing', 'l_knight', 'l_archer', 'l_paladin', 'l_angel', 'n_elf', 'n_archer'],
+      bossDeck: ['l_knight', 'l_paladin', 'l_angel', 'l_archer', 'l_valkyrie', 'l_light_rider', 'l_priest', 'l_acolyte', 'l_heal', 'l_blessing', 'l_celestial_shield', 'l_sanctum_sentinel'],
+      setup: { myField: [{ lane: 1, card: 'n_archer', hp: 1, maxHp: 3 }, { lane: 2, card: 'l_knight', hp: 2, maxHp: 5 }] },
+      ai: 'intermediate', bossHp: 26, stamina: 5, reward: { gold: 350, gems: 10 }
+    },
+    {
+      no: 5, chapter: 'G4', focus: '결계 · 심연', focusIcon: '🌑', title: '심연의 안개', bossName: '심연의 안개 군주',
+      bossImg: 'assets/cards/d_abyss_mist_witch.webp', quote: '안개가 깔리면 어둠의 주문이 깨어난다.', taunt: '심연의 안개 속에서 내 주문이 더 깊어진다.',
+      loseQuote: '심연의 안개를 펼치면 3턴간 어둠·마법 주문 피해가 +1 된다.',
+      desc: '🌑 심연의 안개 — 3턴간 내 어둠·마법 주문 피해 +1.',
+      loanName: '심연의 안개 덱', loanDeck: ['d_abyss_mist_witch', 'd_abyss_mist_spell', 'd_wraith', 'd_ghoul', 'd_skeleton', 'd_curse', 'd_soulthief', 'd_vampire', 'd_assassin', 'm_wisp', 'm_icebolt', 'm_magic_missile'],
+      bossDeck: ['d_skeleton', 'd_skeleton_knight', 'd_grave_warden', 'd_wraith', 'd_ghoul', 'd_curse', 'd_soulthief', 'd_soul_armor', 'd_black_knight', 'd_lord', 'd_reaper', 'd_king_of_ghouls'],
+      setup: { enemyField: [{ lane: 1, card: 'd_skeleton' }, { lane: 3, card: 'd_ghoul' }] },
+      ai: 'master', bossHp: 28, stamina: 5, reward: { gold: 350, gems: 10 }
+    },
+    {
+      no: 6, chapter: 'G4', focus: '빛 vs 어둠', focusIcon: '⚔', title: '빛과 어둠의 경계 — 최종전', bossName: '경계의 지배자',
+      bossImg: 'assets/cards/d_abyss_mist_spell.webp', quote: '빛과 어둠의 경계에서 최후의 승부를 가리자.', taunt: '네 성광의 결계조차 내 안개 앞에서는 흔들린다.',
+      loseQuote: '성광의 결계와 매복으로 어둠의 안개를 뚫어 보자.',
+      desc: '✨ 성광의 결계 · ⚡ 매복으로 어둠의 안개를 뚫어라!',
+      loanName: '빛과 어둠의 경계 덱', loanDeck: ['l_radiant_ward_knight', 'l_holy_ward_prayer', 'n_sanctuary_grove_keeper', 'n_forest_ambusher', 'l_priest', 'l_heal', 'l_knight', 'l_paladin', 'n_elf', 'n_archer', 'n_druid', 'n_trent'],
+      bossDeck: ['d_abyss_mist_witch', 'd_abyss_mist_spell', 'd_abyss_overlord', 'd_abyss_soulking', 'd_skeleton_knight', 'd_wraith', 'd_ghoul', 'd_curse', 'd_soulthief', 'd_black_knight', 'd_lord', 'd_soul_armor'],
+      setup: { myField: [{ lane: 2, card: 'l_knight' }], enemyField: [{ lane: 1, card: 'd_skeleton' }, { lane: 3, card: 'd_ghoul' }] },
+      ai: 'master', bossHp: 32, stamina: 5, reward: { gold: 500, gems: 20 }
+    }
+  ];
+  O.G34_STAGES = G34_STAGES;
+
+  function g34Cleared() {
+    try { const a = Store().get(G34_KEY, []); return Array.isArray(a) ? a.slice() : []; } catch (e) { return []; }
+  }
+  function g34Save(list) {
+    try { Store().set(G34_KEY, list.slice()); } catch (e) { }
+  }
+  function g34ByNo(no) { return G34_STAGES.find(function (e) { return e.no === Number(no); }) || null; }
+  function g34IsCleared(no) { return g34Cleared().indexOf(Number(no)) >= 0; }
+  function g34Unlocked(no) { return Number(no) === 1 || g34IsCleared(Number(no) - 1); }
+  function g34Next() {
+    for (let i = 0; i < G34_STAGES.length; i++) { if (!g34IsCleared(G34_STAGES[i].no)) return G34_STAGES[i]; }
+    return null;
+  }
+  function g34Claimed() {
+    try { return !!Store().get(G34_CLAIM_KEY, false); } catch (e) { return false; }
+  }
+  /* 6전 완주 보상 — 중복 수령 차단(md_g34_claimed) */
+  function g34ClaimCompletion() {
+    const C = Core();
+    if (!C) return { ok: false, reason: 'no_core' };
+    if (g34Cleared().length < G34_STAGES.length) return { ok: false, reason: 'not_cleared', cleared: g34Cleared().length };
+    if (g34Claimed()) return { ok: false, reason: 'already' };
+    const rw = G34_FINAL_REWARD; const rewards = [];
+    try { Store().set(G34_CLAIM_KEY, true); } catch (e) { }
+    if (rw.gold) { C.addGold(rw.gold); rewards.push({ txt: '💰 +' + fmt(rw.gold) + ' G' }); }
+    if (rw.gems) { C.addGems(rw.gems); rewards.push({ txt: '💎 +' + rw.gems }); }
+    (rw.packs || []).forEach(function (p) {
+      if (C.addOwnedPack && C.addOwnedPack(p.id, p.n)) {
+        const pk = (MD.PACK_BY_ID && MD.PACK_BY_ID[p.id]) || {};
+        rewards.push({ txt: '🎒 ' + (pk.short || pk.name || p.id) + ' ×' + p.n });
+      }
+    });
+    try { C.addExp(rw.exp || 100); rewards.push({ txt: '⭐ EXP +' + (rw.exp || 100) }); } catch (e) { }
+    return { ok: true, rewards: rewards };
+  }
+  O.G34 = {
+    KEY: G34_KEY, CLAIM_KEY: G34_CLAIM_KEY, FINAL_REWARD: G34_FINAL_REWARD, TOTAL: G34_STAGES.length, STAGES: G34_STAGES,
+    cleared: g34Cleared, save: g34Save, byNo: g34ByNo, isCleared: g34IsCleared, unlocked: g34Unlocked,
+    next: g34Next, claimed: g34Claimed, claimCompletion: g34ClaimCompletion
+  };
+
+  function startG34Battle(no) {
+    const stg = g34ByNo(no); if (!stg) return false;
+    const C = Core(), E2 = E();
+    if (!C || !E2) return false;
+    if (!g34Unlocked(no)) { toast('🔒 이전 전을 클리어하면 해금됩니다'); return false; }
+    const cost = stg.stamina || 5;
+    const st = Stamina.spend(cost);
+    if (!st.ok) { toast('스태미나가 부족합니다 (필요 ⚡' + cost + ' — 현재 ' + st.cur + ')'); openStaminaModal(); return false; }
+    const loan = (stg.loanDeck || []).filter(function (id) { return !!MD.CARD[id]; });
+    const boss = (stg.bossDeck || []).filter(function (id) { return !!MD.CARD[id]; });
+    if (loan.length !== 12 || boss.length !== 12) { toast('스테이지 덱 데이터 오류'); return false; }
+    const stage = { no: stg.no, title: stg.title, bossName: stg.bossName, bossImg: stg.bossImg, quote: stg.quote, taunt: stg.taunt, passiveText: '' };
+    const meta = { g34: true, g1: false, g2: false, epNo: stg.no, stage: stage, aiLevel: stg.ai, setup: stg.setup || null, dayEffect: null, loan: true, deckRef: 'loan', deckCards: loan.slice() };
+    let state;
+    try {
+      state = E2.newGame({
+        seed: rnd(1e9) + 1, mode: 'story', meta: meta,
+        p0: { uid: C.me.uid, name: C.me.name, heroImg: C.avatarImgPath(), heroName: '레미엘', deck: loan.slice(), deckName: stg.loanName, heroClass: C.heroClassId(), heroSkin: C.heroSkinId() },
+        p1: { uid: 'g34boss' + stg.no, name: stg.bossName, heroImg: stg.bossImg, heroName: 'G3·G4 챌린지', deck: boss.slice(), deckName: '챌린지 덱', isAI: true, ai: stg.ai, bossHp: stg.bossHp || 25 }
+      });
+    } catch (e) { console.error('g34 newGame', e); toast('전투를 시작할 수 없습니다'); return false; }
+    MD.Battle.start({
+      state: state, myIdx: 0, mode: 'story', meta: meta,
+      onFinish: function (win, s) { finishG34Battle(stg.no, win, s); },
+      onForfeit: function () { }
+    });
+    return true;
+  }
+
+  function finishG34Battle(no, win, s) {
+    try {
+      const stg = g34ByNo(no); if (!stg) return;
+      const C = Core();
+      const rw = stg.reward || { gold: 300, gems: 10 };
+      if (win) {
+        const first = !g34IsCleared(no);
+        const rewards = [];
+        if (first) {
+          const list = g34Cleared(); if (list.indexOf(no) < 0) list.push(no); g34Save(list);
+          if (rw.gold) { C.addGold(rw.gold); rewards.push({ txt: '💰 +' + fmt(rw.gold) + ' G' }); }
+          if (rw.gems) { C.addGems(rw.gems); rewards.push({ txt: '💎 +' + rw.gems }); }
+        } else {
+          C.addGold(80); rewards.push({ txt: '💰 +80 G (반복 클리어)' });
+        }
+        try { C.addExp(20); rewards.push({ txt: '⭐ EXP +20' }); } catch (e) { }
+        const next = g34ByNo(no + 1);
+        const buttons = [];
+        if (next) buttons.push({ label: '▶ 다음 전 — ' + next.title, cls: 'lg', onClick: function () { questView = 'g34'; UI().show('story'); } });
+        if (!next && !g34Claimed() && g34Cleared().length >= G34_STAGES.length) {
+          buttons.push({ label: '🏆 G3·G4 챌린지 완주 보상 받기', cls: 'lg', onClick: function () { claimG34AndShow(); } });
+        }
+        buttons.push({ label: '챌린지 목록', cls: (next || buttons.length > 1) ? '' : 'lg', onClick: function () { questView = 'g34'; UI().show('story'); } });
+        buttons.push({ label: '퀘스트 허브', cls: 'ghost', onClick: function () { questView = 'hub'; UI().show('story'); } });
+        Packs().showResult({
+          win: true, title: 'VICTORY',
+          sub: '⚡ G3·G4 확장팩 챌린지 ' + no + '/6 — ' + stg.title + ' · ' + stg.bossName + ' 격파!'
+            + (first && next ? ' · 🔓 다음 전 「' + next.title + '」 해금!' : '')
+            + (first && !next ? ' · 🏆 6전 완주! 완주 보상을 받으세요!' : '')
+            + (!first ? ' · ✔ 재클리어' : ''),
+          rewards: rewards, buttons: buttons
+        });
+      } else {
+        Packs().showResult({
+          win: false, title: 'DEFEAT',
+          sub: '⚡ G3·G4 확장팩 챌린지 ' + no + '/6 — ' + stg.title + ' · ' + stg.bossName + '에게 패배했습니다',
+          rewards: [{ txt: '💬 ' + (stg.loseQuote || '매복과 결계를 다시 노려 보자.') }],
+          buttons: [
+            { label: '다시 도전', cls: 'lg', onClick: function () { startG34Battle(no); } },
+            { label: '챌린지 목록', cls: 'ghost', onClick: function () { questView = 'g34'; UI().show('story'); } },
+            { label: '퀘스트 허브', cls: 'ghost', onClick: function () { questView = 'hub'; UI().show('story'); } }
+          ]
+        });
+      }
+    } catch (e) {
+      console.error('finishG34Battle error', e);
+      try { Packs().showResult({ win: !!win, title: win ? 'VICTORY' : 'DEFEAT', sub: '결과 처리 중 오류', rewards: [], buttons: [{ label: '챌린지 목록', cls: 'lg', onClick: function () { questView = 'g34'; UI().show('story'); } }] }); } catch (e2) { }
+    }
+  }
+
+  /* 6전 완주 보상 수령 — 결과 화면 표시 (중복 차단) */
+  function claimG34AndShow() {
+    const r = g34ClaimCompletion();
+    if (!r.ok) {
+      toast(r.reason === 'already' ? '이미 G3·G4 챌린지 완주 보상을 받았습니다' : '아직 6전을 모두 클리어하지 않았습니다');
+      return r;
+    }
+    Packs().showResult({
+      win: true, title: 'G3·G4 COMPLETE',
+      sub: '🏆 ⚡ G3·G4 확장팩 챌린지 6전 완주! 매복과 필드 결계를 모두 익혔습니다.',
+      rewards: r.rewards,
+      buttons: [
+        { label: '챌린지 목록', cls: 'lg', onClick: function () { questView = 'g34'; if (MD.UI.current === 'story') renderStoryTab(); else MD.UI.show('story'); } },
+        { label: '퀘스트 허브', cls: 'ghost', onClick: function () { questView = 'hub'; if (MD.UI.current === 'story') renderStoryTab(); else MD.UI.show('story'); } }
+      ]
+    });
+    return r;
+  }
+
+  function g34EpCardHTML(stg, opts) {
+    opts = opts || {};
+    const cleared = g34IsCleared(stg.no);
+    const unlocked = g34Unlocked(stg.no);
+    const isNext = opts.isNext;
+    const cls = 'orig-g34-ep' + (cleared ? ' cleared' : '') + (unlocked ? '' : ' locked') + (isNext ? ' next-target' : '');
+    const stTxt = !unlocked ? '🔒' : (cleared ? '✔ 클리어' : (isNext ? '▶ 도전' : '도전'));
+    const rw = stg.reward || {};
+    return '<div class="' + cls + '" data-g34-no="' + stg.no + '" data-state="' + (!unlocked ? 'locked' : (cleared ? 'cleared' : (isNext ? 'next' : 'open'))) + '" role="button" tabindex="0">' +
+      '<div class="orig-g34-ep-thumb"><img src="' + MD.Art.url(stg.bossImg) + '" data-art-path="' + esc(stg.bossImg) + '" alt=""></div>' +
+      '<div class="orig-g34-ep-body">' +
+        '<div class="orig-g34-ep-no">' + stg.chapter + ' 챌린지 ' + stg.no + '/6'
+          + (isNext ? ' <span class="orig-g34-badge next">▶ 다음 전</span>' : '')
+          + (cleared ? ' <span class="orig-g34-badge ok">✔ 클리어</span>' : '')
+          + (!unlocked ? ' <span class="orig-g34-badge no">🔒 이전 전 클리어 필요</span>' : '') + '</div>' +
+        '<div class="orig-g34-ep-title">' + esc(stg.title) + '</div>' +
+        '<div class="orig-g34-ep-desc">' + esc(stg.desc) + '</div>' +
+        '<div class="orig-g34-ep-chips"><span class="orig-g34-obj">' + esc((stg.focusIcon || '⚡') + ' ' + (stg.focus || '체험전')) + '</span>' +
+          '<span class="orig-g34-rw">💰 ' + fmt(rw.gold || 0) + ' · 💎 ' + (rw.gems || 0) + ' · ⚡ 스태미나 ' + (stg.stamina || 5) + '</span></div>' +
+      '</div>' +
+      '<span class="orig-g34-ep-go">' + stTxt + '</span>' +
+    '</div>';
+  }
+
+  function renderG34List(el) {
+    const clearedList = g34Cleared();
+    const cleared = clearedList.filter(function (n) { return !!g34ByNo(n); }).length;
+    const nextEp = g34Next();
+    const claimed = g34Claimed();
+    const fr = G34_FINAL_REWARD;
+    const frTxt = '💰 ' + fmt(fr.gold) + ' G · 💎 ' + fr.gems + ' · ' + fr.packs.map(function (p) { const pk = (MD.PACK_BY_ID && MD.PACK_BY_ID[p.id]) || {}; return (pk.short || p.id) + ' ×' + p.n; }).join(' · ');
+    let html = '<div class="orig-quest" id="orig-g34-list" data-view="g34" data-cleared="' + cleared + '" data-claimed="' + (claimed ? '1' : '0') + '">' +
+      '<header class="orig-q-head orig-q-subhead">' +
+        '<button type="button" class="orig-q-back" data-qback="hub" aria-label="퀘스트 허브로">◀</button>' +
+        '<div class="orig-q-head-txt"><div class="orig-q-eyebrow">EXPANSION CHALLENGE · G3 · G4</div><h1 class="orig-q-title">⚡ G3·G4 확장팩 챌린지</h1></div>' +
+        hubStaminaHTML() +
+      '</header>' +
+      '<div class="orig-q-prog"><span>진행도 <b>' + cleared + '/6</b> 전</span><span class="orig-q-prog-bar"><i style="width:' + Math.round(cleared / 6 * 100) + '%"></i></span></div>';
+    if (nextEp) {
+      html += '<div class="orig-g34-next" id="orig-g34-next" data-g34-next="' + nextEp.no + '" role="button" tabindex="0">' +
+        '<div class="orig-g34-next-txt"><span class="orig-g34-next-lb">▶ 다음 전 · ' + nextEp.chapter + ' 챌린지 ' + nextEp.no + '/6</span><b>' + esc(nextEp.title) + '</b><span>' + esc(nextEp.bossName) + ' · ' + esc(nextEp.desc) + ' · ⚡' + (nextEp.stamina || 5) + '</span></div>' +
+        '<span class="orig-g34-next-go">도전 ▶</span>' +
+      '</div>';
+    } else {
+      html += '<div class="orig-g34-next done" id="orig-g34-next"><div class="orig-g34-next-txt"><span class="orig-g34-next-lb">🏆 6전 완주</span><b>G3·G4 확장팩 챌린지 — 전 전 클리어!</b><span>매복과 필드 결계를 모두 체험했습니다. 완주 보상을 챙기세요.</span></div></div>';
+    }
+    if (cleared >= 6 && !claimed) {
+      html += '<div class="orig-g34-final ready" id="orig-g34-final" data-claimed="0"><div class="orig-g34-final-txt"><span class="orig-g34-final-lb">🏆 6전 완주 보상</span><b>' + esc(frTxt) + '</b></div><button type="button" class="orig-g34-claimbtn" id="orig-g34-claim">🏆 받기 ▶</button></div>';
+    } else if (cleared >= 6 && claimed) {
+      html += '<div class="orig-g34-final done" id="orig-g34-final" data-claimed="1"><div class="orig-g34-final-txt"><span class="orig-g34-final-lb">🏆 6전 완주 보상</span><b>✔ 완주 보상 수령 완료</b></div></div>';
+    } else {
+      html += '<div class="orig-g34-final pending" id="orig-g34-final" data-claimed="0"><div class="orig-g34-final-txt"><span class="orig-g34-final-lb">🏆 6전 완주 보상</span><b>' + esc(frTxt) + '</b><span>남은 전 ' + (6 - cleared) + ' — 6전 전부 클리어 시 수령</span></div></div>';
+    }
+    html += '<div class="orig-g34-ep-list">' + G34_STAGES.map(function (e) { return g34EpCardHTML(e, { isNext: nextEp && nextEp.no === e.no }); }).join('') + '</div>';
+    html += '<div class="orig-g34-note">⚡ <b>매복</b> — 맞은편 레인이 비어 있으면 소환한 턴 즉시 기습 공격 · ✨ <b>성광의 결계</b> 아군 1 회복 · ⚡ <b>폭풍의 해역</b> 모든 크리처 1 피해 · 🌑 <b>심연의 안개</b> 어둠·마법 주문 피해 +1 (모두 3턴 지속)</div>';
+    html += '<div class="orig-q-foot">원작 「마비노기 듀얼」 G3 「천년전쟁」 · G4 「빛과 어둠의 경계」 확장팩 체험전 — 6전 · 완주 보상 3,000 G · 💎100 · ⚡ G3·G4 확장팩 확정 팩 ×1</div>';
+    html += '</div>';
+    el.innerHTML = html;
+    el.onclick = function (e) {
+      const t = e.target.closest ? e.target.closest('[data-qback],[data-qstamina],[data-g34-no],#orig-g34-next,#orig-g34-claim') : null;
+      if (!t) return;
+      clickSfx();
+      if (t.dataset.qstamina) { openStaminaModal(); return; }
+      if (t.dataset.qback === 'hub') { questView = 'hub'; renderStoryTab(); return; }
+      if (t.id === 'orig-g34-claim') { claimG34AndShow(); return; }
+      let no = null;
+      if (t.getAttribute('data-g34-no')) no = Number(t.getAttribute('data-g34-no'));
+      else if (t.id === 'orig-g34-next' && t.dataset.g34Next) no = Number(t.dataset.g34Next);
+      if (no) {
+        if (!g34Unlocked(no)) { toast('🔒 이전 전을 클리어하면 해금됩니다'); return; }
+        startG34Battle(no);
+      }
+    };
+  }
+
   /* ---------- 공개 API ---------- */
   const Quest = O.Quest = {
     renderStoryTab: renderStoryTab,
@@ -2424,6 +2733,10 @@
     openG2Episode: openG2Episode,
     startG2Battle: startG2Battle,
     claimG2: claimG2AndShow,
+    /* v82: ⚡ G3·G4 확장팩 챌린지(6전) */
+    startG34Battle: startG34Battle,
+    claimG34: claimG34AndShow,
+    g34Progress: function () { return { cleared: g34Cleared(), next: g34Next() ? g34Next().no : null, total: G34_STAGES.length, claimed: g34Claimed() }; },
     staminaChipHTML: hubStaminaHTML,
     /* 테스트·다른 모듈용: 스토리 G1 · G2 요약 */
     g1Progress: function () { return { cleared: g1Cleared(), next: g1Next() ? g1Next().no : null, total: G1_STORY.length }; },

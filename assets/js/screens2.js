@@ -784,6 +784,7 @@
             <span class="pon">📦 기본 <b style="color:#9fefff">0.05%</b></span>
             <span class="pon">🌟 프리미엄 <b style="color:#9fefff">0.15%</b></span>
             <span class="pon">👑 황실 <b style="color:#9fefff">0.5%</b></span>
+            <span class="pon">⚡ G3·G4 확장팩 <b style="color:#9fefff">0.12%</b></span>
             <span class="pon">🎨 속성 특화(전 5속성) <b style="color:#9fefff">0.08%</b></span>
           </div>
           <div style="font-size:11px;color:var(--dim)">태초 초희귀: 기본 0.05% · 프리미엄 0.15% · 황실 0.5% · 전 5속성 특화팩 0.08% — 일반 확정 슬롯과 무관한 별도 추첨으로만 등장합니다. (태초 5종: 모리안 · 크롬 바스 · 누아자 · 엘라하 · 케리드웬)</div>
@@ -798,7 +799,7 @@
             return `<div class="pack-card ${p.id}">
               <div class="pack-img">${UI.packWrap(p, '')}</div>
               <div class="pack-info">
-                <div class="pk-n">${p.id === 'royal' ? '👑 ' : p.id === 'premium' ? '🌟 ' : '📦 '}${UI.esc(p.name)}</div>
+                <div class="pk-n">${p.id === 'royal' ? '👑 ' : p.id === 'premium' ? '🌟 ' : p.id === 'G34' ? '⚡ ' : '📦 '}${UI.esc(p.name)}</div>
                 <div class="pk-d">${UI.esc(p.desc)}</div>
                 <div class="pack-odds">${odds}</div>
                 <div style="display:flex;align-items:center;gap:6px;margin-top:auto;flex-wrap:wrap">
@@ -825,7 +826,7 @@
         ${Core.ownedPackTotal() > 0 ? `<div class="glass" id="owned-packs-box" style="padding:12px;display:flex;flex-direction:column;gap:8px">
           <b style="font-family:var(--f-head);font-size:18px;color:#ffe9b0">🎒 보유 팩 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">미개봉 ${Core.ownedPackTotal()}개 · 한 번에 최대 10개까지 ×10 개봉</span></b>
           <div style="display:flex;flex-direction:column;gap:6px">
-            ${['normal', 'premium', 'royal'].concat(MD.ATTR_PACKS.map(p => p.id)).filter(id => Core.ownedPackCount(id) > 0).map(id => {
+            ${['normal', 'premium', 'royal', 'G34'].concat(MD.ATTR_PACKS.map(p => p.id)).filter(id => Core.ownedPackCount(id) > 0).map(id => {
               const op = MD.PACK_BY_ID[id], n = Core.ownedPackCount(id);
               return `<div class="owned-pack-row" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.1)">
                 <b style="flex:1;min-width:120px;font-size:13px;color:#ffe9b0">📦 ${UI.esc(op.name)} <span style="color:#9fdcff">×${n}</span></b>
@@ -892,7 +893,7 @@
       </div>`;
 
     const sub = tab === 'pack'
-      ? '카드 뽑기 — 기본 · 프리미엄 · 황실 전설 확정 · 속성 특화 팩'
+      ? '카드 뽑기 — 기본 · 프리미엄 · 황실 전설 확정 · ⚡ G3·G4 확장팩 · 속성 특화 팩'
       : (tab === 'items' ? '🛍️ 아이템 상점 · 🎒 내 가방 — 골드/보석 구매' : '⚗️ 카드 조합소 · ✨ 별빛 교환소 · 처치 이펙트');
     el.innerHTML = subHead('🎁 상점', sub) +
       `<div class="sub-body">` + tabsHTML +
@@ -2124,7 +2125,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v81' : 'app v81'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v82' : 'app v82'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */

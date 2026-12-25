@@ -1965,7 +1965,9 @@
        v26: 📅 출석 한정(attendanceOnly) 카드(도르마무)도 팩·조합소·아레나·거래소 등장 0%
        v58: ⚗️ 공방 전용(forgeOnly) 카드 10장도 모든 팩·조합소·아레나·상점 등장 0% — 오직 영구 공방 합성/진화로만 획득 */
     const rollable = c => !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !c.arenaOnly;   /* v66: 🎄 이벤트 한정(eventOnly) 카드도 팩 등장 0% · v71: 🏆 아레나 한정(arenaOnly) 카드도 팩 등장 0% */
-    const pool = MD.CARDS.filter(c => rollable(c) && (!pack.attr || c.attr === pack.attr));
+    /* v82: ⚡ 확장팩 부스터(cardPacks) — 지정한 pack 태그의 카드만 등장 (예: G34 = 원작 G3·G4 + 신규 10장) */
+    const inPack = c => !pack.cardPacks || !pack.cardPacks.length || pack.cardPacks.indexOf(c.pack) >= 0;
+    const pool = MD.CARDS.filter(c => rollable(c) && (!pack.attr || c.attr === pack.attr) && inPack(c));
     /* ✦ 태초(primordial)는 일반 등급 확률표(odds)에 넣지 않는다.
        오직 pack.primordialOdds(카드 1장당 %)의 별도 독립 추첨으로만 등장하며,
        당첨된 슬롯은 일반 확정 슬롯(보장 포함) 대신 태초 카드로 대체된다. */
@@ -1986,7 +1988,7 @@
       let cands = poolNormal.filter(c => c.rarity === rar);
       if (!cands.length) cands = poolNormal.filter(c => c.rarity === (rar === 'hero' ? 'legend' : 'epic'));
       if (!cands.length) cands = poolNormal;
-      if (!cands.length) cands = MD.CARDS.filter(c => rollable(c) && c.rarity !== 'primordial');
+      if (!cands.length) cands = MD.CARDS.filter(c => rollable(c) && c.rarity !== 'primordial' && inPack(c));
       const def = cands[Math.floor(Math.random() * cands.length)];
       cards.push({ id: def.id });
     }

@@ -40,8 +40,27 @@ window.MD = window.MD || {};
     mres: { name: '마법 내성', desc: '주문 피해를 수치만큼 줄입니다.' },
     reborn: { name: '부활', desc: '처음 죽을 때 HP를 회복하고 한 번 되살아납니다.' },
     poison: { name: '독', desc: '내 턴 종료 시 피해를 입습니다. (방어 무시)' },
-    ignoreGuard: { name: '수호 무시', desc: '공격할 때 인접한 수호 크리처를 무시하고 정면의 대상(또는 광란의 무작위 대상)을 그대로 타격합니다.' }
+    ignoreGuard: { name: '수호 무시', desc: '공격할 때 인접한 수호 크리처를 무시하고 정면의 대상(또는 광란의 무작위 대상)을 그대로 타격합니다.' },
+    /* v82: ⚡ 매복 — 소환한 턴에 맞은편 레인이 비어 있으면 그 턴 즉시 1회 기습 공격 */
+    ambush: { name: '매복', desc: '소환한 턴에 맞은편 레인이 비어 있으면 그 턴 즉시 1회 기습 공격합니다. (기습이 끝나면 그 턴에는 다시 공격하지 않습니다 · 인접한 수호 크리처가 대신 맞을 수 있습니다)' }
   };
+
+  /* ============ ⚡ v82 필드 결계(Field Aura) — 원작 G3·G4 확장팩 시즌 룰 (3턴 지속 · 매 턴 시작 시 1회 발동) ============
+     · 전투 중 state.fieldAura = { id, turns, owner } 로 저장되고, 전장 상단 요일 배지 옆에 배지로 표시된다.
+     · storm_sea(폭풍의 해역): 매 턴 시작 시 모든 크리처 1 피해 / holy_ward(성광의 결계): 시전자 아군 크리처 1 회복
+     · abyss_mist(심연의 안개): 3턴간 시전자의 어둠·마법 주문 피해 +1 */
+  MD.FIELD_AURA_TURNS = 3;
+  MD.FIELD_AURAS = [
+    { id: 'storm_sea', name: '폭풍의 해역', icon: '⚡', attr: 'M', color: '#9fe6ff', turns: 3, effect: 'storm', short: '전체 1 피해',
+      desc: '매 턴 시작 시 모든 크리처에게 1 피해.' },
+    { id: 'holy_ward', name: '성광의 결계', icon: '✨', attr: 'L', color: '#ffe9a3', turns: 3, effect: 'heal', short: '아군 1 회복',
+      desc: '매 턴 시작 시 시전자 아군 크리처 모두 1 회복.' },
+    { id: 'abyss_mist', name: '심연의 안개', icon: '🌑', attr: 'D', color: '#b56bff', turns: 3, effect: 'amp', short: '어둠·마법 주문 +1',
+      desc: '3턴간 시전자의 어둠·마법 주문 피해 +1.' }
+  ];
+  MD.FIELD_AURA_BY_ID = {};
+  MD.FIELD_AURAS.forEach(function (a) { MD.FIELD_AURA_BY_ID[a.id] = a; });
+  MD.fieldAuraInfo = function (id) { return MD.FIELD_AURA_BY_ID[id] || null; };
 
   /* ---------------- 카드 정의 ----------------
      lv[0..2] = Lv.1 / Lv.2 / Lv.3
@@ -4352,7 +4371,9 @@ window.MD = window.MD || {};
     /* v72 일일 50장 신규 주문 18종 분류 */
     g_goblin_intercept: ["제거", "강화", "자원"], g_lie_detector: ["공격"], g_provoke: ["약화", "강화"], m_body_split: ["강화"], m_resummon: ["강화", "회복"], m_spell_copy: ["자원", "부활"], m_summon_counter: ["약화", "자원"], m_zeks_note: ["공격", "자원"], l_avatar_summon: ["강화"], l_plate_mail: ["강화"], l_sharpa_shieldsword: ["강화"], d_memory_loss: ["제거", "약화"], d_mirror_naier: ["강화"], d_revenge_ghosts: ["광역", "공격"], d_succubus_kiss: ["약화", "공격"], n_big_feast: ["회복", "강화"], n_evolution_cocoon: ["강화"], n_fog: ["약화", "광역"],
     /* v80 일일 50장 신규 주문 16종 분류 */
-    g_cliff_push: ["제거", "공격"], l_night_raid: ["광역", "공격"], l_elia_feather: ["부활", "회복"], l_raid: ["공격"], d_strip: ["약화", "제거"], n_herbivore_hunt: ["공격"], g_dragon_bombing_west: ["공격", "광역"], g_full_heal_potion: ["회복", "강화"], m_flame_barrage: ["공격", "광역"], m_mana_bubble: ["자원", "강화"], l_ultimate_holy_spear: ["공격", "광역", "제거"], l_sabotage: ["광역", "공격", "약화"], l_bounty: ["공격", "제거"], d_hell_hole: ["제거", "공격", "광역"], d_dark_armor: ["강화", "회복"], n_degeneration: ["약화", "광역"]
+    g_cliff_push: ["제거", "공격"], l_night_raid: ["광역", "공격"], l_elia_feather: ["부활", "회복"], l_raid: ["공격"], d_strip: ["약화", "제거"], n_herbivore_hunt: ["공격"], g_dragon_bombing_west: ["공격", "광역"], g_full_heal_potion: ["회복", "강화"], m_flame_barrage: ["공격", "광역"], m_mana_bubble: ["자원", "강화"], l_ultimate_holy_spear: ["공격", "광역", "제거"], l_sabotage: ["광역", "공격", "약화"], l_bounty: ["공격", "제거"], d_hell_hole: ["제거", "공격", "광역"], d_dark_armor: ["강화", "회복"], n_degeneration: ["약화", "광역"],
+    /* v82 G3·G4 확장팩 신규 주문 3종 분류 */
+    g_storm_sea_edict: ["광역", "공격"], l_holy_ward_prayer: ["회복", "강화"], d_abyss_mist_spell: ["약화", "공격"]
   };
   C.forEach(c => { if (c.type === 'spell') c.spellCats = SPELL_CAT_MAP[c.id] || ['공격']; });
 
@@ -4410,7 +4431,9 @@ window.MD = window.MD || {};
     /* v72 일일 50장 신규 주문 18종 발동 방식 */
     g_goblin_intercept: '마법', g_lie_detector: '마법', g_provoke: '약화', m_body_split: '강화', m_resummon: '강화', m_spell_copy: '마법', m_summon_counter: '약화', m_zeks_note: '마법', l_avatar_summon: '강화', l_plate_mail: '강화', l_sharpa_shieldsword: '강화', d_memory_loss: '저주', d_mirror_naier: '저주', d_revenge_ghosts: '저주', d_succubus_kiss: '저주', n_big_feast: '강화', n_evolution_cocoon: '강화', n_fog: '약화',
     /* v80 일일 50장 신규 주문 16종 발동 방식 */
-    g_cliff_push: '마법', l_night_raid: '마법', l_elia_feather: '강화', l_raid: '마법', d_strip: '저주', n_herbivore_hunt: '마법', g_dragon_bombing_west: '마법', g_full_heal_potion: '강화', m_flame_barrage: '마법', m_mana_bubble: '강화', l_ultimate_holy_spear: '마법', l_sabotage: '마법', l_bounty: '마법', d_hell_hole: '저주', d_dark_armor: '강화', n_degeneration: '약화'
+    g_cliff_push: '마법', l_night_raid: '마법', l_elia_feather: '강화', l_raid: '마법', d_strip: '저주', n_herbivore_hunt: '마법', g_dragon_bombing_west: '마법', g_full_heal_potion: '강화', m_flame_barrage: '마법', m_mana_bubble: '강화', l_ultimate_holy_spear: '마법', l_sabotage: '마법', l_bounty: '마법', d_hell_hole: '저주', d_dark_armor: '강화', n_degeneration: '약화',
+    /* v82 G3·G4 확장팩 신규 주문 3종 발동 방식 */
+    g_storm_sea_edict: '마법', l_holy_ward_prayer: '강화', d_abyss_mist_spell: '저주'
   };
   C.forEach(c => {
     if (c.type !== 'spell') return;
@@ -5571,6 +5594,107 @@ window.MD = window.MD || {};
       {"cost": 3, "atk": 2, "hp": 7, "def": 0, "kw": [], "turnEndFrontDmg": 2, "text": "매 내 턴 종료 시 정면 적 크리처(없으면 적 영웅)에게 2 피해."}
     ]
   });
+  // ============ ⚡ v82 원작 G3·G4 확장팩 대표 카드 10장 (564 → 574장 · 2D 마비노기 애니풍) ============
+  // 구성: 속성별 2장(G2·M2·L2·D2·N2) · 크리처 7 + 주문 3 · 신화 2 · 전설 3 · 영웅급 5 — 모두 v82 신규 메커니즘(ambush 매복 / fieldAura 필드 결계) 사용
+  // ① 매복(ambush): 소환한 턴에 맞은편 레인이 비어 있으면 그 턴 즉시 1회 기습 공격 (인접 수호가 대신 맞을 수 있음 · 기습 후 그 턴 재공격 없음)
+  // ② 필드 결계(fieldAura): 시전/소환 시 3턴간 전장 상단 배지 표시 · 매 턴 시작 시 1회 발동 — storm_sea(전체 1 피해) · holy_ward(시전자 아군 1 회복) · abyss_mist(시전자 어둠·마법 주문 피해 +1)
+  // 신규 op·토큰 없음 — 기존 op(healHero·healAllAllyCreatures·cleanseAllAlly·dmgRandomEnemy·dmgAllEnemy·addRes) + 기존 패시브(turnRes·spellTrigger·poisonStrike)만 사용
+  C.push({
+    id: 'g_warhound_scout', name: '전장의 척후견', attr: 'G', type: 'creature', rarity: 'epic', pack: 'G34',
+    lore: "천년전쟁의 황무지를 누비는 척후견. 적진의 빈틈을 코로 맡아 단숨에 달려든다.",
+    lv: [
+      {"cost": 2, "atk": 3, "hp": 1, "def": 0, "kw": ["ambush"], "text": "매복 — 맞은편 레인이 비어 있으면 소환한 턴 즉시 기습 공격."},
+      {"cost": 3, "atk": 4, "hp": 2, "def": 0, "kw": ["ambush"], "text": "매복 — 맞은편 레인이 비어 있으면 소환한 턴 즉시 기습 공격."},
+      {"cost": 4, "atk": 6, "hp": 3, "def": 0, "kw": ["ambush"], "entry": [{"op": "addRes", "attr": "G", "v": 1}], "text": "매복. 등장: 골드 +1."}
+    ]
+  });
+  C.push({
+    id: 'g_storm_sea_edict', name: '폭풍의 해역', attr: 'G', type: 'spell', rarity: 'legend', spellCat: '마법', castMode: '즉시', spellCats: ["광역", "공격"], pack: 'G34',
+    fieldAura: 'storm_sea',
+    lore: "천년전쟁의 바다에 폭풍이 불어온다. 소용돌이에 휩쓸린 배도, 그 위의 병사도 남지 않는다.",
+    lv: [
+      {"cost": 3, "target": "none", "eff": [], "text": "3턴간 ⚡ 폭풍의 해역 — 매 턴 시작 시 모든 크리처에게 1 피해."},
+      {"cost": 4, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 1}], "text": "모든 적 크리처에게 1 피해. 3턴간 ⚡ 폭풍의 해역 — 매 턴 시작 시 모든 크리처에게 1 피해."},
+      {"cost": 5, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 2}], "text": "모든 적 크리처에게 2 피해. 3턴간 ⚡ 폭풍의 해역 — 매 턴 시작 시 모든 크리처에게 1 피해."}
+    ]
+  });
+  C.push({
+    id: 'm_elder_sage_of_ages', name: '천년의 대현자', attr: 'M', type: 'creature', rarity: 'hero', pack: 'G34',
+    lore: "천년전쟁의 시작과 끝을 지켜본 마도사. 그의 지팡이가 빛나면 전장의 빈틈이 저절로 드러난다.",
+    lv: [
+      {"cost": 3, "atk": 3, "hp": 3, "def": 0, "kw": ["ambush"], "turnRes": {"attr": "M", "v": 1}, "entry": [{"op": "addRes", "attr": "M", "v": 1}], "text": "매복. 등장: 마나 +1. 매 내 턴 시작 시 마나 +1."},
+      {"cost": 4, "atk": 4, "hp": 4, "def": 0, "kw": ["ambush"], "turnRes": {"attr": "M", "v": 1}, "entry": [{"op": "addRes", "attr": "M", "v": 1}], "text": "매복. 등장: 마나 +1. 매 내 턴 시작 시 마나 +1."},
+      {"cost": 5, "atk": 6, "hp": 5, "def": 1, "kw": ["ambush"], "turnRes": {"attr": "M", "v": 2}, "entry": [{"op": "addRes", "attr": "M", "v": 2}], "text": "매복. 등장: 마나 +2. 매 내 턴 시작 시 마나 +2."}
+    ]
+  });
+  C.push({
+    id: 'm_arcane_scout_drone', name: '마력 정찰기', attr: 'M', type: 'creature', rarity: 'epic', pack: 'G34',
+    lore: "마법진으로 띄운 작은 정찰 정령. 적진의 빈 레인을 찾아내는 즉시 주인에게 길을 알려 준다.",
+    lv: [
+      {"cost": 2, "atk": 2, "hp": 2, "def": 0, "kw": ["ambush"], "text": "매복 — 맞은편 레인이 비어 있으면 소환한 턴 즉시 기습 공격."},
+      {"cost": 3, "atk": 3, "hp": 3, "def": 0, "kw": ["ambush"], "spellTrigger": {"res": 1}, "text": "매복. 내가 주문을 시전할 때마다 마나 +1."},
+      {"cost": 4, "atk": 5, "hp": 4, "def": 0, "kw": ["ambush"], "spellTrigger": {"res": 1}, "text": "매복. 내가 주문을 시전할 때마다 마나 +1."}
+    ]
+  });
+  C.push({
+    id: 'l_radiant_ward_knight', name: '성광의 결계기사', attr: 'L', type: 'creature', rarity: 'hero', pack: 'G34',
+    fieldAura: 'holy_ward',
+    lore: "빛과 어둠의 경계를 지키는 성기사. 방패를 땅에 꽂으면 성광의 돔이 전장을 감싼다.",
+    lv: [
+      {"cost": 3, "atk": 2, "hp": 5, "def": 0, "kw": ["guard"], "text": "수호. 등장: 3턴간 ✨ 성광의 결계 — 매 턴 시작 시 내 크리처 모두 1 회복."},
+      {"cost": 4, "atk": 3, "hp": 7, "def": 1, "kw": ["guard"], "text": "수호. 등장: 3턴간 ✨ 성광의 결계 — 매 턴 시작 시 내 크리처 모두 1 회복."},
+      {"cost": 5, "atk": 4, "hp": 9, "def": 1, "kw": ["guard", "mres:1"], "text": "수호, 마법 내성 1. 등장: 3턴간 ✨ 성광의 결계 — 매 턴 시작 시 내 크리처 모두 1 회복."}
+    ]
+  });
+  C.push({
+    id: 'l_holy_ward_prayer', name: '성광의 기도', attr: 'L', type: 'spell', rarity: 'epic', spellCat: '강화', castMode: '즉시', spellCats: ["회복", "강화"], pack: 'G34',
+    fieldAura: 'holy_ward',
+    lore: "두 손을 모아 성광에 기도하면, 빛의 돔이 아군을 감싸 상처를 씻어 낸다.",
+    lv: [
+      {"cost": 2, "target": "none", "eff": [{"op": "healHero", "v": 2}], "text": "내 영웅 2 회복. 3턴간 ✨ 성광의 결계 — 매 턴 시작 시 내 크리처 모두 1 회복."},
+      {"cost": 3, "target": "none", "eff": [{"op": "healHero", "v": 3}, {"op": "healAllAllyCreatures", "v": 1}], "text": "내 영웅 3 회복, 내 크리처 모두 1 회복. 3턴간 ✨ 성광의 결계 — 매 턴 시작 시 내 크리처 모두 1 회복."},
+      {"cost": 4, "target": "none", "eff": [{"op": "healHero", "v": 4}, {"op": "healAllAllyCreatures", "v": 2}, {"op": "cleanseAllAlly"}], "text": "내 영웅 4 회복, 내 크리처 모두 2 회복 및 독 정화. 3턴간 ✨ 성광의 결계 — 매 턴 시작 시 내 크리처 모두 1 회복."}
+    ]
+  });
+  C.push({
+    id: 'd_abyss_mist_witch', name: '심연의 안개술사', attr: 'D', type: 'creature', rarity: 'legend', pack: 'G34',
+    fieldAura: 'abyss_mist',
+    lore: "보랏빛 안개 속에서 나타나는 마녀. 안개가 깔리면 어둠과 마법의 주문이 한층 날카로워진다.",
+    lv: [
+      {"cost": 3, "atk": 3, "hp": 2, "def": 0, "kw": ["ambush"], "text": "매복. 등장: 3턴간 🌑 심연의 안개 — 내 어둠·마법 주문 피해 +1."},
+      {"cost": 4, "atk": 4, "hp": 3, "def": 0, "kw": ["ambush"], "text": "매복. 등장: 3턴간 🌑 심연의 안개 — 내 어둠·마법 주문 피해 +1."},
+      {"cost": 5, "atk": 5, "hp": 4, "def": 0, "kw": ["ambush"], "entry": [{"op": "dmgRandomEnemy", "v": 1, "n": 1}], "text": "매복. 등장: 무작위 적 크리처 1명에게 1 피해, 3턴간 🌑 심연의 안개 — 내 어둠·마법 주문 피해 +1."}
+    ]
+  });
+  C.push({
+    id: 'd_abyss_mist_spell', name: '심연의 안개', attr: 'D', type: 'spell', rarity: 'epic', spellCat: '저주', castMode: '즉시', spellCats: ["약화", "공격"], pack: 'G34',
+    fieldAura: 'abyss_mist',
+    lore: "짙은 보랏빛 안개가 전장을 삼킨다. 안개 속에서 부르는 주문은 어둠과 마법의 힘을 더한다.",
+    lv: [
+      {"cost": 2, "target": "none", "eff": [{"op": "dmgRandomEnemy", "v": 1, "n": 1}], "text": "무작위 적 크리처 1명에게 1 피해. 3턴간 🌑 심연의 안개 — 내 어둠·마법 주문 피해 +1."},
+      {"cost": 3, "target": "none", "eff": [{"op": "dmgRandomEnemy", "v": 2, "n": 1}], "text": "무작위 적 크리처 1명에게 2 피해. 3턴간 🌑 심연의 안개 — 내 어둠·마법 주문 피해 +1."},
+      {"cost": 4, "target": "none", "eff": [{"op": "dmgRandomEnemy", "v": 2, "n": 2}], "text": "무작위 적 크리처 2명에게 2 피해. 3턴간 🌑 심연의 안개 — 내 어둠·마법 주문 피해 +1."}
+    ]
+  });
+  C.push({
+    id: 'n_sanctuary_grove_keeper', name: '성역의 숲지기', attr: 'N', type: 'creature', rarity: 'legend', pack: 'G34',
+    fieldAura: 'holy_ward',
+    lore: "성역의 숲을 지키는 수호 정령. 발자국마다 성광이 번져 아군의 상처를 감싼다.",
+    lv: [
+      {"cost": 3, "atk": 2, "hp": 4, "def": 0, "kw": ["ambush"], "entry": [{"op": "healHero", "v": 2}], "text": "매복. 등장: 내 영웅 2 회복, 3턴간 ✨ 성광의 결계 — 매 턴 시작 시 내 크리처 모두 1 회복."},
+      {"cost": 4, "atk": 3, "hp": 6, "def": 0, "kw": ["ambush"], "entry": [{"op": "healHero", "v": 3}], "text": "매복. 등장: 내 영웅 3 회복, 3턴간 ✨ 성광의 결계 — 매 턴 시작 시 내 크리처 모두 1 회복."},
+      {"cost": 5, "atk": 4, "hp": 8, "def": 1, "kw": ["ambush"], "entry": [{"op": "healHero", "v": 4}, {"op": "healAllAllyCreatures", "v": 2}], "text": "매복. 등장: 내 영웅 4 회복, 내 크리처 모두 2 회복, 3턴간 ✨ 성광의 결계 — 매 턴 시작 시 내 크리처 모두 1 회복."}
+    ]
+  });
+  C.push({
+    id: 'n_forest_ambusher', name: '숲의 매복자', attr: 'N', type: 'creature', rarity: 'epic', pack: 'G34',
+    lore: "나뭇잎과 덩굴 사이에 숨어 기회를 노리는 정찰 궁수. 빈 레인에 내려서는 순간 화살이 먼저 날아든다.",
+    lv: [
+      {"cost": 1, "atk": 2, "hp": 1, "def": 0, "kw": ["ambush"], "text": "매복 — 맞은편 레인이 비어 있으면 소환한 턴 즉시 기습 공격."},
+      {"cost": 2, "atk": 3, "hp": 2, "def": 0, "kw": ["ambush"], "text": "매복 — 맞은편 레인이 비어 있으면 소환한 턴 즉시 기습 공격."},
+      {"cost": 3, "atk": 4, "hp": 3, "def": 0, "kw": ["ambush"], "poisonStrike": 1, "text": "매복. 공격한 대상에게 독 1 부여."}
+    ]
+  });
   MD.CARDS = C;
   MD.CARD = {};
   C.forEach((c, i) => { c.no = i + 1; c.art = 'assets/cards/' + c.id + '.webp'; MD.CARD[c.id] = c; });
@@ -5700,6 +5824,15 @@ window.MD = window.MD || {};
       img: 'assets/bg/pack_royal.webp', guaranteeLegend: 1,
       odds: [['rare', 22], ['epic', 53], ['legend', 20], ['hero', 5]],
       primordialOdds: 0.5    // ✦ 태초: 카드 1장당 0.5% (팩 5장 기준 약 2.5%)
+    },
+    /* v82: ⚡ G3·G4 확장팩 부스터 — 원작 G3 「천년전쟁」 · G4 「빛과 어둠의 경계」 + 신규 10장(pack 'G34')만 등장 · 고등급 확률 보정 */
+    {
+      id: 'G34', name: '⚡ G3·G4 확장팩 부스터', short: 'G3·G4 확장팩', tier: 'g34', cost: { gold: 300 }, count: 5,
+      desc: '원작 G3 「천년전쟁」·G4 「빛과 어둠의 경계」 카드만! 확장팩 신규 10장(매복·결계) 포함 · 고등급 확률 보정.',
+      img: 'assets/bg/pack_royal.webp', minRarity: 'rare', guaranteeEpic: 1,
+      cardPacks: ['G3', 'G4', 'G34'],
+      odds: [['rare', 22], ['epic', 44], ['legend', 24], ['hero', 10]],
+      primordialOdds: 0.12   // ✦ 태초: G3·G4 태초 8종 · 카드 1장당 0.12%
     }
   ];
   MD.ATTR_PACKS = MD.ATTR_ORDER.map((a, i) => ({

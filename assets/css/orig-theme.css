@@ -2512,3 +2512,94 @@ button.orig-stamina:active{transform:translateY(1px);}
   .hero-skin-opt .hso-art{width:64px; height:46px;}
   .hero-skin-opt .hso-desc{font-size:10px;}
 }
+
+/* ============================================================
+   v82 ⚡ 원작 G3·G4 확장팩 — 매복(ambush) · 필드 결계(fieldAura) · G3·G4 챌린지 · 확장팩 부스터
+   · 전투 상단: 요일 배지 옆 필드 결계 배지(.orig-aura-badge · 남은 턴 수 · 속성 색 · absolute 아님 → v78 손패 기하 영향 0)
+   · 퀘스트 허브: G1·G2 아래 슬림 G3·G4 확장팩 챌린지 카드(.orig-q-g34) + 6전 목록(.orig-g34-ep · .orig-g34-next · .orig-g34-final)
+   · 상점: ⚡ G3·G4 확장팩 부스터(.pack-wrap.tier-g34 · .pack-card.G34)
+   ============================================================ */
+.orig-aura-badge{display:inline-flex; align-items:center; gap:3px; height:20px; padding:0 6px 0 5px; border-radius:99px;
+  background:linear-gradient(180deg, rgba(16,22,42,.94), rgba(8,10,20,.95)); border:1.5px solid var(--auc,#ffe9a3); color:var(--auc,#ffe9a3);
+  font-family:var(--f-num); font-weight:800; font-size:10px; white-space:nowrap; cursor:pointer; max-width:100%; overflow:hidden; text-overflow:ellipsis;
+  box-shadow:0 0 10px rgba(120,200,255,.22), inset 0 1px 0 rgba(255,255,255,.12);}
+.orig-aura-badge.aura-storm_sea{--auc:#9fe6ff;}
+.orig-aura-badge.aura-holy_ward{--auc:#ffe9a3;}
+.orig-aura-badge.aura-abyss_mist{--auc:#c79bff;}
+.orig-aura-badge .oab-ico{font-size:11px; line-height:1;}
+.orig-aura-badge .oab-turns{margin-left:2px; padding:0 5px; height:14px; display:inline-flex; align-items:center; border-radius:99px; background:var(--auc,#ffe9a3); color:#141018; font-size:9px; font-weight:900; line-height:1;}
+.orig-aura-badge.pulse{animation:auraBadgePulse .7s ease;}
+@keyframes auraBadgePulse{0%,100%{transform:scale(1); filter:brightness(1);} 40%{transform:scale(1.12); filter:brightness(1.3);}}
+@media (max-width:380px){ .orig-aura-badge{font-size:9px; height:18px; padding:0 5px 0 4px;} .orig-aura-badge .oab-turns{height:13px; font-size:8.5px;} }
+
+/* 퀘스트 허브 — G3·G4 확장팩 챌린지 슬림 카드 (G1·G2 아래) */
+.orig-q-g34{display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; align-items:center; gap:8px; width:100%; height:78px; padding:8px 10px;
+  background:linear-gradient(100deg,#0f1c2e 0%,#16283f 48%,#241a3f 100%); border:1.5px solid rgba(150,205,255,.8); color:#fff;}
+.orig-q-g34-badge{display:flex; flex-direction:column; align-items:center; justify-content:center; width:48px; height:50px; border-radius:11px;
+  background:radial-gradient(circle at 34% 28%, #fff3c4, #f4c964 46%, #b9852a); color:#2a1a04; font-family:var(--f-num); font-weight:900; font-size:11px; line-height:1.05; text-align:center;
+  box-shadow:0 0 12px rgba(255,200,90,.55), inset 0 1px 0 rgba(255,255,255,.5);}
+.orig-q-g34-body{min-width:0; display:flex; flex-direction:column; gap:1px; text-align:left;}
+.orig-q-g34-title{font-family:var(--f-head); font-size:15px; line-height:1.15; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.8); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-q-g34-sub{font-size:10px; color:#cfd9ea; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-q-g34-art{width:78px; height:52px; border-radius:9px; object-fit:cover; border:1.5px solid rgba(216,178,90,.7); box-shadow:0 2px 6px rgba(0,0,0,.5);}
+.orig-q-g34 .orig-q-go{position:static; flex:0 0 auto; font-size:10.5px; padding:4px 8px;}
+
+/* G3·G4 확장팩 챌린지 목록 (6전) */
+.orig-g34-next{display:flex; align-items:center; gap:8px; width:100%; min-width:0; padding:9px 11px; border-radius:12px; box-sizing:border-box;
+  background:linear-gradient(90deg,#0e2438 0%,#153a54 55%,#262046 100%); border:1.5px solid #7fd0f5; box-shadow:0 3px 9px rgba(0,0,0,.28); color:#fff; cursor:pointer;}
+.orig-g34-next.done{background:linear-gradient(90deg,#1d263e,#141b2e); border-color:rgba(216,178,90,.6); cursor:default;}
+.orig-g34-next-txt{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px;}
+.orig-g34-next-lb{font-size:10px; font-weight:800; color:#9fe6ff; letter-spacing:.02em;}
+.orig-g34-next-txt b{font-family:var(--f-head); font-size:14px; color:#fff6dc; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-g34-next-txt span:last-child{font-size:10px; color:#cfd9ea; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-g34-next-go{flex:0 0 auto; font-size:11px; font-weight:800; padding:5px 9px; border-radius:99px; color:#06202c; background:linear-gradient(180deg,#d9f5ff,#83d2ef 42%,#2f83a8); border:1px solid #1a5670; white-space:nowrap;}
+.orig-g34-final{display:flex; align-items:center; gap:8px; width:100%; min-width:0; padding:9px 11px; border-radius:12px; box-sizing:border-box;
+  background:linear-gradient(90deg,#0b2634 0%,#14415a 55%,#1d263e 100%); border:1.5px solid rgba(120,205,235,.8); box-shadow:0 3px 9px rgba(0,0,0,.25); color:#fff;}
+.orig-g34-final.ready{border-color:#ffd76a; box-shadow:0 0 0 2px rgba(255,215,120,.45), 0 4px 12px rgba(0,0,0,.3);}
+.orig-g34-final.done{background:linear-gradient(90deg,#1d263e,#141b2e); border-color:rgba(216,178,90,.55);}
+.orig-g34-final-txt{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px;}
+.orig-g34-final-lb{font-size:10px; font-weight:800; color:#9fe6ff; letter-spacing:.02em;}
+.orig-g34-final-txt b{font-family:var(--f-num); font-size:11.5px; line-height:1.35; color:#fffbe8; word-break:keep-all;}
+.orig-g34-final-txt span:last-child{font-size:10px; color:#cfd6e6; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-g34-claimbtn{flex:0 0 auto; font-family:var(--f-body); font-size:12px; font-weight:900; padding:7px 11px; border-radius:99px; cursor:pointer; color:#2a1a04;
+  background:linear-gradient(180deg,#fff3b8,#f4c964 55%,#c08e2c); border:1.5px solid #fff2c2; box-shadow:0 2px 0 #6a4a12; white-space:nowrap;}
+.orig-g34-ep-list{display:flex; flex-direction:column; gap:6px; min-width:0;}
+.orig-g34-ep{position:relative; display:flex; align-items:center; gap:8px; min-width:0; padding:7px 8px; border-radius:11px; background:linear-gradient(180deg,#fffaf0,#ede4d0); border:1.5px solid #b99b55; box-shadow:0 2px 5px rgba(40,26,8,.16); cursor:pointer;}
+.orig-g34-ep:active{transform:translateY(1px);}
+.orig-g34-ep.cleared{background:linear-gradient(180deg,#eef6e6,#dbe8cf); border-color:#7fae6a;}
+.orig-g34-ep.locked{opacity:.62; filter:grayscale(.5); cursor:not-allowed;}
+.orig-g34-ep.next-target{border-color:#2d9bc4; box-shadow:0 0 0 2px rgba(140,220,250,.55), 0 3px 9px rgba(12,60,80,.3); background:linear-gradient(180deg,#effbff,#cfeef8);}
+.orig-g34-ep-thumb{flex:0 0 auto; width:46px; height:46px; border-radius:8px; overflow:hidden; border:1.5px solid #2c7288; background:#0b1a24;}
+.orig-g34-ep-thumb img{width:100%; height:100%; object-fit:cover; display:block;}
+.orig-g34-ep-body{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px;}
+.orig-g34-ep-no{display:flex; align-items:center; flex-wrap:wrap; gap:4px; font-family:var(--f-num); font-size:10px; font-weight:800; color:#1c5a72;}
+.orig-g34-badge{font-family:var(--f-body); font-size:9px; font-weight:800; padding:0 5px; border-radius:99px; white-space:nowrap;}
+.orig-g34-badge.next{background:linear-gradient(180deg,#d9f5ff,#83d2ef); color:#04202c; border:1px solid #1a5670;}
+.orig-g34-badge.ok{background:#3f7a46; color:#fff;}
+.orig-g34-badge.no{background:#6b6356; color:#f3eee2;}
+.orig-g34-ep-title{font-family:var(--f-head); font-size:14px; line-height:1.2; color:#241c10; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-g34-ep-desc{font-size:10px; color:#6f6450; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-g34-ep-chips{display:flex; align-items:center; flex-wrap:wrap; gap:4px; min-width:0;}
+.orig-g34-obj{font-size:9.5px; font-weight:800; color:#144a62; background:#dff1fb; border:1px solid #7fb8d6; border-radius:99px; padding:0 6px; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis;}
+.orig-g34-rw{font-family:var(--f-num); font-size:9.5px; color:#5c4e36; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;}
+.orig-g34-ep-go{flex:0 0 auto; font-size:10px; font-weight:800; color:#3a2c14; padding:3px 7px; border-radius:99px; background:#fff7e2; border:1px solid #b99b55; white-space:nowrap;}
+.orig-g34-note{font-size:10px; line-height:1.55; color:#4c5a70; background:rgba(120,170,220,.12); border:1px solid rgba(120,170,220,.35); border-radius:10px; padding:7px 9px; word-break:keep-all;}
+.orig-g34-note b{color:#1c4e6a;}
+@media (max-width:380px){
+  .orig-g34-ep-thumb{width:40px; height:40px;}
+  .orig-g34-ep-title{font-size:13px;}
+  .orig-g34-ep-go{font-size:9px; padding:2px 6px;}
+  .orig-g34-final-txt b{font-size:10.5px;}
+  .orig-q-g34-art{width:64px; height:44px;}
+  .orig-q-g34-title{font-size:13.5px;}
+}
+@media (min-width:600px){
+  .orig-g34-ep-title{font-size:15px;}
+  .orig-g34-ep-thumb{width:54px; height:54px;}
+  .orig-g34-final-txt b{font-size:13px;}
+}
+
+/* 상점 — ⚡ G3·G4 확장팩 부스터 */
+.pack-wrap.tier-g34{background:linear-gradient(160deg,#0f3a52 0%,#101326 46%,#3a1a5c 100%); border-color:#9fe6ff; box-shadow:0 10px 24px rgba(0,0,0,.7), 0 0 22px rgba(120,220,255,.45), inset 0 0 0 2px rgba(0,0,0,.4);}
+#screen-shop .pack-card.G34{border-color:rgba(140,210,255,.62); background:linear-gradient(140deg, rgba(16,50,74,.95), rgba(22,14,42,.96));}
+#screen-shop .pack-card.G34 .pk-n{color:#c9f1ff;}

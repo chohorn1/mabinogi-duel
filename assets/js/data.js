@@ -6649,6 +6649,30 @@ window.MD = window.MD || {};
       desc: '단일 속성 12장 덱으로 출전 시 매 턴 시작 해당 속성 자원 +1', effect: '12장 덱이 모두 한 속성일 때만 발동합니다. 매 턴 시작 시 그 속성 자원을 1 추가로 얻습니다. (다속성 덱에서는 발동하지 않음)' }
   ];
 
+  /* ============ 🎭 v81 영웅 스킨 & 고유 스킬(필살기) 5종 — 5속성 대표 영웅 (저장 키 md_hero_skin) ============
+     · 스킨 = 영웅 초상 + 전투 중 1회 발동하는 고유 필살기(내 턴 · 행동 소모 0 자유 행동)
+     · 일러스트는 기존 2D 애니풍 카드 아트를 재사용한다 (새 파일 0 · 미니앱 75파일 유지)
+     · v24 영웅 특성(md_hero_class)과 함께 적용된다 — 특성 = 패시브, 스킨 = 초상 + 필살기 */
+  MD.HERO_SKIN_KEY = 'md_hero_skin';
+  MD.HERO_SKIN_DEFAULT = 'gold_knight';
+  MD.HERO_SKINS = [
+    { id: 'gold_knight', name: '황금의 기사', icon: '⚔️', attr: 'G', title: '황금의 맹세', img: 'assets/cards/g_goldarmor.webp',
+      desc: '빛나는 황금 갑옷의 기사. 골드와 함께 적을 정면으로 베어 넘긴다.',
+      skill: { id: 'gold_strike', name: '황금의 일격', icon: '⚡', desc: '적 영웅과 무작위 적 크리처 1명에게 각각 3 피해 · 골드 자원 +1', short: '적 영웅·적 크리처 3 피해 · 골드 +1' } },
+    { id: 'mana_sage', name: '마나의 현자', icon: '🔮', attr: 'M', title: '별의 지식', img: 'assets/cards/m_archmage.webp',
+      desc: '별자리를 읽는 대마도사. 마나를 폭발시켜 아군을 벼린다.',
+      skill: { id: 'mana_burst', name: '마나 폭발', icon: '⚡', desc: '마나 자원 +2 · 내 필드에서 가장 강한 크리처 1명 ATK +2', short: '마나 +2 · 아군 최강 크리처 ATK +2' } },
+    { id: 'light_saint', name: '성광의 성녀', icon: '✨', attr: 'L', title: '성스러운 빛', img: 'assets/cards/l_priest.webp',
+      desc: '황금 성광을 내려 주는 성녀. 상처 입은 영웅과 아군을 치유한다.',
+      skill: { id: 'holy_prayer', name: '성스러운 기도', icon: '⚡', desc: '내 영웅 HP +6 · 내 필드 모든 크리처 HP +2', short: '영웅 HP +6 · 아군 모두 HP +2' } },
+    { id: 'abyss_noble', name: '심연의 귀족', icon: '🩸', attr: 'D', title: '보랏빛 월광', img: 'assets/cards/d_lord.webp',
+      desc: '심연의 달 아래 군림하는 귀족. 적의 생명을 빨아들인다.',
+      skill: { id: 'dark_absorb', name: '어둠의 흡수', icon: '⚡', desc: '적 영웅에게 3 피해 · 내 영웅 HP +3 · 어둠 자원 +1', short: '적 영웅 3 피해 · 영웅 HP +3 · 어둠 +1' } },
+    { id: 'forest_guardian', name: '숲의 수호자', icon: '🌿', attr: 'N', title: '고대 숲의 가호', img: 'assets/cards/n_forest_guardian.webp',
+      desc: '뿔달린 고대 숲의 수호신. 생명의 숨결로 아군을 키운다.',
+      skill: { id: 'life_breath', name: '생명의 숨결', icon: '⚡', desc: '자연 자원 +2 · 내 필드 모든 크리처 ATK +1 · HP +1', short: '자연 +2 · 아군 모두 ATK +1 · HP +1' } }
+  ];
+
   /* ============ 🎚️ v26 스토리 난이도 1~10단계 배율 (GM 전용 · 저장 키 md_story_diff_level · 기본 6단계 ×1.12) ============
      · MD.STORY 의 bossHp(일반/최고 난이도)는 5단계(×1.00 · v16 완화 기준값)를 기본 HP 로 둔다.
      · 실제 표시(스토리 목록·모달)와 전투 시작 보스 HP에는 Core.storyBossHp(base) = Math.round(base × mult) 로

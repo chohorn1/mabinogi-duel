@@ -27,7 +27,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v80';
+  O.VERSION = 'v81';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -965,8 +965,8 @@
     try {
       stateObj = E2.newGame({
         seed: rnd(1e9) + 1, mode: 'arena', meta: meta,
-        p0: { uid: C.me.uid, name: C.me.name, heroImg: C.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: run.deckCards.slice(), deckName: '아레나 덱', heroClass: C.heroClassId() },
-        p1: { uid: 'arena_' + modeId, name: aiDeck.name, heroImg: 'assets/bg/portraits/boss' + (1 + rnd(6)) + '.webp', heroName: m.name, deck: aiDeck.cards, deckName: aiDeck.name, isAI: true, ai: aiB.ai }
+        p0: { uid: C.me.uid, name: C.me.name, heroImg: C.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: run.deckCards.slice(), deckName: '아레나 덱', heroClass: C.heroClassId(), heroSkin: C.heroSkinId() },
+        p1: { uid: 'arena_' + modeId, name: aiDeck.name, heroImg: 'assets/bg/portraits/boss' + (1 + rnd(6)) + '.webp', heroName: m.name, deck: aiDeck.cards, deckName: aiDeck.name, isAI: true, ai: aiB.ai, heroSkin: C.heroSkinForDeck(aiDeck.cards) }
       });
     } catch (e) { console.error('orig arena newGame', e); toast('전투를 시작할 수 없습니다'); return false; }
     saveState(S);
@@ -1106,8 +1106,8 @@
     try {
       stateObj = E2.newGame({
         seed: rnd(1e9) + 1, mode: 'arena', meta: meta,
-        p0: { uid: C.me.uid, name: C.me.name, heroImg: C.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: myDeck.slice(), deckName: '내 덱', heroClass: C.heroClassId() },
-        p1: { uid: 'train_' + kind, name: aiName, heroImg: 'assets/bg/portraits/boss' + (1 + rnd(6)) + '.webp', heroName: tr.name, deck: aiDeck, deckName: aiDeckName, isAI: true, ai: tr.ai }
+        p0: { uid: C.me.uid, name: C.me.name, heroImg: C.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: myDeck.slice(), deckName: '내 덱', heroClass: C.heroClassId(), heroSkin: C.heroSkinId() },
+        p1: { uid: 'train_' + kind, name: aiName, heroImg: 'assets/bg/portraits/boss' + (1 + rnd(6)) + '.webp', heroName: tr.name, deck: aiDeck, deckName: aiDeckName, isAI: true, ai: tr.ai, heroSkin: C.heroSkinForDeck(aiDeck) }
       });
     } catch (e) { console.error('orig arena training newGame', e); toast('전투를 시작할 수 없습니다'); return false; }
     MD.Battle.start({

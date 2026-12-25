@@ -495,6 +495,16 @@
     const myHCActive = myHC ? (myHC.id === 'guardian' ? ((me.attrs || []).length === 1) : true) : true;
     const myHeroChip = myHC ? `<span class="hero-class-chip ${myHCActive ? '' : 'inactive'}" id="my-hero-class" title="${UI.esc(myHC.name + ' · ' + myHC.tag + ' — ' + myHC.effect)}">${myHC.icon} ${UI.esc(myHC.tag)}${myHCActive ? '' : ' (비활성)'}</span>` : '';
     const pvpTag = B.mode === 'pvp' ? (B.meta.pvp && B.meta.pvp.waitingOpp ? ' · 상대 응답 대기 중…' : '') : '';
+    /* v81: 🎭 영웅 스킨 고유 필살기 버튼 상태 — 사용 가능(금박 펄스 ⚡ 스킬) · 사용 완료(어둡게 ✓ 완료) · 대기(내 턴 아님) */
+    const mySkin = (E.heroSkinOf ? E.heroSkinOf(me) : null);
+    const skUsed = !!(me.heroSkillUsed);
+    const skCan = !!(mySkin && myActive && !B.busy && !skUsed && E.canHeroSkill(s, my));
+    const skState = !mySkin ? 'none' : (skUsed ? 'used' : (skCan ? 'ready' : 'wait'));
+    const skTitle = mySkin
+      ? (skUsed ? ('✓ 필살기 사용 완료 — 「' + mySkin.skill.name + '」')
+        : ('⚡ 필살기 「' + mySkin.skill.name + '」 — ' + mySkin.skill.desc + (skCan ? ' · 탭해서 바로 발동 (매 전투 1회 · 행동 소모 0)' : (myActive ? ' · 지금은 발동할 수 없습니다' : ' · 내 턴에 발동할 수 있습니다'))))
+      : '영웅 스킨 없음';
+    const heroSkillBadge = mySkin ? `<span class="hero-skill-badge ${skState}" id="btn-hero-skill" role="button" tabindex="0" data-skill="${UI.esc(mySkin.skill.id)}" data-state="${skState}">${skUsed ? '✓ 완료' : '⚡ 스킬'}</span>` : '';
     const leftN = Math.max(0, me.actionsLeft || 0);
     const enLeftN = Math.max(0, op.actionsLeft || 0);
     const turnLabel = s.winner != null ? '전투 종료' : (myActive ? (leftN <= 0 ? '행동 완료 — 턴 종료!' : '내 턴 — 행동 ' + leftN + '회 남음') : '상대 턴… (행동 ' + enLeftN + '/' + op.lv + ')');
@@ -559,7 +569,7 @@
               graveHTML(me, true) +
             `</div>` +
             `<div class="orig-my-ctl">` +
-              `<div class="hero-portrait my-hero-portrait"><img src="${MD.Core && MD.Core.avatarUrl ? MD.Core.avatarUrl() : MD.Art.url(me.heroImg)}" data-art-path="${MD.Core && MD.Core.avatarImgPath ? MD.Core.avatarImgPath() : (me.heroImg || '')}" alt="내 영웅 초상화"></div>` +
+              `<div class="hero-portrait my-hero-portrait sk-${skState}${skCan ? ' clickable' : ''}" id="hero-skill-btn" role="button" tabindex="0" data-skin="${UI.esc(mySkin ? mySkin.id : '')}" data-state="${skState}" aria-label="${UI.esc(mySkin ? ('필살기 — ' + mySkin.name + ' 「' + mySkin.skill.name + '」') : '내 영웅 초상화')}" title="${UI.esc(skTitle)}"><img src="${MD.Core && MD.Core.avatarUrl ? MD.Core.avatarUrl() : MD.Art.url(me.heroImg)}" data-art-path="${MD.Core && MD.Core.avatarImgPath ? MD.Core.avatarImgPath() : (me.heroImg || '')}" alt="내 영웅 초상화">${heroSkillBadge}</div>` +
               `<div class="orig-my-spacer" aria-hidden="true"></div>` +
               `<div class="orig-act-cluster orig-act-orb" id="orig-act-orb">` +
                 `<button type="button" class="orig-hud-btn orig-lvl-btn ${canLvl ? 'ready pulse' : ''}" id="btn-level" ${canLvl ? '' : 'disabled'} title="레벨 업 — ${lvReq ? ('경험치 ' + xpNow + '/' + lvReq + ' (행동 1회)') : '최대 레벨 Lv.3'}"><span class="ohb-ico">⬆</span><span class="ohb-lb">레벨 업</span><span class="ohb-sub">${lvReq ? xpNow + '/' + lvReq : 'MAX'}</span></button>` +
@@ -624,6 +634,8 @@
     });
     bind('btn-level', onLevel);
     bind('btn-recall', onRecall);
+    bind('hero-skill-btn', onHeroSkill);
+    const heroSkillBadgeEl = document.getElementById('btn-hero-skill'); if (heroSkillBadgeEl) heroSkillBadgeEl.onclick = onHeroSkill;
     bind('btn-end', onEnd);
     bind('btn-use', onUse);
     bind('btn-discard', onDiscard);
@@ -731,6 +743,49 @@
       return;
     }
     doAction({ type: 'levelup' });
+  }
+  /* v81: ⚡ 영웅 고유 필살기 — 확인 없이 1탭 즉시 발동 (내 턴 · 매 전투 1회 · 행동 소모 0) */
+  function onHeroSkill(e) {
+    if (e && e.stopPropagation) e.stopPropagation();
+    if (B.busy) return;
+    const s = st(); if (!s) return;
+    if (!myTurn()) { UI.toast('내 턴에만 필살기를 발동할 수 있습니다'); return; }
+    const me = P(B.myIdx);
+    if (me.heroSkillUsed) { UI.toast('이번 전투의 필살기는 이미 사용했습니다'); return; }
+    if (!E.canHeroSkill(s, B.myIdx)) { UI.toast('지금은 필살기를 발동할 수 없습니다'); return; }
+    B.sel = null; B.targetMode = null; B.gatherMode = false;
+    try { AU.click(); } catch (err) { }
+    doAction({ type: 'heroSkill' });
+  }
+  /* v81: 필살기 컷인 배너 — 화면 중앙에 영웅 초상 + ⚡ 「스킬명」 + 효과 0.9초 페이드 */
+  function showHeroSkillCutin(ev) {
+    try {
+      const old = document.getElementById('hero-skill-cutin'); if (old) old.remove();
+      const skin = (MD.HERO_SKINS || []).find(x => x.id === ev.skinId) || null;
+      const mine = ev.p === B.myIdx;
+      const rawImg = ev.img || (skin && skin.img) || '';
+      const img = rawImg ? (MD.Art && MD.Art.url ? MD.Art.url(rawImg) : rawImg) : '';
+      const el = document.createElement('div');
+      el.id = 'hero-skill-cutin';
+      el.className = 'hero-skill-cutin attr-' + (ev.attr || 'G') + (mine ? ' mine' : ' foe');
+      el.dataset.skin = ev.skinId || '';
+      el.dataset.skill = ev.skillId || '';
+      el.dataset.p = String(ev.p);
+      el.innerHTML = '<div class="hsk-band">' +
+        '<div class="hsk-portrait">' + (img ? '<img src="' + img + '" alt="">' : '') + '</div>' +
+        '<div class="hsk-text">' +
+          '<div class="hsk-kicker">⚡ 필살기 · ' + UI.esc((ev.skinIcon || '') + ' ' + (ev.skinName || '')) + (mine ? '' : ' · 상대') + '</div>' +
+          '<div class="hsk-name">「' + UI.esc(ev.name || '필살기') + '」!</div>' +
+          '<div class="hsk-eff">' + UI.esc(ev.short || ev.desc || '') + '</div>' +
+        '</div>' +
+      '</div>';
+      el.style.pointerEvents = 'none';
+      document.body.appendChild(el);
+      try { if (AU.skillCharge) AU.skillCharge(ev.attr || 'G', true); } catch (err) { }
+      setTimeout(function () { try { if (AU.skillImpact) AU.skillImpact(ev.attr || 'G', { royal: true, quiet: true }); } catch (err) { } }, 140);
+      setTimeout(function () { try { el.classList.add('out'); } catch (err) { } }, 820);
+      setTimeout(function () { try { if (el.parentNode) el.parentNode.removeChild(el); } catch (err) { } }, 1100);
+    } catch (err) { console.error('heroSkill cutin error', err); }
   }
   function onRecall() {
     if (B.busy) return;
@@ -862,8 +917,10 @@
     B.busy = true;
     let guard = 0;
     try {
-      // 원작: 레벨만큼 여러 번 행동한 뒤 턴 종료 (전투 페이즈)
-      while (s.winner == null && s.active === aiIdx && s.players[aiIdx].actionsLeft > 0 && guard++ < 10) {
+      // 원작: 레벨만큼 여러 번 행동한 뒤 턴 종료 (전투 페이즈) · v81: 행동 소모 0 필살기 1회는 행동을 다 쓴 뒤에도 시도
+      while (s.winner == null && s.active === aiIdx && guard++ < 10) {
+        const aiNow = s.players[aiIdx];
+        if (aiNow.actionsLeft <= 0 && !(E.canHeroSkill && E.canHeroSkill(s, aiIdx))) break;
         await sleep(420);
         if (B.state !== s) return;
         const act = E.aiChoose(s, aiIdx, aiLevel());
@@ -903,6 +960,7 @@
       case 'discard': return `${p.name}: 카드를 버리고 자원을 모읍니다`;
       case 'levelup': return `${p.name}: 영웅 레벨 업!`;
       case 'recall': return `${p.name}: 묘지 재생!`;
+      case 'heroSkill': { const sk = p.heroSkillUsed ? (E.heroSkinOf(p) || {}).skill : null; return `${p.name}: ⚡ 필살기${sk ? ' 「' + sk.name + '」' : ''} 발동!`; }
       case 'play': {
         const card = p.hand.find(h => h.iid === act.iid);
         if (!card) return `${p.name}의 행동`;
@@ -1686,6 +1744,13 @@
         });
         FX.shake(screenEl(), 'screen-shake', 320);
         await sleep(320);
+        break;
+      }
+      case 'heroSkill': {
+        /* v81: 🎭 영웅 고유 필살기 발동 — 화면 중앙 컷인 배너(영웅 초상 + ⚡ 「스킬명」) 0.9초 후 다음 효과 이벤트 재생 */
+        showHeroSkillCutin(ev);
+        subtitle((ev.p === B.myIdx ? '⚡ ' : '상대 ⚡ ') + '필살기 「' + (ev.name || '') + '」!');
+        await sleep(950);
         break;
       }
       case 'heroClassRes': {

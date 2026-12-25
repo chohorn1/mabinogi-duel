@@ -218,6 +218,8 @@
   Core.avatarImgPath = function () {
     const id = Core.avatarCardId();
     if (id) return MD.CARD[id].art || ('assets/cards/' + id + '.webp');
+    /* v81: 프로필 사진을 고르지 않았으면 장착한 영웅 스킨 초상(로비·전투·아레나 공통) */
+    if (Core.heroSkinImg) return Core.heroSkinImg();
     return (MD.PLAYER_HERO && MD.PLAYER_HERO.img) || 'assets/bg/portraits/hero_player.webp';
   };
   Core.avatarUrl = function (style) {
@@ -259,6 +261,50 @@
     return Core.deckAttrSet(cards || []).size === 1;
   };
   Core.isSageHero = function () { return Core.heroClassId() === 'sage'; };
+
+  /* ---------- v81: 🎭 영웅 스킨 & 고유 스킬(필살기) (localStorage['md_hero_skin']) ----------
+     5속성 대표 영웅 스킨(gold_knight · mana_sage · light_saint · abyss_noble · forest_guardian).
+     · md_hero_skin 은 md_ 접두사라 v34 백업·복원에 자동 포함된다.
+     · 스킨을 장착하면 그 초상이 로비·전투·아레나 영웅 초상(Core.avatarUrl)에 반영되고,
+       전투 중 내 턴에 1회 고유 필살기(행동 소모 0)를 쓸 수 있다. */
+  Core.HERO_SKIN_KEY = 'md_hero_skin';
+  Core.heroSkinId = function () {
+    let v = null;
+    try { v = localStorage.getItem(Core.HERO_SKIN_KEY); } catch (e) { v = null; }
+    if (v != null) { try { v = JSON.parse(v); } catch (e) { } }
+    if (!v || !(MD.HERO_SKINS || []).some(h => h.id === v)) v = MD.HERO_SKIN_DEFAULT || ((MD.HERO_SKINS && MD.HERO_SKINS[0]) ? MD.HERO_SKINS[0].id : '');
+    return v;
+  };
+  Core.heroSkinInfo = function (id) {
+    const list = MD.HERO_SKINS || [];
+    const want = id || Core.heroSkinId();
+    return list.find(h => h.id === want) || list[0] || null;
+  };
+  Core.heroSkinImg = function (id) {
+    const s = Core.heroSkinInfo(id);
+    return (s && s.img) || (MD.PLAYER_HERO && MD.PLAYER_HERO.img) || 'assets/bg/portraits/hero_player.webp';
+  };
+  /* AI·추천용 — 덱에서 가장 많이 쓰인 속성의 영웅 스킨 id */
+  Core.heroSkinForDeck = function (deck) {
+    const cnt = {};
+    (deck || []).forEach(function (id) { const c = MD.CARD[id]; if (c) cnt[c.attr] = (cnt[c.attr] || 0) + 1; });
+    let best = null, bn = 0;
+    (MD.HERO_SKINS || []).forEach(function (s) { const n = cnt[s.attr] || 0; if (n > bn) { bn = n; best = s; } });
+    return (best || Core.heroSkinInfo() || { id: 'gold_knight' }).id;
+  };
+  Core.setHeroSkin = function (id) {
+    if (!(MD.HERO_SKINS || []).some(h => h.id === id)) id = MD.HERO_SKIN_DEFAULT || ((MD.HERO_SKINS && MD.HERO_SKINS[0]) ? MD.HERO_SKINS[0].id : 'gold_knight');
+    try { localStorage.setItem(Core.HERO_SKIN_KEY, id); } catch (e) { }
+    /* 스킨을 장착하면 예전에 고른 프로필 사진(보유 카드 아바타)이 가려도 새 영웅 초상이 바로 보이도록 아바타 카드를 비운다 */
+    try {
+      if (Core.me && Core.me.avatarCard) {
+        Core.me.avatarCard = '';
+        try { localStorage.setItem(Core.AVATAR_KEY, ''); } catch (e2) { }
+        Core.saveProfile();
+      }
+    } catch (e3) { }
+    return id;
+  };
 
   /* ---------- v25: ✨ 처치(소멸) 이펙트 상점 · 장착 (localStorage['md_ko_fx_owned'] / ['md_ko_fx_equipped']) ----------
      · md_ko_fx_owned: 보유한 KO_FX id 배열(JSON, 기본 ['default']), md_ko_fx_equipped: 장착한 id(기본 'default')

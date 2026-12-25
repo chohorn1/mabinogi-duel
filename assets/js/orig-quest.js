@@ -17,7 +17,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v80';
+  O.VERSION = 'v81';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -1354,7 +1354,7 @@
     try {
       state = E2.newGame({
         seed: rnd(1e9) + 1, mode: 'story', meta: meta,
-        p0: { uid: C.me.uid, name: C.me.name, heroImg: C.avatarImgPath(), heroName: '레미엘', deck: loan.slice(), deckName: ep.loanName, heroClass: C.heroClassId() },
+        p0: { uid: C.me.uid, name: C.me.name, heroImg: C.avatarImgPath(), heroName: '레미엘', deck: loan.slice(), deckName: ep.loanName, heroClass: C.heroClassId(), heroSkin: C.heroSkinId() },
         p1: { uid: 'g1boss' + ep.no, name: ep.bossName, heroImg: ep.bossImg, heroName: CHAPTER_TITLES[ep.chapter] || ep.title, deck: boss.slice(), deckName: '보스 덱', isAI: true, ai: ep.ai, bossHp: ep.bossHp || 25 }
       });
     } catch (e) { console.error('g1 newGame', e); toast('전투를 시작할 수 없습니다'); return false; }
@@ -1506,7 +1506,7 @@
     try {
       state = E2.newGame({
         seed: rnd(1e9) + 1, mode: 'story', meta: meta,
-        p0: { uid: C.me.uid, name: C.me.name, heroImg: C.avatarImgPath(), heroName: '레미엘', deck: loan.slice(), deckName: ep.loanName, heroClass: C.heroClassId() },
+        p0: { uid: C.me.uid, name: C.me.name, heroImg: C.avatarImgPath(), heroName: '레미엘', deck: loan.slice(), deckName: ep.loanName, heroClass: C.heroClassId(), heroSkin: C.heroSkinId() },
         p1: { uid: 'g2boss' + ep.no, name: ep.bossName, heroImg: ep.bossImg, heroName: G2_CHAPTERS[ep.chapter] || ep.title, deck: boss.slice(), deckName: '보스 덱', isAI: true, ai: ep.ai, bossHp: ep.bossHp || 25 }
       });
     } catch (e) { console.error('g2 newGame', e); toast('전투를 시작할 수 없습니다'); return false; }
@@ -1819,7 +1819,7 @@
       try {
         state = E2.newGame({
           seed: rnd(1e9) + 1, mode: 'draft', meta: meta,
-          p0: { uid: C.me.uid, name: C.me.name, heroImg: C.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: S.board.slice(), deckName: '드래프트 덱', heroClass: C.heroClassId() },
+          p0: { uid: C.me.uid, name: C.me.name, heroImg: C.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: S.board.slice(), deckName: '드래프트 덱', heroClass: C.heroClassId(), heroSkin: C.heroSkinId() },
           p1: { uid: 'draftai' + stage, name: aiDeck.name, heroImg: 'assets/bg/portraits/boss' + (1 + ((stage + (S.diff === 'master' ? 7 : S.diff === 'intermediate' ? 3 : 0)) % 6)) + '.webp', heroName: '드래프트 상대', deck: aiDeck.cards.slice(), deckName: aiDeck.name, isAI: true, ai: def.ai }
         });
       } catch (e) { console.error('draft newGame', e); toast('전투를 시작할 수 없습니다'); return false; }
@@ -1986,7 +1986,7 @@
       try {
         state = E2.newGame({
           seed: rnd(1e9) + 1, mode: 'daily', meta: meta,
-          p0: { uid: C.me.uid, name: C.me.name, heroImg: C.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: deck.cards.slice(), deckName: deck.name, heroClass: C.heroClassId() },
+          p0: { uid: C.me.uid, name: C.me.name, heroImg: C.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: deck.cards.slice(), deckName: deck.name, heroClass: C.heroClassId(), heroSkin: C.heroSkinId() },
           p1: { uid: 'daily_' + date + '_' + S.diff + '_' + stage, name: theme.npc + ' · ' + theme.title, heroImg: 'assets/bg/portraits/boss' + (1 + ((dateSeed(date) + stage) % 30)) + '.webp', heroName: '오늘의 미션', deck: bossDeck, deckName: theme.title + ' 덱', isAI: true, ai: def.ai }
         });
       } catch (e) { console.error('daily newGame', e); toast('전투를 시작할 수 없습니다'); return false; }

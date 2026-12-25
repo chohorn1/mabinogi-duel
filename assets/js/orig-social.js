@@ -19,7 +19,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v80';
+  O.VERSION = 'v81';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -1145,7 +1145,7 @@
       meta: { dayEffect: null, soul: { kind: kind, code: code || '', oppName: oppName } },
       p0: {
         uid: C.me.uid, name: C.me.name, heroImg: C.avatarImgPath(), heroName: '도전자',
-        deck: cards.slice(), deckName: deck.name, heroClass: C.heroClassId()
+        deck: cards.slice(), deckName: deck.name, heroClass: C.heroClassId(), heroSkin: C.heroSkinId()
       },
       p1: {
         uid: 'soul-' + (payload.u || 'friend'), name: oppName + '의 그림자',

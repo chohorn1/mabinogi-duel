@@ -2428,3 +2428,87 @@ button.orig-stamina:active{transform:translateY(1px);}
   .on-rewards li, .on-desc{font-size:10.5px;}
   .on-cta{font-size:12.5px;}
 }
+
+/* ============================================================
+   v81 🎭 영웅 스킨 · 전투 중 1회 고유 필살기
+   · 전투 HUD: 내 영웅 초상(.my-hero-portrait)이 곧 필살기 버튼 — 우상단 금빛 '⚡ 스킬' 배지
+     (absolute 오버레이 → v78 손패 5장 108.9px · Δ0.00px · v74 하단 잘림 0px 에 영향 0)
+   · 사용 가능: 금빛 펄스 테두리 · 사용 완료: 어둡게 + '✓ 완료' · 내 턴 아님: 대기(흐리게)
+   · 발동 연출: 화면 중앙 컷인 배너(영웅 초상 + ⚡ 「스킬명」 + 효과) 0.9초 페이드
+   · 프로필: '🎭 영웅 스킨 · 고유 스킬' 카드 목록 (1탭 장착 · md_hero_skin)
+   ============================================================ */
+:root{--hsk-G:#f5c542; --hsk-M:#7b8cff; --hsk-L:#ffe9a3; --hsk-D:#b56bff; --hsk-N:#5fe08a;}
+#screen-battle.orig-battle .my-hero-portrait.sk-ready{cursor:pointer; animation:hskPortraitPulse 1.25s ease-in-out infinite;}
+@keyframes hskPortraitPulse{
+  0%,100%{box-shadow:0 0 0 2px #120c08, 0 0 0 3px rgba(216,178,90,.7), 0 2px 6px rgba(0,0,0,.6);}
+  50%{box-shadow:0 0 0 2px #120c08, 0 0 0 3.5px #ffe08a, 0 0 14px 2px rgba(255,210,110,.85), 0 2px 6px rgba(0,0,0,.6);}
+}
+#screen-battle.orig-battle .my-hero-portrait.sk-used{filter:grayscale(.6) brightness(.62);}
+#screen-battle.orig-battle .my-hero-portrait.sk-wait{filter:grayscale(.35) brightness(.78);}
+#screen-battle.orig-battle .hero-skill-badge{position:absolute; right:-10px; top:-9px; z-index:9; display:inline-flex; align-items:center; justify-content:center; gap:2px;
+  min-width:30px; height:20px; padding:0 6px; border-radius:99px; font-family:var(--f-body); font-size:9.5px; font-weight:900; line-height:1; letter-spacing:-.03em; white-space:nowrap;
+  color:#2a1a04; background:linear-gradient(180deg,#fff3b8,#f4c964 55%,#c08e2c); border:1.5px solid #fff2c2;
+  box-shadow:0 0 0 1.5px #1a1104, 0 0 10px rgba(255,200,90,.8), 0 1px 3px rgba(0,0,0,.6); pointer-events:auto; cursor:pointer;}
+#screen-battle.orig-battle .hero-skill-badge.ready{animation:hskBadgeGlow 1.25s ease-in-out infinite;}
+@keyframes hskBadgeGlow{0%,100%{filter:brightness(1);}50%{filter:brightness(1.25) drop-shadow(0 0 6px rgba(255,220,130,.95));}}
+#screen-battle.orig-battle .hero-skill-badge.used{color:#d8d2c4; background:rgba(18,14,10,.88); border-color:rgba(255,255,255,.28); box-shadow:0 0 0 1px #0a0806;}
+#screen-battle.orig-battle .hero-skill-badge.wait{color:#e6dcc0; background:rgba(40,34,24,.86); border-color:rgba(216,178,90,.5); box-shadow:0 0 0 1px #0a0806;}
+@media (max-width:380px){
+  #screen-battle.orig-battle .hero-skill-badge{font-size:8.5px; height:18px; min-width:26px; padding:0 4px; right:-8px; top:-8px;}
+}
+
+/* 필살기 컷인 배너 — 화면 중앙 0.9초 페이드 */
+.hero-skill-cutin{position:fixed; inset:0; z-index:99990; display:flex; align-items:center; justify-content:center; pointer-events:none;
+  animation:hskFade .9s ease forwards;}
+.hero-skill-cutin.attr-G{--hsk:#f5c542;} .hero-skill-cutin.attr-M{--hsk:#7b8cff;} .hero-skill-cutin.attr-L{--hsk:#ffe9a3;} .hero-skill-cutin.attr-D{--hsk:#b56bff;} .hero-skill-cutin.attr-N{--hsk:#5fe08a;}
+.hero-skill-cutin::before{content:''; position:absolute; inset:0; background:radial-gradient(64% 34% at 50% 48%, rgba(8,10,20,.16), rgba(4,6,14,.74) 82%);}
+.hsk-band{position:relative; display:flex; align-items:center; gap:12px; width:min(90vw,430px); padding:12px 14px; border-radius:16px; overflow:hidden;
+  background:linear-gradient(90deg, rgba(14,20,42,.97), rgba(32,42,82,.97) 50%, rgba(14,20,42,.97));
+  border:2px solid var(--hsk,#ffd76a);
+  box-shadow:0 0 0 2px #0a0e1c, 0 12px 34px rgba(0,0,0,.72), 0 0 28px rgba(255,214,120,.6);
+  animation:hskBand .9s cubic-bezier(.2,.8,.25,1) forwards;}
+.hsk-band::after{content:''; position:absolute; top:0; bottom:0; width:42%; left:-50%; background:linear-gradient(100deg, transparent, rgba(255,240,190,.45), transparent); animation:hskShine .9s ease forwards;}
+.hsk-portrait{flex:0 0 auto; width:66px; height:66px; border-radius:12px; overflow:hidden; border:2px solid var(--hsk,#ffe9a8); box-shadow:0 0 14px rgba(255,214,120,.7);}
+.hsk-portrait img{width:100%; height:100%; object-fit:cover; display:block;}
+.hsk-text{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px;}
+.hsk-kicker{font-size:10.5px; font-weight:800; color:var(--hsk,#ffd76a); letter-spacing:.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.hsk-name{font-family:var(--f-head); font-size:22px; font-weight:900; color:#fff6dc; line-height:1.15; text-shadow:0 2px 0 #000, 0 0 12px rgba(255,214,110,.6); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.hsk-eff{font-size:11.5px; font-weight:700; color:#e8e1cf; line-height:1.35; word-break:keep-all;}
+.hero-skill-cutin.foe .hsk-band{background:linear-gradient(90deg, rgba(36,10,16,.97), rgba(70,20,30,.97) 50%, rgba(36,10,16,.97));}
+@keyframes hskFade{0%{opacity:0;} 10%{opacity:1;} 78%{opacity:1;} 100%{opacity:0;}}
+@keyframes hskBand{0%{transform:scale(.8) translateY(10px);} 16%{transform:scale(1.05) translateY(0);} 30%{transform:scale(1);} 100%{transform:scale(1);}}
+@keyframes hskShine{0%{left:-50%;} 100%{left:115%;}}
+@media (max-width:360px){
+  .hsk-band{gap:9px; padding:10px 11px;}
+  .hsk-portrait{width:54px; height:54px;}
+  .hsk-name{font-size:19px;}
+  .hsk-eff{font-size:10.5px;}
+}
+
+/* 프로필 — 🎭 영웅 스킨 · 고유 스킬 선택 카드 */
+.hero-skin-card .hero-skin-opts{display:flex; flex-direction:column; gap:6px; min-width:0;}
+.hero-skin-opt{position:relative; display:flex; align-items:center; gap:9px; width:100%; min-width:0; padding:7px 9px; border-radius:12px; text-align:left; cursor:pointer;
+  color:#f2ead6; font-family:inherit;
+  background:linear-gradient(180deg,#2b3354 0%,#171d33 60%,#11162a 100%); border:1.5px solid #b99b55;
+  box-shadow:0 2px 0 rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.1);
+  transition:border-color .15s, box-shadow .15s, transform .1s; -webkit-tap-highlight-color:transparent;}
+.hero-skin-opt:active{transform:scale(.985);}
+.hero-skin-opt.active{border-color:#ffd76a; box-shadow:0 0 0 1px rgba(255,215,106,.55), 0 0 16px rgba(255,200,90,.4), inset 0 1px 0 rgba(255,255,255,.14);}
+.hero-skin-opt .hso-art{position:relative; flex:0 0 auto; width:76px; height:54px; border-radius:9px; overflow:hidden; box-shadow:0 0 0 1.5px rgba(216,178,90,.75), 0 2px 6px rgba(0,0,0,.5);}
+.hero-skin-opt .hso-art img{width:100%; height:100%; object-fit:cover; display:block;}
+.hero-skin-opt .hso-attr{position:absolute; left:3px; bottom:3px; font-size:9px; font-weight:900; line-height:1.2; padding:1px 5px; border-radius:99px; background:rgba(8,10,20,.82); color:#ffe9a8; border:1px solid rgba(216,178,90,.65); white-space:nowrap;}
+.hero-skin-opt .hso-body{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px;}
+.hero-skin-opt .hso-name{display:flex; align-items:center; gap:4px; font-family:var(--f-head); font-size:13px; font-weight:800; color:#fff2cf; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.hero-skin-opt .hso-on{flex:0 0 auto; font-family:var(--f-body); font-size:9px; font-weight:900; padding:1px 5px; border-radius:99px; color:#2a1a04; background:linear-gradient(180deg,#ffe9a8,#f4c964); border:1px solid #fff2c2;}
+.hero-skin-opt .hso-skill{font-size:11.5px; font-weight:800; color:#ffd76a; line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.hero-skin-opt .hso-desc{font-size:10.5px; line-height:1.35; color:#cfd2e8; word-break:keep-all;}
+.hero-skin-opt .ao-check{position:absolute; top:5px; right:8px; font-size:12px; line-height:1; color:#ffcf6a; opacity:0; pointer-events:none;}
+.hero-skin-opt.active .ao-check{opacity:1;}
+.hero-skin-state{font-size:11.5px; line-height:1.5; color:#e3dcff; padding:7px 9px; border-radius:10px; word-break:keep-all;
+  background:rgba(60,42,120,.35); border:1px solid rgba(185,164,255,.5);}
+.hero-skin-state b{color:#fff2cf;}
+@media (max-width:360px){
+  .hero-skin-opt{gap:7px; padding:6px 7px;}
+  .hero-skin-opt .hso-art{width:64px; height:46px;}
+  .hero-skin-opt .hso-desc{font-size:10px;}
+}

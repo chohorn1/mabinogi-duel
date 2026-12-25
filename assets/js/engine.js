@@ -216,7 +216,10 @@
       res: { G: 0, M: 0, L: 0, D: 0, N: 0 },
       attrs: deckAttrs(o.deck),
       lanes: [null, null, null, null, null], hand: hand, cemetery: [], deck: (o.deck || []).slice(0, 12), deckName: o.deckName || '덱',
-      passive: o.passive || null, heroClass: o.heroClass || '', actionsLeft: 1, actionsMax: 1, acted: null,
+      passive: o.passive || null, heroClass: o.heroClass || '',
+      /* v81: 🎭 영웅 스킨(초상 + 고유 필살기) — 매 전투 1회, 내 턴 자유 행동(행동 소모 0) */
+      heroSkin: o.heroSkin || '', heroSkillUsed: false,
+      actionsLeft: 1, actionsMax: 1, acted: null,
       nextTurnRes: []
     };
   }
@@ -536,8 +539,8 @@
       players: []
     };
     state.players = [
-      mkPlayer(state, { uid: opts.p0.uid, name: opts.p0.name, heroName: opts.p0.heroName, heroImg: opts.p0.heroImg, deck: opts.p0.deck, deckName: opts.p0.deckName, isAI: !!opts.p0.isAI, ai: opts.p0.ai, passive: opts.p0.passive, heroClass: opts.p0.heroClass }, 0),
-      mkPlayer(state, { uid: opts.p1.uid, name: opts.p1.name, heroName: opts.p1.heroName, heroImg: opts.p1.heroImg, deck: opts.p1.deck, deckName: opts.p1.deckName, isAI: !!opts.p1.isAI, ai: opts.p1.ai, passive: opts.p1.passive, heroClass: opts.p1.heroClass }, 1)
+      mkPlayer(state, { uid: opts.p0.uid, name: opts.p0.name, heroName: opts.p0.heroName, heroImg: opts.p0.heroImg, deck: opts.p0.deck, deckName: opts.p0.deckName, isAI: !!opts.p0.isAI, ai: opts.p0.ai, passive: opts.p0.passive, heroClass: opts.p0.heroClass, heroSkin: opts.p0.heroSkin }, 0),
+      mkPlayer(state, { uid: opts.p1.uid, name: opts.p1.name, heroName: opts.p1.heroName, heroImg: opts.p1.heroImg, deck: opts.p1.deck, deckName: opts.p1.deckName, isAI: !!opts.p1.isAI, ai: opts.p1.ai, passive: opts.p1.passive, heroClass: opts.p1.heroClass, heroSkin: opts.p1.heroSkin }, 1)
     ];
     if (opts.p0.bossHp) { state.players[0].hp = opts.p0.bossHp; state.players[0].maxHp = opts.p0.bossHp; }
     if (opts.p1.bossHp) { state.players[1].hp = opts.p1.bossHp; state.players[1].maxHp = opts.p1.bossHp; }
@@ -1655,6 +1658,88 @@
   E.canGather = function (state, pIdx) {
     return E.canAct(state, pIdx) && playerAttrs(P(state, pIdx)).length > 0;
   };
+  /* ---------- v81: 🎭 영웅 스킨 고유 스킬(필살기) — 매 전투 1회 · 내 턴 · 행동 소모 0 ---------- */
+  function heroSkinOf(p) {
+    const list = MD.HERO_SKINS || [];
+    const id = p && p.heroSkin;
+    if (!id) return null;
+    for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  E.heroSkinOf = heroSkinOf;
+  E.canHeroSkill = function (state, pIdx) {
+    if (!state || state.winner != null) return false;
+    const p = P(state, pIdx);
+    if (!p) return false;
+    if (state.active !== pIdx) return false;
+    if (p.hp <= 0 || p.heroSkillUsed) return false;
+    return !!heroSkinOf(p);
+  };
+  /* 필살기 효과 실행 — 적용된 효과를 사람이 읽는 요약으로 돌려준다 (이벤트·로그 공통) */
+  function runHeroSkill(state, pIdx, p, skin) {
+    const en = foe(pIdx);
+    const note = [];
+    const gainRes = function (attr, v) {
+      const d = addRes(p, attr, v);
+      if (d) { emit(state, { t: 'res', p: pIdx, attr: attr, v: d, total: p.res[attr] }); note.push(MD.ATTRS[attr].name + ' +' + d); }
+      return d;
+    };
+    const hitHero = function (v) {
+      const dealt = damageHero(state, en, v, { magic: true });
+      if (dealt) note.push('적 영웅 ' + dealt + ' 피해');
+      return dealt;
+    };
+    const healSelf = function (v) {
+      const h = healHero(state, pIdx, v);
+      if (h) note.push('영웅 HP +' + h);
+      return h;
+    };
+    const sid = (skin.skill && skin.skill.id) || '';
+    if (sid === 'gold_strike') {
+      /* ⚔️ 황금의 기사 「황금의 일격」: 적 영웅 + 무작위 적 크리처 1명에게 3 피해 · 골드 +1 */
+      const lanes = livingEnemies(state, pIdx);
+      if (lanes.length) {
+        const l = pickRand(state, lanes);
+        const tc = P(state, en).lanes[l];
+        const beforeHp = tc ? tc.hp : 0;
+        const tname = tc ? tc.name : '적 크리처';
+        damageCreature(state, en, l, 3, { magic: true, ignoreDef: true });
+        const afterC = P(state, en).lanes[l] === tc ? tc.hp : 0;
+        note.push(tname + ' ' + Math.max(0, beforeHp - afterC) + ' 피해');
+        cleanupDeaths(state);
+      }
+      if (state.winner == null) hitHero(3);
+      if (state.winner == null) gainRes('G', 1);
+    } else if (sid === 'mana_burst') {
+      /* 🔮 마나의 현자 「마나 폭발」: 마나 +2 · 가장 강한 아군 크리처 1명 ATK +2 */
+      gainRes('M', 2);
+      const allies = livingAllies(state, pIdx).map(function (l) { return { l: l, c: p.lanes[l] }; }).filter(function (x) { return x.c && x.c.hp > 0; });
+      if (allies.length) {
+        allies.sort(function (a, b) { return (b.c.atk - a.c.atk) || (a.l - b.l); });
+        const tg = allies[0];
+        buffCreature(state, pIdx, tg.l, 2, 0, 0);
+        note.push(tg.c.name + ' ATK +2');
+      }
+    } else if (sid === 'holy_prayer') {
+      /* ✨ 성광의 성녀 「성스러운 기도」: 내 영웅 HP +6 · 내 크리처 모두 HP +2 */
+      healSelf(6);
+      const allies = livingAllies(state, pIdx).filter(function (l) { return p.lanes[l] && p.lanes[l].hp > 0; });
+      allies.forEach(function (l) { buffCreature(state, pIdx, l, 0, 2, 0); });
+      if (allies.length) note.push('내 크리처 ' + allies.length + '명 HP +2');
+    } else if (sid === 'dark_absorb') {
+      /* 🩸 심연의 귀족 「어둠의 흡수」: 적 영웅 3 피해 · 내 영웅 HP +3 · 어둠 +1 */
+      hitHero(3);
+      if (state.winner == null) healSelf(3);
+      if (state.winner == null) gainRes('D', 1);
+    } else if (sid === 'life_breath') {
+      /* 🌿 숲의 수호자 「생명의 숨결」: 자연 +2 · 내 크리처 모두 ATK +1 · HP +1 */
+      gainRes('N', 2);
+      const allies = livingAllies(state, pIdx).filter(function (l) { return p.lanes[l] && p.lanes[l].hp > 0; });
+      allies.forEach(function (l) { buffCreature(state, pIdx, l, 1, 1, 0); });
+      if (allies.length) note.push('내 크리처 ' + allies.length + '명 ATK +1 · HP +1');
+    }
+    return note.join(' · ');
+  }
   E.levelReq = function (lv) { return lv >= 3 ? null : LV_XP[lv - 1]; };
   E.xpLeft = function (p) { const req = E.levelReq(p.lv); return req == null ? 0 : Math.max(0, req - (p.xp || 0)); };
   E.canLevelUp = function (state, pIdx) {
@@ -1723,10 +1808,23 @@
     if (state.winner != null) return { ok: false, error: 'ended' };
     if (state.active !== pIdx) return { ok: false, error: 'not_your_turn' };
     const p = P(state, pIdx);
-    if (action.type !== 'end' && p.actionsLeft <= 0) return { ok: false, error: 'no_actions' };
+    /* v81: heroSkill 은 행동 소모 0 자유 행동 — 행동을 다 쓴 뒤에도 내 턴이면 발동할 수 있다 */
+    if (action.type !== 'end' && action.type !== 'heroSkill' && p.actionsLeft <= 0) return { ok: false, error: 'no_actions' };
     const eventsBefore = state.seq;
 
     switch (action.type) {
+      case 'heroSkill': {
+        if (p.heroSkillUsed) return { ok: false, error: 'hero_skill_used' };
+        if (p.hp <= 0) return { ok: false, error: 'hero_down' };
+        const skin = heroSkinOf(p);
+        if (!skin) return { ok: false, error: 'no_hero_skin' };
+        p.heroSkillUsed = true;
+        emit(state, { t: 'heroSkill', p: pIdx, skinId: skin.id, skinName: skin.name, skinIcon: skin.icon, img: skin.img, attr: skin.attr,
+          skillId: skin.skill.id, name: skin.skill.name, icon: skin.skill.icon, desc: skin.skill.desc, short: skin.skill.short });
+        const effTxt = runHeroSkill(state, pIdx, p, skin);
+        log(state, p.name + ': ' + skin.icon + ' 「' + skin.skill.name + '」 발동! (' + (effTxt || skin.skill.short) + ')');
+        break;
+      }
       case 'gather': {
         if (!E.canGather(state, pIdx)) return { ok: false, error: 'cannot_gather' };
         const attrs = playerAttrs(p);
@@ -2556,7 +2654,12 @@
 
   E.aiChoose = function (state, pIdx, difficulty) {
     const p = P(state, pIdx), enemy = P(state, foe(pIdx));
-    if (state.winner != null || state.active !== pIdx || p.actionsLeft <= 0) return null;
+    if (state.winner != null || state.active !== pIdx) return null;
+    /* v81: 행동을 다 쓴 뒤에도 영웅 고유 스킬(행동 소모 0)은 조건을 만족하면 1회 사용한다 */
+    if (p.actionsLeft <= 0) {
+      if (E.canHeroSkill(state, pIdx) && (p.hp <= 15 || state.turn >= 4)) return { type: 'heroSkill' };
+      return null;
+    }
     /* v47: scriptedAi — passive(행동·공격 안 함) / script(지정 턴 고정 카드 소환) */
     const saTop = state.meta && state.meta.scriptedAi;
     if (saTop && scriptedIdx(state) === pIdx) {
@@ -2612,6 +2715,15 @@
     // --- level up (경험치가 모이면 최우선: 행동력·HP·자원·카드 강화) ---
     if (E.canLevelUp(state, pIdx)) {
       cands.push({ action: { type: 'levelup' }, score: p.lv === 1 ? 13.0 : 13.5 });
+    }
+    /* v81: 🎭 영웅 고유 스킬(필살기) — 매 전투 1회 · AI는 영웅 HP ≤ 15 또는 턴 4+ 에서 사용한다 */
+    if (E.canHeroSkill(state, pIdx) && (p.hp <= 15 || state.turn >= 4)) {
+      const hsk = heroSkinOf(p);
+      let hsScore = 17.5;
+      if (hsk && hsk.skill.id === 'holy_prayer' && p.hp <= p.maxHp - 6) hsScore += 1.5;
+      if (hsk && hsk.skill.id === 'dark_absorb' && p.hp <= p.maxHp - 3) hsScore += 1.0;
+      if (hsk && (hsk.skill.id === 'gold_strike' || hsk.skill.id === 'dark_absorb') && enemy.hp <= 3) hsScore += 20;
+      cands.push({ action: { type: 'heroSkill' }, score: hsScore });
     }
     // 레벨업에 가까우면(경험치 부족분 <= 2 = 행동 1회) 자원·버리기·소환을 조금 더 선호
     const xpLeft = E.xpLeft(p);
@@ -2841,6 +2953,7 @@
   E.describeAction = function (state, pIdx, action) {
     if (!action) return '턴 종료';
     if (action.type === 'gather') return '자원 얻기';
+    if (action.type === 'heroSkill') return '필살기';
     if (action.type === 'discard') return '카드 버리기';
     if (action.type === 'levelup') return '레벨 업';
     if (action.type === 'recall') return '묘지 재생';

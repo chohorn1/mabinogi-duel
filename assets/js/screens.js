@@ -181,8 +181,8 @@
     const qMeta = { difficulty: diffId, aiLevel: diffId, reward: mode.reward, modeName: mode.name, deckRef: deck.key, deckCards: deck.cards.slice(), dayEffect: (MD.Orig && MD.Orig.metaDayEffect) ? MD.Orig.metaDayEffect('quick') : null };
     const state = E.newGame({
       seed: rndInt(1e9) + 1, mode: 'quick', meta: qMeta,
-      p0: { uid: Core.me.uid, name: Core.me.name, heroImg: Core.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: deck.cards, deckName: deck.name, heroClass: Core.heroClassId() },
-      p1: { uid: 'ai', name: aiDeck.name, heroImg: 'assets/bg/portraits/boss' + (1 + rndInt(6)) + '.webp', heroName: 'AI', deck: aiDeck.cards, deckName: aiDeck.name, isAI: true, ai: diffId }
+      p0: { uid: Core.me.uid, name: Core.me.name, heroImg: Core.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: deck.cards, deckName: deck.name, heroClass: Core.heroClassId(), heroSkin: Core.heroSkinId() },
+      p1: { uid: 'ai', name: aiDeck.name, heroImg: 'assets/bg/portraits/boss' + (1 + rndInt(6)) + '.webp', heroName: 'AI', deck: aiDeck.cards, deckName: aiDeck.name, isAI: true, ai: diffId, heroSkin: Core.heroSkinForDeck(aiDeck.cards) }
     });
     MD.Battle.start({
       state, myIdx: 0, mode: 'quick', meta: qMeta,
@@ -622,7 +622,7 @@
       objective: st.objective || null, setup: st.setup || null, scriptedAi: st.scriptedAi || null, dayEffect: null };
     const state = E.newGame({
       seed: rndInt(1e9) + 1, mode: 'story', meta: stMeta,
-      p0: { uid: Core.me.uid, name: Core.me.name, heroImg: Core.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: deck.cards, deckName: deck.name, heroClass: Core.heroClassId() },
+      p0: { uid: Core.me.uid, name: Core.me.name, heroImg: Core.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: deck.cards, deckName: deck.name, heroClass: Core.heroClassId(), heroSkin: Core.heroSkinId() },
       p1: { uid: 'boss' + no, name: st.bossName, heroImg: st.bossImg, heroName: st.title, deck: sv.deck, deckName: isHard ? '🔥 최고 난이도 보스 덱' : '보스 덱', isAI: true, ai: sv.ai, passive: sv.passive, boardBuff: sv.passive && sv.passive.boardBuff, bossHp: sv.bossHp }
     });
     MD.Battle.start({
@@ -1024,8 +1024,8 @@
     const arenaMeta = { aiLevel: ai.diff, deckRef: null, deckCards: run.cards.slice(), arena: true, dayEffect: (MD.Orig && MD.Orig.metaDayEffect) ? MD.Orig.metaDayEffect('arena') : null };
     const state = E.newGame({
       seed: rndInt(1e9) + 1, mode: 'arena', meta: arenaMeta,
-      p0: { uid: Core.me.uid, name: Core.me.name, heroImg: Core.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: run.cards, deckName: '아레나 덱', heroClass: Core.heroClassId() },
-      p1: { uid: 'arena', name: ai.name, heroImg: 'assets/bg/portraits/boss' + (1 + rndInt(6)) + '.webp', heroName: '아레나', deck: ai.deck, deckName: '아레나 덱', isAI: true, ai: ai.diff }
+      p0: { uid: Core.me.uid, name: Core.me.name, heroImg: Core.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: run.cards, deckName: '아레나 덱', heroClass: Core.heroClassId(), heroSkin: Core.heroSkinId() },
+      p1: { uid: 'arena', name: ai.name, heroImg: 'assets/bg/portraits/boss' + (1 + rndInt(6)) + '.webp', heroName: '아레나', deck: ai.deck, deckName: '아레나 덱', isAI: true, ai: ai.diff, heroSkin: Core.heroSkinForDeck(ai.deck) }
     });
     MD.Battle.start({
       state, myIdx: 0, mode: 'arena', meta: arenaMeta,

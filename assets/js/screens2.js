@@ -112,7 +112,7 @@
           const seed = rndInt(1e9) + 1;
           const state = E.newGame({
             seed, mode: 'pvp',
-            p0: { uid: room.p0.uid, name: room.p0.name, heroImg: Core.avatarImgPath(), heroName: '도전자', deck: room.p0.deck, deckName: room.p0.deckName, heroClass: Core.heroClassId() },
+            p0: { uid: room.p0.uid, name: room.p0.name, heroImg: Core.avatarImgPath(), heroName: '도전자', deck: room.p0.deck, deckName: room.p0.deckName, heroClass: Core.heroClassId(), heroSkin: Core.heroSkinId() },
             p1: { uid: room.p1.uid, name: room.p1.name, heroImg: 'assets/bg/portraits/boss4.webp', heroName: '도전자', deck: room.p1.deck, deckName: room.p1.deckName }
           });
           AU.summon();
@@ -1889,6 +1889,8 @@
     const curHero = Core.heroClassInfo();
     const profDeckCards = Core.activeDeck().cards;
     const curHeroActive = Core.heroClassActive(curHero.id, profDeckCards);
+    /* v81: 🎭 장착 중인 영웅 스킨(초상 + 고유 필살기) */
+    const curSkin = Core.heroSkinInfo();
     /* v25: ✨ 장착 중인 처치 이펙트 */
     const pKo = Core.koFxInfo(Core.koFxEquipped()) || MD.KO_FX[0];
     /* v26: 📅 31일 출석 현황 · 🎚️ 스토리 난이도(운영자 GM 패널) 현재 값 */
@@ -1981,6 +1983,26 @@
             </button>`;
           }).join('')}</div>
           <div class="hero-class-state" id="prof-hero-state">${curHero.icon} <b>${UI.esc(curHero.name)}</b> (${UI.esc(curHero.tag)}) — ${UI.esc(curHero.effect)}${curHero.id === 'guardian' && !curHeroActive ? ' <span class="inactive">⚠ 현재 활성 덱은 다속성이라 발동하지 않습니다.</span>' : ''}</div>
+        </div>
+        <div class="glass hero-skin-card" id="prof-hero-skin-card" style="padding:14px;display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <b style="font-family:var(--f-head);font-size:18px;color:#ffe9b0">🎭 영웅 스킨 · 고유 스킬</b>
+            <span class="chip gold" id="prof-hero-skin-chip" style="font-size:10.5px">${curSkin.icon} ${UI.esc(curSkin.name)} · ⚡ ${UI.esc(curSkin.skill.name)}</span>
+          </div>
+          <div style="font-size:11.5px;color:var(--dim);line-height:1.5">영웅의 <b>초상과 필살기</b>를 고릅니다. 필살기는 <b>전투 중 내 턴에 1회, 행동을 쓰지 않고</b> 바로 발동합니다. 선택하신 스킨은 로비·전투·아레나 영웅 초상에 그대로 반영됩니다. (이 기기에 저장)</div>
+          <div class="hero-skin-opts">${(MD.HERO_SKINS || []).map(s => {
+            const on = curSkin.id === s.id;
+            return `<button type="button" class="hero-skin-opt${on ? ' active' : ''}" data-hero-skin="${s.id}" aria-pressed="${on ? 'true' : 'false'}" title="${UI.esc(s.name + ' — ⚡ 「' + s.skill.name + '」 ' + s.skill.desc)} (탭해서 장착)">
+              <span class="hso-art attr-${s.attr}"><img src="${MD.Art.url(s.img)}" data-art-path="${UI.esc(s.img)}" alt="${UI.esc(s.name)}"><span class="hso-attr">${s.icon} ${UI.esc((MD.ATTRS[s.attr] || {}).name || s.attr)}</span></span>
+              <span class="hso-body">
+                <span class="hso-name">${s.icon} ${UI.esc(s.name)}${on ? ' <span class="hso-on">✓ 장착 중</span>' : ''}</span>
+                <span class="hso-skill">⚡ 「${UI.esc(s.skill.name)}」</span>
+                <span class="hso-desc">${UI.esc(s.skill.desc)}</span>
+              </span>
+              <span class="ao-check">✔</span>
+            </button>`;
+          }).join('')}</div>
+          <div class="hero-skin-state" id="prof-hero-skin-state" data-skin="${curSkin.id}">장착 중: <b>${curSkin.icon} ${UI.esc(curSkin.name)}</b> — ⚡ 「${UI.esc(curSkin.skill.name)}」 ${UI.esc(curSkin.skill.short)} · 매 전투 1회 (행동 소모 0)</div>
         </div>
         <div class="glass audio-card" id="prof-audio-card" style="padding:14px;display:flex;flex-direction:column;gap:10px">
           <div>
@@ -2102,7 +2124,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v80' : 'app v80'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v81' : 'app v81'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */
@@ -2185,6 +2207,24 @@
         try { AU.click(); } catch (e) { }
         UI.toast('🎭 영웅 특성: ' + inf.icon + ' ' + inf.name + ' (' + inf.tag + ') — ' + inf.desc, 3000);
         S.renderProfile();
+      };
+    });
+    /* v81: 🎭 영웅 스킨 · 고유 스킬 — 1탭 장착(md_hero_skin) · 스크롤 위치 유지하며 패널 갱신 */
+    el.querySelectorAll('[data-hero-skin]').forEach(b => {
+      b.onclick = () => {
+        const scEl = document.getElementById('screen-profile');
+        const scTop = scEl ? scEl.scrollTop : 0;
+        const id = Core.setHeroSkin(b.dataset.heroSkin);
+        const inf = Core.heroSkinInfo(id);
+        try { AU.click(); } catch (e) { }
+        UI.toast('🎭 영웅 스킨: ' + inf.icon + ' ' + inf.name + ' — ⚡ 「' + inf.skill.name + '」 ' + inf.skill.short, 3200);
+        S.renderProfile();
+        const ne = document.getElementById('screen-profile');
+        if (ne) {
+          ne.scrollTop = scTop;
+          const card = ne.querySelector('#prof-hero-skin-card');
+          if (card && card.scrollIntoView) { try { card.scrollIntoView({ block: 'center' }); } catch (e2) { } }
+        }
       };
     });
     /* v17: 전투 장면 연출 슬라이드 토글 — 전투 상단 바 토글과 localStorage('md_battle_scene') 로 실시간 동기화 */

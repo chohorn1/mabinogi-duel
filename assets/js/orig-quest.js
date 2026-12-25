@@ -5,18 +5,19 @@
      1) 스태미나 시스템 (최대 58 + Lv×2 · 5분마다 +1 · 보석 7개 즉시 충전 · GM ∞)
      2) 원작 퀘스트 허브 (스토리 G1 · 랜덤 드래프트 챌린지 · 오늘의 미션 · 클래식 36장 보존)
      3) G1 「파르카의 제왕」 20화 (5챕터) — 대화 연출 + 조력자 대여 덱 + 특수 클리어 조건
+     3-B) G2 「망각의 해안」 20화 (5챕터 · v75) — G1 완주/GM 해금 · 대화 연출 + 조력자 대여 덱 + 완주 보상
      4) 랜덤 드래프트 챌린지 — 4×3 = 12장 보드 · 줄 고정(LOCK) · 무료 리롤 3회 · 100G 추가 리롤
         · 3속성 초과 시 속성 제외 · 초급/중급/상급 연전 (스태미나 5/10/20 · 보석 1/2/4)
      5) 오늘의 미션 — 오늘의 요일 효과 자동 적용 · KST 날짜 시드 테마 NPC 연전
    ------------------------------------------------------------
    · engine.js v47 훅(objective · setup · scriptedAi · dayEffect)을 그대로 사용.
    · data.js · engine.js · battle.js 는 수정하지 않는다(읽기 전용).
-   · 신규 DOM/CSS 는 모두 .orig- / #orig- 접두사. 저장 키: md_st_* · md_g1_*.
+   · 신규 DOM/CSS 는 모두 .orig- / #orig- 접두사. 저장 키: md_st_* · md_g1_* · md_g2_*.
    ============================================================ */
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v74';
+  O.VERSION = 'v75';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -689,6 +690,562 @@
   function g1Label(ep) { return ep.chapter + '-' + ep.ep + ' ' + ep.title; }
   O.G1 = { KEY: G1_KEY, cleared: g1Cleared, save: g1Save, byNo: g1ByNo, isCleared: g1IsCleared, unlocked: g1Unlocked, next: g1Next, label: g1Label, CHAPTERS: CHAPTER_TITLES };
 
+  /* ============================================================
+     2-B. G2 「망각의 해안」 — 20화 (5챕터 · v75)
+     · G1 「파르카의 제왕」 완주(20/20) 또는 관리자(GM) 시 해금
+     · 대화 연출 + 조력자 대여 덱 + 특수 클리어 조건 + 20화 완주 보상
+     · 저장 키: md_g2_cleared (진행도) · md_g2_claimed (완주 보상 수령)
+     ============================================================ */
+  const G2_DECK = {
+    /* 조력자 대여 덱 (각 12장 · 중복 0 · ≤3속성) */
+    g2_fog_guide: ['n_elf', 'n_archer', 'n_druid', 'n_wolf', 'n_hawk', 'n_boar', 'n_call', 'n_grace', 'l_priest', 'l_acolyte', 'l_knight', 'l_heal'],
+    g2_fisher_net: ['n_archer', 'n_wolf', 'n_boar', 'n_elf', 'n_hound', 'n_call', 'm_water_servant', 'm_jellyfish', 'm_dolphin', 'm_icebolt', 'm_magic_missile', 'm_wisp'],
+    g2_siren_song: ['m_merfolk_sise', 'm_water_servant', 'm_jellyfish', 'm_dolphin', 'm_undine_aquora', 'm_wisp', 'm_icebolt', 'm_magic_missile', 'l_priest', 'l_acolyte', 'l_heal', 'l_archer'],
+    g2_fog_star: ['n_elf', 'n_archer', 'n_druid', 'n_trent', 'n_fog', 'n_thorns', 'l_priest', 'l_heal', 'l_knight', 'l_paladin', 'l_angel', 'l_blessing'],
+    g2_lamp_keeper: ['l_priest', 'l_acolyte', 'l_knight', 'l_archer', 'l_heal', 'l_paladin', 'l_blessing', 'g_knight', 'g_squire', 'g_goldarmor', 'g_dwarf', 'g_health_potion'],
+    g2_lamp_patrol: ['l_archer', 'l_knight', 'l_heal', 'l_blessing', 'l_valkyrie', 'l_paladin', 'n_elf', 'n_archer', 'n_hawk', 'n_wolf', 'n_druid', 'n_trent'],
+    g2_wisp_hunt: ['g_knight', 'g_squire', 'g_bomber', 'g_goblin_archer', 'g_dwarf', 'g_firebomb', 'g_health_potion', 'm_wisp', 'm_imp', 'm_ice_mage', 'm_magic_missile', 'm_icebolt'],
+    g2_ember: ['g_bomber', 'g_firebomb', 'g_goblin_archer', 'g_squire', 'g_knight', 'g_dwarf', 'g_boomcart', 'm_fireball', 'm_imp', 'm_ice_mage', 'm_magic_missile', 'm_wisp'],
+    g2_ruin_explore: ['n_elf', 'n_archer', 'n_druid', 'n_hawk', 'n_wolf', 'n_trent', 'd_assassin', 'd_curse', 'd_ghost_pirate_silver', 'd_soulthief', 'd_wraith', 'd_grave_warden'],
+    g2_sea_sise: ['m_merfolk_sise', 'm_water_servant', 'm_undine_aquora', 'm_jellyfish', 'm_dolphin', 'm_great_whale_shark', 'm_white_shark', 'n_elf', 'n_archer', 'n_druid', 'n_wolf', 'n_hawk'],
+    g2_fronda_crew: ['g_pirate_domingo', 'g_pirate_coin', 'g_pirate_kaka', 'g_pirate_redeye', 'g_knight', 'g_squire', 'g_shieldmaiden', 'g_captain', 'l_pirate_captain_fronda', 'l_archer', 'l_knight', 'l_heal'],
+    g2_memory_guard: ['m_scholar', 'm_ice_mage', 'm_icebolt', 'm_frostshield', 'm_magic_missile', 'm_water_servant', 'm_merfolk_sise', 'l_priest', 'l_heal', 'l_knight', 'l_paladin', 'l_angel'],
+    g2_wave_dark: ['m_water_servant', 'm_magic_missile', 'm_icebolt', 'm_fireball', 'm_frostshield', 'm_scholar', 'd_wraith', 'd_ghoul', 'd_skeleton', 'd_curse', 'd_soulthief', 'd_vampire'],
+    g2_name_guard: ['l_priest', 'l_heal', 'l_blessing', 'l_paladin', 'l_knight', 'l_archer', 'n_elf', 'n_archer', 'n_druid', 'n_trent', 'n_fog', 'n_grace'],
+    g2_ghost_buster: ['g_knight', 'g_squire', 'g_barbarian', 'g_goldarmor', 'g_captain', 'g_firebomb', 'g_health_potion', 'l_knight', 'l_archer', 'l_priest', 'l_heal', 'l_paladin'],
+    g2_memory_shield: ['l_knight', 'l_paladin', 'l_heal', 'l_blessing', 'l_angel', 'l_light_rider', 'n_trent', 'n_elf', 'n_druid', 'n_archer', 'n_bloom', 'n_wild_roar'],
+    g2_gate_break: ['l_priest', 'l_heal', 'l_knight', 'l_paladin', 'l_angel', 'l_light_rider', 'd_ghost_pirate_silver', 'd_ghost_tracker', 'd_curse', 'd_wraith', 'd_soulthief', 'd_skeleton_knight'],
+    g2_seris_oath: ['m_merfolk_seris', 'm_merfolk_sise', 'm_undine_aquora', 'm_water_servant', 'm_jellyfish', 'm_dolphin', 'm_icebolt', 'n_elf', 'n_archer', 'n_druid', 'n_hawk', 'n_trent'],
+    g2_all_coast: ['l_knight', 'l_angel', 'l_heal', 'l_blessing', 'd_ghost_pirate_silver', 'd_vampire', 'd_curse', 'd_wraith', 'g_knight', 'g_barbarian', 'g_captain', 'g_shieldmaiden'],
+    g2_recall_memory: ['g_knight', 'g_barbarian', 'l_archer', 'l_heal', 'l_angel', 'n_elf', 'n_archer', 'n_wolf', 'n_druid', 'n_fog', 'l_knight', 'g_squire'],
+    /* 보스 덱 (각 12장 · 중복 0 · ≤3속성) */
+    g2_boss_fog: ['d_ghost_tracker', 'd_wraith', 'd_ghoul', 'd_skeleton', 'd_assassin', 'd_curse', 'd_wraith_summon', 'n_fog', 'n_wolf', 'n_archer', 'n_elf', 'n_druid'],
+    g2_boss_fisher: ['n_wolf', 'n_archer', 'n_elf', 'n_boar', 'n_fox', 'n_hound', 'n_call', 'n_grace', 'm_water_servant', 'm_jellyfish', 'm_icebolt', 'm_magic_missile'],
+    g2_boss_bubble: ['m_merfolk_sise', 'm_water_servant', 'm_jellyfish', 'm_dolphin', 'm_undine_aquora', 'm_wisp', 'm_icebolt', 'm_frostshield', 'm_magic_missile', 'l_priest', 'l_acolyte', 'l_heal'],
+    g2_boss_fogeye: ['d_wraith_summoner', 'd_wraith', 'd_ghost_summon', 'd_ghoul', 'd_skeleton', 'd_curse', 'd_wraith_summon', 'd_soulthief', 'n_fog', 'n_elf', 'n_druid', 'n_archer'],
+    g2_boss_shadow: ['d_grave_warden', 'd_skeleton_knight', 'd_wraith', 'd_curse', 'd_soulthief', 'd_ghoul', 'l_priest', 'l_heal', 'l_knight', 'l_paladin', 'l_angel', 'l_blessing'],
+    g2_boss_lamp: ['d_wraith_summon', 'd_soul_armor', 'd_skeleton_knight', 'd_wraith', 'd_ghost_summon', 'd_curse', 'l_priest', 'l_paladin', 'l_knight', 'l_heal', 'l_sanctum_sentinel', 'l_celestial_shield'],
+    g2_boss_wisp: ['m_wisp', 'm_fire_servant', 'm_imp', 'm_ice_mage', 'm_storm', 'm_magic_missile', 'm_icebolt', 'm_fireball', 'n_archer', 'n_elf', 'n_hawk', 'n_wolf'],
+    g2_boss_ember: ['g_bomber', 'g_goblin_archer', 'g_squire', 'g_knight', 'g_dwarf', 'g_firebomb', 'g_boomcart', 'm_fire_servant', 'm_imp', 'm_ice_mage', 'm_magic_missile', 'm_wisp'],
+    g2_boss_ruin: ['d_skeleton', 'd_skeleton_knight', 'd_grave_warden', 'd_wraith', 'd_ghoul', 'd_curse', 'd_skeleton_soldier', 'm_water_servant', 'm_jellyfish', 'm_icebolt', 'm_ice_mage', 'm_frostshield'],
+    g2_boss_kraken: ['m_giant_squid', 'm_water_servant', 'm_jellyfish', 'm_dolphin', 'm_icebolt', 'm_ice_mage', 'm_frostshield', 'm_white_shark', 'n_wolf', 'n_archer', 'n_boar', 'n_hawk'],
+    g2_boss_silver: ['d_ghost_pirate_silver', 'd_ghost_tracker', 'd_wraith', 'd_assassin', 'd_skeleton', 'd_curse', 'd_soulthief', 'g_pirate_domingo', 'g_pirate_coin', 'g_pirate_kaka', 'g_pirate_redeye', 'g_bomber'],
+    g2_boss_gatekeeper: ['d_soul_armor', 'd_skeleton_knight', 'd_black_knight', 'd_curse', 'd_wraith', 'd_soulthief', 'l_priest', 'l_paladin', 'l_heal', 'l_knight', 'l_celestial_shield', 'l_sanctum_sentinel'],
+    g2_boss_wave: ['m_water_servant', 'm_undine_aquora', 'm_jellyfish', 'm_dolphin', 'm_icebolt', 'm_frostshield', 'm_magic_missile', 'd_wraith', 'd_ghoul', 'd_curse', 'd_memory_loss', 'd_mind_storm'],
+    g2_boss_nameless: ['d_mind_storm', 'd_memory_loss', 'd_wraith', 'd_wraith_summon', 'd_curse', 'd_soulthief', 'd_ghost_summon', 'm_wisp', 'm_ice_mage', 'm_icebolt', 'm_frostshield', 'm_magic_missile'],
+    g2_boss_ghostcap: ['d_cursed_knight', 'd_ghost_pirate_silver', 'd_ghost_tracker', 'd_wraith', 'd_skeleton', 'd_curse', 'd_assassin', 'g_pirate_domingo', 'g_pirate_coin', 'g_pirate_kaka', 'g_pirate_redeye', 'g_health_potion'],
+    g2_boss_mirror: ['m_mirror_mage', 'm_blue_moon_well', 'm_scholar', 'm_ice_mage', 'm_icebolt', 'm_frostshield', 'm_magic_missile', 'l_priest', 'l_heal', 'l_knight', 'l_paladin', 'l_angel'],
+    g2_boss_threshold: ['d_grave_golem', 'd_skeleton_knight', 'd_skeleton_king', 'd_wraith', 'd_ghoul', 'd_curse', 'd_soulthief', 'd_grave_warden', 'm_water_servant', 'm_icebolt', 'm_ice_mage', 'm_frostshield'],
+    g2_boss_drowned: ['m_merfolk_seris', 'm_undine_aquora', 'm_water_servant', 'm_jellyfish', 'm_dolphin', 'm_icebolt', 'm_frostshield', 'd_wraith', 'd_curse', 'd_soulthief', 'd_memory_loss', 'd_mind_storm'],
+    g2_boss_oblivion: ['d_abyss_overlord', 'd_abyss_soulking', 'd_king_of_ghouls', 'd_reaper', 'd_soul_armor', 'd_lord', 'd_wraith', 'd_curse', 'd_soulthief', 'l_priest', 'l_heal', 'l_blessing'],
+    g2_boss_throne: ['g_knight', 'g_barbarian', 'g_captain', 'g_shieldmaiden', 'l_knight', 'l_archer', 'l_heal', 'l_angel', 'd_skeleton', 'd_vampire', 'd_curse', 'd_wraith']
+  };
+
+  const G2_CHARS = Object.assign({}, G1_CHARS, {
+    fisher: { name: '넋 나간 어부', img: 'card:g_wanderer_napar' },
+    napar: { name: '등대지기 나파르', img: 'card:g_wanderer_napar' },
+    sise: { name: '인어 시세', img: 'card:m_merfolk_sise' },
+    seris: { name: '인어 왕녀 세리스', img: 'card:m_merfolk_seris' },
+    silver: { name: '유령해적 실버', img: 'card:d_ghost_pirate_silver' },
+    fronda: { name: '해적선장 프론다', img: 'card:l_pirate_captain_fronda' },
+    kraken: { name: '대왕오징어', img: 'card:m_giant_squid' },
+    memory: { name: '기억의 파도', img: 'card:m_water_servant' },
+    oblivion: { name: '망각의 왕', img: 'card:d_abyss_overlord' },
+    narrator: G1_CHARS.narrator
+  });
+  O.G2_CHARS = G2_CHARS;
+
+  const G2_CHAPTERS = {
+    1: '제1장 안개 낀 해안선',
+    2: '제2장 잃어버린 등대',
+    3: '제3장 침몰한 유적',
+    4: '제4장 기억을 삼키는 파도',
+    5: '제5장 망각의 왕좌'
+  };
+  O.G2_CHAPTERS = G2_CHAPTERS;
+
+  const G2_STORY = O.G2_STORY = [
+    /* ---------- 제1장 안개 낀 해안선 ---------- */
+    {
+      no: 1, chapter: 1, ep: 1, title: '안개 낀 해안선', stamina: 5,
+      bossName: '안개 서리꾼', bossImg: 'assets/cards/d_ghost_tracker.webp', ai: 'beginner', bossHp: 20,
+      loanName: '안개 해안의 길잡이 덱', loanDeck: G2_DECK.g2_fog_guide, bossDeck: G2_DECK.g2_boss_fog,
+      objective: { type: 'summonCount', count: 2, winText: '안개 속 소환 성공!', loseText: '소환 연습 실패…' },
+      setup: { myRes: { N: 1, M: 1 } }, scriptedAi: { mode: 'passive' },
+      quote: '…이 해안에는 발자국이 남지 않는다.', taunt: '기억을 내놔라…',
+      winQuote: '…안개가 잠깐 걷혔어.', loseQuote: '안개에 발이 묶였다…',
+      reward: { gold: 240, gems: 12, card: 'm_jellyfish' },
+      script: {
+        intro: [
+          { who: 'sera', text: '여기가 망각의 해안…? 안개가 너무 짙어. 앞이 안 보여.' },
+          { who: 'remiel', text: '…발자국이 없어. 우리가 걸어온 자리에도.' },
+          { who: 'elis', text: '해안 마을 사람들이 기억을 잃어 간다는 소문이 있었습니다. 안개 속에서 누군가 소환을 방해해요.' },
+          { who: 'narrator', text: '안개 서리꾼이 길을 막아섰다. 빈 레인에 크리처를 2회 소환해 안개를 걷어 내자.' }
+        ],
+        clear: [{ who: 'sera', text: '…뭐야, 안개가 조금 옅어졌잖아? 가자!' }],
+        fail: [{ who: 'sera', text: '정신 차려, 레미엘! 안개가 또 짙어지고 있어.' }]
+      }
+    },
+    {
+      no: 2, chapter: 1, ep: 2, title: '표류한 어부', stamina: 5,
+      bossName: '넋 나간 어부', bossImg: 'assets/cards/g_wanderer_napar.webp', ai: 'beginner', bossHp: 22,
+      loanName: '어촌의 그물 덱', loanDeck: G2_DECK.g2_fisher_net, bossDeck: G2_DECK.g2_boss_fisher,
+      objective: { type: 'surviveTurns', turns: 5, winText: '5턴을 버텨 냈다!', loseText: '어부에게 밀려났다…' },
+      setup: { myRes: { N: 1, M: 1 }, enemyField: [{ lane: 2, card: 'm_water_servant', lv: 1, atk: 1, hp: 2 }] },
+      scriptedAi: { mode: 'passive' },
+      quote: '내 이름이… 뭐였더라. 그물은… 아직 쓸 만한데.', taunt: '…가야 해. 바다로 돌아가야 해.',
+      winQuote: '…아, 맞다. 내 이름은… 아직 기억나지 않아.', loseQuote: '어부의 그물에 붙잡혔다…',
+      reward: { gold: 260, gems: 12, card: 'm_water_servant' },
+      script: {
+        intro: [
+          { who: 'fisher', text: '내 이름이… 뭐였더라. 그물은… 아직 쓸 만한데.' },
+          { who: 'sera', text: '저 어부, 자기가 누군지도 모르는 거야?' },
+          { who: 'remiel', text: '…5턴만 버텨. 물러나면 다시 말해 줘.' },
+          { who: 'narrator', text: '기억을 잃은 어부가 그물을 던진다. 5턴을 버텨 내면 호흡을 고를 수 있다.' }
+        ],
+        clear: [{ who: 'fisher', text: '…고맙다. 바다가 부르는 소리가 조금 작아졌어.' }],
+        fail: [{ who: 'sera', text: '레미엘! 그물에 감겨 버렸잖아!' }]
+      }
+    },
+    {
+      no: 3, chapter: 1, ep: 3, title: '인어 시세의 노래', stamina: 5,
+      bossName: '거품의 환영', bossImg: 'assets/cards/m_merfolk_sise.webp', ai: 'beginner', bossHp: 22,
+      loanName: '인어의 노래 덱', loanDeck: G2_DECK.g2_siren_song, bossDeck: G2_DECK.g2_boss_bubble,
+      objective: { type: 'protectUnit', turns: 4, name: '인어의 노래 소녀', winText: '인어의 노래를 지켜 냈다!', loseText: '노래가 끊겼다…' },
+      setup: { myField: [{ lane: 2, card: 'm_merfolk_sise', lv: 1, tag: 'protect', protected: true, name: '인어의 노래 소녀', hp: 5, atk: 1 }], enemyField: [{ lane: 0, card: 'd_ghoul', lv: 1, atk: 1, hp: 2 }] },
+      scriptedAi: { mode: 'passive' },
+      quote: '…안개가 자꾸 내 노래를 삼켜.', taunt: '아직… 노래가 남아 있어.',
+      winQuote: '고마워… 이제 바다가 내 노래를 다시 기억할 거야.', loseQuote: '노래가… 안개에 삼켜졌어.',
+      reward: { gold: 300, gems: 14, card: 'm_merfolk_sise' },
+      script: {
+        intro: [
+          { who: 'sise', text: '…사람이 이 해안까지 온 건 오랜만이야. 안개가 자꾸 내 노래를 삼켜.' },
+          { who: 'sera', text: '인어가… 우리 편이야?' },
+          { who: 'sise', text: '내 노래가 4턴만 버티면 안개의 주인을 알려 줄게. 나를 지켜 줘!' },
+          { who: 'remiel', text: '…알겠어. 노래를 지킨다.' }
+        ],
+        clear: [{ who: 'sise', text: '노래가 돌아왔어… 해저 유적 쪽에서 안개가 시작됐어.' }],
+        fail: [{ who: 'sise', text: '괜찮아… 다시 불러 보면 돼.' }]
+      }
+    },
+    {
+      no: 4, chapter: 1, ep: 4, title: '안개 속의 눈동자', stamina: 5,
+      bossName: '안개눈 망령', bossImg: 'assets/cards/d_wraith_summoner.webp', ai: 'beginner', bossHp: 24,
+      loanName: '안개와 별의 덱', loanDeck: G2_DECK.g2_fog_star, bossDeck: G2_DECK.g2_boss_fogeye,
+      objective: { type: 'killTarget', target: { tag: 'fogeye', name: '안개눈 망령' }, count: 1, withinTurns: 5, winText: '안개눈 망령 격파!', loseText: '안개눈이 도망쳤다…' },
+      setup: { myRes: { L: 1, N: 1 }, enemyField: [{ lane: 2, card: 'd_wraith_summoner', lv: 1, tag: 'fogeye', name: '안개눈 망령', atk: 2, hp: 6 }], enemyRes: { D: 1 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '…보인다. 너희가 잃어버릴 기억이.', taunt: '기억은… 이미 내 것이다.',
+      winQuote: '…안개눈이 닫혔다. 등대가 보여.', loseQuote: '안개눈이 필드를 덮었다…',
+      reward: { gold: 320, gems: 14, card: 'm_dolphin' },
+      script: {
+        intro: [
+          { who: 'jorgela', text: '…잠깐, 하프엘프가 누구였더라? 여긴 어디고?' },
+          { who: 'elis', text: '이 안개, 사람의 기억을 삼키고 있습니다!' },
+          { who: 'jorgela', text: '저 눈동자! 저 녀석이 안개의 주인일 거야. 5턴 안에 처치하면 기억이 돌아올 거야!' },
+          { who: 'remiel', text: '…안개눈 망령을 격파한다.' }
+        ],
+        clear: [{ who: 'jorgela', text: '…아하, 기억났다! 등대가 저기 있었네!' }],
+        fail: [{ who: 'elis', text: '제가… 기억을 놓쳤습니다.' }]
+      }
+    },
+    /* ---------- 제2장 잃어버린 등대 ---------- */
+    {
+      no: 5, chapter: 2, ep: 1, title: '꺼진 등대', stamina: 5,
+      bossName: '등대지기의 그림자', bossImg: 'assets/cards/d_grave_warden.webp', ai: 'beginner', bossHp: 24,
+      loanName: '등대지기의 등불 덱', loanDeck: G2_DECK.g2_lamp_keeper, bossDeck: G2_DECK.g2_boss_shadow,
+      objective: { type: 'reachResource', attr: 'L', total: 8, turns: 6, winText: '등불의 빛이 8! 등대 점등 준비 완료!', loseText: '등불이 꺼졌다…' },
+      setup: { myRes: { L: 3, N: 1, G: 1 } }, scriptedAi: { mode: 'passive' },
+      quote: '등대를 켜려면… 아직 빛이 부족하다.', taunt: '빛을 모아라… 어서.',
+      winQuote: '…빛이 모였다. 등대를 켤 수 있겠어.', loseQuote: '등대는 여전히 어둡다…',
+      reward: { gold: 360, gems: 16, card: 'm_wisp' },
+      script: {
+        intro: [
+          { who: 'napar', text: '저 등대가 꺼진 건 백 년 전… 그때부터 이 해안에 안개가 내렸지.' },
+          { who: 'sera', text: '백 년이면… 마을 사람들도 기억을 못 버틸 만하네.' },
+          { who: 'napar', text: '등불을 켜려면 빛 자원을 8까지 모아야 해. 6턴 안에 해내 주시오.' },
+          { who: 'remiel', text: '…등대의 불을 밝히자.' }
+        ],
+        clear: [{ who: 'napar', text: '…빛이 보인다! 등대가 아직 살아 있었군.' }],
+        fail: [{ who: 'napar', text: '촛불처럼 꺼져 버렸구먼…' }]
+      }
+    },
+    {
+      no: 6, chapter: 2, ep: 2, title: '등대의 수호령', stamina: 5,
+      bossName: '등대의 수호령', bossImg: 'assets/cards/d_wraith_summon.webp', ai: 'beginner', bossHp: 26,
+      loanName: '등대 순찰자의 덱', loanDeck: G2_DECK.g2_lamp_patrol, bossDeck: G2_DECK.g2_boss_lamp,
+      objective: { type: 'surviveTurns', turns: 6, winText: '6턴을 버텨 냈다!', loseText: '수호령에게 밀려났다…' },
+      setup: { myRes: { L: 1, G: 1 }, enemyField: [{ lane: 0, card: 'd_skeleton', lv: 1, atk: 1, hp: 2 }, { lane: 4, card: 'd_ghoul', lv: 1, atk: 1, hp: 2 }] },
+      scriptedAi: { mode: 'passive' },
+      quote: '…누구의 허락으로 등대에 오른 것이냐.', taunt: '아직 서 있구나…',
+      winQuote: '…6턴을 버텼다. 수호령이 길을 열었다.', loseQuote: '수호령의 빛에 밀려났다…',
+      reward: { gold: 380, gems: 16, card: 'l_sanctum_sentinel' },
+      script: {
+        intro: [
+          { who: 'elis', text: '등대 안에… 무언가가 옵니다. 백 년 전, 등대지기를 기다리던 수호령입니다.' },
+          { who: 'penne', text: '흥, 6턴만 버티면 통과야? 간단하네.' },
+          { who: 'elis', text: '방심하면 안 됩니다. 빛이 우리를 시험하려는 거예요.' },
+          { who: 'remiel', text: '…6턴, 버틴다.' }
+        ],
+        clear: [{ who: 'elis', text: '수호령이 길을 열어 주었습니다. 위층에 등불이 있어요.' }],
+        fail: [{ who: 'penne', text: '…여기서 쓰러질 줄은 몰랐다.' }]
+      }
+    },
+    {
+      no: 7, chapter: 2, ep: 3, title: '등불을 삼키는 안개', stamina: 5,
+      bossName: '등불 도둑 윌오위습', bossImg: 'assets/cards/m_wisp.webp', ai: 'beginner', bossHp: 25,
+      loanName: '등불 도둑 사냥 덱', loanDeck: G2_DECK.g2_wisp_hunt, bossDeck: G2_DECK.g2_boss_wisp,
+      objective: { type: 'killTarget', target: { tag: 'wisp', name: '등불 도둑 윌오위습' }, count: 3, withinTurns: 5, winText: '윌오위습 3마리 격파!', loseText: '등불이 윌오위습에게 삼켜졌다…' },
+      setup: {
+        myRes: { G: 1, M: 2 }, enemyRes: { M: 1 },
+        enemyField: [
+          { lane: 0, card: 'm_wisp', lv: 1, tag: 'wisp', name: '등불 도둑 윌오위습', atk: 1, hp: 2 },
+          { lane: 2, card: 'm_wisp', lv: 1, tag: 'wisp', name: '등불 도둑 윌오위습', atk: 1, hp: 2 },
+          { lane: 4, card: 'm_wisp', lv: 1, tag: 'wisp', name: '등불 도둑 윌오위습', atk: 1, hp: 2 }
+        ]
+      },
+      scriptedAi: { mode: 'passive' },
+      quote: '불빛 냄새가 난다! 다 우리 거야!', taunt: '하나 둘… 아직 남았다!',
+      winQuote: '…윌오위습을 모두 잡았다. 등불이 보인다.', loseQuote: '윌오위습이 등불을 삼켰다…',
+      reward: { gold: 420, gems: 18, card: 'm_fire_servant' },
+      script: {
+        intro: [
+          { who: 'penne', text: '저 푸른 불꽃들… 등대의 불씨를 먹고 있어.' },
+          { who: 'blin', text: '요! 내 발명품으로 한 방에 날려 버리면 되잖아?' },
+          { who: 'penne', text: '5턴 안에 세 마리 다 떨어뜨려. 하나라도 남으면 등불이 꺼져.' },
+          { who: 'remiel', text: '…윌오위습부터 격파한다.' }
+        ],
+        clear: [{ who: 'blin', text: '요! 불꽃 냄새가 사라졌네. 락 온!' }],
+        fail: [{ who: 'penne', text: '…하나 놓쳤잖아.' }]
+      }
+    },
+    {
+      no: 8, chapter: 2, ep: 4, title: '등대의 불씨', stamina: 5,
+      bossName: '등대의 불씨', bossImg: 'assets/cards/m_fire_servant.webp', ai: 'beginner', bossHp: 26,
+      loanName: '불씨의 덱', loanDeck: G2_DECK.g2_ember, bossDeck: G2_DECK.g2_boss_ember,
+      objective: { type: 'spellCount', count: 3, winText: '주문 3회로 불씨를 되살렸다!', loseText: '불씨가 꺼져 버렸다…' },
+      setup: { myRes: { G: 1, M: 2 } }, scriptedAi: { mode: 'passive' },
+      quote: '…뜨거워. 아직 꺼지지 않았어.', taunt: '주문으로… 나를 깨워라.',
+      winQuote: '…등대의 불씨가 다시 타오른다.', loseQuote: '불씨가 잦아들었다…',
+      reward: { gold: 460, gems: 18, card: 'm_ice_mage' },
+      script: {
+        intro: [
+          { who: 'fergus', text: '이보시오! 이 불씨는 대장장이의 불과 달라서 주문으로 깨워야 합니다.' },
+          { who: 'sera', text: '주문 세 번? 주문 카드가 손에 올까?' },
+          { who: 'fergus', text: '등대의 심장이니 조심히 다뤄야 합니다. 주문을 3회 펼쳐 주시오!' },
+          { who: 'remiel', text: '…주문 3회. 해 보자.' }
+        ],
+        clear: [{ who: 'fergus', text: '불씨가 되살아났습니다! 등대가 깨어나고 있어요!' }],
+        fail: [{ who: 'fergus', text: '이보시오! 불씨가 꺼지면 안 된다고요!' }]
+      }
+    },
+    /* ---------- 제3장 침몰한 유적 ---------- */
+    {
+      no: 9, chapter: 3, ep: 1, title: '침몰한 유적', stamina: 5,
+      bossName: '해저 유적의 파수꾼', bossImg: 'assets/cards/d_skeleton_knight.webp', ai: 'beginner', bossHp: 26,
+      loanName: '해저 유적 탐험대 덱', loanDeck: G2_DECK.g2_ruin_explore, bossDeck: G2_DECK.g2_boss_ruin,
+      objective: { type: 'surviveTurns', turns: 5, winText: '5턴을 버텨 냈다!', loseText: '유적의 물이 우리를 삼켰다…' },
+      setup: { myRes: { N: 1, D: 1 }, enemyField: [{ lane: 1, card: 'd_skeleton', lv: 1, atk: 1, hp: 2 }, { lane: 3, card: 'm_jellyfish', lv: 1, atk: 1, hp: 2 }] },
+      scriptedAi: { mode: 'passive' },
+      quote: '…여기는 살아 있는 자의 자리가 아니다.', taunt: '아직 물속에 숨이 남아 있군.',
+      winQuote: '…버텼어. 유적의 문이 열렸다.', loseQuote: '유적의 물이 우리를 삼켰다…',
+      reward: { gold: 520, gems: 20, card: 'd_skeleton_knight' },
+      script: {
+        intro: [
+          { who: 'elis', text: '등대 아래의 문이… 해저로 이어져 있습니다. 이곳이 침몰한 유적이에요.' },
+          { who: 'sera', text: '숨 쉬고 있는데? 물속인데 신기하네.' },
+          { who: 'remiel', text: '…파수꾼이 깨어났어. 5턴만 버티자.' },
+          { who: 'narrator', text: '침몰한 유적의 파수꾼이 길을 막는다. 5턴을 버텨 유적의 문을 열어라.' }
+        ],
+        clear: [{ who: 'elis', text: '문이 열렸습니다… 유적 깊은 곳에서 인어의 노래가 들려요.' }],
+        fail: [{ who: 'sera', text: '으아, 유적이 우리를 뭉개 버렸어…' }]
+      }
+    },
+    {
+      no: 10, chapter: 3, ep: 2, title: '대왕오징어의 소굴', stamina: 5,
+      bossName: '대왕오징어', bossImg: 'assets/cards/m_giant_squid.webp', ai: 'beginner', bossHp: 28,
+      loanName: '인어 시세의 바다 덱', loanDeck: G2_DECK.g2_sea_sise, bossDeck: G2_DECK.g2_boss_kraken,
+      objective: { type: 'killTarget', target: { tag: 'kraken', name: '대왕오징어' }, count: 1, winText: '대왕오징어 격파!', loseText: '대왕오징어에게 붙잡혔다…' },
+      setup: { myRes: { M: 2, N: 1 }, enemyField: [{ lane: 2, card: 'm_giant_squid', lv: 1, tag: 'kraken', name: '대왕오징어', atk: 4, hp: 10 }], enemyRes: { M: 2, N: 1 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '크르르릉…!', taunt: '아직… 배가 고프다…',
+      winQuote: '…오징어가 물러났어. 유적의 바닥이 보인다.', loseQuote: '대왕오징어의 촉수가 우리를 붙잡았다…',
+      reward: { gold: 560, gems: 22, card: 'm_giant_squid' },
+      script: {
+        intro: [
+          { who: 'sise', text: '저 녀석이 해저 유적을 지키는 대왕오징어야. 내 노래를 먹고 커졌어.' },
+          { who: 'kraken', text: '크르르릉…!' },
+          { who: 'sise', text: '녀석이 버티고 있으면 유적의 기억에 닿을 수 없어. 내 바다 덱으로 격파해 줘!' },
+          { who: 'remiel', text: '…대왕오징어를 격파한다.' }
+        ],
+        clear: [{ who: 'sise', text: '해냈어…! 이제 유적의 기억이 우리에게 열릴 거야.' }],
+        fail: [{ who: 'sise', text: '촉수에 감기면 안 돼…!' }]
+      }
+    },
+    {
+      no: 11, chapter: 3, ep: 3, title: '유령선 실버', stamina: 5,
+      bossName: '유령해적 실버', bossImg: 'assets/cards/d_ghost_pirate_silver.webp', ai: 'beginner', bossHp: 28,
+      loanName: '해적선장 프론다의 덱', loanDeck: G2_DECK.g2_fronda_crew, bossDeck: G2_DECK.g2_boss_silver,
+      objective: { type: 'clearBoard', winText: '유령선의 갑판을 비웠다!', loseText: '유령선이 갑판을 장악했다…' },
+      setup: { myRes: { G: 1, L: 1 }, enemyField: [{ lane: 0, card: 'd_ghost_pirate_silver', lv: 1, atk: 1, hp: 2 }, { lane: 4, card: 'd_skeleton', lv: 1, atk: 1, hp: 2 }], enemyRes: { D: 1, G: 1 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '쳐라! 이 배는 백 년 전에 이미 가라앉았다!', taunt: '갑판 위에 아직 내 선원들이 있다!',
+      winQuote: '…갑판이 비었다. 유령선이 가라앉기 시작한다.', loseQuote: '유령선의 갑판이 꽉 찼다…',
+      reward: { gold: 600, gems: 24, card: 'l_pirate_captain_fronda' },
+      script: {
+        intro: [
+          { who: 'fronda', text: '유령선 실버가 나타났다! 저놈들, 침몰한 유적의 기억을 실어 나르고 있어!' },
+          { who: 'silver', text: '쳐라! 이 배는 백 년 전에 이미 가라앉았다!' },
+          { who: 'fronda', text: '갑판 위 유령 선원을 모두 쓸어내야 해! 내 선원들로 갑판을 비워 줘!' },
+          { who: 'remiel', text: '…상대 필드를 비운다.' }
+        ],
+        clear: [{ who: 'fronda', text: '갑판이 비었어! 이제 이 배도 편히 잠들 수 있겠군!' }],
+        fail: [{ who: 'fronda', text: '쳇, 갑판에 유령이 너무 많아!' }]
+      }
+    },
+    {
+      no: 12, chapter: 3, ep: 4, title: '해저의 기억 조각', stamina: 5,
+      bossName: '기억을 지키는 문지기', bossImg: 'assets/cards/d_soul_armor.webp', ai: 'beginner', bossHp: 28,
+      loanName: '해저의 기억 수호 덱', loanDeck: G2_DECK.g2_memory_guard, bossDeck: G2_DECK.g2_boss_gatekeeper,
+      objective: { type: 'heroHpAtLeast', hp: 12, turns: 5, winText: 'HP 12 이상 유지!', loseText: '영웅 HP가 12 아래로…' },
+      setup: { myRes: { M: 1, L: 1 }, enemyField: [{ lane: 2, card: 'd_soul_armor', lv: 1, atk: 1, hp: 3 }], enemyRes: { D: 1 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '…기억은 이 문 너머에 있다. 약한 자에게는 열리지 않는다.', taunt: '아직 버틸 힘이 남아 있군.',
+      winQuote: '…문이 열렸다. 기억 조각이 빛난다.', loseQuote: '문지기가 문을 닫았다…',
+      reward: { gold: 650, gems: 24, card: 'd_soul_armor' },
+      script: {
+        intro: [
+          { who: 'jaina', text: '기억 조각이… 저 문 안에서 빛나고 있어요. 그런데 문지기가 너무 무서워요.' },
+          { who: 'rueri', text: '괜찮아! 영웅의 HP를 12 이상 지키면 정의는 반드시 이긴다!' },
+          { who: 'jaina', text: '…5턴만 버티면 문이 열려요. 나, 이번엔 도망치지 않을래.' },
+          { who: 'remiel', text: '…5턴을 버틴다.' }
+        ],
+        clear: [{ who: 'jaina', text: '해냈어…! 기억 조각을 손에 넣었어요.' }],
+        fail: [{ who: 'jaina', text: '…역시 나는 안 되는 걸까.' }]
+      }
+    },
+    /* ---------- 제4장 기억을 삼키는 파도 ---------- */
+    {
+      no: 13, chapter: 4, ep: 1, title: '기억을 삼키는 파도', stamina: 5,
+      bossName: '기억의 파도', bossImg: 'assets/cards/m_water_servant.webp', ai: 'beginner', bossHp: 30,
+      loanName: '파도와 어둠의 덱', loanDeck: G2_DECK.g2_wave_dark, bossDeck: G2_DECK.g2_boss_wave,
+      objective: { type: 'playCard', kind: 'creature', count: 3, winText: '크리처 3회 소환으로 파도를 막았다!', loseText: '파도에 크리처가 휩쓸렸다…' },
+      setup: { myRes: { M: 2, D: 1 } }, scriptedAi: { mode: 'passive' },
+      quote: '기억을… 삼킨다… 삼킨다…', taunt: '아직… 더 삼킬 수 있어…',
+      winQuote: '…파도가 잠시 멈췄다. 기억이 돌아오기 시작한다.', loseQuote: '파도가 기억을 전부 삼켰다…',
+      reward: { gold: 700, gems: 26, card: 'd_memory_loss' },
+      script: {
+        intro: [
+          { who: 'sera', text: '기억 조각이… 우리 손에서 녹아내리고 있어!' },
+          { who: 'memory', text: '기억을… 삼킨다… 삼킨다…' },
+          { who: 'remiel', text: '…크리처로 파도를 막는다. 세 번이면 버틸 수 있어.' },
+          { who: 'narrator', text: '기억을 삼키는 파도가 밀려온다. 크리처를 3회 소환해 파도를 막아 내라.' }
+        ],
+        clear: [{ who: 'elis', text: '파도가 물러났습니다… 잃어버린 기억이 돌아오고 있어요.' }],
+        fail: [{ who: 'elis', text: '기억이… 또 흘러가 버렸어요.' }]
+      }
+    },
+    {
+      no: 14, chapter: 4, ep: 2, title: '잊혀진 이름', stamina: 5,
+      bossName: '이름을 지우는 마법사', bossImg: 'assets/cards/d_mind_storm.webp', ai: 'beginner', bossHp: 30,
+      loanName: '잊혀진 이름 수호 덱', loanDeck: G2_DECK.g2_name_guard, bossDeck: G2_DECK.g2_boss_nameless,
+      objective: { type: 'noHeroDamage', turns: 3, winText: '영웅 무피해 3턴!', loseText: '영웅이 기억의 공격을 받았다…' },
+      setup: { myRes: { L: 1, N: 1 }, enemyField: [{ lane: 2, card: 'd_wraith', lv: 1, atk: 1, hp: 2 }], enemyRes: { D: 1 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '네 이름도… 곧 잊히겠지.', taunt: '아직 이름이 남아 있군.',
+      winQuote: '…이름을 지켰다. 서로의 이름을 불러 보자.', loseQuote: '영웅의 이름이 희미해진다…',
+      reward: { gold: 760, gems: 28, card: 'd_mind_storm' },
+      script: {
+        intro: [
+          { who: 'elis', text: '레미엘… 방금 제 이름을 뭐라고 불렀나요?' },
+          { who: 'narrator', text: '…이름을 지우는 마법사가 캄캄한 안개 속에 가만히 서 있다.' },
+          { who: 'penne', text: '…바보야, 이름 잃으면 끝장이야. 3턴 동안 영웅이 한 대도 맞지 마.' },
+          { who: 'remiel', text: '…영웅 무피해 3턴. 서로의 이름을 지킨다.' }
+        ],
+        clear: [{ who: 'elis', text: '…레미엘. 방금 제 이름을 또 불러 주셨네요.' }],
+        fail: [{ who: 'penne', text: '…누구냐, 너.' }]
+      }
+    },
+    {
+      no: 15, chapter: 4, ep: 3, title: '유령 해적단의 습격', stamina: 5,
+      bossName: '유령 선장', bossImg: 'assets/cards/d_cursed_knight.webp', ai: 'beginner', bossHp: 30,
+      loanName: '유령선 격퇴 덱', loanDeck: G2_DECK.g2_ghost_buster, bossDeck: G2_DECK.g2_boss_ghostcap,
+      objective: { type: 'turnLimitWin', turns: 8, winText: '8턴 안에 유령 선장 격파!', loseText: '유령 선장이 시간을 벌었다…' },
+      setup: { myRes: { G: 1, L: 1 }, enemyField: [{ lane: 2, card: 'd_ghost_pirate_silver', lv: 1, atk: 1, hp: 3 }], enemyRes: { D: 1, G: 1 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '큭큭… 기억을 싣고 어디까지 갈 셈이냐.', taunt: '아직 이 배는 가라앉지 않는다!',
+      winQuote: '…유령 선장이 사라졌다. 8턴이면 충분했어.', loseQuote: '유령 선장이 배를 몰아갔다…',
+      reward: { gold: 820, gems: 30, card: 'd_cursed_knight' },
+      script: {
+        intro: [
+          { who: 'fronda', text: '유령 선장이 직접 나섰다! 전에 싸웠던 실버보다 훨씬 독해!' },
+          { who: 'rueri', text: '정의의 삼용사 루에리도 있잖아! 8턴 안에 끝내 주자고!' },
+          { who: 'fronda', text: '저 녀석이 기억을 싣고 도망가지 못하게 8턴 안에 격파해야 해!' },
+          { who: 'remiel', text: '…8턴 안에 유령 선장을 넘어뜨린다.' }
+        ],
+        clear: [{ who: 'fronda', text: '해냈어! 이걸로 유령 해적단도 끝이군!' }],
+        fail: [{ who: 'fronda', text: '제기랄… 도망쳤어!' }]
+      }
+    },
+    {
+      no: 16, chapter: 4, ep: 4, title: '레미엘의 기억', stamina: 5,
+      bossName: '기억의 거울', bossImg: 'assets/cards/d_mirror_naier.webp', ai: 'beginner', bossHp: 30,
+      loanName: '기억을 지키는 덱', loanDeck: G2_DECK.g2_memory_shield, bossDeck: G2_DECK.g2_boss_mirror,
+      objective: { type: 'protectUnit', turns: 4, name: '레미엘의 기억', winText: '레미엘의 기억을 지켜 냈다!', loseText: '레미엘의 기억이 깨졌다…' },
+      setup: { myField: [{ lane: 2, card: 'l_knight', lv: 1, tag: 'protect', protected: true, name: '레미엘의 기억', hp: 6, atk: 2 }], enemyField: [{ lane: 0, card: 'd_skeleton', lv: 1, atk: 1, hp: 2 }] },
+      scriptedAi: { mode: 'passive' },
+      quote: '네가 잃어버린 것… 전부 여기 비치고 있다.', taunt: '거울 속 기억이 흔들린다.',
+      winQuote: '…기억이 제자리로 돌아왔다. 이제 망각의 왕이 보여.', loseQuote: '거울이 깨져 기억이 흩어졌다…',
+      reward: { gold: 900, gems: 32, card: 'd_mirror_naier' },
+      script: {
+        intro: [
+          { who: 'sera', text: '레미엘… 저 거울 속에 네 기억이 들어 있어.' },
+          { who: 'remiel', text: '…어릴 적 마을, 세라… 그리고 여기까지 걷던 길.' },
+          { who: 'elis', text: '4턴만 거울을 지켜 내세요. 기억이 깨지기 전에.' },
+          { who: 'remiel', text: '…레미엘의 기억을 지킨다.' }
+        ],
+        clear: [{ who: 'sera', text: '…다 돌아왔어? 다행이다, 진짜로.' }],
+        fail: [{ who: 'sera', text: '레미엘! 거울에 손대지 마!' }]
+      }
+    },
+    /* ---------- 제5장 망각의 왕좌 ---------- */
+    {
+      no: 17, chapter: 5, ep: 1, title: '망각의 문턱', stamina: 5,
+      bossName: '망각의 문지기', bossImg: 'assets/cards/d_grave_golem.webp', ai: 'beginner', bossHp: 32,
+      loanName: '망각의 문턱 덱', loanDeck: G2_DECK.g2_gate_break, bossDeck: G2_DECK.g2_boss_threshold,
+      objective: { type: 'surviveTurns', turns: 8, winText: '8턴을 버텨 냈다!', loseText: '망각의 문턱에 삼켜졌다…' },
+      setup: { myRes: { L: 1, D: 1 }, enemyField: [{ lane: 1, card: 'd_skeleton', lv: 1, atk: 1, hp: 2 }, { lane: 3, card: 'd_grave_warden', lv: 1, atk: 1, hp: 3 }] },
+      scriptedAi: { mode: 'passive' },
+      quote: '…여기가 망각의 왕좌로 가는 문터다.', taunt: '아직… 문은 닫히지 않았다.',
+      winQuote: '…8턴을 버텼다. 문 너머에 왕좌가 보인다.', loseQuote: '문터의 어둠이 짙어졌다…',
+      reward: { gold: 980, gems: 36, card: 'd_ghost_tracker' },
+      script: {
+        intro: [
+          { who: 'sise', text: '망각의 왕은 해저 유적보다 더 아래에 있어. 이 문을 지나야 해.' },
+          { who: 'fronda', text: '우리도 함께 갈게! 은혜는 갚아야지!' },
+          { who: 'sise', text: '문지기가 버티는 동안은 들어갈 수 없어. 8턴만 버텨 주면 문이 열려!' },
+          { who: 'remiel', text: '…8턴을 버틴다.' }
+        ],
+        clear: [{ who: 'sise', text: '문이 열렸어… 안쪽에서 망각의 왕이 기다리고 있어.' }],
+        fail: [{ who: 'fronda', text: '물러서! 여기서 죽으면 안 돼!' }]
+      }
+    },
+    {
+      no: 18, chapter: 5, ep: 2, title: '심연에 물든 시세', stamina: 5,
+      bossName: '심연에 물든 시세', bossImg: 'assets/cards/m_merfolk_seris.webp', ai: 'beginner', bossHp: 34,
+      loanName: '인어 왕녀의 맹세 덱', loanDeck: G2_DECK.g2_seris_oath, bossDeck: G2_DECK.g2_boss_drowned,
+      objective: { type: 'killTarget', target: { tag: 'fallen', name: '심연에 물든 시세' }, count: 1, winText: '물든 시세를 되돌렸다!', loseText: '시세가 심연에 잠겼다…' },
+      setup: { myRes: { M: 1, L: 1 }, enemyField: [{ lane: 2, card: 'm_merfolk_seris', lv: 1, tag: 'fallen', name: '심연에 물든 시세', atk: 3, hp: 9 }], enemyRes: { M: 1, D: 1 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '…나를… 잊어버려…', taunt: '아직… 바다가 날 부르고 있어…',
+      winQuote: '…시세가 제정신을 차렸다. 고마워…', loseQuote: '시세가 심연의 물에 삼켜졌다…',
+      reward: { gold: 1100, gems: 40, card: 'm_undine_aquora' },
+      script: {
+        intro: [
+          { who: 'seris', text: '언니…! 망각의 왕이 시세를 심연의 물에 물들게 했어요.' },
+          { who: 'sise', text: '…나를… 잊어버려…' },
+          { who: 'seris', text: '제 맹세의 덱으로 언니를 되돌려 주세요. 저분이야말로 이 해안을 지켜 온 인어예요.' },
+          { who: 'remiel', text: '…시세를 되돌린다.' }
+        ],
+        clear: [{ who: 'sise', text: '…고마워. 바다의 노래가 다시 들려.' }],
+        fail: [{ who: 'seris', text: '언니…! 꼭 다시 돌아와야 해요.' }]
+      }
+    },
+    {
+      no: 19, chapter: 5, ep: 3, title: '망각의 왕', stamina: 5,
+      bossName: '망각의 왕', bossImg: 'assets/cards/d_abyss_overlord.webp', ai: 'beginner', bossHp: 32,
+      loanName: '전원 집결의 해안 덱', loanDeck: G2_DECK.g2_all_coast, bossDeck: G2_DECK.g2_boss_oblivion,
+      objective: { type: 'killTarget', target: { tag: 'oblivion', name: '망각의 왕' }, count: 1, winText: '망각의 왕 격파!', loseText: '망각의 왕의 위압에 밀렸다…' },
+      setup: { myRes: { L: 1, D: 1, G: 1 }, enemyField: [{ lane: 2, card: 'd_abyss_overlord', lv: 1, tag: 'oblivion', name: '망각의 왕', atk: 5, hp: 10 }], enemyRes: { D: 2, L: 1, G: 1 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '기억이란… 잊히기 위해 생겨난 것이다.', taunt: '하! 겨우 이 정도인가!',
+      winQuote: '…망각의 왕이 무너졌다. 해안이 빛을 되찾는다.', loseQuote: '망각의 왕의 그림자가 짙어졌다…',
+      reward: { gold: 1300, gems: 50, card: 'd_abyss_soulking' },
+      script: {
+        intro: [
+          { who: 'oblivion', text: '기억이란… 잊히기 위해 생겨난 것이다. 이 해안의 모든 이름을 지워 주지.' },
+          { who: 'seris', text: '시세를 돌려놓은 것만으로는 부족해요. 저자가 왕좌에 앉아 있는 한 또 누군가의 기억이 사라져요.' },
+          { who: 'fronda', text: '온 해안의 친구들이 모였다! 이번엔 우리가 한 번에 부숴 버리자!' },
+          { who: 'remiel', text: '…망각의 왕을 격파한다.' }
+        ],
+        clear: [{ who: 'oblivion', text: '…이것이… 기억의 힘인가.' }],
+        fail: [{ who: 'elis', text: '아직… 아직 버틸 수 있습니다!' }]
+      }
+    },
+    {
+      no: 20, chapter: 5, ep: 4, title: '기억이 돌아오는 아침', stamina: 5,
+      bossName: '망각의 왕좌', bossImg: 'assets/bg/portraits/boss36.webp', ai: 'beginner', bossHp: 20,
+      loanName: '기억을 되찾는 덱', loanDeck: G2_DECK.g2_recall_memory, bossDeck: G2_DECK.g2_boss_throne,
+      objective: null,
+      setup: { myRes: { G: 1, L: 1, N: 1 } },
+      quote: '…왕좌가 빛나고 있어. 여기서 끝내자.', taunt: '기억이 돌아오는 아침이 밝아 온다.',
+      winQuote: '…기억이 돌아왔어. 해안에 아침이 밝았다.', loseQuote: '아침이 아직 오지 않았다…',
+      reward: { gold: 1600, gems: 70, card: 'n_fog' },
+      script: {
+        intro: [
+          { who: 'sera', text: '해가 떠… 안개가 걷히고 있어!' },
+          { who: 'elis', text: '마을 사람들이… 기억을 되찾았습니다. 저기, 저를 알아보고 있어요.' },
+          { who: 'remiel', text: '…에린을 조금 더 걸어 보자. 지워지지 않게.' },
+          { who: 'narrator', text: '왕좌에 남은 마지막 안개를 걷어 내면, 해안에 아침이 밝는다. — G2 망각의 해안 · 완' }
+        ],
+        clear: [{ who: 'sera', text: '…다음 이야기도 기다리고 있는 거지? 츤.' }],
+        fail: [{ who: 'sera', text: '아침은 아직이야. 다시 가자!' }]
+      }
+    }
+  ];
+
+  /* ---------- G2 진행도 저장 (md_g2_cleared) · 완주 보상 (md_g2_claimed) ---------- */
+  const G2_KEY = 'md_g2_cleared';
+  const G2_CLAIM_KEY = 'md_g2_claimed';
+  const G2_FINAL_REWARD = { gold: 5000, gems: 200, packs: [{ id: 'royal', n: 1 }, { id: 'premium', n: 2 }], exp: 100 };
+  function g2Cleared() {
+    try { const a = Store().get(G2_KEY, []); return Array.isArray(a) ? a.slice() : []; } catch (e) { return []; }
+  }
+  function g2Save(list) {
+    try { Store().set(G2_KEY, list.slice()); } catch (e) { }
+  }
+  function g2ByNo(no) { return G2_STORY.find(function (e) { return e.no === Number(no); }) || null; }
+  function g2IsCleared(no) { return g2Cleared().indexOf(Number(no)) >= 0; }
+  function g2EpisodeUnlocked(no) { return Number(no) === 1 || g2IsCleared(Number(no) - 1); }
+  function g2Next() {
+    for (let i = 0; i < G2_STORY.length; i++) { if (!g2IsCleared(G2_STORY[i].no)) return G2_STORY[i]; }
+    return null;
+  }
+  function g2Label(ep) { return ep.chapter + '-' + ep.ep + ' ' + ep.title; }
+  /* G2 해금 — G1 「파르카의 제왕」 20화 완주 또는 관리자(GM) */
+  function g2SeriesUnlocked() {
+    try { if (Core() && Core().isOwner && Core().isOwner()) return true; } catch (e) { }
+    return g1Cleared().length >= G1_STORY.length;
+  }
+  function g2Claimed() {
+    try { return !!Store().get(G2_CLAIM_KEY, false); } catch (e) { return false; }
+  }
+  /* 20화 전 화 완주 보상 — 중복 수령 차단(md_g2_claimed) */
+  function g2ClaimCompletion() {
+    const C = Core();
+    if (!C) return { ok: false, reason: 'no_core' };
+    if (g2Cleared().length < G2_STORY.length) return { ok: false, reason: 'not_cleared', cleared: g2Cleared().length };
+    if (g2Claimed()) return { ok: false, reason: 'already' };
+    const rw = G2_FINAL_REWARD; const rewards = [];
+    try { Store().set(G2_CLAIM_KEY, true); } catch (e) { }
+    if (rw.gold) { C.addGold(rw.gold); rewards.push({ txt: '💰 +' + fmt(rw.gold) + ' G' }); }
+    if (rw.gems) { C.addGems(rw.gems); rewards.push({ txt: '💎 +' + rw.gems }); }
+    (rw.packs || []).forEach(function (p) {
+      if (C.addOwnedPack && C.addOwnedPack(p.id, p.n)) {
+        const pk = (MD.PACK_BY_ID && MD.PACK_BY_ID[p.id]) || {};
+        rewards.push({ txt: '🎒 ' + (pk.short || pk.name || p.id) + ' ×' + p.n });
+      }
+    });
+    try { C.addExp(rw.exp || 100); rewards.push({ txt: '⭐ EXP +' + (rw.exp || 100) }); } catch (e) { }
+    return { ok: true, rewards: rewards };
+  }
+  O.G2 = {
+    KEY: G2_KEY, CLAIM_KEY: G2_CLAIM_KEY, FINAL_REWARD: G2_FINAL_REWARD, TOTAL: G2_STORY.length,
+    cleared: g2Cleared, save: g2Save, byNo: g2ByNo, isCleared: g2IsCleared, unlocked: g2EpisodeUnlocked,
+    next: g2Next, label: g2Label, CHAPTERS: G2_CHAPTERS, seriesUnlocked: g2SeriesUnlocked,
+    claimed: g2Claimed, claimCompletion: g2ClaimCompletion
+  };
+
   function objectiveText(def) {
     if (!def || !def.type) return '';
     try { return E().objectiveLabel({ type: def.type, def: def, goal: (E().objectiveLabel ? def.count || def.turns || def.total || 1 : 1), progress: 0, done: false, failed: false }) || ''; }
@@ -700,8 +1257,9 @@
     return '<span class="orig-g1-obj">🎯 ' + esc(label || def.type) + '</span>';
   }
 
-  function charImgHTML(who) {
-    const ch = G1_CHARS[who] || G1_CHARS.narrator;
+  function charImgHTML(who, chars) {
+    const map = chars || G1_CHARS;
+    const ch = map[who] || map.narrator || G1_CHARS.narrator;
     const img = ch.img || '@emblem';
     if (img.indexOf('card:') === 0) {
       const cid = img.slice(5);
@@ -864,6 +1422,259 @@
       try { Packs().showResult({ win: !!win, title: win ? 'VICTORY' : 'DEFEAT', sub: '결과 처리 중 오류', rewards: [], buttons: [{ label: '스토리 목록', cls: 'lg', onClick: function () { questView = 'g1'; UI().show('story'); } }] }); } catch (e2) { }
     }
   }
+  /* ---------- G2 대화 연출 (초상 + 말풍선 + 스킵 + 조력자 대여 덱) · v75 ---------- */
+  let dlg2 = null;   /* { no, step } */
+  function openG2Episode(no) {
+    const ep = g2ByNo(no); if (!ep) return false;
+    if (!g2SeriesUnlocked()) { toast('G1 「파르카의 제왕」 20화를 완주하면 해금됩니다'); return false; }
+    if (!g2EpisodeUnlocked(no)) { toast('이전 화를 먼저 클리어해야 해금됩니다'); return false; }
+    dlg2 = { no: ep.no, step: 0 };
+    const lines = (ep.script && ep.script.intro) ? ep.script.intro : [];
+    if (!lines.length) { dlg2 = null; return Quest.startG2Battle(no); }
+    UI().modal('<div class="orig-g1-dlg" id="orig-g2-dialog"></div>', {
+      cls: 'orig-g1-dialog-modal', backdropClose: false,
+      onMount: function (m) {
+        const root = m.querySelector('#orig-g2-dialog'); if (!root) return;
+        root.onclick = function (e) {
+          const b = e.target.closest ? e.target.closest('button') : null;
+          if (!b) return;
+          if (b.id === 'orig-g2-dlg-skip') { clickSfx(); const n = dlg2 ? dlg2.no : ep.no; dlg2 = null; UI().closeModal(); Quest.startG2Battle(n); return; }
+          if (b.id === 'orig-g2-dlg-next') {
+            clickSfx();
+            const n = dlg2 ? dlg2.no : ep.no; const e2 = g2ByNo(n); const total = (e2.script && e2.script.intro) ? e2.script.intro.length : 0;
+            if (dlg2 && dlg2.step + 1 < total) { dlg2.step += 1; renderG2Dialog(); }
+            else { dlg2 = null; UI().closeModal(); Quest.startG2Battle(n); }
+          }
+        };
+        renderG2Dialog();
+      }
+    });
+    return true;
+  }
+  function renderG2Dialog() {
+    const root = document.getElementById('orig-g2-dialog'); if (!root || !dlg2) return;
+    const ep = g2ByNo(dlg2.no); if (!ep) return;
+    const lines = (ep.script && ep.script.intro) ? ep.script.intro : [];
+    const step = Math.max(0, Math.min(lines.length - 1, dlg2.step));
+    const ln = lines[step] || { who: 'narrator', text: '' };
+    const ch = G2_CHARS[ln.who] || G2_CHARS.narrator;
+    const last = step >= lines.length - 1;
+    const deck = (ep.loanDeck || []).filter(function (id) { return !!MD.CARD[id]; });
+    const deckHTML = deck.map(function (id) {
+      const c = MD.CARD[id]; if (!c) return '';
+      const path = c.art || ('assets/cards/' + id + '.webp');
+      return '<div class="orig-g1-dlg-deck-card orig-g2-dlg-deck-card" data-card-id="' + esc(id) + '" data-attr="' + esc(c.attr) + '"><img src="' + MD.Art.cardUrl(id) + '" data-art-path="' + esc(path) + '" alt="' + esc(c.name) + '"><span>' + esc(c.name) + '</span></div>';
+    }).join('');
+    root.dataset.ep = String(ep.no); root.dataset.step = String(step); root.dataset.total = String(lines.length); root.dataset.who = ln.who || ''; root.dataset.series = 'g2';
+    root.innerHTML =
+      '<div class="orig-g1-dlg-top">' +
+        '<span class="orig-g1-dlg-ch">G2 · ' + esc(G2_CHAPTERS[ep.chapter] || '') + ' · ' + ep.chapter + '-' + ep.ep + '</span>' +
+        '<span class="orig-g1-dlg-step" id="orig-g2-dlg-step">' + (step + 1) + ' / ' + lines.length + '</span>' +
+      '</div>' +
+      '<div class="orig-g1-dlg-scene">' +
+        '<div class="orig-g1-dlg-portrait' + (ln.who === 'narrator' ? ' narr' : '') + '" id="orig-g2-dlg-portrait">' + charImgHTML(ln.who, G2_CHARS) + '</div>' +
+        '<div class="orig-g1-dlg-say">' +
+          '<span class="orig-g1-dlg-name" id="orig-g2-dlg-name">' + esc(ch.name) + '</span>' +
+          '<div class="orig-g1-dlg-bubble" id="orig-g2-dlg-text">' + esc(ln.text || '') + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="orig-g1-dlg-deck" id="orig-g2-dlg-deck">' +
+        '<div class="orig-g1-dlg-deck-head"><b>🎴 조력자 대여 덱</b><span class="orig-g1-dlg-deck-name" id="orig-g2-dlg-deck-name">' + esc(ep.loanName || '대여 덱') + ' · ' + deck.length + '장</span><span class="orig-g1-dlg-objwrap" id="orig-g2-dlg-objective">' + objectiveChip(ep.objective) + '</span></div>' +
+        '<div class="orig-g1-dlg-deck-grid">' + deckHTML + '</div>' +
+        '<div class="orig-g1-dlg-deck-note">💡 내 덱 선택 없이 이 대여 덱으로 바로 도전합니다. ' + esc(ep.title) + ' — ' + esc(ep.bossName) + '</div>' +
+      '</div>' +
+      '<div class="orig-g1-dlg-actions">' +
+        '<button type="button" class="btn ghost" id="orig-g2-dlg-skip">건너뛰기</button>' +
+        '<button type="button" class="btn" id="orig-g2-dlg-next">' + (last ? '⚔ 전투 시작' : '다음 ▶') + '</button>' +
+      '</div>';
+  }
+
+  function startG2Battle(no) {
+    const ep = g2ByNo(no); if (!ep) return false;
+    const C = Core(), E2 = E();
+    if (!C || !E2) return false;
+    if (!g2SeriesUnlocked()) { toast('G1 「파르카의 제왕」 20화를 완주하면 해금됩니다'); return false; }
+    const cost = ep.stamina || 5;
+    const st = Stamina.spend(cost);
+    if (!st.ok) { toast('스태미나가 부족합니다 (필요 ⚡' + cost + ' — 현재 ' + st.cur + ')'); openStaminaModal(); return false; }
+    const loan = (ep.loanDeck || []).filter(function (id) { return !!MD.CARD[id]; });
+    const boss = (ep.bossDeck || []).filter(function (id) { return !!MD.CARD[id]; });
+    if (loan.length !== 12 || boss.length !== 12) { toast('스테이지 덱 데이터 오류'); return false; }
+    const stage = { no: ep.no, title: ep.title, bossName: ep.bossName, bossImg: ep.bossImg, quote: ep.quote, taunt: ep.taunt, passiveText: '' };
+    const meta = { g2: true, g1: false, epNo: ep.no, chapter: ep.chapter, stage: stage, aiLevel: ep.ai, objective: ep.objective || null, setup: ep.setup || null, scriptedAi: ep.scriptedAi || null, dayEffect: null, loan: true, deckRef: 'loan', deckCards: loan.slice() };
+    let state;
+    try {
+      state = E2.newGame({
+        seed: rnd(1e9) + 1, mode: 'story', meta: meta,
+        p0: { uid: C.me.uid, name: C.me.name, heroImg: C.avatarImgPath(), heroName: '레미엘', deck: loan.slice(), deckName: ep.loanName, heroClass: C.heroClassId() },
+        p1: { uid: 'g2boss' + ep.no, name: ep.bossName, heroImg: ep.bossImg, heroName: G2_CHAPTERS[ep.chapter] || ep.title, deck: boss.slice(), deckName: '보스 덱', isAI: true, ai: ep.ai, bossHp: ep.bossHp || 25 }
+      });
+    } catch (e) { console.error('g2 newGame', e); toast('전투를 시작할 수 없습니다'); return false; }
+    MD.Battle.start({
+      state: state, myIdx: 0, mode: 'story', meta: meta,
+      onFinish: function (win, s) { finishG2Battle(ep.no, win, s); },
+      onForfeit: function () { }
+    });
+    return true;
+  }
+
+  function finishG2Battle(no, win, s) {
+    try {
+      const ep = g2ByNo(no); if (!ep) return;
+      const C = Core();
+      const rw = ep.reward || { gold: 240, gems: 12 };
+      const failLn = (ep.script && ep.script.fail && ep.script.fail[0]) || null;
+      const clearLn = (ep.script && ep.script.clear && ep.script.clear[0]) || null;
+      if (win) {
+        const first = !g2IsCleared(no);
+        const rewards = [];
+        if (first) {
+          const list = g2Cleared(); if (list.indexOf(no) < 0) list.push(no); g2Save(list);
+          if (rw.gold) { C.addGold(rw.gold); rewards.push({ txt: '💰 +' + fmt(rw.gold) + ' G' }); }
+          if (rw.gems) { C.addGems(rw.gems); rewards.push({ txt: '💎 +' + rw.gems }); }
+          if (rw.card && MD.CARD[rw.card]) {
+            const r = C.addCard(rw.card);
+            rewards.push({ txt: '🃏 ' + MD.CARD[rw.card].name + (r.isNew ? ' (NEW!)' : ' → ✨+' + r.starlight) });
+          }
+        } else {
+          C.addGold(80); rewards.push({ txt: '💰 +80 G (반복 클리어)' });
+        }
+        try { C.addExp(20); rewards.push({ txt: '⭐ EXP +20' }); } catch (e) { }
+        const next = g2ByNo(no + 1);
+        const buttons = [];
+        if (next) buttons.push({ label: '▶ 다음 화 — ' + g2Label(next), cls: 'lg', onClick: function () { questView = 'g2'; UI().show('story'); setTimeout(function () { Quest.openG2Episode(next.no); }, 140); } });
+        if (!next && !g2Claimed() && g2Cleared().length >= G2_STORY.length) {
+          buttons.push({ label: '🏆 G2 20화 완주 보상 받기', cls: 'lg', onClick: function () { questView = 'g2'; Quest.claimG2(); } });
+        }
+        buttons.push({ label: '스토리 목록', cls: (next || !buttons.length) ? '' : 'lg', onClick: function () { questView = 'g2'; UI().show('story'); } });
+        buttons.push({ label: '퀘스트 허브', cls: 'ghost', onClick: function () { questView = 'hub'; UI().show('story'); } });
+        const objTxt = (ep.objective && s && (s.winReason === 'objective' || s.winReason === 'turnLimit' || s.winReason === 'hp')) ? ('🎯 ' + (s.winReason === 'objective' ? (ep.objective.winText || '특수 조건 달성!') : '전투 승리!') + ' · ') : '';
+        Packs().showResult({
+          win: true, title: 'VICTORY',
+          sub: objTxt + '“' + ep.winQuote + '” — ' + ep.bossName + ' 격파!' + (first && next ? ' · 🔓 ' + next.chapter + '-' + next.ep + ' 「' + next.title + '」 해금!' : '') + (first && !next ? ' · 🏆 G2 「망각의 해안」 20화 완주! 완주 보상을 받으세요!' : ''),
+          rewards: rewards, buttons: buttons
+        });
+        if (clearLn) {
+          const ch = G2_CHARS[clearLn.who] || G2_CHARS.narrator;
+          setTimeout(function () { toast('💬 ' + ch.name + ': ' + clearLn.text, 3200); }, 650);
+        }
+        if (first && next) setTimeout(function () { toast('🔓 ' + next.chapter + '-' + next.ep + ' 「' + next.title + '」 해금!', 3000); }, 420);
+      } else {
+        const objFail = ep.objective && s && (s.winReason === 'objectiveFail' || s.winReason === 'turnLimit');
+        Packs().showResult({
+          win: false, title: 'DEFEAT',
+          sub: (objFail ? '🎯 ' + (ep.objective.loseText || '특수 조건 실패…') + ' · ' : '') + '“' + ep.loseQuote + '” — ' + ep.bossName + '에게 패배했습니다',
+          rewards: [{ txt: failLn ? ('💬 ' + ((G2_CHARS[failLn.who] || G2_CHARS.narrator).name) + ': ' + failLn.text) : '💬 다시 한 번 도전해 보자.' }],
+          buttons: [
+            { label: '다시 도전', cls: 'lg', onClick: function () { questView = 'g2'; Quest.startG2Battle(no); } },
+            { label: '스토리 목록', cls: 'ghost', onClick: function () { questView = 'g2'; UI().show('story'); } },
+            { label: '퀘스트 허브', cls: 'ghost', onClick: function () { questView = 'hub'; UI().show('story'); } }
+          ]
+        });
+      }
+    } catch (e) {
+      console.error('finishG2Battle error', e);
+      try { Packs().showResult({ win: !!win, title: win ? 'VICTORY' : 'DEFEAT', sub: '결과 처리 중 오류', rewards: [], buttons: [{ label: '스토리 목록', cls: 'lg', onClick: function () { questView = 'g2'; UI().show('story'); } }] }); } catch (e2) { }
+    }
+  }
+
+  /* G2 완주 보상 수령 — 결과 화면 표시 (중복 차단) */
+  function claimG2AndShow() {
+    const r = g2ClaimCompletion();
+    if (!r.ok) {
+      toast(r.reason === 'already' ? '이미 G2 완주 보상을 받았습니다' : '아직 20화를 모두 클리어하지 않았습니다');
+      return r;
+    }
+    Packs().showResult({
+      win: true, title: 'G2 COMPLETE',
+      sub: '🏆 G2 「망각의 해안」 20화 완주! 망각의 안개가 걷히고 해안에 기억이 돌아왔습니다.',
+      rewards: r.rewards,
+      buttons: [
+        { label: 'G2 스토리 목록', cls: 'lg', onClick: function () { questView = 'g2'; if (MD.UI.current === 'story') renderStoryTab(); else MD.UI.show('story'); } },
+        { label: '퀘스트 허브', cls: 'ghost', onClick: function () { questView = 'hub'; if (MD.UI.current === 'story') renderStoryTab(); else MD.UI.show('story'); } }
+      ]
+    });
+    return r;
+  }
+
+  function g2EpCardHTML(ep, opts) {
+    opts = opts || {};
+    const cleared = g2IsCleared(ep.no);
+    const unlocked = g2EpisodeUnlocked(ep.no);
+    const isNext = opts.isNext;
+    const cls = 'orig-g2-ep' + (cleared ? ' cleared' : '') + (unlocked ? '' : ' locked') + (isNext ? ' next-target' : '');
+    const stTxt = !unlocked ? '🔒' : (cleared ? '✔ 클리어' : (isNext ? '▶ 지금 진행' : '도전'));
+    const rw = ep.reward || {};
+    return '<div class="' + cls + '" data-g2-no="' + ep.no + '" data-state="' + (!unlocked ? 'locked' : (cleared ? 'cleared' : (isNext ? 'next' : 'open'))) + '" role="button" tabindex="0">' +
+      '<div class="orig-g2-ep-thumb"><img src="' + MD.Art.url(ep.bossImg) + '" data-art-path="' + esc(ep.bossImg) + '" alt=""></div>' +
+      '<div class="orig-g2-ep-body">' +
+        '<div class="orig-g2-ep-no">' + ep.chapter + '-' + ep.ep + (isNext ? ' <span class="orig-g2-badge next">▶ 지금 진행할 화</span>' : '') + (cleared ? ' <span class="orig-g2-badge ok">✔ 클리어</span>' : '') + (!unlocked ? ' <span class="orig-g2-badge no">🔒 이전 화 클리어 필요</span>' : '') + '</div>' +
+        '<div class="orig-g2-ep-title">' + esc(ep.title) + '</div>' +
+        '<div class="orig-g2-ep-desc">' + esc(ep.bossName) + ' · 🎴 ' + esc(ep.loanName || '대여 덱') + '</div>' +
+        '<div class="orig-g2-ep-chips">' + objectiveChip(ep.objective) + '<span class="orig-g2-rw">💰 ' + fmt(rw.gold || 0) + ' · 💎 ' + (rw.gems || 0) + (rw.card && MD.CARD[rw.card] ? (' · 🃏 ' + esc(MD.CARD[rw.card].name)) : '') + '</span></div>' +
+      '</div>' +
+      '<span class="orig-g2-ep-go">' + stTxt + '</span>' +
+    '</div>';
+  }
+
+  function renderG2List(el) {
+    const unlockedSeries = g2SeriesUnlocked();
+    const cleared = g2Cleared().length;
+    const nextEp = g2Next();
+    const claimed = g2Claimed();
+    const fr = G2_FINAL_REWARD;
+    const frTxt = '💰 ' + fmt(fr.gold) + ' G · 💎 ' + fr.gems + ' · ' + fr.packs.map(function (p) { const pk = (MD.PACK_BY_ID && MD.PACK_BY_ID[p.id]) || {}; return (pk.short || p.id) + ' ×' + p.n; }).join(' · ');
+    const chapters = [1, 2, 3, 4, 5];
+    let html = '<div class="orig-quest" id="orig-g2-list" data-view="g2" data-cleared="' + cleared + '" data-unlocked="' + (unlockedSeries ? '1' : '0') + '" data-claimed="' + (claimed ? '1' : '0') + '">' +
+      '<header class="orig-q-head orig-q-subhead">' +
+        '<button type="button" class="orig-q-back" data-qback="hub" aria-label="퀘스트 허브로">◀</button>' +
+        '<div class="orig-q-head-txt"><div class="orig-q-eyebrow">STORY MODE · 원작 스토리 G2</div><h1 class="orig-q-title">G2 망각의 해안</h1></div>' +
+        hubStaminaHTML() +
+      '</header>';
+    if (!unlockedSeries) {
+      html += '<div class="orig-g2-lockbox" id="orig-g2-locked"><b>🔒 G1 「파르카의 제왕」 20화 완주 시 해금</b><span>현재 G1 ' + g1Cleared().length + '/20 클리어 — G2는 G1의 이야기를 이어갑니다.</span></div>';
+    } else {
+      html += '<div class="orig-q-prog"><span>진행도 <b>' + cleared + '/20</b> 화</span><span class="orig-q-prog-bar"><i style="width:' + Math.round(cleared / 20 * 100) + '%"></i></span></div>';
+      if (nextEp) {
+        html += '<div class="orig-g2-next" id="orig-g2-next" data-g2-next="' + nextEp.no + '" role="button" tabindex="0">' +
+          '<div class="orig-g2-next-txt"><span class="orig-g2-next-lb">▶ 다음 진행 화 · ' + nextEp.chapter + '-' + nextEp.ep + '</span><b>' + esc(nextEp.title) + '</b><span>' + esc(nextEp.bossName) + ' · 🎴 ' + esc(nextEp.loanName) + ' · ⚡' + (nextEp.stamina || 5) + '</span></div>' +
+          '<span class="orig-g2-next-go">대화 시작 ▶</span>' +
+        '</div>';
+      } else {
+        html += '<div class="orig-g2-next done" id="orig-g2-next"><div class="orig-g2-next-txt"><span class="orig-g2-next-lb">🏆 G2 완주</span><b>망각의 해안 — 20화 클리어!</b><span>해안에 기억이 돌아왔습니다. 완주 보상을 챙기세요.</span></div></div>';
+      }
+      if (cleared >= 20 && !claimed) {
+        html += '<div class="orig-g2-final ready" id="orig-g2-final" data-claimed="0"><div class="orig-g2-final-txt"><span class="orig-g2-final-lb">🏆 G2 20화 완주 보상</span><b>' + esc(frTxt) + '</b></div><button type="button" class="orig-g2-claimbtn" id="orig-g2-claim">🏆 받기 ▶</button></div>';
+      } else if (cleared >= 20 && claimed) {
+        html += '<div class="orig-g2-final done" id="orig-g2-final" data-claimed="1"><div class="orig-g2-final-txt"><span class="orig-g2-final-lb">🏆 G2 20화 완주 보상</span><b>✔ 완주 보상 수령 완료</b></div></div>';
+      } else {
+        html += '<div class="orig-g2-final pending" id="orig-g2-final" data-claimed="0"><div class="orig-g2-final-txt"><span class="orig-g2-final-lb">🏆 G2 20화 완주 보상</span><b>' + esc(frTxt) + '</b><span>남은 화 ' + (20 - cleared) + ' — 20화 전 화 클리어 시 수령</span></div></div>';
+      }
+      chapters.forEach(function (ch) {
+        const eps = G2_STORY.filter(function (e) { return e.chapter === ch; });
+        const cc = eps.filter(function (e) { return g2IsCleared(e.no); }).length;
+        html += '<section class="orig-g2-chapter" data-chapter="' + ch + '">' +
+          '<div class="orig-g2-ch-head"><b>' + esc(G2_CHAPTERS[ch]) + '</b><span>' + cc + '/' + eps.length + '</span></div>' +
+          '<div class="orig-g2-ep-list">' + eps.map(function (e) { return g2EpCardHTML(e, { isNext: nextEp && nextEp.no === e.no }); }).join('') + '</div>' +
+        '</section>';
+      });
+    }
+    html += '</div>';
+    el.innerHTML = html;
+    el.onclick = function (e) {
+      const t = e.target.closest ? e.target.closest('[data-qback],[data-qstamina],[data-g2-no],#orig-g2-next,#orig-g2-claim') : null;
+      if (!t) return;
+      clickSfx();
+      if (t.dataset.qstamina) { openStaminaModal(); return; }
+      if (t.dataset.qback === 'hub') { questView = 'hub'; renderStoryTab(); return; }
+      if (t.id === 'orig-g2-claim') { claimG2AndShow(); return; }
+      let no = null;
+      if (t.getAttribute('data-g2-no')) no = Number(t.getAttribute('data-g2-no'));
+      else if (t.id === 'orig-g2-next' && t.dataset.g2Next) no = Number(t.dataset.g2Next);
+      if (no) openG2Episode(no);
+    };
+  }
+
   function Packs() { return MD.Packs; }
 
   /* ============================================================
@@ -1266,6 +2077,13 @@
   function renderHub(el) {
     const clearedG1 = g1Cleared().length;
     const nextEp = g1Next();
+    const g2Open = g2SeriesUnlocked();
+    const clearedG2 = g2Cleared().length;
+    const nextEp2 = g2Next();
+    const g2HeroCard = (MD.CARD && MD.CARD['m_merfolk_sise']) ? MD.CARD['m_merfolk_sise'] : null;
+    const g2Hero = g2HeroCard ? MD.Art.cardUrl('m_merfolk_sise') : MD.Art.url('assets/bg/bg_lobby.webp');
+    const g2HeroPath = g2HeroCard ? (g2HeroCard.art || 'assets/cards/m_merfolk_sise.webp') : 'assets/bg/bg_lobby.webp';
+    const g2Sub = !g2Open ? ('20화 · 5챕터 · 🔒 G1 완주 해금 (' + clearedG1 + '/20)') : ('20화 · 5챕터 · ' + clearedG2 + '/20 클리어' + (nextEp2 ? (' · 다음: ' + nextEp2.chapter + '-' + nextEp2.ep + ' ' + nextEp2.title) : ' · 🏆 전 화 클리어!'));
     const C = Core();
     const classicCleared = (C && C.visibleStoryCleared) ? C.visibleStoryCleared() : ((C && C.story) ? C.story.cleared.length : 0);
     const classicTotal = (C && C.visibleStoryTotal) ? C.visibleStoryTotal() : (MD.STORY ? MD.STORY.length : 36);
@@ -1293,6 +2111,18 @@
           '<span class="orig-q-go">입장 ▶</span>' +
         '</button>' +
 
+        '<button type="button" class="orig-q-card orig-q-g1 orig-q-g2' + (g2Open ? '' : ' locked') + '" id="orig-hub-g2" data-go="g2" data-locked="' + (g2Open ? '0' : '1') + '">' +
+          '<img class="orig-q-g1-art" src="' + g2Hero + '" data-art-path="' + esc(g2HeroPath) + '" alt="">' +
+          '<span class="orig-q-g1-shade"></span>' +
+          '<span class="orig-q-g1-body">' +
+            '<span class="orig-q-tag">📖 스토리 모드' + (g2Open ? '' : ' · 🔒 잠김') + '</span>' +
+            '<span class="orig-q-g1-g">G2</span>' +
+            '<span class="orig-q-g1-title">망각의 해안</span>' +
+            '<span class="orig-q-g1-sub">' + esc(g2Sub) + '</span>' +
+          '</span>' +
+          '<span class="orig-q-go">' + (g2Open ? '입장 ▶' : '🔒 잠김') + '</span>' +
+        '</button>' +
+
         '<div class="orig-q-two">' +
           '<button type="button" class="orig-q-card orig-q-draft" id="orig-hub-draft" data-go="draft">' +
             '<span class="orig-q-ico">🎲</span>' +
@@ -1316,7 +2146,7 @@
             '<span class="orig-q-classic-go">▶</span>' +
           '</button>' +
         '</details>' +
-        '<div class="orig-q-foot">원작 「마비노기 듀얼」(2015) G1 파르카의 제왕 · 스토리는 조력자 대여 덱으로, 오늘의 미션은 내 덱으로!</div>' +
+        '<div class="orig-q-foot">원작 「마비노기 듀얼」(2015) G1 파르카의 제왕 · G2 망각의 해안 · 스토리는 조력자 대여 덱으로, 오늘의 미션은 내 덱으로!</div>' +
       '</div>';
     el.onclick = function (e) {
       const b = e.target.closest ? e.target.closest('[data-go],[data-qstamina],#orig-hub-stamina') : null;
@@ -1325,6 +2155,10 @@
       if (b.dataset.qstamina || b.id === 'orig-hub-stamina') { openStaminaModal(); return; }
       const go = b.dataset.go;
       if (go === 'g1') { questView = 'g1'; renderStoryTab(); }
+      else if (go === 'g2') {
+        if (!g2SeriesUnlocked()) { toast('🔒 G1 「파르카의 제왕」 20화를 완주하면 G2가 해금됩니다'); return; }
+        questView = 'g2'; renderStoryTab();
+      }
       else if (go === 'draft') { questView = 'draft'; Draft.ensureInit(); renderStoryTab(); }
       else if (go === 'daily') { questView = 'daily'; renderStoryTab(); }
       else if (go === 'classic') { questView = 'classic'; renderStoryTab(); }
@@ -1533,6 +2367,7 @@
       return;
     }
     if (questView === 'g1') { renderG1List(el); return; }
+    if (questView === 'g2') { renderG2List(el); return; }
     if (questView === 'draft') { renderDraftView(el); return; }
     if (questView === 'daily') { renderDailyView(el); return; }
     renderHub(el);
@@ -1586,9 +2421,13 @@
     view: function () { return questView; },
     openG1Episode: openG1Episode,
     startG1Battle: startG1Battle,
+    openG2Episode: openG2Episode,
+    startG2Battle: startG2Battle,
+    claimG2: claimG2AndShow,
     staminaChipHTML: hubStaminaHTML,
-    /* 테스트·다른 모듈용: 스토리 G1 요약 */
-    g1Progress: function () { return { cleared: g1Cleared(), next: g1Next() ? g1Next().no : null, total: G1_STORY.length }; }
+    /* 테스트·다른 모듈용: 스토리 G1 · G2 요약 */
+    g1Progress: function () { return { cleared: g1Cleared(), next: g1Next() ? g1Next().no : null, total: G1_STORY.length }; },
+    g2Progress: function () { return { cleared: g2Cleared(), next: g2Next() ? g2Next().no : null, total: G2_STORY.length, unlocked: g2SeriesUnlocked(), claimed: g2Claimed() }; }
   };
 
   /* ---------- 화면 이동 시 허브 뷰 초기화 (orig-ui.onShow 래핑) ---------- */

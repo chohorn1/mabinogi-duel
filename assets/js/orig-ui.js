@@ -19,7 +19,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v74';
+  O.VERSION = 'v75';
 
   /* ---------------- v47: 원작 요일 효과 옵션 토글 (기본 OFF · 스토리/PvP 제외) ---------------- */
   O.DAY_KEY = 'md_orig_dayeffect';
@@ -252,7 +252,7 @@
         row('market', IC.market, '거래소', '') +
         row('craft', IC.craft, '카드 조합소', '✦ ' + fmt(w.starlight)) +
       '</div>' +
-      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v74<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
+      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v75<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
   };
 
   function handleSheetAction(act) {
@@ -345,6 +345,7 @@
     const stSub = stInf ? 'GM 무제한' : (stCur >= stMax ? '가득 참' : ('+1 · ' + O.Stamina.fmtMs(stInfo.nextInMs)));
     const stNextMs = stInfo ? (stInfo.nextInMs || 0) : 0;
     const g1Clr = (MD.Orig.G1 && MD.Orig.G1.cleared) ? MD.Orig.G1.cleared().length : 0;
+    const g2Clr = (MD.Orig.G2 && MD.Orig.G2.cleared) ? MD.Orig.G2.cleared().length : 0;
     const attSt = (C && C.attendanceState) ? C.attendanceState() : { day: 0 };
     const mlist = (C && C.missionList) ? C.missionList() : [];
     const claimable = mlist.filter(function (m) { return !m.claimed && m.progress >= m.goal; }).length;
@@ -421,7 +422,7 @@
             '<span class="orig-season-txt">' +
               '<span class="orig-season-g">G1</span>' +
               '<span class="orig-season-title">파르카의 제왕</span>' +
-              '<span class="orig-season-sub">G1 ' + g1Clr + '/20 · 에린 연대기 ' + cleared + '/' + total + ' 클리어 · 퀘스트 ▶</span>' +
+              '<span class="orig-season-sub">G1 ' + g1Clr + '/20 · G2 ' + g2Clr + '/20 · 에린 연대기 ' + cleared + '/' + total + ' · 퀘스트 ▶</span>' +
             '</span>' +
             '<span class="orig-season-go">입장 ▶</span>' +
           '</button>' +

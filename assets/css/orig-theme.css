@@ -2226,3 +2226,75 @@ button.orig-stamina:active{transform:translateY(1px);}
   #screen-battle.orig-battle .hand-zone{padding-top:68px;}
   #screen-battle.orig-battle .hand-strip{padding-bottom:calc(10px + env(safe-area-inset-bottom, 0px));}
 }
+
+/* ============================================================
+   v75 — 원작 G2 「망각의 해안」 20화 (5챕터 · 퀘스트 허브 G2 카드 · G2 목록 · 완주 보상)
+   · G1 「파르카의 제왕」 CSS 를 그대로 이어받고 G2 전용 선택자만 추가 (기존 G1 규칙 무변경)
+   ============================================================ */
+/* ---- 퀘스트 허브: G2 카드 (G1 카드 바로 아래 · 바다빛 테두리) ---- */
+.orig-q-g2{border-color:rgba(120,205,235,.92); background:#0b1a24;}
+.orig-q-g2 .orig-q-g1-art{object-position:center 38%; filter:saturate(1.05) brightness(.84);}
+.orig-q-g2 .orig-q-g1-shade{background:linear-gradient(90deg, rgba(4,13,21,.95) 0%, rgba(4,13,21,.6) 52%, rgba(4,13,21,.1) 100%), linear-gradient(180deg, rgba(0,0,0,.05) 0%, rgba(2,9,15,.8) 100%);}
+.orig-q-g2 .orig-q-tag{color:#9fe6ff;}
+.orig-q-g2 .orig-q-g1-g{color:#c4f1ff; text-shadow:0 2px 0 #062230, 0 0 14px rgba(120,210,255,.55);}
+.orig-q-g2 .orig-q-go{background:linear-gradient(180deg,#d9f5ff,#83d2ef 42%,#2f83a8); border-color:#1a5670; color:#04202c; box-shadow:0 2px 0 #0c3448;}
+.orig-q-g2.locked{filter:grayscale(.5) brightness(.8);}
+.orig-q-g2.locked .orig-q-go{background:linear-gradient(180deg,#cfd6e0,#98a4b5 42%,#5c6779); border-color:#3c4656; color:#1a2130; box-shadow:0 2px 0 #2a3342;}
+
+/* ---- G2 스토리 목록 ---- */
+.orig-g2-lockbox{display:flex; flex-direction:column; gap:3px; padding:12px; border-radius:12px; background:linear-gradient(180deg,#243055,#141b2e); border:1.5px solid rgba(216,178,90,.7); color:#f2ead6; font-size:12px; line-height:1.45; word-break:keep-all; text-align:center;}
+.orig-g2-lockbox b{font-family:var(--f-head); font-size:14px; color:#ffe08a;}
+.orig-g2-lockbox span{font-size:10.5px; color:#cfd6e6;}
+.orig-g2-final{display:flex; align-items:center; gap:8px; width:100%; min-width:0; padding:9px 11px; border-radius:12px; background:linear-gradient(90deg,#0b2634 0%,#14415a 55%,#1d263e 100%); border:1.5px solid rgba(120,205,235,.8); box-shadow:0 3px 9px rgba(0,0,0,.25); color:#fff; box-sizing:border-box;}
+.orig-g2-final.ready{border-color:#ffd76a; box-shadow:0 0 0 2px rgba(255,215,120,.45), 0 4px 12px rgba(0,0,0,.3);}
+.orig-g2-final.done{background:linear-gradient(90deg,#1d263e,#141b2e); border-color:rgba(216,178,90,.55);}
+.orig-g2-final-txt{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px;}
+.orig-g2-final-lb{font-size:10px; font-weight:800; color:#9fe6ff; letter-spacing:.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-g2-final-txt b{font-family:var(--f-num); font-size:11.5px; line-height:1.35; color:#fffbe8; word-break:keep-all;}
+.orig-g2-final-txt span:last-child{font-size:10px; color:#cfd6e6; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-g2-claimbtn{flex:0 0 auto; min-height:36px; padding:5px 11px; border-radius:99px; font-family:var(--f-body); font-size:11.5px; font-weight:800; color:#221605; background:linear-gradient(180deg,#ffe7a0,#f4c964 42%,#b9852a); border:1px solid #7c5a18; box-shadow:0 2px 0 #4a3410; white-space:nowrap;}
+.orig-g2-claimbtn:active{transform:translateY(1px);}
+.orig-g2-next{display:flex; align-items:center; gap:8px; width:100%; min-width:0; padding:10px 11px; border-radius:12px; background:linear-gradient(90deg,#0b3446 0%,#155b78 52%,#1d263e 100%); border:1.5px solid #8fe0ff; box-shadow:0 4px 12px rgba(0,0,0,.35), 0 0 14px rgba(120,205,255,.22); color:#fff; cursor:pointer; box-sizing:border-box;}
+.orig-g2-next.done{background:linear-gradient(90deg,#1d263e,#141b2e); border-color:rgba(216,178,90,.6); cursor:default;}
+.orig-g2-next-txt{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px;}
+.orig-g2-next-lb{font-size:10px; font-weight:800; color:#9fe6ff; letter-spacing:.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-g2-next-txt b{font-family:var(--f-head); font-size:16px; line-height:1.2; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-g2-next-txt span:last-child{font-size:10.5px; color:#e2d9c4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-g2-next-go{flex:0 0 auto; padding:6px 10px; border-radius:99px; font-size:11px; font-weight:800; color:#04202c; background:linear-gradient(180deg,#d9f5ff,#83d2ef 42%,#2f83a8); border:1px solid #1a5670; white-space:nowrap;}
+.orig-g2-chapter{display:flex; flex-direction:column; gap:6px; min-width:0;}
+.orig-g2-ch-head{display:flex; align-items:center; gap:8px; padding:2px 2px 0; min-width:0;}
+.orig-g2-ch-head b{font-family:var(--f-head); font-size:15px; color:#3a2c14; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-g2-ch-head span{margin-left:auto; flex:0 0 auto; font-family:var(--f-num); font-size:11px; font-weight:800; color:#1c5a72; background:#eaf7ff; border:1px solid #7fb9c9; border-radius:99px; padding:1px 7px;}
+.orig-g2-ep-list{display:flex; flex-direction:column; gap:6px; min-width:0;}
+.orig-g2-ep{position:relative; display:flex; align-items:center; gap:8px; min-width:0; padding:7px 8px; border-radius:11px; background:linear-gradient(180deg,#fffaf0,#ede4d0); border:1.5px solid #b99b55; box-shadow:0 2px 5px rgba(40,26,8,.16); cursor:pointer;}
+.orig-g2-ep:active{transform:translateY(1px);}
+.orig-g2-ep.cleared{background:linear-gradient(180deg,#eef6e6,#dbe8cf); border-color:#7fae6a;}
+.orig-g2-ep.locked{opacity:.62; filter:grayscale(.5); cursor:not-allowed;}
+.orig-g2-ep.next-target{border-color:#2d9bc4; box-shadow:0 0 0 2px rgba(140,220,250,.55), 0 3px 9px rgba(12,60,80,.3); background:linear-gradient(180deg,#effbff,#cfeef8);}
+.orig-g2-ep-thumb{flex:0 0 auto; width:46px; height:46px; border-radius:8px; overflow:hidden; border:1.5px solid #2c7288; background:#0b1a24;}
+.orig-g2-ep-thumb img{width:100%; height:100%; object-fit:cover; display:block;}
+.orig-g2-ep-body{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px;}
+.orig-g2-ep-no{display:flex; align-items:center; flex-wrap:wrap; gap:4px; font-family:var(--f-num); font-size:10px; font-weight:800; color:#1c5a72;}
+.orig-g2-badge{font-family:var(--f-body); font-size:9px; font-weight:800; padding:0 5px; border-radius:99px; white-space:nowrap;}
+.orig-g2-badge.next{background:linear-gradient(180deg,#d9f5ff,#83d2ef); color:#04202c; border:1px solid #1a5670;}
+.orig-g2-badge.ok{background:#3f7a46; color:#fff;}
+.orig-g2-badge.no{background:#6b6356; color:#f3eee2;}
+.orig-g2-ep-title{font-family:var(--f-head); font-size:14px; line-height:1.2; color:#241c10; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-g2-ep-desc{font-size:10px; color:#6f6450; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-g2-ep-chips{display:flex; align-items:center; flex-wrap:wrap; gap:4px; min-width:0;}
+.orig-g2-obj{font-size:9.5px; font-weight:800; color:#7a2d12; background:#ffe8cf; border:1px solid #d79a5a; border-radius:99px; padding:0 6px; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis;}
+.orig-g2-obj.none{color:#3f5b7a; background:#e2ecf7; border-color:#8fb0d0;}
+.orig-g2-rw{font-family:var(--f-num); font-size:9.5px; color:#5c4e36; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;}
+.orig-g2-ep-go{flex:0 0 auto; font-size:10px; font-weight:800; color:#3a2c14; padding:3px 7px; border-radius:99px; background:#fff7e2; border:1px solid #b99b55; white-space:nowrap;}
+
+@media (max-width:380px){
+  .orig-g2-ep-thumb{width:40px; height:40px;}
+  .orig-g2-ep-title{font-size:13px;}
+  .orig-g2-ep-go{font-size:9px; padding:2px 6px;}
+  .orig-g2-final-txt b{font-size:10.5px;}
+}
+@media (min-width:600px){
+  .orig-g2-ep-title{font-size:15px;}
+  .orig-g2-ep-thumb{width:54px; height:54px;}
+  .orig-g2-final-txt b{font-size:13px;}
+}

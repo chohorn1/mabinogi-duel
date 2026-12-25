@@ -1,4 +1,4 @@
-/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v79)
+/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v80)
    · 페이지 이동(navigate)과 .html · .js · .css · .webmanifest: 네트워크 우선.
      fetch(req, { cache: 'no-cache' }) 로 서버에 재확인 → 성공 시 캐시 갱신, 오프라인 실패 시에만 캐시 폴백.
    · 이미지(.webp · .png · .jpg · .jpeg · .svg): 캐시 우선(빠른 로딩 · 용량 절약).
@@ -31,10 +31,11 @@
    · v77: 🌅 2027 신년 이벤트 — 특별 신화 「새해의 여명」(data.js · core.js · dom.js · screens2.js · orig-ui.js · orig-arena.js · orig-forge.js · orig-quest.js · orig-social.js · style.css · orig-theme.css · assets/cards/l_newyear_dawn.webp · 미니 cards-art-o.js append · index.html · app.py) — eventOnly 이벤트 한정 1장(513→514장) · 코스트 3/3/4 · 공 5/7/9 · 체 16/21/26 · 수호 + 등장 시 내 크리처 모두 3/4/5 회복(entry healAllAllyCreatures) + 매 내 턴 시작 시 빛 +1(turnRes L+1) · 로비 2단 이벤트 스트립(크리스마스 + 신년 배너·수령 완료 칩, 로비 한 화면 수납 유지) — CACHE 이름만 v77 로 올림(정책 변화 없음).
    · v78: 🃏 v78 대전 카드 크기 확대 — 손패 5~8장 카드 폭 +14%(25.5vw≈100px@393) · 겹침(--hm) 화면 폭 자동 계산(가로 스크롤 0) · .card.selected translateY(-13px) scale(1.08) 복원 · hand-zone 예약 슬롯 48px + hand-strip 상단 여백 31px(선택 카드 잘림 0 · .sel-bar 겹침 0 · 손패/보드 Δ0.00px 유지)(orig-theme.css · style.css · index.html · app.py) — CACHE 이름만 v78 로 올림(정책 변화 없음).
    · v79: 📢 이벤트 통합 슬라이드 공지(orig-ui.js · orig-theme.css · orig-arena/orig-social/orig-forge/orig-quest O.VERSION · screens2.js · index.html · app.py) — 로비 첫 진입 1회 자동 표시(3장 슬라이드: 🏆 주간 아레나 · 🎄 성탄의 약속 · 🌅 새해의 여명 · 터치 스와이프 + 화살표 + 점 · 오늘 하루 보지 않기 md_event_notice_hide_date · ✕ 닫기 · 로비 공지 티커 '📢 이벤트' 재오픈) — CACHE 이름만 v79 로 올림(정책 변화 없음).
+   · v80: 🃏 일일 50장 추가(514→564장 · data.js · assets/cards/*.webp 50장 · 미니 cards-art-o.js append 50키 · index.html · app.py) — 신규 주문 16종 SPELL_CAT_MAP/SPELL_TYPE_MAP 등록 · MD.TAG_MAP.card_tags 26키 · 미니 75파일 유지 · CACHE 이름만 v80 으로 올림(정책 변화 없음).
    · install: addAll 에 cache:'reload'(HTTP 캐시 우회) + skipWaiting() / activate: 구버전 mabinogi-duel-* 캐시 전부 삭제 + clients.claim()
    · /api/* 는 페이지 안의 web-api.js(fetch 가로채기)가 처리하므로 여기까지 오지 않는다.
    · 파일을 고쳐 다시 배포할 때는 아래 CACHE 이름의 버전을 올려 주세요. */
-const CACHE = 'mabinogi-duel-v79';
+const CACHE = 'mabinogi-duel-v80';
 const CACHE_PREFIX = 'mabinogi-duel-';
 const CORE = [
   './',

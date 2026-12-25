@@ -598,6 +598,7 @@ window.MD = window.MD || {};
     id: 'm_mirror_mage', name: '거울 마법사 미라', attr: 'M', type: 'creature', rarity: 'common',
     lore: '거울 속의 그녀가 눈을 깜빡이면, 적의 주문이 거꾸로 되돌아간다.',
     evolveOnHeroLevel: 2, evolveTo: 'm_mage_miri',
+    magicHitTransformTo: 'm_mage_miri', magicHitReason: '마법 반사',
     lv: [
       { cost: 2, atk: 1, hp: 3, kw: ['mres:2'], text: '마법 내성 2' },
       { cost: 4, atk: 2, hp: 5, kw: ['mres:2'], entry: [{ op: 'addRes', attr: 'M', v: 1 }], text: '마법 내성 2. 등장: 마나 +1.' },
@@ -1595,6 +1596,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'd_witch_jaina', name: '마녀:제이나', attr: 'D', type: 'creature', rarity: 'epic', pack: 'G1',
     lore: '저주받은 인형들을 거느린 마녀. 그녀가 노래를 부르면 전장의 생기가 뭉텅뭉텅 깎인다.',
+    cycleTurns: 2, cycleTransformTo: 'd_witch_jegenoa', cycleReason: '밤의 변신',
     lv: [
       {"cost": 4, "atk": 1, "hp": 4, "kw": [], "turnAoeEnemy": 1, "turnRes": {"attr": "D", "v": 1}, "text": "매 내 턴 종료 시 모든 적 크리처에게 1 피해. 매 내 턴 시작 시 어둠 +1.", "def": 0},
       {"cost": 5, "atk": 2, "hp": 6, "kw": [], "turnAoeEnemy": 2, "turnRes": {"attr": "D", "v": 1}, "text": "매 내 턴 종료 시 모든 적 크리처에게 2 피해. 매 내 턴 시작 시 어둠 +1.", "def": 0},
@@ -1833,6 +1835,7 @@ window.MD = window.MD || {};
     id: 'd_curse_doll', name: '저주인형', attr: 'D', type: 'creature', rarity: 'rare', pack: 'G2',
     lore: '바늘을 꽂을 때마다 누군가 비명을 지른다. 인형을 부수면 저주는 되돌아간다.',
     evolveOnHeroLevel: 2, evolveTo: 'd_ghost_tracker',
+    ageTurns: 2, ageTransformTo: 'd_ghost_tracker', ageReason: '저주 각성',
     lv: [
       {"cost": 2, "atk": 0, "hp": 3, "kw": [], "thorns": 2, "text": "가시: 공격받을 때 공격자에게 2 피해.", "def": 0},
       {"cost": 3, "atk": 0, "hp": 5, "kw": [], "thorns": 2, "text": "가시: 공격받을 때 공격자에게 2 피해.", "def": 0},
@@ -1862,6 +1865,7 @@ window.MD = window.MD || {};
     id: 'n_slime', name: '슬라임', attr: 'N', type: 'creature', rarity: 'rare', pack: 'G1',
     lore: '칼로 베면 두 동강이 나서, 두 마리가 된다. 그게 더 귀찮아진다.',
     evolveOnHeroLevel: 2, evolveTo: 'n_king_mandrake',
+    magicHitTransformTo: 'n_king_mandrake', magicHitReason: '마력 반응',
     lv: [
       {"cost": 3, "atk": 1, "hp": 3, "kw": [], "death": [{"op": "summonToken", "token": "tok_slime", "count": 1}], "text": "유언: 빈 칸에 1/1 슬라임 1마리 소환.", "def": 0},
       {"cost": 4, "atk": 1, "hp": 5, "kw": [], "death": [{"op": "summonToken", "token": "tok_slime", "count": 1}], "text": "유언: 빈 칸에 1/1 슬라임 1마리 소환.", "def": 0},
@@ -2844,6 +2848,7 @@ window.MD = window.MD || {};
     id: 'n_boar', name: '멧돼지', attr: 'N', type: 'creature', rarity: 'common', pack: 'G1',
     lore: "엄니를 세운 야생 멧돼지. 숲길을 지키는 든든한 앞잡이다.",
     evolveOnHeroLevel: 2, evolveTo: 'n_horn_boar',
+    ageTurns: 2, ageTransformTo: 'n_horn_boar', ageReason: '성장',
     lv: [
       {"cost": 2, "atk": 2, "hp": 4, "def": 0, "kw": [], "text": "—"},
       {"cost": 3, "atk": 3, "hp": 5, "def": 0, "kw": [], "text": "—"},
@@ -3033,6 +3038,7 @@ window.MD = window.MD || {};
     id: 'g_mud', name: '머드', attr: 'G', type: 'creature', rarity: 'common', pack: 'G1',
     lore: "머드 부족의 평범한 전사. 진흙을 뒤집어쓰고도 씩씩하게 창을 든다.",
     evolveOnHeroLevel: 2, evolveTo: 'g_mud_pyromancer',
+    magicHitTransformTo: 'g_magma_monster', magicHitReason: '마력 폭주',
     lv: [
       {"cost": 1, "atk": 2, "hp": 2, "def": 0, "kw": [], "text": "—"},
       {"cost": 2, "atk": 3, "hp": 4, "def": 0, "kw": [], "text": "—"},
@@ -3271,6 +3277,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'l_merna', name: '요부:메르나', attr: 'L', type: 'creature', rarity: 'epic', pack: 'G2',
     lore: "빛나는 미소로 적의 시선을 사로잡은 뒤, 상대의 생기를 빨아들여 스스로를 치유하는 요부.",
+    cycleTurns: 3, cycleTransformTo: 'l_dancer', cycleReason: '가면의 춤',
     lv: [
       {"cost": 3, "atk": 3, "hp": 4, "def": 0, "kw": ["vamp"], "turnHealHero": 1, "text": "흡혈. 매 내 턴 시작 시 내 영웅 1 회복."},
       {"cost": 4, "atk": 4, "hp": 6, "def": 1, "kw": ["vamp"], "turnHealHero": 1, "text": "흡혈. 매 내 턴 시작 시 내 영웅 1 회복."},
@@ -3353,6 +3360,7 @@ window.MD = window.MD || {};
     id: 'l_dancer', name: '무희', attr: 'L', type: 'creature', rarity: 'common', pack: 'WNB',
     lore: "축제의 광장에서 춤추는 무희. 화려한 치맛자락이 바람에 휘날린다.",
     evolveOnHeroLevel: 2, evolveTo: 'l_merna',
+    cycleTurns: 3, cycleTransformTo: 'l_merna', cycleReason: '매혹의 춤',
     lv: [
       {"cost": 1, "atk": 2, "hp": 2, "def": 0, "kw": [], "text": "—"},
       {"cost": 2, "atk": 3, "hp": 3, "def": 0, "kw": [], "text": "—"},
@@ -3490,6 +3498,7 @@ window.MD = window.MD || {};
   C.push({
     id: 'd_witch_jegenoa', name: '마녀:제제노아', attr: 'D', type: 'creature', rarity: 'epic', pack: 'G3',
     lore: "무덤에서 카드를 건져 올리는 마녀. 그녀가 주문을 읊을 때마다 묘지의 영혼이 속삭인다.",
+    cycleTurns: 2, cycleTransformTo: 'd_witch_jaina', cycleReason: '달의 변신',
     lv: [
       {"cost": 3, "atk": 2, "hp": 4, "def": 1, "kw": ["mres:1"], "turnRandomEnemy": 1, "death": [{"op": "recallRandom", "n": 1}], "text": "마법 내성 1. 매 내 턴 시작 시 무작위 적 크리처 1명에게 1 피해. 유언: 내 묘지에서 무작위 카드 1장을 손패로 되돌린다."},
       {"cost": 4, "atk": 3, "hp": 6, "def": 1, "kw": ["mres:1"], "turnRandomEnemy": 1, "death": [{"op": "recallRandom", "n": 1}, {"op": "addRes", "attr": "D", "v": 1}], "text": "마법 내성 1. 매 내 턴 시작 시 무작위 적 크리처 1명에게 1 피해. 유언: 내 묘지에서 무작위 카드 1장을 손패로 되돌리고 어둠 +1."},

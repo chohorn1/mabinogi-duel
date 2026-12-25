@@ -88,8 +88,98 @@
   E.fusionRecipe = fusionRecipe;
   function canFuseHand() { return false; }
   E.canFuseHand = canFuseHand;
-  function evolveCardDef() { return null; }
-  function applyEvolutions() { /* v63: 원작 전장 — 레벨업 각성 없음 (no-op) */ }
+
+  function evolveCardDef(def, heroLv) {
+    if (!def || !def.evolveOnHeroLevel || !def.evolveTo) return null;
+    if (heroLv < def.evolveOnHeroLevel) return null;
+    const to = MD.CARD[def.evolveTo];
+    if (!to) return null;
+    return { toId: def.evolveTo, toDef: to };
+  }
+
+  function transformCreature(state, pIdx, lane, toId, reason, extra) {
+    const p = P(state, pIdx); if (!p) return null;
+    const c = p.lanes[lane]; if (!c || !toId) return null;
+    const toDef = MD.CARD[toId]; if (!toDef) return null;
+    if (c.cid === toId) return c;
+    const fromId = c.cid, fromName = c.name;
+    const oldMax = c.maxHp || 1; const oldHp = c.hp || 1;
+    const heroLv = p.lv || 1;
+    const nc = mkCreature(state, pIdx, toId, heroLv, { graveCost: c.graveCost || 0 });
+    // preserve runtime state
+    nc.iid = c.iid; nc.summonedTurn = c.summonedTurn; nc.fresh = c.fresh; nc.attacked = c.attacked;
+    nc.attacksThisTurn = c.attacksThisTurn || 0; nc.firstStrike = !!c.firstStrike;
+    nc.poison = c.poison || 0; nc.silenced = !!c.silenced;
+    nc.turnAge = (c.turnAge || 0);
+    // preserve HP damage proportionally / at least 1
+    const lost = Math.max(0, oldMax - oldHp);
+    nc.hp = Math.max(1, (nc.maxHp || 1) - lost);
+    if (nc.hp > nc.maxHp) nc.hp = nc.maxHp;
+    p.lanes[lane] = nc;
+    emit(state, Object.assign({ t: 'transform', p: pIdx, lane: lane, iid: nc.iid, from: fromId, to: toId, name: nc.name, fromName: fromName, atk: nc.atk, hp: nc.hp, maxHp: nc.maxHp, def: nc.def || 0, reason: reason || 'transform' }, extra || {}));
+    log(state, p.name + ': ' + fromName + ' → ' + nc.name + (reason ? ' (' + reason + ')' : ''));
+    return nc;
+  }
+
+  function applyTurnTransforms(state, pIdx) {
+    const p = P(state, pIdx); if (!p) return;
+    for (let lane = 0; lane < 5; lane++) {
+      const c = p.lanes[lane]; if (!c || c.isToken) continue;
+      const def = MD.CARD[c.cid]; if (!def) continue;
+      // cyclic transform (e.g. day/night witch)
+      if (def.cycleTransformTo && (def.cycleTurns || 2) > 0) {
+        c.turnAge = (c.turnAge || 0) + 1;
+        if (c.turnAge >= (def.cycleTurns || 2)) {
+          c.turnAge = 0;
+          transformCreature(state, pIdx, lane, def.cycleTransformTo, def.cycleReason || 'cycle');
+          continue;
+        }
+      }
+      // age transform (one-way after N turns)
+      if (def.ageTransformTo && (def.ageTurns || 0) > 0) {
+        c.turnAge = (c.turnAge || 0) + 1;
+        if (c.turnAge >= def.ageTurns) {
+          transformCreature(state, pIdx, lane, def.ageTransformTo, def.ageReason || 'age');
+          continue;
+        }
+      }
+    }
+  }
+  E.applyTurnTransforms = applyTurnTransforms;
+
+  function applyEvolutions(state, pIdx, reason) {
+    const p = P(state, pIdx); if (!p) return;
+    const heroLv = p.lv || 1;
+    // hand
+    for (let i = 0; i < p.hand.length; i++) {
+      const h = p.hand[i]; if (!h) continue;
+      const def = MD.CARD[h.id]; const ev = evolveCardDef(def, heroLv);
+      if (!ev) continue;
+      const fromId = h.id, fromName = def.name;
+      h.id = ev.toId;
+      emit(state, { t: 'evolve', p: pIdx, where: 'hand', iid: h.iid, from: fromId, to: ev.toId, name: ev.toDef.name, fromName: fromName, reason: reason || 'levelup' });
+      log(state, p.name + ': ' + fromName + ' → ' + ev.toDef.name + ' 각성!');
+    }
+    // field
+    for (let lane = 0; lane < 5; lane++) {
+      const c = p.lanes[lane]; if (!c || c.isToken) continue;
+      const def = MD.CARD[c.cid]; const ev = evolveCardDef(def, heroLv);
+      if (!ev) continue;
+      const fromId = c.cid, fromName = c.name;
+      const oldMax = c.maxHp || 1; const oldHp = c.hp || 1;
+      const nc = mkCreature(state, pIdx, ev.toId, heroLv, { graveCost: c.graveCost || 0 });
+      // preserve runtime state
+      nc.iid = c.iid; nc.summonedTurn = c.summonedTurn; nc.fresh = c.fresh; nc.attacked = c.attacked;
+      nc.poison = c.poison || 0; nc.silenced = !!c.silenced;
+      // preserve HP damage proportionally
+      const lost = Math.max(0, oldMax - oldHp);
+      nc.hp = Math.max(1, (nc.maxHp || 1) - lost);
+      if (nc.hp > nc.maxHp) nc.hp = nc.maxHp;
+      p.lanes[lane] = nc;
+      emit(state, { t: 'evolve', p: pIdx, where: 'field', lane: lane, iid: nc.iid, from: fromId, to: ev.toId, name: nc.name, fromName: fromName, atk: nc.atk, hp: nc.hp, maxHp: nc.maxHp, def: nc.def || 0, reason: reason || 'levelup' });
+      log(state, p.name + ': ' + fromName + ' → ' + nc.name + ' 각성! (' + (lane+1) + '번 레인)');
+    }
+  }
   E.applyEvolutions = applyEvolutions;
   function mkCreature(state, ownerIdx, id, lv, opts) {
     opts = opts || {};
@@ -103,7 +193,7 @@
       /* v63: 변종 카드 표시 (배지·로그용) — null 이면 기본 카드 */
       variant: def.variant || null, baseId: def.baseId || null, baseName: def.name,
       kw: { guard: false, rush: false, vamp: false, pierce: false, ignoreGuard: false, ambush: false },
-      regen: 0, mres: 0, reborn: 0, rebornUsed: false, poison: 0, silenced: false, poisonImmune: false,
+      regen: 0, mres: 0, reborn: 0, rebornUsed: false, poison: 0, silenced: false, poisonImmune: false, turnAge: 0,
       /* v24: 광란(필드마법) · 마검 광란 · 2회 공격 · 연사 · 방어 무시 · 턴 성장 · 턴 종료 광역 */
       frenzy: 0, bladeFrenzy: null, doubleStrike: false, multiHitNum: 1, ignoreDef: false, turnAtkGrow: 0, turnDefGrow: 0, turnAoeEnemy: 0,
       /* v37 시너지 확장팩 크리처 패시브 */
@@ -848,6 +938,13 @@
     if (opts.magic && c.spellReflect && c.hp > 0 && !c.silenced) {
       emit(state, { t: 'spellReflect', p: ownerIdx, lane, amount: c.spellReflect, name: c.name });
       damageHero(state, ownerIdx ^ 1, c.spellReflect, { magic: true });
+    }
+    /* 선택 카드 전용: 마법 피해를 받고 살아 있으면 변신 */
+    if (opts.magic && c.hp > 0) {
+      const def = MD.CARD[c.cid];
+      if (def && def.magicHitTransformTo) {
+        transformCreature(state, ownerIdx, lane, def.magicHitTransformTo, def.magicHitReason || 'magicHit');
+      }
     }
     return Math.min(amt, Math.max(0, before));
   }
@@ -2510,6 +2607,7 @@
       /* v47: 특수 조건 — 상대(적) 턴 종료로 1라운드 경과 */
       if (state.obj && atkP === (state.obj.owner ^ 1)) state.obj.rounds += 1;
       applyTurnStart(state, state.active, false);
+      applyTurnTransforms(state, state.active);
       emit(state, { t: 'turnStart', p: state.active, turn: state.turn, actions: P(state, state.active).actionsLeft });
       if (state.obj && state.winner == null) checkObjective(state);
     }

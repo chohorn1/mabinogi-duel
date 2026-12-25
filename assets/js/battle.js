@@ -1395,9 +1395,10 @@
         const pos = laneCenter(ev.p, ev.lane);
         FX.ring(pos.x, pos.y, '#b56bff', 150);
         FX.burst(pos.x, pos.y, { count: 14, color: ['#b56bff', '#c9a8ff', '#fff'], speed: 4.5, size: 3, life: .6, shape: 'star' });
-        FX.floatNum(pos.x, pos.y - 16, '변신!', 'magic');
+        FX.floatNum(pos.x, pos.y - 16, ev.reason === 'magicHit' ? '마법 변신!' : (ev.reason === 'age' ? '성장!' : '변신!'), 'magic');
+        popInCardAt(ev.p, ev.lane, ev.to, P(ev.p).lv, false, { name: ev.name, attr: (MD.CARD[ev.to]||{}).attr, art: MD.Art.card(ev.to), atk: ev.atk, hp: ev.hp, def: ev.def||0 });
         AU.magic();
-        await sleep(220);
+        await sleep(260);
         break;
       }
       case 'evolve': {

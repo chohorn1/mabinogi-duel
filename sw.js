@@ -1,4 +1,4 @@
-/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v85)
+/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v86)
    · 페이지 이동(navigate)과 .html · .js · .css · .webmanifest: 네트워크 우선.
      fetch(req, { cache: 'no-cache' }) 로 서버에 재확인 → 성공 시 캐시 갱신, 오프라인 실패 시에만 캐시 폴백.
    · 이미지(.webp · .png · .jpg · .jpeg · .svg): 캐시 우선(빠른 로딩 · 용량 절약).
@@ -37,10 +37,11 @@
    · v83: 🃏 일일 50장 추가(574→624장 · data.js · assets/cards/*.webp 50장 · 미니 cards-art-o.js append 50키 · index.html · app.py) — 신규 주문 14종 SPELL_CAT_MAP/SPELL_TYPE_MAP 등록 · MD.TAG_MAP.card_tags 33키 · 매복 5장 · 필드 결계 5장 · 미니 75파일 유지 · CACHE 이름만 v83 으로 올림(정책 변화 없음).
    · v84: 🃏 일일 50장 추가(624→674장 · data.js · assets/cards/*.webp 50장 · 미니 cards-art-o.js append 50키 · index.html · app.py) — 신규 주문 14종 SPELL_CAT_MAP/SPELL_TYPE_MAP 등록 · MD.TAG_MAP.card_tags 36키 · 매복 7장 · 필드 결계 5장 · 미니 75파일 유지 · CACHE 이름만 v84 로 올림(정책 변화 없음).
    · v85: 🃏 일일 50장 추가(674→724장 · data.js · assets/cards/*.webp 50장 · 미니 cards-art-o.js append 50키 · index.html · app.py) — 미사용 원작 33장 + 오리지널 17장(속성별 10장) · 신규 주문 14종 SPELL_CAT_MAP/SPELL_TYPE_MAP 등록 · MD.TAG_MAP.card_tags 39키 · 매복 6장 · 필드 결계 4장 · 미니 75파일 유지 · CACHE 이름만 v85 로 올림(정책 변화 없음).
+   · v86: 🃏 일일 50장 추가(724→774장 · data.js · assets/cards/*.webp 50장 · 미니 cards-art-p.js append 50키 · index.html · app.py) — 미사용 원작 30장(G10·L10·D10) + 오리지널 20장(M10·N10 · 속성별 10장) · 신규 주문 16종 SPELL_CAT_MAP/SPELL_TYPE_MAP 등록 · MD.TAG_MAP.card_tags 50키 · 매복 5장 · 필드 결계 5장 · 미니 76파일 유지 · CACHE 이름만 v86 로 올림(정책 변화 없음).
    · install: addAll 에 cache:'reload'(HTTP 캐시 우회) + skipWaiting() / activate: 구버전 mabinogi-duel-* 캐시 전부 삭제 + clients.claim()
    · /api/* 는 페이지 안의 web-api.js(fetch 가로채기)가 처리하므로 여기까지 오지 않는다.
    · 파일을 고쳐 다시 배포할 때는 아래 CACHE 이름의 버전을 올려 주세요. */
-const CACHE = 'mabinogi-duel-v85';
+const CACHE = 'mabinogi-duel-v86';
 const CACHE_PREFIX = 'mabinogi-duel-';
 const CORE = [
   './',

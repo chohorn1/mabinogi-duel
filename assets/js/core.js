@@ -451,6 +451,31 @@
     S.set(Core.XMAS_GIFT_KEY, { claimed: true, at: at, card: Core.XMAS_GIFT_CARD });
     return { ok: true, card: def, id: Core.XMAS_GIFT_CARD, isNew: !!res.isNew, starlight: res.starlight || 0, count: Core.owned[Core.XMAS_GIFT_CARD] || 0 };
   };
+  /* ---------- v77: 🌅 2027 신년 이벤트 — 특별 신화 「새해의 여명」 1장 지급 ----------
+     · localStorage['md_newyear_2027_gift'] 플래그가 없으면 로비 신년 이벤트 배너에서 1장 수령(자동 지급 아님).
+     · newyearGiftClaimed()   — 이미 수령했는지 (true 또는 { claimed:true } 둘 다 인정)
+     · canClaimNewyearGift()  — 아직 안 받았으면 true
+     · claimNewyearGift()     — l_newyear_dawn 1장 지급 + md_newyear_2027_gift 저장 (재호출·재로딩 시 중복 지급 0)
+     · xmas 패턴 그대로 · Core.addCard 만 사용 · md_ 접두사라 v34 백업에도 자동 포함된다. */
+  Core.NEWYEAR_GIFT_KEY = 'md_newyear_2027_gift';
+  Core.NEWYEAR_GIFT_CARD = 'l_newyear_dawn';
+  Core.newyearGiftClaimed = function () {
+    let v = null;
+    try { v = S.get(Core.NEWYEAR_GIFT_KEY, null); } catch (e) { v = null; }
+    if (v === true) return true;
+    return !!(v && typeof v === 'object' && v.claimed);
+  };
+  Core.canClaimNewyearGift = function () { return !Core.newyearGiftClaimed(); };
+  Core.claimNewyearGift = function () {
+    if (Core.newyearGiftClaimed()) return { ok: false, error: 'already' };
+    const def = MD.CARD[Core.NEWYEAR_GIFT_CARD];
+    if (!def) return { ok: false, error: 'no_card' };
+    const res = Core.addCard(Core.NEWYEAR_GIFT_CARD);
+    let at = '';
+    try { at = new Date().toISOString(); } catch (e) { at = ''; }
+    S.set(Core.NEWYEAR_GIFT_KEY, { claimed: true, at: at, card: Core.NEWYEAR_GIFT_CARD });
+    return { ok: true, card: def, id: Core.NEWYEAR_GIFT_CARD, isNew: !!res.isNew, starlight: res.starlight || 0, count: Core.owned[Core.NEWYEAR_GIFT_CARD] || 0 };
+  };
 
   /* ---------- v26: 🎚️ 스토리 난이도 1~10단계 (localStorage['md_story_diff_level'] · 기본 6단계 ×1.12) ----------
      · storyDiffLevel()      — 저장된 단계(1~10), 없으면 기본 6

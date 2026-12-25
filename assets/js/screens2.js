@@ -304,8 +304,8 @@
       c.pack || '',
       /* v58: ⚗️ 공방 전용(forgeOnly) 카드 — '공방' / '공방 전용' 검색으로 바로 조회 */
       c.forgeOnly ? '공방 전용 공방전용 forgeOnly 공방' : '',
-      /* v66: 🎄 2026 크리스마스 이벤트 한정 — '크리스마스' / '이벤트' / '성탄' 검색으로 바로 조회 */
-      c.eventOnly ? '크리스마스 이벤트 eventOnly xmas 성탄 성탄의 약속' : '',
+      /* v66: 🎄 2026 크리스마스 이벤트 한정 — '크리스마스' / '이벤트' / '성탄' 검색으로 바로 조회 (v77: 「새해의 여명」은 '신년' / '새해' / '여명'으로 조회) */
+      c.eventOnly ? (c.id === 'l_newyear_dawn' ? '신년 이벤트 새해의 여명 2027 newyear eventOnly 새해 복 많이 받으세요' : '크리스마스 이벤트 eventOnly xmas 성탄 성탄의 약속') : '',
       /* v71: 🏆 아레나 주간 랭킹 한정 — '아레나' / '제왕' 검색으로 바로 조회 (v76: 「아레나 제왕」) */
       c.arenaOnly ? '아레나 한정 arena arenaOnly 주간 랭킹 아레나 제왕' : ''
     ];
@@ -1712,6 +1712,34 @@
   };
 
   /* ============================================================
+     v77: 🌅 2027 신년 이벤트 — 특별 신화 「새해의 여명」 수령 축하 모달
+     · 로비 이벤트 배너(#orig-newyear-banner) 클릭 → Core.claimNewyearGift() → 이 모달
+     · 이미 받은 뒤 「수령 완료」 칩(#orig-newyear-done)을 누르면 카드 상세를 연다.
+     ============================================================ */
+  S.openNewyearGift = function (res) {
+    const got = res || Core.claimNewyearGift();
+    if (!got.ok) {
+      if (got.error === 'already') { UI.toast('🌅 새해의 여명은 이미 받았습니다'); }
+      return got;
+    }
+    try { AU.reveal('hero'); } catch (e) { }
+    const bigCard = UI.cardEl('l_newyear_dawn', { lv: 1, w: 'clamp(190px, 54vw, 240px)' }).outerHTML;
+    UI.modal(`<div class="newyear-gift-celebration" id="newyear-gift-modal" data-newyear-claimed="1">` +
+      `<div class="newyear-glow" aria-hidden="true">🌅 ✨ 🎆 ✨ 🌅</div>` +
+      `<h3>🌅 2027 새해의 여명!</h3>` +
+      `<div class="newyear-gift-sub">특별 신화 카드 <b>「새해의 여명」</b>을 받았습니다</div>` +
+      `<div class="newyear-gift-card">${bigCard}</div>` +
+      `<div class="newyear-gift-desc">수호 · 등장: 내 크리처 모두 3 회복 · 매 내 턴 시작 시 빛 +1<br>2027년 새해, 복 많이 받으세요!</div>` +
+      `<div class="newyear-gift-note">이벤트 한정 카드 1장이 내 보유 카드에 추가되었습니다.</div>` +
+      `<div class="modal-actions"><button type="button" class="btn" id="newyear-gift-detail">🃏 카드 상세 보기</button><button type="button" class="btn ghost" id="newyear-gift-close">확인</button></div>` +
+    `</div>`, { cls: 'newyear-gift-modal', onMount: (m) => {
+      const d = m.querySelector('#newyear-gift-detail'); if (d) d.onclick = () => { try { AU.click(); } catch (e) { } UI.showCardDetail('l_newyear_dawn', { curLv: 1 }); };
+      const c = m.querySelector('#newyear-gift-close'); if (c) c.onclick = () => { UI.closeModal(); try { if (UI.current === 'lobby' || UI.current === 'profile') UI.refresh(); } catch (e) { } };
+    } });
+    return got;
+  };
+
+  /* ============================================================
      v34: 📦 데이터 백업 · 복원 (기기 이동) — 프로필 카드 헬퍼
      · Core.exportSaveData() 의 MD34:… 코드/JSON 파일을 다른 기기로 옮겨
        닉네임·레벨·스토리·카드·재화·덱·난이도·GM 잠금 해제 상태를 100% 그대로 복원한다.
@@ -2074,7 +2102,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v76' : 'app v76'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v77' : 'app v77'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */

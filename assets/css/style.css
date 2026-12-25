@@ -2521,6 +2521,51 @@ img{display:block; -webkit-user-drag:none;}
 .xmas-gift-note{font-size:11.5px; color:var(--dim); margin:6px 0 12px;}
 .xmas-gift-celebration .modal-actions{width:100%; justify-content:center;}
 
+/* ============================================================
+   v77 🌅 2027 신년 이벤트 — 특별 신화 「새해의 여명」
+   카드 씰 · 배지 · 상세 획득처 박스 · 수령 축하 모달 (미드나이트 네이비 · 여명 골드)
+   ============================================================ */
+.card > .newyear-event-seal{
+  position:absolute; left:3.2cqw; top:30.4cqw; z-index:15;
+  display:inline-flex; align-items:center; gap:.35cqw; max-width:calc(100% - 6.4cqw);
+  font-family:var(--f-body); font-weight:900; font-size:3.05cqw; line-height:1.1; letter-spacing:-.01em;
+  padding:.5cqw 1.55cqw; border-radius:99cqw; color:#fff6dc; white-space:nowrap;
+  background:linear-gradient(180deg,#2f57a8,#1c3274 55%,#0f1d46);
+  border:.3cqw solid #ffd76a;
+  box-shadow:0 .45cqw 1cqw rgba(0,0,0,.65), 0 0 1.3cqw rgba(255,190,90,.55);
+  pointer-events:none;
+}
+.newyear-badge{
+  display:inline-flex; align-items:center; gap:.35em; padding:.28em .8em; border-radius:99px;
+  font-family:var(--f-head); font-weight:800; font-size:12px; letter-spacing:.02em; line-height:1.1;
+  color:#fff6dc; background:linear-gradient(90deg,#1c3274,#2f57a8 48%,#1c3274);
+  border:1px solid #ffd76a; box-shadow:0 0 10px rgba(255,190,90,.45), inset 0 1px 0 rgba(255,255,255,.25);
+  white-space:nowrap;
+}
+.newyear-badge.sm{font-size:10.5px; padding:.2em .62em;}
+.detail-excl-box.newyear-excl-box{
+  background:linear-gradient(135deg, rgba(47,87,168,.20), rgba(255,215,106,.18) 52%, rgba(20,40,92,.20));
+  border-color:rgba(255,215,106,.6); box-shadow:inset 0 1px 0 rgba(255,255,255,.14), 0 0 14px rgba(120,170,255,.24);
+}
+.detail-excl-box.newyear-excl-box .dex-note b{color:#ffe3a0;}
+.modal.orig-card-detail .detail-excl-box.newyear-excl-box{background:#eef2fb; border-color:#b99b55; box-shadow:none;}
+.modal.orig-card-detail .detail-excl-box.newyear-excl-box .dex-main{color:#1c2f5e;}
+.modal.orig-card-detail .detail-excl-box.newyear-excl-box .dex-note{color:#4a4f66;}
+.modal.orig-card-detail .detail-excl-box.newyear-excl-box .dex-note b{color:#8b1628;}
+.modal.orig-card-detail .newyear-badge{box-shadow:none;}
+
+/* 🌅 신년 이벤트 수령 축하 모달 */
+.modal.newyear-gift-modal{border:1px solid #ffd76a; box-shadow:0 0 0 1px rgba(255,215,106,.35), 0 18px 50px rgba(0,0,0,.6), 0 0 34px rgba(90,140,240,.45);}
+.newyear-gift-celebration{display:flex; flex-direction:column; align-items:center; text-align:center;}
+.newyear-gift-celebration .newyear-glow{font-size:14px; letter-spacing:.35em; color:#ffd76a; opacity:.95; margin-bottom:2px;}
+.newyear-gift-celebration h3{font-family:var(--f-head); font-size:21px; color:#ffe9b0; margin:2px 0 4px; letter-spacing:.01em;}
+.newyear-gift-sub{font-size:13.5px; color:#f3ead6; margin-bottom:10px;}
+.newyear-gift-sub b{color:#ffd76a;}
+.newyear-gift-card{display:flex; justify-content:center; margin:2px 0 8px;}
+.newyear-gift-desc{font-size:12.5px; line-height:1.55; color:#ffe3a0; font-weight:700;}
+.newyear-gift-note{font-size:11.5px; color:var(--dim); margin:6px 0 12px;}
+.newyear-gift-celebration .modal-actions{width:100%; justify-content:center;}
+
 
 /* ============================================================
    v71 🏆 아레나 주간 서버 전체 랭킹 — 1위 한정 신화 (v76 「아레나 제왕」 이름·일러스트·능력치 교체)

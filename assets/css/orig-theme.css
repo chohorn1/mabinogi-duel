@@ -2043,6 +2043,30 @@ button.orig-stamina:active{transform:translateY(1px);}
 .orig-xmas-done .oxd-txt{flex:1 1 auto; min-width:0; font-size:11.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
 .orig-xmas-done .oxd-go{flex:0 0 auto; font-size:10.5px; color:#ffd76a;}
 
+/* ============================================================
+   v77 🌅 2027 신년 이벤트 — 크리스마스와 나란히 2단 이벤트 스트립
+   (행 높이 46px = v66 크리스마스 배너 한 줄과 동일 · 수령 완료 칩 44px → v70 로비 한 화면 수납 유지)
+   ============================================================ */
+.orig-event-strip{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px; width:100%; min-width:0;}
+.orig-event-strip .orig-ev-card{display:flex; align-items:center; gap:6px; width:100%; min-width:0; min-height:46px; padding:4px 8px; border-radius:10px; text-align:left; position:relative; overflow:hidden; color:#fff3d8;}
+.orig-event-strip .orig-ev-card::after{content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(115deg, transparent 30%, rgba(255,224,150,.24) 46%, transparent 62%);}
+.orig-event-strip .orig-ev-card:active{transform:translateY(1px);}
+.orig-event-strip .orig-ev-card .oev-ico{position:relative; z-index:1; flex:0 0 auto; font-size:17px; line-height:1;}
+.orig-event-strip .orig-ev-card .oev-body{position:relative; z-index:1; flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px;}
+.orig-event-strip .orig-ev-card .oev-kicker{font-family:var(--f-head); font-size:9.5px; font-weight:800; line-height:1.15; letter-spacing:-.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-event-strip .orig-ev-card .oev-row{display:flex; align-items:center; gap:4px; min-width:0;}
+.orig-event-strip .orig-ev-card .oev-title{flex:0 1 auto; min-width:0; font-family:var(--f-head); font-size:10.5px; font-weight:800; line-height:1.15; letter-spacing:-.02em; color:#fff6dc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 1px 0 rgba(0,0,0,.45);}
+.orig-event-strip .orig-ev-card .oev-go{flex:0 0 auto; font-size:9.5px; font-weight:800; line-height:1.1; color:#3a1a06; background:linear-gradient(180deg,#ffe9a8,#ffc94d); border-radius:99px; padding:2px 6px; box-shadow:0 1px 2px rgba(0,0,0,.3);}
+.orig-event-strip .orig-xmas-banner .oev-kicker{color:#ffd9b8;}
+.orig-event-strip .orig-newyear-banner{background:linear-gradient(90deg,#0e1a3c 0%,#1d3a74 44%,#b0722c 78%,#4a2408 100%); border:1px solid #ffd76a; box-shadow:0 2px 8px rgba(0,0,0,.28), 0 0 16px rgba(120,170,255,.28), inset 0 1px 0 rgba(255,255,255,.18);}
+.orig-event-strip .orig-newyear-banner .oev-kicker{color:#ffe3a0;}
+.orig-event-strip .orig-xmas-done, .orig-event-strip .orig-newyear-done{min-height:44px; opacity:.94; box-shadow:none;}
+.orig-event-strip .orig-xmas-done{background:rgba(60,38,26,.62); border:1px solid rgba(255,215,106,.35); color:#e9dcc0;}
+.orig-event-strip .orig-newyear-done{background:rgba(22,32,58,.68); border:1px solid rgba(255,215,106,.35); color:#e6e9f5;}
+.orig-event-strip .orig-xmas-done .oev-kicker{color:#e9c9a8;}
+.orig-event-strip .orig-newyear-done .oev-kicker{color:#bcd0ff;}
+.orig-event-strip .orig-xmas-done .oev-title, .orig-event-strip .orig-newyear-done .oev-title{font-size:10px; font-weight:700; color:#f2e6c8; text-shadow:none;}
+
 
 /* ============================================================
    v71 🏆 아레나 주간 서버 전체 랭킹 · 주간 특별 보상 (양피지 · 남색 · 금박)

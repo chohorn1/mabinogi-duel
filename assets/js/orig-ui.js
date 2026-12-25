@@ -19,7 +19,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v76';
+  O.VERSION = 'v77';
 
   /* ---------------- v47: 원작 요일 효과 옵션 토글 (기본 OFF · 스토리/PvP 제외) ---------------- */
   O.DAY_KEY = 'md_orig_dayeffect';
@@ -252,7 +252,7 @@
         row('market', IC.market, '거래소', '') +
         row('craft', IC.craft, '카드 조합소', '✦ ' + fmt(w.starlight)) +
       '</div>' +
-      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v76<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
+      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v77<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
   };
 
   function handleSheetAction(act) {
@@ -376,10 +376,16 @@
 
     const ticker = '카드 ' + MD.CARDS.length + ' / 1,000장 · 오늘도 듀얼! · 출석 ' + attSt.day + '/31' + (claimable ? ' · 받을 일일 미션 ' + claimable + '개' : '') + ' · 도감 ' + coll + '/' + MD.CARDS.length;
     /* v66: 🎄 2026 크리스마스 이벤트 — 아직 안 받았으면 금박·레드 배너, 수령 후엔 컴팩트 수령 완료 칩 */
+    /* v77: 🌅 2027 신년 이벤트 — 크리스마스와 나란히 2단 이벤트 스트립(393×793 + safe 59/34 로비 한 화면 수납 유지) */
     const xmasClaimed = !!(C && C.xmasGiftClaimed && C.xmasGiftClaimed());
+    const newyearClaimed = !!(C && C.newyearGiftClaimed && C.newyearGiftClaimed());
     const xmasBannerHTML = xmasClaimed
-      ? '<button type="button" class="orig-xmas-done" id="orig-xmas-done" title="성탄의 약속 카드 상세 보기"><span class="oxd-tag">🎄</span><span class="oxd-txt">크리스마스 이벤트 · 「성탄의 약속」 수령 완료</span><span class="oxd-go">카드 보기 ▶</span></button>'
-      : '<button type="button" class="orig-xmas-banner" id="orig-xmas-banner" aria-label="2026 크리스마스 이벤트 — 특별 신화 성탄의 약속 받기"><span class="oxb-tag">🎄</span><span class="oxb-txt">2026 크리스마스 이벤트 · 특별 신화 「성탄의 약속」 받기</span><span class="oxb-go">받기 ▶</span></button>';
+      ? '<button type="button" class="orig-xmas-done orig-ev-card" id="orig-xmas-done" title="성탄의 약속 카드 상세 보기" aria-label="2026 크리스마스 이벤트 · 「성탄의 약속」 수령 완료 — 카드 보기"><span class="oev-ico">🎄</span><span class="oev-body"><span class="oev-kicker">2026 크리스마스 이벤트</span><span class="oev-row"><span class="oev-title">「성탄의 약속」 수령 완료</span></span></span></button>'
+      : '<button type="button" class="orig-xmas-banner orig-ev-card" id="orig-xmas-banner" aria-label="2026 크리스마스 이벤트 · 특별 신화 「성탄의 약속」 받기"><span class="oev-ico">🎄</span><span class="oev-body"><span class="oev-kicker">2026 크리스마스 이벤트</span><span class="oev-row"><span class="oev-title">「성탄의 약속」</span><span class="oev-go">받기 ▶</span></span></span></button>';
+    const newyearBannerHTML = newyearClaimed
+      ? '<button type="button" class="orig-newyear-done orig-ev-card" id="orig-newyear-done" title="새해의 여명 카드 상세 보기" aria-label="2027 신년 이벤트 · 「새해의 여명」 수령 완료 — 카드 보기"><span class="oev-ico">🌅</span><span class="oev-body"><span class="oev-kicker">2027 신년 이벤트</span><span class="oev-row"><span class="oev-title">「새해의 여명」 수령 완료</span></span></span></button>'
+      : '<button type="button" class="orig-newyear-banner orig-ev-card" id="orig-newyear-banner" aria-label="2027 신년 이벤트 · 특별 신화 「새해의 여명」 받기"><span class="oev-ico">🌅</span><span class="oev-body"><span class="oev-kicker">2027 신년 이벤트</span><span class="oev-row"><span class="oev-title">「새해의 여명」</span><span class="oev-go">받기 ▶</span></span></span></button>';
+    const eventStripHTML = '<div class="orig-event-strip" id="orig-event-strip">' + xmasBannerHTML + newyearBannerHTML + '</div>';
 
     el.innerHTML =
       '<div class="orig-lobby" id="orig-lobby">' +
@@ -430,7 +436,7 @@
         '<section class="orig-paper">' +
           '<div class="orig-paper-inner">' +
             '<div class="orig-ticker" id="orig-ticker"><span class="orig-ticker-tag">공지</span><span class="orig-ticker-track">' + esc(ticker) + '</span></div>' +
-            xmasBannerHTML +
+            eventStripHTML +
             '<button type="button" class="orig-event" id="orig-event-banner">' +
               '<span class="oe-tag">이벤트</span>' +
               '<span class="oe-txt">일일 미션 · 31일 출석 보상' + (claimable ? ' — 받을 보상 ' + claimable + '개!' : ' — 매일 보상을 챙기세요!') + '</span>' +
@@ -471,6 +477,19 @@
       O.renderLobby(el);
     });
     bind('orig-xmas-done', function () { clickSfx(); if (MD.UI && MD.UI.showCardDetail) MD.UI.showCardDetail('l_christmas_promise', { curLv: 1 }); });
+    /* v77: 🌅 2027 신년 이벤트 — 배너 클릭 시 1장 수령 + 축하 모달 → 로비 재렌더(수령 완료 칩으로 축소) */
+    bind('orig-newyear-banner', function () {
+      clickSfx();
+      const res = (C && C.claimNewyearGift) ? C.claimNewyearGift() : { ok: false, error: 'no_api' };
+      if (res && res.ok) {
+        if (MD.Screens && MD.Screens.openNewyearGift) MD.Screens.openNewyearGift(res);
+        else if (MD.UI && MD.UI.toast) MD.UI.toast('🌅 특별 신화 카드 「새해의 여명」을 받았습니다');
+      } else if (MD.UI && MD.UI.toast) {
+        MD.UI.toast(res && res.error === 'already' ? '🌅 새해의 여명은 이미 받았습니다' : '🌅 이벤트 카드를 받을 수 없습니다');
+      }
+      O.renderLobby(el);
+    });
+    bind('orig-newyear-done', function () { clickSfx(); if (MD.UI && MD.UI.showCardDetail) MD.UI.showCardDetail('l_newyear_dawn', { curLv: 1 }); });
     bind('orig-shop-link', function () { clickSfx(); UI().show('shop'); });
     bind('orig-quick-btn', function () { clickSfx(); if (MD.Screens && MD.Screens.openQuickModal) MD.Screens.openQuickModal(); });
     bind('orig-rental-btn', function () { clickSfx(); O.openRentalModal(); });

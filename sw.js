@@ -1,4 +1,4 @@
-/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v77)
+/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v78)
    · 페이지 이동(navigate)과 .html · .js · .css · .webmanifest: 네트워크 우선.
      fetch(req, { cache: 'no-cache' }) 로 서버에 재확인 → 성공 시 캐시 갱신, 오프라인 실패 시에만 캐시 폴백.
    · 이미지(.webp · .png · .jpg · .jpeg · .svg): 캐시 우선(빠른 로딩 · 용량 절약).
@@ -29,10 +29,11 @@
    · v75: 📜 원작 G2 「망각의 해안」 20화(5챕터)(orig-quest.js · orig-ui.js · orig-theme.css · orig-arena.js · orig-forge.js · orig-social.js · screens2.js · index.html · app.py) — G1 완주/GM 해금 · 20화 대화 연출 + 조력자 대여 덱(12장) + 특수 클리어 조건 11종 + 20화 완주 보상(5,000G · 💎200 · 황실 전설 팩 ×1 + 프리미엄 팩 ×2 · 중복 차단 md_g2_claimed) + 퀘스트 허브 G2 카드 · 로비 시즌 배너 G1/G2 진행도 — CACHE 이름만 v75 로 올림(정책 변화 없음).
    · v76: 👑 「아레나 제왕」 일러스트·능력치 교체(data.js · orig-arena.js · screens2.js · style.css · README.md · assets/cards/l_arena_champion.webp · 미니 cards-art-o.js · index.html · app.py) — 아레나 주간 랭킹 1위 한정 신화 l_arena_champion: 이름 「아레나 제왕」 · 홀인원 트로피 일러스트(420×280 WebP 구도 보정 — 이름판이 트로피를 가리지 않음) · 빛(L) 크리처 신화 · 코스트 3 · 공 8/10/12 · 체 18/23/28 · 관통 + 부활 1 + 매 내 턴 시작 시 빛 +1(turnRes L+1) · +1 변종 Lv.4 14/33(코스트 4) 외삽 — CACHE 이름만 v76 으로 올림(정책 변화 없음).
    · v77: 🌅 2027 신년 이벤트 — 특별 신화 「새해의 여명」(data.js · core.js · dom.js · screens2.js · orig-ui.js · orig-arena.js · orig-forge.js · orig-quest.js · orig-social.js · style.css · orig-theme.css · assets/cards/l_newyear_dawn.webp · 미니 cards-art-o.js append · index.html · app.py) — eventOnly 이벤트 한정 1장(513→514장) · 코스트 3/3/4 · 공 5/7/9 · 체 16/21/26 · 수호 + 등장 시 내 크리처 모두 3/4/5 회복(entry healAllAllyCreatures) + 매 내 턴 시작 시 빛 +1(turnRes L+1) · 로비 2단 이벤트 스트립(크리스마스 + 신년 배너·수령 완료 칩, 로비 한 화면 수납 유지) — CACHE 이름만 v77 로 올림(정책 변화 없음).
+   · v78: 🃏 v78 대전 카드 크기 확대 — 손패 5~8장 카드 폭 +14%(25.5vw≈100px@393) · 겹침(--hm) 화면 폭 자동 계산(가로 스크롤 0) · .card.selected translateY(-13px) scale(1.08) 복원 · hand-zone 예약 슬롯 48px + hand-strip 상단 여백 31px(선택 카드 잘림 0 · .sel-bar 겹침 0 · 손패/보드 Δ0.00px 유지)(orig-theme.css · style.css · index.html · app.py) — CACHE 이름만 v78 로 올림(정책 변화 없음).
    · install: addAll 에 cache:'reload'(HTTP 캐시 우회) + skipWaiting() / activate: 구버전 mabinogi-duel-* 캐시 전부 삭제 + clients.claim()
    · /api/* 는 페이지 안의 web-api.js(fetch 가로채기)가 처리하므로 여기까지 오지 않는다.
    · 파일을 고쳐 다시 배포할 때는 아래 CACHE 이름의 버전을 올려 주세요. */
-const CACHE = 'mabinogi-duel-v77';
+const CACHE = 'mabinogi-duel-v78';
 const CACHE_PREFIX = 'mabinogi-duel-';
 const CORE = [
   './',

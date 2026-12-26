@@ -367,6 +367,14 @@
     el.classList.toggle('cleared', !!rd.cleared);
     el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse');
   }
+  /* v92: 🏆 주간 제약 챌린지 배지 — 🏆 제약 챌린지 N/3 · [테마명] (탭하면 테마·조건 요약 토스트) */
+  function challengeBadgeHTML(s) {
+    const ch = s && s.meta && s.meta.challenge; if (!ch) return '';
+    const st = Math.max(1, Math.floor(Number(ch.stage) || 1));
+    const total = Math.max(1, Math.floor(Number(ch.stages) || 3));
+    const nm = ch.themeName || ch.themeId || '제약';
+    return `<span class="orig-challenge-badge${st >= total ? ' final' : ''}" id="orig-challenge-badge" data-stage="${st}" data-stages="${total}" data-theme="${UI.esc(ch.themeId || '')}" data-theme-name="${UI.esc(nm)}" data-week="${UI.esc(ch.weekId || '')}" data-hp="${Math.floor(Number(ch.hp) || 0)}" data-ai="${UI.esc(ch.ai || '')}" role="button" tabindex="0" title="${UI.esc('🏆 주간 제약 챌린지 ' + st + '/' + total + ' · ' + nm + ' — ' + (ch.themeRule || ''))}">🏆 제약 챌린지 ${st}/${total} · ${UI.esc(nm)}</span>`;
+  }
   function expRelicSubtitle(ev) {
     if (!ev) return '';
     const an = a => (MD.ATTRS && MD.ATTRS[a] && MD.ATTRS[a].name) || a;
@@ -631,6 +639,7 @@
           towerRuleBadgeHTML(s) +
           expeditionBadgeHTML(s) +
           raidBadgeHTML(s) +
+          challengeBadgeHTML(s) +
         `</div>` +
         // ---- board (5×2) ----
         `<div class="battle-board">` +
@@ -747,6 +756,15 @@
         const dmg = Math.max(0, Math.floor(Number(rd.dmg) || 0));
         const bossHp = Math.floor(Number(rd.bossHp) || 400);
         UI.toast('👹 주간 거대 보스 ' + (rd.bossName || '') + ' — 남은 ' + left + '턴 · 누적 ' + dmg + '딜 / 보스 HP ' + Math.max(0, Math.floor(Number(P(1 - B.myIdx).hp) || 0)) + ' · ' + (rd.cleared ? '격파!' : '10턴 안에 최대 딜을 노려보세요!'), 3600);
+      } catch (err) { }
+    });
+    bind('orig-challenge-badge', (e) => {
+      if (e) e.stopPropagation();
+      try {
+        const ch = s.meta && s.meta.challenge; if (!ch) return;
+        const st = Math.max(1, Math.floor(Number(ch.stage) || 1));
+        const total = Math.max(1, Math.floor(Number(ch.stages) || 3));
+        UI.toast('🏆 주간 제약 챌린지 ' + st + '/' + total + ' · ' + (ch.themeIcon || '') + ' ' + (ch.themeName || '') + ' — ' + (ch.themeRule || '') + ' · 적 HP ' + Math.max(0, Math.floor(Number(P(1 - B.myIdx).hp) || 0)) + ' · ' + (ch.tier || '') + ' 시험관', 3600);
       } catch (err) { }
     });
     bind('btn-level', onLevel);

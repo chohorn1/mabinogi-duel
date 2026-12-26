@@ -1,5 +1,5 @@
 /* ============================================================
-   마비노기 듀얼: 에린 아레나 — v89~v91 「내 덱 도전」 엔드게임 (orig-endgame.js · MD.Orig.Endgame)
+   마비노기 듀얼: 에린 아레나 — v89~v92 「내 덱 도전」 엔드게임 (orig-endgame.js · MD.Orig.Endgame)
    ------------------------------------------------------------
    · v89 🗼 무한의 탑 (Infinite Tower) — 내 덱(Core.activeDeck()) 전용 끝없는 층별 PvE
      - 층별 결정적 시드(floor * 7919 + 104729 + 89)로 874장 카탈로그에서 AI 덱 생성
@@ -20,17 +20,19 @@
      - 딜 구간 보상 5단계(50/120/220/320/400딜) · 첫 도전 참가 보상 200 G(주간 1회) · 칭호 「👹 거대 보스 토벌자」
      - 주간 서버 전체 딜 랭킹: 웹은 공개 MQTT 허브(hub/raid/{weekId}/{uid} retained), 미니앱은 Flask SQLite(raid_weekly · GET api/raid/rank · POST api/raid/submit)
      - engine.js state.meta.raid 훅: 보스에게 입힌 실제 누적 피해(raidDmg) · 내 턴 카운트 · 10턴 종료 결산(raidSettle · raidTurnLimit) · 보스 레벨업 없음(HP 400 고정)
-   · v92 에서 같은 파일에 제약 챌린지를 이어 붙인다
-     (피클 미니앱 80파일 한도를 넘지 않도록 새 파일을 더 만들지 않는다).
+   · v92 🏆 주간 제약 챌린지 (Weekly Constraint Challenge) — KST ISO 주 시즌 · 매주 제약 테마 6종 로테이션
+     - 실시간 덱 조건 판정(1속성 · 코스트 3 이하 · 주문 6장+ · 크리처 9장+ · 일반·희귀만 · 삼원소 3속성) · AI 3연전(초급/중급/상급 HP 20/26/34)
+     - 저장 키: md_challenge_week(prevWeekId/prevCleared 보존) · md_challenge_cleared · md_challenge_claimed(주별 키) · md_challenge_titles
+     - 단계별 보상 1회 수령(800G·💎20 / 1,600G·💎40·📜 / 3,200G·💎80·🔨·🎒·칭호 🏆 제약의 파훼자)
    ------------------------------------------------------------
    · data.js · core.js 는 수정하지 않는다. engine.js 는 state.meta.tower / state.meta.expedition / state.meta.raid 훅만 추가(v89 · v90 · v91).
-   · 신규 DOM/CSS 는 모두 .orig-tower* / #orig-tower* / .orig-tms* / #orig-hub-tower / .orig-exp* / #orig-exp* / #orig-expedition* / .orig-raid* / #orig-raid* / #orig-hub-raid 접두사.
+   · 신규 DOM/CSS 는 모두 .orig-tower* / #orig-tower* / .orig-tms* / #orig-hub-tower / .orig-exp* / #orig-exp* / #orig-expedition* / .orig-raid* / #orig-raid* / #orig-hub-raid / .orig-chal* / #orig-chal* / #orig-hub-challenge / #orig-challenge / #orig-challenge-badge 접두사.
    ============================================================ */
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
   const EG = O.Endgame = O.Endgame || {};
-  EG.VERSION = 'v91';
+  EG.VERSION = 'v92';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -2067,5 +2069,715 @@
   };
   EG.raidSummary = raidSummary;
   EG.raidStart = raidStart;
+
+  /* ============================================================
+     6. 🏆 주간 제약 챌린지 (v92 · Weekly Constraint Challenge)
+        — KST ISO 주(YYYY-Www) 시즌 · 매주 1개의 덱 제약 테마 로테이션(6종)
+        — 같은 주간 제약을 만족하는 내 덱으로 AI 3연전(1/3 초급 · 2/3 중급 · 3/3 상급 · HP 20/26/34)
+        — 저장: md_challenge_week(주간 시즌 기록 · prevWeekId/prevCleared 보존) · md_challenge_cleared(이번 주 통과 단계)
+          · md_challenge_claimed(주별 수령 키 'YYYY-Www:1'…) · md_challenge_titles(누적 칭호)
+        — 보상(주별·단계별 1회 수령 · 중복 절대 차단): 1단계 800 G·💎20 / 2단계 1,600 G·💎40·📜 주문서 / 3단계 3,200 G·💎80·🔨 망치·🎒 프리미엄 팩·칭호 「🏆 제약의 파훼자」
+     ============================================================ */
+  const CHAL = {
+    WEEK_KEY: 'md_challenge_week', CLEARED_KEY: 'md_challenge_cleared', CLAIMED_KEY: 'md_challenge_claimed', TITLES_KEY: 'md_challenge_titles',
+    STAGES: 3, SEED_BASE: 104729 + 92, SEED_MUL: 7919,
+    TITLE: '🏆 제약의 파훼자',
+    WEEK_MS: 7 * 24 * 3600 * 1000, KST_OFF: 9 * 3600 * 1000
+  };
+  /* 주간 로테이션 덱 제약 테마 6종 */
+  const CHAL_THEMES = [
+    { id: 'single_attr', icon: '🎯', name: '단일 속성 마스터', short: '모든 카드 1속성으로만 구성', rule: '1속성', check: '1속성' },
+    { id: 'low_cost', icon: '⚡', name: '저코스트 러시', short: '전 카드 Lv.1 코스트 3 이하만', rule: '코스트 3 이하', check: '코스트 3 이하' },
+    { id: 'spell_heavy', icon: '🔮', name: '마법사의 시대', short: '주문 카드 6장 이상', rule: '주문 6장 이상', check: '주문 6장 이상' },
+    { id: 'creature_army', icon: '🐺', name: '야수의 군단', short: '크리처 카드 9장 이상', rule: '크리처 9장 이상', check: '크리처 9장 이상' },
+    { id: 'budget_rarity', icon: '🪙', name: '서민의 반란', short: '일반·희귀 카드만 (영웅급·전설·신화·태초 금지)', rule: '일반·희귀 카드만', check: '일반·희귀 카드만' },
+    { id: 'tri_attr', icon: '🌈', name: '삼원소 조화', short: '정확히 3속성, 각 속성 3장 이상', rule: '정확히 3속성 · 각 3장 이상', check: '삼원소 3속성' }
+  ];
+  /* 3단계 연전 — 초급 · 중급 · 상급 (단계별 HP · AI · 보상) */
+  const CHAL_STAGES = [
+    { no: 1, tier: '초급', icon: '🥉', hp: 20, ai: TOWER_AI.beginner, gold: 800, gems: 20, items: [], packs: [], title: '' },
+    { no: 2, tier: '중급', icon: '🥈', hp: 26, ai: TOWER_AI.intermediate, gold: 1600, gems: 40, items: [{ id: 'rate_scroll', n: 1 }], packs: [], title: '' },
+    { no: 3, tier: '상급', icon: '🥇', hp: 34, ai: TOWER_AI.master, gold: 3200, gems: 80, items: [{ id: 'artisan_hammer', n: 1 }], packs: [{ id: 'premium', n: 1 }], title: CHAL.TITLE }
+  ];
+  /* 단계별 상대 덱 등급 가중치 — 874장 수집 풀(852장)에서 결정적 시드로 생성 */
+  const CHAL_DECK_WEIGHTS = [
+    null,
+    { common: 62, rare: 32, epic: 6, legend: 0, hero: 0, primordial: 0 },
+    { common: 8, rare: 44, epic: 40, legend: 8, hero: 0, primordial: 0 },
+    { common: 0, rare: 6, epic: 38, legend: 40, hero: 16, primordial: 0 }
+  ];
+  const CHAL_RARITY_KO = { common: '일반', rare: '희귀', epic: '영웅급', legend: '전설', hero: '신화', primordial: '태초', boss: '보스', mythic: '초월' };
+
+  /* ---------- 주간 시즌 · 테마 로테이션 ---------- */
+  function chalPad2(n) { return (n < 10 ? '0' : '') + n; }
+  function chalWeekId(ms) { return raidWeekId(ms); }
+  function chalNextResetAt(ms) { return raidNextResetAt(ms); }
+  function chalWeekNum(weekId) {
+    const m = /^(\d{4})-W(\d{2})$/.exec(String(weekId || ''));
+    if (!m) return 0;
+    return (parseInt(m[1], 10) * 53 + parseInt(m[2], 10));
+  }
+  function chalThemeIndexForWeek(weekId) {
+    const n = chalWeekNum(weekId);
+    return ((n % CHAL_THEMES.length) + CHAL_THEMES.length) % CHAL_THEMES.length;
+  }
+  function chalThemeForWeek(weekId) { return CHAL_THEMES[chalThemeIndexForWeek(weekId || chalWeekId())]; }
+  function chalThemeById(id) {
+    for (let i = 0; i < CHAL_THEMES.length; i++) { if (CHAL_THEMES[i].id === id) return CHAL_THEMES[i]; }
+    return null;
+  }
+  function chalStageDef(no) {
+    const n = toInt(no, 0);
+    for (let i = 0; i < CHAL_STAGES.length; i++) { if (CHAL_STAGES[i].no === n) return CHAL_STAGES[i]; }
+    return null;
+  }
+
+  /* ---------- 결정적 상대 덱 · 적 정보 ---------- */
+  function chalSeed(weekId, themeId, stage) {
+    let h = ((chalWeekNum(weekId) * CHAL.SEED_MUL) + CHAL.SEED_BASE) >>> 0;
+    const s = String(themeId || '') + ':' + String(toInt(stage, 1));
+    for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) >>> 0;
+    return h >>> 0;
+  }
+  function chalEnemyDeck(weekId, theme, stage) {
+    const w = weekId || chalWeekId();
+    const th = theme || chalThemeForWeek(w);
+    const st = Math.max(1, Math.min(CHAL.STAGES, toInt(stage, 1)));
+    const rng = towerRng(chalSeed(w, th.id, st));
+    const pool = towerPool();
+    const weights = CHAL_DECK_WEIGHTS[st];
+    const used = {}, picked = [];
+    const attrFilter = (th.id === 'single_attr') ? TOWER_ATTRS[(Math.floor(rng() * TOWER_ATTRS.length) % TOWER_ATTRS.length + TOWER_ATTRS.length) % TOWER_ATTRS.length] : null;
+    function gather(attr, ignoreWeights) {
+      const out = [];
+      for (let i = 0; i < pool.length; i++) {
+        const c = pool[i];
+        if (used[c.id]) continue;
+        if (attr && c.attr !== attr) continue;
+        if (!ignoreWeights && (weights[c.rarity] || 0) <= 0) continue;
+        out.push(c);
+      }
+      return out;
+    }
+    function pick() {
+      let cs = gather(attrFilter, false);
+      if (!cs.length) cs = gather(attrFilter, true);
+      if (!cs.length) cs = gather(null, false);
+      if (!cs.length) cs = gather(null, true);
+      if (!cs.length) return;
+      const c = towerWeightedPick(cs, weights, rng);
+      picked.push(c.id); used[c.id] = 1;
+    }
+    for (let i = 0; i < 12; i++) pick();
+    if (picked.length < 12) {
+      for (let i = 0; i < pool.length && picked.length < 12; i++) { const c = pool[i]; if (!used[c.id]) { picked.push(c.id); used[c.id] = 1; } }
+    }
+    return picked;
+  }
+  function chalEnemyInfo(weekId, theme, stage) {
+    const w = weekId || chalWeekId();
+    const th = theme || chalThemeForWeek(w);
+    const st = Math.max(1, Math.min(CHAL.STAGES, toInt(stage, 1)));
+    const def = CHAL_STAGES[st - 1];
+    const deck = chalEnemyDeck(w, th, st);
+    const rar = { common: 0, rare: 0, epic: 0, legend: 0, hero: 0, primordial: 0 };
+    const attrs = {};
+    let spells = 0;
+    deck.forEach(function (id) {
+      const c = MD.CARD[id] || poolIndex()[id]; if (!c) return;
+      if (rar[c.rarity] != null) rar[c.rarity]++;
+      if (c.type === 'spell') spells++;
+      if (c.attr) attrs[c.attr] = (attrs[c.attr] || 0) + 1;
+    });
+    const img = 'assets/bg/portraits/boss' + (1 + ((Math.abs(chalWeekNum(w)) * 3 + st * 11) % 30)) + '.webp';
+    const name = def.icon + ' ' + def.tier + ' 시험관';
+    return {
+      weekId: w, theme: th, themeId: th.id, themeName: th.name, themeIcon: th.icon, themeRule: th.short,
+      stage: st, tier: def.tier, icon: def.icon, hp: def.hp, ai: def.ai, deck: deck,
+      name: name, heroName: '🏆 제약 챌린지 ' + st + '/3 · ' + def.tier, deckName: th.name + ' · ' + def.tier + ' 덱',
+      img: img, rarity: rar, spells: spells, attrs: Object.keys(attrs),
+      attrTxt: Object.keys(attrs).map(function (a) { return towerThemeName(a) + ' ' + attrs[a]; }).join(' · ')
+    };
+  }
+
+  /* ---------- 실시간 덱 제약 판정 (6종) ----------
+     반환: { themeId, ok, items:[{key,label,ok,detail,offenders}], offenders:[cardId], passCount, total } */
+  function chalCardInfo(id) { return (MD.CARD && MD.CARD[id]) || poolIndex()[id] || null; }
+  function chalNamesTxt(ids, max) {
+    const m = max || 4;
+    const names = (ids || []).map(function (id) { const c = chalCardInfo(id); return c ? c.name : id; });
+    if (names.length <= m) return names.join(', ');
+    return names.slice(0, m).join(', ') + ' 외 ' + (names.length - m) + '장';
+  }
+  function chalNamesCostTxt(infos) {
+    const names = infos.slice(0, 4).map(function (x) { const lv1 = x.c.lv && x.c.lv[0]; return x.c.name + '(코스트 ' + (lv1 ? Number(lv1.cost) || 0 : 0) + ')'; });
+    if (infos.length > 4) names.push('외 ' + (infos.length - 4) + '장');
+    return names.join(', ');
+  }
+  function chalNamesRarTxt(infos) {
+    const names = infos.slice(0, 4).map(function (x) { return x.c.name + '(' + (CHAL_RARITY_KO[x.c.rarity] || x.c.rarity || '?') + ')'; });
+    if (infos.length > 4) names.push('외 ' + (infos.length - 4) + '장');
+    return names.join(', ');
+  }
+  function chalEval(themeId, cards) {
+    const th = chalThemeById(themeId) || CHAL_THEMES[0];
+    const list = Array.isArray(cards) ? cards.slice() : [];
+    const infos = list.map(function (id) { return { id: id, c: chalCardInfo(id) }; });
+    const known = infos.filter(function (x) { return !!x.c; });
+    const complete = known.length > 0 && known.length === list.length;
+    const items = [];
+    function pushItem(key, label, pass, detail, offenders) {
+      items.push({ key: key, label: label, ok: !!pass, detail: detail || '', offenders: (pass ? [] : (offenders || [])).slice() });
+    }
+    if (th.id === 'single_attr') {
+      const cnt = {};
+      known.forEach(function (x) { const a = x.c.attr || '?'; cnt[a] = (cnt[a] || 0) + 1; });
+      const attrs = Object.keys(cnt).sort(function (a, b) { return (cnt[b] - cnt[a]) || (TOWER_ATTRS.indexOf(a) - TOWER_ATTRS.indexOf(b)); });
+      const main = attrs[0] || null;
+      const pass = complete && attrs.length === 1;
+      const offenders = pass ? [] : known.filter(function (x) { return x.c.attr !== main; }).map(function (x) { return x.id; });
+      let detail;
+      if (pass) detail = '현재 1속성 (' + towerThemeName(attrs[0]) + ')';
+      else if (!attrs.length) detail = '카드 정보를 읽을 수 없습니다';
+      else detail = '현재 ' + attrs.length + '속성 (' + attrs.map(function (a) { return towerThemeName(a) + ' ' + cnt[a]; }).join(' · ') + ')' + (offenders.length ? (' · 위반 카드 ' + offenders.length + '장: ' + chalNamesTxt(offenders)) : '');
+      pushItem('single_attr', th.check, pass, detail, offenders);
+    } else if (th.id === 'low_cost') {
+      const badInfos = [];
+      known.forEach(function (x) { const lv1 = x.c.lv && x.c.lv[0]; const cost = lv1 ? (Number(lv1.cost) || 0) : 0; if (!(cost <= 3)) badInfos.push(x); });
+      const maxCost = known.reduce(function (m, x) { const lv1 = x.c.lv && x.c.lv[0]; const c = lv1 ? (Number(lv1.cost) || 0) : 0; return c > m ? c : m; }, 0);
+      const pass = complete && badInfos.length === 0;
+      const offenders = badInfos.map(function (x) { return x.id; });
+      const detail = pass ? ('전 카드 Lv.1 코스트 3 이하 (최고 코스트 ' + maxCost + ')') : ('위반 카드 ' + badInfos.length + '장: ' + chalNamesCostTxt(badInfos));
+      pushItem('low_cost', th.check, pass, detail, offenders);
+    } else if (th.id === 'spell_heavy') {
+      const nSpell = known.filter(function (x) { return x.c.type === 'spell'; }).length;
+      const pass = complete && nSpell >= 6;
+      const detail = nSpell >= 6 ? ('주문 ' + nSpell + '장 / 6장 이상') : ('주문 ' + nSpell + '장 / 6장 이상 — ' + (6 - nSpell) + '장 부족');
+      pushItem('spell_heavy', th.check, pass, detail, []);
+    } else if (th.id === 'creature_army') {
+      const nCre = known.filter(function (x) { return x.c.type === 'creature'; }).length;
+      const pass = complete && nCre >= 9;
+      const detail = nCre >= 9 ? ('크리처 ' + nCre + '장 / 9장 이상') : ('크리처 ' + nCre + '장 / 9장 이상 — ' + (9 - nCre) + '장 부족');
+      pushItem('creature_army', th.check, pass, detail, []);
+    } else if (th.id === 'budget_rarity') {
+      const badInfos = known.filter(function (x) { return !(x.c.rarity === 'common' || x.c.rarity === 'rare'); });
+      const pass = complete && badInfos.length === 0;
+      const offenders = badInfos.map(function (x) { return x.id; });
+      const detail = pass ? '전 카드 일반·희귀' : ('위반 카드 ' + badInfos.length + '장: ' + chalNamesRarTxt(badInfos));
+      pushItem('budget_rarity', th.check, pass, detail, offenders);
+    } else { /* tri_attr */
+      const cnt = {};
+      known.forEach(function (x) { const a = x.c.attr || '?'; cnt[a] = (cnt[a] || 0) + 1; });
+      const attrs = Object.keys(cnt).sort(function (a, b) { return (cnt[b] - cnt[a]) || (TOWER_ATTRS.indexOf(a) - TOWER_ATTRS.indexOf(b)); });
+      let pass = false, offenders = [], detail = '';
+      if (attrs.length === 3) {
+        const deficient = attrs.filter(function (a) { return cnt[a] < 3; });
+        pass = complete && deficient.length === 0;
+        const cntTxt = attrs.map(function (a) { return towerThemeName(a) + ' ' + cnt[a]; }).join(' · ');
+        if (pass) detail = cntTxt + ' (정확히 3속성 · 각 3장 이상)';
+        else {
+          offenders = known.filter(function (x) { return cnt[x.c.attr] < 3; }).map(function (x) { return x.id; });
+          detail = cntTxt + ' — ' + deficient.map(function (a) { return towerThemeName(a) + ' ' + (3 - cnt[a]) + '장 부족'; }).join(', ') +
+            (offenders.length ? (' · 위반 카드 ' + offenders.length + '장: ' + chalNamesTxt(offenders)) : '');
+        }
+      } else {
+        if (attrs.length > 3) {
+          const top3 = attrs.slice(0, 3);
+          offenders = known.filter(function (x) { return top3.indexOf(x.c.attr) < 0; }).map(function (x) { return x.id; });
+        }
+        detail = '현재 ' + attrs.length + '속성 (' + attrs.map(function (a) { return towerThemeName(a) + ' ' + cnt[a]; }).join(' · ') + ') — 정확히 3속성이어야 합니다' +
+          (offenders.length ? (' · 위반 카드 ' + offenders.length + '장: ' + chalNamesTxt(offenders)) : '');
+      }
+      pushItem('tri_attr', th.check, pass, detail, offenders);
+    }
+    const allOff = [];
+    items.forEach(function (it) { it.offenders.forEach(function (id) { if (allOff.indexOf(id) < 0) allOff.push(id); }); });
+    const passCount = items.filter(function (it) { return it.ok; }).length;
+    return { themeId: th.id, theme: th, ok: passCount === items.length && items.length > 0, items: items, offenders: allOff, passCount: passCount, total: items.length };
+  }
+
+  /* ---------- 저장 (주간 시즌 롤오버: prevWeekId/prevCleared 보존) ---------- */
+  function chalNormCleared(a) {
+    const out = [];
+    (Array.isArray(a) ? a : []).forEach(function (x) { const n = toInt(x, 0); if (n >= 1 && n <= CHAL.STAGES && out.indexOf(n) < 0) out.push(n); });
+    out.sort(function (x, y) { return x - y; });
+    return out;
+  }
+  function chalRawWeek() {
+    let raw = tGet(CHAL.WEEK_KEY, null);
+    if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = null; } }
+    return (raw && typeof raw === 'object') ? raw : null;
+  }
+  function chalWeekRec() {
+    const cur = chalWeekId();
+    const raw = chalRawWeek();
+    const rec = { v: 1, weekId: cur, cleared: [], updated: 0, prevWeekId: '', prevCleared: [] };
+    if (raw) {
+      rec.prevWeekId = String(raw.prevWeekId || '');
+      rec.prevCleared = chalNormCleared(raw.prevCleared);
+      if (raw.weekId === cur) {
+        rec.cleared = chalNormCleared(raw.cleared);
+        rec.updated = Math.max(0, toInt(raw.updated, 0));
+      } else {
+        rec.prevWeekId = String(raw.weekId || '');
+        rec.prevCleared = chalNormCleared(raw.cleared);
+      }
+    }
+    return rec;
+  }
+  function chalSaveRec(rec) {
+    if (!rec) return;
+    tSet(CHAL.WEEK_KEY, rec);
+    tSet(CHAL.CLEARED_KEY, chalNormCleared(rec.cleared));
+  }
+  /* 주가 바뀌었으면 새 주차로 롤오버(통과 단계 0부터 · prevWeekId/prevCleared 보존) */
+  function chalEnsureWeek() {
+    const cur = chalWeekId();
+    const raw = chalRawWeek();
+    if (raw && raw.weekId && raw.weekId !== cur) {
+      const rec = chalWeekRec();
+      chalSaveRec(rec);
+      return rec;
+    }
+    return chalWeekRec();
+  }
+  function chalCleared() { return chalWeekRec().cleared.slice(); }
+  function chalRecordClear(stage) {
+    const st = toInt(stage, 0);
+    if (!chalStageDef(st)) return { ok: false, reason: 'no_stage', stage: st };
+    chalEnsureWeek();
+    const rec = chalWeekRec();
+    if (rec.cleared.indexOf(st) < 0) rec.cleared = chalNormCleared(rec.cleared.concat([st]));
+    rec.updated = Date.now();
+    chalSaveRec(rec);
+    return { ok: true, stage: st, rec: rec };
+  }
+  function chalClaims() {
+    const a = tGet(CHAL.CLAIMED_KEY, []);
+    if (!Array.isArray(a)) return [];
+    return a.map(function (x) { return String(x); }).filter(function (x) { return !!x; });
+  }
+  function chalClaimKey(weekId, stage) { return String(weekId) + ':' + String(stage); }
+  function chalIsClaimed(weekId, stage) { return chalClaims().indexOf(chalClaimKey(weekId, stage)) >= 0; }
+  function chalTitles() {
+    const a = tGet(CHAL.TITLES_KEY, []);
+    return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string' && x; }) : [];
+  }
+  function chalSaveTitles(list) {
+    const out = [];
+    (list || []).forEach(function (x) { if (typeof x === 'string' && x && out.indexOf(x) < 0) out.push(x); });
+    tSet(CHAL.TITLES_KEY, out);
+  }
+  function chalNextStage(recArg) {
+    const rec = recArg || chalWeekRec();
+    for (let i = 1; i <= CHAL.STAGES; i++) { if (rec.cleared.indexOf(i) < 0) return i; }
+    return CHAL.STAGES;
+  }
+
+  /* ---------- 보상 (주별·단계별 1회 수령 · 중복 절대 차단) ---------- */
+  function chalRewardText(def) {
+    if (!def) return '';
+    const C = Core();
+    const parts = [];
+    if (def.gold) parts.push('💰 ' + fmt(def.gold) + ' G');
+    if (def.gems) parts.push('💎 ' + def.gems);
+    (def.items || []).forEach(function (it) {
+      const d = (C && C.shopItem) ? C.shopItem(it.id) : null;
+      parts.push(((d && d.icon) ? d.icon + ' ' : '🎒 ') + ((d && d.name) || it.id) + ' ×' + it.n);
+    });
+    (def.packs || []).forEach(function (p) {
+      const pk = (MD.PACK_BY_ID && MD.PACK_BY_ID[p.id]) || {};
+      parts.push('🎒 ' + (pk.short || pk.name || p.id) + ' ×' + p.n);
+    });
+    if (def.title) parts.push('🏅 칭호 「' + def.title + '」');
+    return parts.join(' · ');
+  }
+  function chalClaimStage(stage) {
+    const C = Core();
+    const st = toInt(stage, 0);
+    const def = chalStageDef(st);
+    if (!def) return { ok: false, reason: 'no_stage', stage: st };
+    if (!C) return { ok: false, reason: 'no_core' };
+    chalEnsureWeek();
+    const cur = chalWeekId();
+    const rec = chalWeekRec();
+    if (rec.cleared.indexOf(st) < 0) return { ok: false, reason: 'not_cleared', stage: st, cleared: rec.cleared.slice() };
+    const claims = chalClaims();
+    const key = chalClaimKey(cur, st);
+    if (claims.indexOf(key) >= 0) return { ok: false, reason: 'already', stage: st };
+    claims.push(key);
+    tSet(CHAL.CLAIMED_KEY, claims);              /* 지급 전에 먼저 기록 → 어떤 경로로도 중복 지급 0 */
+    const rewards = [];
+    if (def.gold) { C.addGold(def.gold); rewards.push({ txt: '💰 +' + fmt(def.gold) + ' G' }); }
+    if (def.gems) { C.addGems(def.gems); rewards.push({ txt: '💎 +' + def.gems }); }
+    (def.items || []).forEach(function (it) {
+      const r = (C.addItem ? C.addItem(it.id, it.n) : null);
+      if (r && r.ok) {
+        const d = (C.shopItem ? C.shopItem(it.id) : null) || {};
+        rewards.push({ txt: ((d.icon) ? d.icon + ' ' : '🎒 ') + (d.name || it.id) + ' ×' + it.n });
+      }
+    });
+    (def.packs || []).forEach(function (p) {
+      if (C.addOwnedPack && C.addOwnedPack(p.id, p.n) != null) {
+        const pk = (MD.PACK_BY_ID && MD.PACK_BY_ID[p.id]) || {};
+        rewards.push({ txt: '🎒 ' + (pk.short || pk.name || p.id) + ' ×' + p.n });
+      }
+    });
+    if (def.title) {
+      const tl = chalTitles();
+      if (tl.indexOf(def.title) < 0) { tl.push(def.title); chalSaveTitles(tl); }
+      rewards.push({ txt: '🏅 칭호 「' + def.title + '」 획득!' });
+    }
+    return { ok: true, stage: st, def: def, rewards: rewards };
+  }
+  function chalClaimAndShow(stage) {
+    const r = chalClaimStage(stage);
+    if (!r.ok) {
+      const def = chalStageDef(stage);
+      const msg = r.reason === 'already' ? '이미 이번 주 ' + (def ? def.tier : stage) + ' 보상을 받았습니다'
+        : (r.reason === 'not_cleared' ? ((def ? def.tier : stage) + ' 단계를 격파하면 받을 수 있습니다') : '받을 수 없습니다');
+      toast(msg);
+      return r;
+    }
+    const def = r.def;
+    Packs().showResult({
+      win: true, title: 'CHALLENGE REWARD',
+      sub: '🎁 🏆 주간 제약 챌린지 ' + def.icon + ' ' + def.tier + ' 보상 — ' + chalRewardText(def),
+      rewards: r.rewards,
+      buttons: [
+        { label: '🏆 제약 챌린지로', cls: 'lg', onClick: function () { gotoView('challenge'); } },
+        { label: '퀘스트 허브', cls: 'ghost', onClick: function () { gotoView('hub'); } }
+      ]
+    });
+    return r;
+  }
+
+  /* ---------- 전투 시작 · 승패 처리 ---------- */
+  function chalStart(stageArg) {
+    const C = Core(), E2 = E();
+    if (!C || !E2) return false;
+    const deck = C.activeDeck ? C.activeDeck() : null;
+    if (!deck) { toast('내 덱을 불러올 수 없습니다'); return false; }
+    const cards = (deck.cards || []).slice();
+    const errs = (C.validateDeck ? C.validateDeck(cards) : []) || [];
+    const unknown = cards.filter(function (id) { return !MD.CARD[id]; });
+    if (errs.length || unknown.length) { toast('내 덱 오류 — ' + (errs[0] || '알 수 없는 카드가 포함되어 있습니다')); return false; }
+    chalEnsureWeek();
+    const weekId = chalWeekId();
+    const theme = chalThemeForWeek(weekId);
+    const ev = chalEval(theme.id, cards);
+    if (!ev.ok) {
+      const bad = ev.items.filter(function (it) { return !it.ok; }).map(function (it) { return it.label; }).join(' / ');
+      toast('🏆 덱 제약 조건 미달 — ' + (bad || theme.short));
+      return false;
+    }
+    const rec = chalWeekRec();
+    const next = chalNextStage(rec);
+    const st = (stageArg == null) ? next : Math.max(1, Math.min(CHAL.STAGES, toInt(stageArg, next)));
+    if (st > 1 && rec.cleared.indexOf(st - 1) < 0) {
+      toast('🔒 ' + (st - 1) + '전 ' + CHAL_STAGES[st - 2].tier + '을(를) 먼저 격파하세요');
+      return false;
+    }
+    const info = chalEnemyInfo(weekId, theme, st);
+    const meta = {
+      challenge: {
+        weekId: weekId, themeId: theme.id, themeName: theme.name, themeIcon: theme.icon, themeRule: theme.short,
+        stage: st, stages: CHAL.STAGES, tier: info.tier, hp: info.hp, ai: info.ai.id, settled: false
+      },
+      aiLevel: info.ai.id
+    };
+    meta.stage = { no: st, title: '주간 제약 챌린지 ' + st + '/3 · ' + theme.name, bossName: info.name, quote: '', taunt: '', passiveText: '' };
+    let state;
+    try {
+      state = E2.newGame({
+        seed: rnd(1e9) + 1, mode: 'challenge', meta: meta,
+        p0: { uid: C.me.uid, name: C.me.name, heroImg: C.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: cards, deckName: deck.name, heroClass: C.heroClassId(), heroSkin: C.heroSkinId() },
+        p1: { uid: 'challenge_' + st, name: info.name, heroImg: info.img, heroName: info.heroName, deck: info.deck.slice(), deckName: info.deckName, isAI: true, ai: info.ai.id, bossHp: info.hp }
+      });
+    } catch (e) {
+      console.error('challenge newGame', e);
+      toast('전투를 시작할 수 없습니다');
+      return false;
+    }
+    MD.Battle.start({
+      state: state, myIdx: 0, mode: 'challenge', meta: meta,
+      onFinish: function (win, s) { chalFinish(st, win, s); },
+      onForfeit: function () { }
+    });
+    return true;
+  }
+
+  function chalFinish(stage, win, s) {
+    try {
+      const C = Core();
+      const st = Math.max(1, Math.min(CHAL.STAGES, toInt(stage, 1)));
+      const def = CHAL_STAGES[st - 1];
+      const ch = (s && s.meta && s.meta.challenge) ? s.meta.challenge : null;
+      if (!ch) {
+        Packs().showResult({
+          win: !!win, title: 'CHALLENGE RESULT', sub: '🏆 주간 제약 챌린지 — 전투 기록을 찾을 수 없습니다', rewards: [],
+          buttons: [{ label: '🏆 제약 챌린지로', cls: 'lg', onClick: function () { gotoView('challenge'); } }]
+        });
+        return;
+      }
+      if (ch.settled) {
+        Packs().showResult({
+          win: !!win, title: 'CHALLENGE RESULT', sub: '🏆 주간 제약 챌린지 — 이미 처리된 전투입니다', rewards: [],
+          buttons: [
+            { label: '🏆 제약 챌린지로', cls: 'lg', onClick: function () { gotoView('challenge'); } },
+            { label: '퀘스트 허브', cls: 'ghost', onClick: function () { gotoView('hub'); } }
+          ]
+        });
+        return;
+      }
+      ch.settled = true;
+      const weekId = String(ch.weekId || chalWeekId());
+      const cur = chalWeekId();
+      const sameWeek = (weekId === cur);
+      const theme = chalThemeForWeek(weekId);
+      chalEnsureWeek();
+      const rewards = [];
+      let alreadyCleared = false, claimable = false;
+      if (win) {
+        if (sameWeek) {
+          const before = chalWeekRec();
+          alreadyCleared = before.cleared.indexOf(st) >= 0;
+          if (!alreadyCleared) chalRecordClear(st);
+          const rec2 = chalWeekRec();
+          claimable = (rec2.cleared.indexOf(st) >= 0) && !chalIsClaimed(cur, st);
+        }
+        const title = (st >= CHAL.STAGES && sameWeek && claimable === false && chalIsClaimed(cur, st)) ? 'CHALLENGE COMPLETE' : (st >= CHAL.STAGES ? 'CHALLENGE COMPLETE' : 'CHALLENGE CLEARED');
+        if (sameWeek) {
+          rewards.push({ txt: '🏆 ' + theme.icon + ' ' + theme.name + ' — ' + st + '/3 ' + def.icon + ' ' + def.tier + ' 시험관 격파!' });
+          if (alreadyCleared) rewards.push({ txt: '✔ 이번 주 이미 격파한 단계입니다 (보상은 주간 1회)' });
+          else rewards.push({ txt: '🔓 ' + st + '/3 통과 기록 저장' + (st < CHAL.STAGES ? (' — 다음: ' + (st + 1) + '/3 ' + CHAL_STAGES[st].tier) : ' — 3연전 완주!') });
+          if (claimable) rewards.push({ txt: '🎁 ' + def.tier + ' 보상 수령 가능 — ' + chalRewardText(def) });
+          else if (chalIsClaimed(cur, st)) rewards.push({ txt: '✔ ' + def.tier + ' 보상은 이번 주 이미 수령 완료' });
+        } else {
+          const nw = chalThemeForWeek(cur);
+          rewards.push({ txt: '⏰ 주간 시즌이 바뀌어 새 주차 기록에는 반영되지 않습니다 — 새 주차 ' + cur + ' ' + nw.icon + ' ' + nw.name });
+        }
+        const sub = '🏆 주간 제약 챌린지 ' + st + '/3 — ' + def.icon + ' ' + def.tier + ' 시험관 격파! · ' + theme.icon + ' ' + theme.name;
+        const buttons = [];
+        if (sameWeek && claimable) buttons.push({ label: '🎁 ' + def.tier + ' 보상 받기 ▶', cls: 'lg', onClick: function () { chalClaimAndShow(st); } });
+        if (sameWeek && st < CHAL.STAGES) {
+          buttons.push({ label: '⚔ ' + (st + 1) + '전 ' + CHAL_STAGES[st].tier + ' 도전 ▶', cls: claimable ? '' : 'lg', onClick: function () { chalStart(st + 1); } });
+        }
+        buttons.push({ label: '🏆 제약 챌린지로', cls: '', onClick: function () { gotoView('challenge'); } });
+        buttons.push({ label: '퀘스트 허브', cls: 'ghost', onClick: function () { gotoView('hub'); } });
+        Packs().showResult({ win: true, title: title, sub: sub, rewards: rewards, buttons: buttons });
+      } else {
+        rewards.push({ txt: '💬 ' + theme.icon + ' ' + theme.name + ' — ' + theme.short });
+        rewards.push({ txt: '💬 조건을 지킨 내 덱으로 다시 도전해 보자 (단계 기록 유지)' });
+        Packs().showResult({
+          win: false, title: 'DEFEAT',
+          sub: '🏆 주간 제약 챌린지 ' + st + '/3 — ' + def.icon + ' ' + def.tier + ' 시험관에게 패배했습니다',
+          rewards: rewards,
+          buttons: [
+            { label: '⚔ 다시 도전 (' + st + '전)', cls: 'lg', onClick: function () { chalStart(st); } },
+            { label: '덱 변경', cls: '', onClick: function () { try { UI().show('deck'); } catch (e) { } } },
+            { label: '🏆 제약 챌린지로', cls: '', onClick: function () { gotoView('challenge'); } },
+            { label: '퀘스트 허브', cls: 'ghost', onClick: function () { gotoView('hub'); } }
+          ]
+        });
+      }
+    } catch (e) {
+      console.error('finishChallengeBattle error', e);
+      try {
+        Packs().showResult({
+          win: !!win, title: win ? 'CHALLENGE CLEARED' : 'DEFEAT', sub: '주간 제약 챌린지 결과 처리 중 오류', rewards: [],
+          buttons: [{ label: '🏆 제약 챌린지로', cls: 'lg', onClick: function () { gotoView('challenge'); } }]
+        });
+      } catch (e2) { }
+    }
+  }
+
+  /* ---------- 요약 · 화면 ---------- */
+  function chalSummary() {
+    chalEnsureWeek();
+    const weekId = chalWeekId();
+    const rec = chalWeekRec();
+    const theme = chalThemeForWeek(weekId);
+    let claimable = 0;
+    rec.cleared.forEach(function (s) { if (!chalIsClaimed(weekId, s)) claimable++; });
+    const resetAt = chalNextResetAt();
+    return {
+      weekId: weekId, theme: theme, themeId: theme.id, themeName: theme.name, themeIcon: theme.icon, themeShort: theme.short,
+      cleared: rec.cleared.slice(), clearedCount: rec.cleared.length, nextStage: chalNextStage(rec), claimable: claimable,
+      titles: chalTitles(), nextResetAt: resetAt, remainingMs: Math.max(0, resetAt - Date.now())
+    };
+  }
+
+  let chalTimer = null;
+  function stopChalTimer() { if (chalTimer) { clearInterval(chalTimer); chalTimer = null; } }
+  function chalStartTimer() {
+    stopChalTimer();
+    const tick = function () {
+      const cnt = document.getElementById('orig-chal-countdown');
+      const season = document.getElementById('orig-chal-season');
+      if (!cnt || !season) { stopChalTimer(); return; }
+      const reset = Number(season.dataset.nextReset) || chalNextResetAt();
+      const rem = Math.max(0, reset - Date.now());
+      cnt.textContent = '남은 시간 ' + raidFmtRemain(rem);
+      if (rem <= 0) { stopChalTimer(); }
+    };
+    tick();
+    chalTimer = setInterval(tick, 1000);
+  }
+
+  function renderChallenge(el) {
+    if (!el) return;
+    const C = Core();
+    chalEnsureWeek();
+    const weekId = chalWeekId();
+    const rec = chalWeekRec();
+    const theme = chalThemeForWeek(weekId);
+    const deck = (C && C.activeDeck) ? C.activeDeck() : { name: '내 덱', cards: [] };
+    const cards = (deck.cards || []).slice();
+    const errs = ((C && C.validateDeck) ? C.validateDeck(cards) : []) || [];
+    const unknown = cards.filter(function (id) { return !MD.CARD[id]; });
+    const deckOk = !errs.length && !unknown.length;
+    const ev = chalEval(theme.id, cards);
+    const chalOk = deckOk && ev.ok;
+    const nextStage = chalNextStage(rec);
+    const nextDef = CHAL_STAGES[nextStage - 1];
+    const nextInfo = chalEnemyInfo(weekId, theme, nextStage);
+    const reset = chalNextResetAt();
+    const rem = Math.max(0, reset - Date.now());
+    const titles = chalTitles();
+    const offSet = {};
+    ev.offenders.forEach(function (id) { offSet[id] = 1; });
+    const cardsHTML = cards.map(function (id) {
+      const c = MD.CARD[id];
+      const nm = c ? c.name : id;
+      const url = c ? MD.Art.cardUrl(id) : '';
+      const viol = !!offSet[id];
+      return '<span class="otd-card' + (viol ? ' viol' : '') + '" data-card-id="' + esc(id) + '" data-viol="' + (viol ? '1' : '0') + '" title="' + esc(nm + (viol ? ' — 제약 위반' : '')) + '"><img src="' + url + '" data-art-path="' + esc(c && c.art ? c.art : ('assets/cards/' + id + '.webp')) + '" alt="' + esc(nm) + '">' + (viol ? '<i class="otd-viol">✕</i>' : '') + '</span>';
+    }).join('');
+    const chkHTML = ev.items.map(function (it) {
+      const ico = it.ok ? '✅' : '❌';
+      return '<div class="orig-chal-chk ' + (it.ok ? 'ok' : 'no') + '" data-key="' + esc(it.key) + '" data-ok="' + (it.ok ? '1' : '0') + '">' +
+        '<span class="occ-ico">' + ico + '</span>' +
+        '<span class="occ-body"><b>' + esc(it.label) + '</b><span>' + esc(it.detail) + '</span></span>' +
+      '</div>';
+    }).join('');
+    const stagesHTML = CHAL_STAGES.map(function (def) {
+      const st = def.no;
+      const cleared = rec.cleared.indexOf(st) >= 0;
+      const claimed = chalIsClaimed(weekId, st);
+      const prevOk = st === 1 || rec.cleared.indexOf(st - 1) >= 0;
+      let state, right;
+      if (claimed) { state = 'claimed'; right = '<span class="orig-chal-state done">✔ 수령 완료</span>'; }
+      else if (cleared) { state = 'claimable'; right = '<button type="button" class="orig-chal-claimbtn" data-chal-claim="' + st + '">🎁 받기 ▶</button>'; }
+      else if (prevOk) { state = 'available'; right = '<button type="button" class="orig-chal-gobtn" data-chal-go="' + st + '">▶ 도전</button>'; }
+      else { state = 'locked'; right = '<span class="orig-chal-state">🔒 ' + (st - 1) + '전 먼저</span>'; }
+      const rw = chalRewardText(def);
+      return '<div class="orig-chal-stage ' + state + '" data-stage="' + st + '" data-state="' + state + '" data-claimed="' + (claimed ? '1' : '0') + '" data-cleared="' + (cleared ? '1' : '0') + '">' +
+        '<span class="ocs-ico">' + def.icon + '</span>' +
+        '<span class="ocs-body"><b>' + st + '/3 ' + esc(def.tier) + ' 시험관 <em>HP ' + def.hp + ' · AI ' + esc(def.ai.label) + '</em></b><span class="ocs-reward">' + esc(rw) + '</span></span>' +
+        '<span class="ocs-right">' + right + '</span>' +
+      '</div>';
+    }).join('');
+    const titlesHTML = '<div class="orig-tower-titles orig-chal-titles" id="orig-chal-titles"><span class="ott-lb">🏅 획득 칭호</span>' +
+      (titles.length ? titles.map(function (t) { return '<span class="orig-tower-titlechip">' + esc(t) + '</span>'; }).join('') : '<span class="ott-none">아직 없음 — 3/3 상급 완주 보상 「' + CHAL.TITLE + '」</span>') + '</div>';
+    const sumTxt = chalOk
+      ? ('✅ 덱 조건 충족 — ' + theme.icon + ' ' + theme.name + ' (' + ev.passCount + '/' + ev.total + ')')
+      : ('❌ 덱 조건 미달 — ' + theme.icon + ' ' + theme.name + ' (' + ev.passCount + '/' + ev.total + ')');
+    const blockHTML = chalOk ? '' :
+      '<div class="orig-chal-block" id="orig-chal-block">' + (deckOk ? '❌ 덱 제약 조건을 만족해야 도전할 수 있습니다 — 위반 카드 ' + ev.offenders.length + '장을 바꾸거나 「덱 변경」으로 새 덱을 만드세요' : '⚠ 덱 오류 — ' + esc(errs[0] || '알 수 없는 카드가 포함되어 있습니다') + ' · 덱을 바꿔 주세요') + '</div>';
+
+    el.innerHTML =
+      '<div class="orig-quest orig-chal" id="orig-challenge" data-view="challenge" data-week="' + esc(weekId) + '" data-theme="' + esc(theme.id) + '" data-theme-name="' + esc(theme.name) + '" data-cleared="' + esc(rec.cleared.join(',')) + '" data-cleared-count="' + rec.cleared.length + '" data-next="' + nextStage + '" data-challenge-ok="' + (chalOk ? '1' : '0') + '" data-deck-ok="' + (deckOk ? '1' : '0') + '" data-reset="' + reset + '">' +
+        '<header class="orig-q-head orig-q-subhead">' +
+          '<button type="button" class="orig-q-back" data-qback="hub" aria-label="퀘스트 허브로">◀</button>' +
+          '<div class="orig-q-head-txt"><div class="orig-q-eyebrow">ENDGAME · 내 덱 도전</div><h1 class="orig-q-title">🏆 주간 제약 챌린지</h1></div>' +
+        '</header>' +
+
+        '<section class="orig-chal-hero" id="orig-chal-hero" data-week="' + esc(weekId) + '" data-theme="' + esc(theme.id) + '">' +
+          '<div class="orig-chal-topline">' +
+            '<span class="orig-raid-season orig-chal-season" id="orig-chal-season" data-week="' + esc(weekId) + '" data-next-reset="' + reset + '">시즌 ' + esc(weekId) + '</span>' +
+            '<span class="orig-raid-countdown orig-chal-countdown" id="orig-chal-countdown">남은 시간 ' + esc(raidFmtRemain(rem)) + '</span>' +
+          '</div>' +
+          '<div class="orig-chal-theme" id="orig-chal-theme"><span class="oct-ico">' + esc(theme.icon) + '</span><b class="oct-name" id="orig-chal-theme-name">' + esc(theme.name) + '</b></div>' +
+          '<div class="orig-chal-rule-txt" id="orig-chal-theme-rule">📜 이번 주 제약 — ' + esc(theme.short) + '</div>' +
+          '<div class="orig-chal-stats">' +
+            '<span class="orig-chal-stat" id="orig-chal-cleared">3연전 진행 <b>' + rec.cleared.length + '/3</b></span>' +
+            '<span class="orig-chal-stat next" id="orig-chal-next">다음 <b>' + nextStage + '전 ' + esc(nextDef.tier) + '</b></span>' +
+            '<span class="orig-chal-stat" id="orig-chal-claimcnt">🎁 받을 보상 <b>' + rec.cleared.filter(function (s) { return !chalIsClaimed(weekId, s); }).length + '</b></span>' +
+          '</div>' +
+          '<div class="orig-chal-progress" id="orig-chal-progress">' + CHAL_STAGES.map(function (def) {
+            const cl = rec.cleared.indexOf(def.no) >= 0;
+            const now = def.no === nextStage && !cl;
+            return '<span class="orig-chal-pnode' + (cl ? ' done' : (now ? ' now' : '')) + '" data-stage="' + def.no + '" data-done="' + (cl ? '1' : '0') + '">' + def.icon + '<b>' + def.no + '/3 ' + esc(def.tier) + '</b><small>HP ' + def.hp + '</small></span>';
+          }).join('') + '</div>' +
+        '</section>' +
+
+        '<div class="orig-raid-rule orig-chal-rule" id="orig-chal-rule">' +
+          '<span class="orr-ico">🏆</span>' +
+          '<span class="orr-body"><b>같은 주간 제약을 만족하는 내 덱으로 AI 3연전 (초급 → 중급 → 상급)</b><span>매주 월요일 00:00(KST) 새 제약 테마로 바뀌는 3연전 — 단계별 HP 20 / 26 / 34 · AI 쉬움 / 보통 / 어려움. 덱이 제약을 만족해야 도전할 수 있고, 단계별 보상은 주간 1회만 받을 수 있습니다.</span></span>' +
+        '</div>' +
+
+        '<section class="orig-tower-deck orig-chal-deck' + (deckOk ? '' : ' bad') + '" id="orig-chal-deck" data-deck-ok="' + (deckOk ? '1' : '0') + '" data-challenge-ok="' + (chalOk ? '1' : '0') + '" data-deck-key="' + esc(deck.key || '') + '">' +
+          '<div class="otd-head">' +
+            '<span class="otd-lb">내 덱</span>' +
+            '<b class="otd-name" id="orig-chal-deck-name">' + esc(deck.name || '내 덱') + '</b>' +
+            '<span class="otd-attrs" id="orig-chal-deck-attrs">' + attrChipsHTML(cards) + '</span>' +
+            '<button type="button" class="orig-tower-deckbtn" id="orig-chal-change-deck">덱 변경</button>' +
+          '</div>' +
+          (deckOk ? '' : '<div class="otd-err" id="orig-chal-deck-err">⚠ 덱 오류 — ' + esc(errs[0] || '알 수 없는 카드가 포함되어 있습니다') + ' · 덱을 바꿔 주세요</div>') +
+          '<div class="otd-cards" id="orig-chal-deck-cards">' + cardsHTML + '</div>' +
+        '</section>' +
+
+        '<section class="orig-chal-checkwrap" id="orig-chal-checkwrap" data-ok="' + (ev.ok ? '1' : '0') + '">' +
+          '<div class="orig-chal-checkhead"><b>🔍 실시간 덱 조건 판정</b><span id="orig-chal-check-sum" class="' + (chalOk ? 'ok' : 'no') + '">' + esc(sumTxt) + '</span></div>' +
+          '<div class="orig-chal-check" id="orig-chal-check">' + chkHTML + '</div>' +
+          blockHTML +
+        '</section>' +
+
+        '<button type="button" class="orig-tower-start orig-chal-start" id="orig-chal-start"' + (chalOk ? '' : ' disabled') + '>⚔ ' + nextStage + '전 도전 ▶ <small>' + esc(nextDef.icon + ' ' + nextDef.tier + ' · HP ' + nextInfo.hp + ' · AI ' + nextDef.ai.label + ' · ' + theme.icon + ' ' + theme.name) + '</small></button>' +
+
+        '<section class="orig-chal-stages-wrap" id="orig-chal-stages-wrap">' +
+          '<div class="orig-tower-mshead"><b>🎁 3단계 연전 보상 <small>(주별·단계별 1회 수령 · 중복 수령 불가)</small></b><span>3연전 총 💰 5,600 G · 💎 140 · 📜 주문서 ×1 · 🔨 망치 ×1 · 🎒 프리미엄 팩 ×1</span></div>' +
+          '<div class="orig-chal-stages" id="orig-chal-stages">' + stagesHTML + '</div>' +
+        '</section>' +
+        titlesHTML +
+        '<div class="orig-q-foot">매주 월요일 00:00(KST) 새 시즌 — 제약 테마 6종 로테이션 · 내 덱 12장이 이번 주 제약을 만족해야 도전 가능 · AI 3연전(초급 HP 20 → 중급 HP 26 → 상급 HP 34) · 보상은 주간 1회</div>' +
+      '</div>';
+
+    el.onclick = function (e) {
+      const t = e.target.closest ? e.target.closest('[data-qback],[data-chal-claim],[data-chal-go],#orig-chal-start,#orig-chal-change-deck') : null;
+      if (!t) return;
+      clickSfx();
+      if (t.dataset.qback === 'hub') { stopChalTimer(); gotoView('hub'); return; }
+      if (t.id === 'orig-chal-change-deck') { try { UI().show('deck'); } catch (e2) { } return; }
+      if (t.id === 'orig-chal-start') {
+        if (t.disabled || !chalOk) { toast('🏆 덱 제약 조건을 먼저 확인해 주세요'); return; }
+        chalStart(nextStage); return;
+      }
+      if (t.getAttribute('data-chal-go')) {
+        if (!chalOk) { toast('🏆 덱 제약 조건을 먼저 확인해 주세요'); return; }
+        chalStart(Number(t.getAttribute('data-chal-go'))); return;
+      }
+      if (t.getAttribute('data-chal-claim')) { chalClaimAndShow(Number(t.getAttribute('data-chal-claim'))); return; }
+    };
+
+    chalStartTimer();
+  }
+
+  /* ---------- 공개 API ---------- */
+  EG.Challenge = {
+    KEYS: CHAL, THEMES: CHAL_THEMES, STAGES: CHAL_STAGES, TITLE: CHAL.TITLE, STAGE_COUNT: CHAL.STAGES,
+    WEEK_KEY: CHAL.WEEK_KEY, CLEARED_KEY: CHAL.CLEARED_KEY, CLAIMED_KEY: CHAL.CLAIMED_KEY, TITLES_KEY: CHAL.TITLES_KEY,
+    weekId: chalWeekId, nextResetAt: chalNextResetAt, fmtRemain: raidFmtRemain, fmtRemainShort: raidFmtRemainShort,
+    themeForWeek: chalThemeForWeek, themeIndexForWeek: chalThemeIndexForWeek, themeById: chalThemeById, themes: function () { return CHAL_THEMES.slice(); },
+    stageDef: chalStageDef, stages: function () { return CHAL_STAGES.slice(); },
+    evalDeck: chalEval, eval: chalEval,
+    seed: chalSeed, enemyDeck: chalEnemyDeck, enemyInfo: chalEnemyInfo,
+    rec: chalWeekRec, cleared: chalCleared, claims: chalClaims, isClaimed: chalIsClaimed, claimKey: chalClaimKey,
+    titles: chalTitles, rewardText: chalRewardText, claimStage: chalClaimStage, claimAndShow: chalClaimAndShow,
+    nextStage: chalNextStage, summary: chalSummary, start: chalStart, finish: chalFinish, render: renderChallenge, gotoView: gotoView
+  };
+  EG.challengeSummary = chalSummary;
+  EG.challengeStart = chalStart;
 
 })(window.MD);

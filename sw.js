@@ -1,4 +1,4 @@
-/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v91)
+/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v92)
    · 페이지 이동(navigate)과 .html · .js · .css · .webmanifest: 네트워크 우선.
      fetch(req, { cache: 'no-cache' }) 로 서버에 재확인 → 성공 시 캐시 갱신, 오프라인 실패 시에만 캐시 폴백.
    · 이미지(.webp · .png · .jpg · .jpeg · .svg): 캐시 우선(빠른 로딩 · 용량 절약).
@@ -43,10 +43,11 @@
    · v89: 🗼 무한의 탑 — 내 덱 도전 엔드게임(orig-endgame.js 신규 · orig-quest.js 허브/뷰 · engine.js meta.tower 훅 · battle.js 층별 룰 칩 · orig-theme.css v89 · index.html · app.py) — 5층마다 보스층 · 10층마다 시련층 · 5/10/15/20/30/50층 마일스톤 · 카드 수 874장 유지 · 미니 78파일(≤80) · CACHE 이름만 v89 로 올림(정책 변화 없음).
    · v90: ⚔️ 에린 로그라이크 원정 — 내 덱 도전 2차(orig-endgame.js Expedition 모듈 · orig-quest.js 허브 카드/뷰 · engine.js meta.expedition 유물 훅 · battle.js #orig-expedition-badge · orig-theme.css v90 · index.html · app.py) — 10전 연속 원정 · HP 승계 · 유물 17종 3택 1 · 5전 중간보스/10전 최종보스 · 완주 보상(5,000 G · 💎100 · 황실 전설 팩 · 칭호 ⚔️ 에린 원정대장) · 카드 수 874장 유지 · 미니 78파일(≤80) · CACHE 이름만 v90 으로 올림(정책 변화 없음).
    · v91: 👹 주간 거대 보스 — 내 덱 도전 3차(orig-endgame.js Raid 모듈 · orig-quest.js 허브 카드/뷰 · engine.js meta.raid 훅(누적 딜·내 턴 카운트·10턴 종료 결산·보스 레벨업 없음) · battle.js #orig-raid-badge · web-api.js hub/raid/{weekId}/{uid} · orig-theme.css v91 · index.html · app.py raid_weekly · api/raid/rank·submit) — KST ISO 주 시즌 · 거대 보스 5종 로테이션(HP 400) · 10턴 최대 딜 · 처치 보너스 +100딜 · 딜 구간 보상 5단계(50/120/220/320/400딜) · 참가 200 G · 칭호 👹 거대 보스 토벌자 · 주간 서버 딜 랭킹 · 카드 수 874장 유지 · 미니 78파일(≤80) · CACHE 이름만 v91 로 올림(정책 변화 없음).
+   · v92: 🏆 주간 제약 챌린지 — 내 덱 도전 4차 완결(orig-endgame.js Challenge 모듈 · orig-quest.js 허브 카드/뷰 · battle.js #orig-challenge-badge · orig-theme.css v92 · index.html) — KST ISO 주 시즌 · 매주 제약 테마 6종 로테이션(단일 속성 마스터 · 저코스트 러시 · 마법사의 시대 · 야수의 군단 · 서민의 반란 · 삼원소 조화) · 실시간 덱 조건 판정 체크리스트 · AI 3연전(초급/중급/상급 · HP 20/26/34) · 단계별 보상 1회 수령(주당 5,600 G · 💎140 · 주문서 ×1 · 망치 ×1 · 프리미엄 팩 ×1 · 칭호 🏆 제약의 파훼자) · 카드 수 874장 유지 · 미니 78파일(≤80) · CACHE 이름만 v92 로 올림(정책 변화 없음).
    · install: addAll 에 cache:'reload'(HTTP 캐시 우회) + skipWaiting() / activate: 구버전 mabinogi-duel-* 캐시 전부 삭제 + clients.claim()
    · /api/* 는 페이지 안의 web-api.js(fetch 가로채기)가 처리하므로 여기까지 오지 않는다.
    · 파일을 고쳐 다시 배포할 때는 아래 CACHE 이름의 버전을 올려 주세요. */
-const CACHE = 'mabinogi-duel-v91';
+const CACHE = 'mabinogi-duel-v92';
 const CACHE_PREFIX = 'mabinogi-duel-';
 const CORE = [
   './',

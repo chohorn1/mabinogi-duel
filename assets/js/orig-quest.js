@@ -18,7 +18,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v91';
+  O.VERSION = 'v92';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -2115,6 +2115,14 @@
     const rdHero = MD.Art.url(rdHeroPath);
     const rdRemainTxt = (rdMod && rdMod.fmtRemainShort) ? rdMod.fmtRemainShort(rdSum.remainingMs) : '';
     const rdSub = '이번 주 최고 ' + fmt(rdSum.best || 0) + '딜 · ' + rdBoss.icon + ' ' + rdBoss.name + ' · 남은 ' + rdRemainTxt;
+    /* v92: 🏆 주간 제약 챌린지 — 허브 4번째 카드 요약 (거대 보스 바로 아래) */
+    const chMod = (MD.Orig && MD.Orig.Endgame && MD.Orig.Endgame.Challenge) ? MD.Orig.Endgame.Challenge : null;
+    const chSum = chMod ? chMod.summary() : { weekId: '', theme: { id: 'single_attr', icon: '🏆', name: '단일 속성 마스터' }, clearedCount: 0, claimable: 0, nextStage: 1 };
+    const chTheme = chSum.theme || { id: 'single_attr', icon: '🏆', name: '단일 속성 마스터' };
+    const chArtCard = (MD.CARD && MD.CARD['d_duel_master_nao']) ? MD.CARD['d_duel_master_nao'] : null;
+    const chHero = chArtCard ? MD.Art.cardUrl('d_duel_master_nao') : MD.Art.url('assets/cards/d_duel_master_nao.webp');
+    const chHeroPath = chArtCard ? (chArtCard.art || 'assets/cards/d_duel_master_nao.webp') : 'assets/cards/d_duel_master_nao.webp';
+    const chSub = '이번 주 ' + chTheme.icon + ' ' + chTheme.name + ' · ' + (chSum.clearedCount || 0) + '/3 클리어' + ((chSum.claimable || 0) > 0 ? (' · 🎁 ' + chSum.claimable) : '');
     const C = Core();
     const classicCleared = (C && C.visibleStoryCleared) ? C.visibleStoryCleared() : ((C && C.story) ? C.story.cleared.length : 0);
     const classicTotal = (C && C.visibleStoryTotal) ? C.visibleStoryTotal() : (MD.STORY ? MD.STORY.length : 36);
@@ -2166,7 +2174,7 @@
           '<span class="orig-q-go">입장 ▶</span>' +
         '</button>' +
 
-        /* v89: ⚔️ 내 덱 도전 — 🗼 무한의 탑 · v90 ⚔️ 에린 로그라이크 원정 · v91 👹 주간 거대 보스 (활성 카드 3개 · v92 에서 이어서 활성화) */
+        /* v89: ⚔️ 내 덱 도전 — 🗼 무한의 탑 · v90 ⚔️ 에린 로그라이크 원정 · v91 👹 주간 거대 보스 · v92 🏆 주간 제약 챌린지 (4종 라인업 완성) */
         '<section class="orig-eg-sec" id="orig-eg-sec">' +
           '<div class="orig-eg-head"><span class="orig-eg-lb">⚔️ 내 덱 도전</span><span class="orig-eg-sub">내 덱 12장으로 끝없이 도전하는 엔드게임</span></div>' +
           '<button type="button" class="orig-q-card orig-q-tower rule-' + esc(twRule.id) + '" id="orig-hub-tower" data-go="tower" data-floor="' + twSum.floor + '" data-best="' + twSum.best + '" data-rule="' + esc(twRule.id) + '">' +
@@ -2199,6 +2207,16 @@
             '<img class="orig-q-tower-art" src="' + rdHero + '" data-art-path="' + esc(rdHeroPath) + '" alt="">' +
             '<span class="orig-q-go">입장 ▶</span>' +
           '</button>' +
+          '<button type="button" class="orig-q-card orig-q-tower orig-q-challenge" id="orig-hub-challenge" data-go="challenge" data-week="' + esc(chSum.weekId || '') + '" data-theme="' + esc(chTheme.id || '') + '" data-cleared="' + (chSum.clearedCount || 0) + '" data-next="' + (chSum.nextStage || 1) + '" data-claimable="' + (chSum.claimable || 0) + '" data-reset="' + (chSum.nextResetAt || 0) + '">' +
+            '<span class="orig-q-tower-badge chal-badge">🏆<br>제약</span>' +
+            '<span class="orig-q-tower-body">' +
+              '<span class="orig-q-tag">내 덱 전용 · 주간 제약 3연전</span>' +
+              '<span class="orig-q-tower-title">주간 제약 챌린지</span>' +
+              '<span class="orig-q-tower-sub">' + esc(chSub) + '</span>' +
+            '</span>' +
+            '<img class="orig-q-tower-art" src="' + chHero + '" data-art-path="' + esc(chHeroPath) + '" alt="">' +
+            '<span class="orig-q-go">입장 ▶</span>' +
+          '</button>' +
         '</section>' +
 
         '<div class="orig-q-two">' +
@@ -2224,7 +2242,7 @@
             '<span class="orig-q-classic-go">▶</span>' +
           '</button>' +
         '</details>' +
-        '<div class="orig-q-foot">원작 「마비노기 듀얼」(2015) G1 파르카의 제왕 · G2 망각의 해안 · ⚡ G3·G4 확장팩 챌린지(6전) · 🗼 내 덱 도전(무한의 탑 · 에린 로그라이크 원정 · 주간 거대 보스) · 스토리는 조력자 대여 덱으로, 오늘의 미션·무한의 탑·원정·거대 보스는 내 덱으로!</div>' +
+        '<div class="orig-q-foot">원작 「마비노기 듀얼」(2015) G1 파르카의 제왕 · G2 망각의 해안 · ⚡ G3·G4 확장팩 챌린지(6전) · 🗼 내 덱 도전(무한의 탑 · 에린 로그라이크 원정 · 주간 거대 보스 · 주간 제약 챌린지) · 스토리는 조력자 대여 덱으로, 오늘의 미션·무한의 탑·원정·거대 보스·제약 챌린지는 내 덱으로!</div>' +
       '</div>';
     el.onclick = function (e) {
       const b = e.target.closest ? e.target.closest('[data-go],[data-qstamina],#orig-hub-stamina') : null;
@@ -2241,6 +2259,7 @@
       else if (go === 'tower') { questView = 'tower'; renderStoryTab(); }
       else if (go === 'expedition') { questView = 'expedition'; renderStoryTab(); }
       else if (go === 'raid') { questView = 'raid'; renderStoryTab(); }
+      else if (go === 'challenge') { questView = 'challenge'; renderStoryTab(); }
       else if (go === 'draft') { questView = 'draft'; Draft.ensureInit(); renderStoryTab(); }
       else if (go === 'daily') { questView = 'daily'; renderStoryTab(); }
       else if (go === 'classic') { questView = 'classic'; renderStoryTab(); }
@@ -2461,6 +2480,10 @@
     }
     if (questView === 'raid') {
       if (MD.Orig && MD.Orig.Endgame && MD.Orig.Endgame.Raid && MD.Orig.Endgame.Raid.render) { MD.Orig.Endgame.Raid.render(el); return; }
+      questView = 'hub';
+    }
+    if (questView === 'challenge') {
+      if (MD.Orig && MD.Orig.Endgame && MD.Orig.Endgame.Challenge && MD.Orig.Endgame.Challenge.render) { MD.Orig.Endgame.Challenge.render(el); return; }
       questView = 'hub';
     }
     if (questView === 'draft') { renderDraftView(el); return; }

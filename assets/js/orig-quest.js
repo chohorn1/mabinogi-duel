@@ -18,7 +18,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v89';
+  O.VERSION = 'v90';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -2100,6 +2100,13 @@
     const twHero = twArtCard ? MD.Art.cardUrl('g_barbarian_watchtower') : MD.Art.url('assets/cards/g_barbarian_watchtower.webp');
     const twHeroPath = twArtCard ? (twArtCard.art || 'assets/cards/g_barbarian_watchtower.webp') : 'assets/cards/g_barbarian_watchtower.webp';
     const twSub = '최고 ' + twSum.best + '층 · 도전 ' + twSum.floor + '층 · ' + twRule.icon + ' ' + twRule.name;
+    /* v90: ⚔️ 에린 로그라이크 원정 — 허브 슬림 카드 요약 (무한의 탑 바로 아래) */
+    const exMod = (MD.Orig && MD.Orig.Endgame && MD.Orig.Endgame.Expedition) ? MD.Orig.Endgame.Expedition : null;
+    const exSum = exMod ? exMod.summary() : { best: 0, clears: 0, inProgress: false, stage: 1, relicCount: 0, pending: false };
+    const exArtCard = (MD.CARD && MD.CARD['n_elf_ranger']) ? MD.CARD['n_elf_ranger'] : null;
+    const exHero = exArtCard ? MD.Art.cardUrl('n_elf_ranger') : MD.Art.url('assets/cards/n_elf_ranger.webp');
+    const exHeroPath = exArtCard ? (exArtCard.art || 'assets/cards/n_elf_ranger.webp') : 'assets/cards/n_elf_ranger.webp';
+    const exSub = '최고 ' + exSum.best + '/10전 · ' + (exSum.inProgress ? ('진행 중 ' + exSum.stage + '전' + (exSum.relicCount ? (' · 유물 ' + exSum.relicCount + '개') : '')) : '새 원정');
     const C = Core();
     const classicCleared = (C && C.visibleStoryCleared) ? C.visibleStoryCleared() : ((C && C.story) ? C.story.cleared.length : 0);
     const classicTotal = (C && C.visibleStoryTotal) ? C.visibleStoryTotal() : (MD.STORY ? MD.STORY.length : 36);
@@ -2151,7 +2158,7 @@
           '<span class="orig-q-go">입장 ▶</span>' +
         '</button>' +
 
-        /* v89: ⚔️ 내 덱 도전 — 🗼 무한의 탑 (활성 카드 1개만 깔끔하게 노출 · v90~v92 에서 이어서 활성화) */
+        /* v89: ⚔️ 내 덱 도전 — 🗼 무한의 탑 · v90 ⚔️ 에린 로그라이크 원정 (활성 카드 2개 · v91~v92 에서 이어서 활성화) */
         '<section class="orig-eg-sec" id="orig-eg-sec">' +
           '<div class="orig-eg-head"><span class="orig-eg-lb">⚔️ 내 덱 도전</span><span class="orig-eg-sub">내 덱 12장으로 끝없이 도전하는 엔드게임</span></div>' +
           '<button type="button" class="orig-q-card orig-q-tower rule-' + esc(twRule.id) + '" id="orig-hub-tower" data-go="tower" data-floor="' + twSum.floor + '" data-best="' + twSum.best + '" data-rule="' + esc(twRule.id) + '">' +
@@ -2162,6 +2169,16 @@
               '<span class="orig-q-tower-sub">' + esc(twSub) + '</span>' +
             '</span>' +
             '<img class="orig-q-tower-art" src="' + twHero + '" data-art-path="' + esc(twHeroPath) + '" alt="">' +
+            '<span class="orig-q-go">입장 ▶</span>' +
+          '</button>' +
+          '<button type="button" class="orig-q-card orig-q-tower orig-q-expedition" id="orig-hub-expedition" data-go="expedition" data-best="' + exSum.best + '" data-stage="' + exSum.stage + '" data-clears="' + exSum.clears + '" data-inprogress="' + (exSum.inProgress ? '1' : '0') + '" data-relics="' + exSum.relicCount + '">' +
+            '<span class="orig-q-tower-badge exp-badge">⚔️<br>원정</span>' +
+            '<span class="orig-q-tower-body">' +
+              '<span class="orig-q-tag">내 덱 전용 · 로그라이크 10연전</span>' +
+              '<span class="orig-q-tower-title">에린 로그라이크 원정</span>' +
+              '<span class="orig-q-tower-sub">' + esc(exSub) + '</span>' +
+            '</span>' +
+            '<img class="orig-q-tower-art" src="' + exHero + '" data-art-path="' + esc(exHeroPath) + '" alt="">' +
             '<span class="orig-q-go">입장 ▶</span>' +
           '</button>' +
         '</section>' +
@@ -2189,7 +2206,7 @@
             '<span class="orig-q-classic-go">▶</span>' +
           '</button>' +
         '</details>' +
-        '<div class="orig-q-foot">원작 「마비노기 듀얼」(2015) G1 파르카의 제왕 · G2 망각의 해안 · ⚡ G3·G4 확장팩 챌린지(6전) · 🗼 내 덱 도전(무한의 탑) · 스토리는 조력자 대여 덱으로, 오늘의 미션과 무한의 탑은 내 덱으로!</div>' +
+        '<div class="orig-q-foot">원작 「마비노기 듀얼」(2015) G1 파르카의 제왕 · G2 망각의 해안 · ⚡ G3·G4 확장팩 챌린지(6전) · 🗼 내 덱 도전(무한의 탑 · 에린 로그라이크 원정) · 스토리는 조력자 대여 덱으로, 오늘의 미션·무한의 탑·원정은 내 덱으로!</div>' +
       '</div>';
     el.onclick = function (e) {
       const b = e.target.closest ? e.target.closest('[data-go],[data-qstamina],#orig-hub-stamina') : null;
@@ -2204,6 +2221,7 @@
       }
       else if (go === 'g34') { questView = 'g34'; renderStoryTab(); }
       else if (go === 'tower') { questView = 'tower'; renderStoryTab(); }
+      else if (go === 'expedition') { questView = 'expedition'; renderStoryTab(); }
       else if (go === 'draft') { questView = 'draft'; Draft.ensureInit(); renderStoryTab(); }
       else if (go === 'daily') { questView = 'daily'; renderStoryTab(); }
       else if (go === 'classic') { questView = 'classic'; renderStoryTab(); }
@@ -2416,6 +2434,10 @@
     if (questView === 'g34') { renderG34List(el); return; }
     if (questView === 'tower') {
       if (MD.Orig && MD.Orig.Endgame && MD.Orig.Endgame.Tower && MD.Orig.Endgame.Tower.render) { MD.Orig.Endgame.Tower.render(el); return; }
+      questView = 'hub';
+    }
+    if (questView === 'expedition') {
+      if (MD.Orig && MD.Orig.Endgame && MD.Orig.Endgame.Expedition && MD.Orig.Endgame.Expedition.render) { MD.Orig.Endgame.Expedition.render(el); return; }
       questView = 'hub';
     }
     if (questView === 'draft') { renderDraftView(el); return; }

@@ -326,6 +326,39 @@
     return `<span class="orig-tower-badge ${cls}" id="orig-tower-badge" data-rule="${UI.esc(tw.rule || 'normal')}" data-floor="${tw.floor || 1}" role="button" tabindex="0" title="${UI.esc(ric + ' 무한의 탑 ' + (tw.floor || 1) + '층 — ' + rnm + ' · ' + (tw.ruleDesc || ''))}"><span class="otb-ico">${UI.esc(ric)}</span><span class="otb-floor">${tw.floor || 1}층</span><span class="otb-nm">${UI.esc(rnm)}</span></span>`;
   }
 
+  /* v90: ⚔️ 에린 로그라이크 원정 배지 — 원정 N/10 · 유물 M개 (탭하면 보유 유물 목록 토스트) */
+  function expeditionRelicCount(ex) {
+    let n = 0; const r = ex && ex.relics;
+    if (r && typeof r === 'object') Object.keys(r).forEach(function (k) { const v = Math.floor(Number(r[k]) || 0); if (v > 0) n += v; });
+    return n;
+  }
+  function expeditionBadgeHTML(s) {
+    const ex = s && s.meta && s.meta.expedition; if (!ex) return '';
+    const stg = ex.stage || 1;
+    const n = expeditionRelicCount(ex);
+    return `<span class="orig-expedition-badge${ex.boss ? (ex.final ? ' final' : ' boss') : ''}" id="orig-expedition-badge" data-stage="${stg}" data-relics="${n}" data-boss="${ex.boss ? '1' : '0'}" role="button" tabindex="0" title="${UI.esc('⚔️ 에린 로그라이크 원정 ' + stg + '/10전 · 유물 ' + n + '개 — 탭하면 보유 유물 목록')}">⚔️ 원정 ${stg}/10 · 유물 ${n}개</span>`;
+  }
+  function expRelicSubtitle(ev) {
+    if (!ev) return '';
+    const an = a => (MD.ATTRS && MD.ATTRS[a] && MD.ATTRS[a].name) || a;
+    switch (ev.kind) {
+      case 'firstRes': return '🍀 개척자의 나침반 — ' + an(ev.attr) + ' 자원 +' + (ev.v || 1);
+      case 'startMana': return '⭐ 마력의 잔불 — 마나 +' + (ev.v || 1);
+      case 'turnMana': return '💧 마나의 크리스탈 — 마나 +' + (ev.v || 1);
+      case 'turnHeal': return '💗 생명의 샘 — HP +' + (ev.amount || 0);
+      case 'firstHeal': return '🌅 아침 이슬의 축복 — HP +' + (ev.amount || 0);
+      case 'startEnemyDmg': return '🗡 선제 일격 — 적 영웅 HP -' + (ev.amount || 0);
+      case 'summonBuff': return '⚔ 원정 유물 — 소환 크리처 강화' + (ev.atk ? ' 공+' + ev.atk : '') + (ev.hp ? ' HP+' + ev.hp : '') + (ev.def ? ' 방+' + ev.def : '');
+      case 'summonRes': return '🔗 에린의 결속 — ' + an(ev.attr) + ' 자원 +' + (ev.v || 1);
+      case 'spellDmg': return '🔮 주문 폭주의 고서 — 적 영웅 -' + (ev.amount || 1);
+      case 'spellHeal': return '📜 치유의 주문서 — HP +' + (ev.amount || 0);
+      case 'deathRes': return '💀 죽음의 환원 — ' + an(ev.attr) + ' 자원 +' + (ev.v || 1);
+      case 'shieldStart': return '✨ 수호의 성광 — 보호막 ' + (ev.amount || 0);
+      case 'shieldAbsorb': return '✨ 수호의 성광 — 피해 ' + (ev.amount || 0) + ' 흡수';
+      default: return '';
+    }
+  }
+
   function boardCardHTML(c) {
     // creature on board — compact card with live stats
     const id = c.cid;
@@ -567,6 +600,7 @@
           dayEffectBadgeHTML(s) +
           fieldAuraBadgeHTML(s) +
           towerRuleBadgeHTML(s) +
+          expeditionBadgeHTML(s) +
         `</div>` +
         // ---- board (5×2) ----
         `<div class="battle-board">` +
@@ -664,6 +698,15 @@
       try {
         const tw = s.meta && s.meta.tower; if (!tw) return;
         UI.toast((tw.ruleIcon || '🗼') + ' 🗼 무한의 탑 ' + (tw.floor || 1) + '층 — ' + (tw.ruleName || '일반층') + ' · ' + (tw.ruleDesc || ''), 3400);
+      } catch (err) { }
+    });
+    bind('orig-expedition-badge', (e) => {
+      if (e) e.stopPropagation();
+      try {
+        const ex = s.meta && s.meta.expedition; if (!ex) return;
+        const EX = MD.Orig && MD.Orig.Endgame && MD.Orig.Endgame.Expedition;
+        const listTxt = (EX && EX.relicSummaryText) ? EX.relicSummaryText(ex.relics) : '';
+        UI.toast('⚔️ 에린 로그라이크 원정 ' + (ex.stage || 1) + '/10전 · 유물 ' + expeditionRelicCount(ex) + '개 — ' + (listTxt || '아직 없음'), 3800);
       } catch (err) { }
     });
     bind('btn-level', onLevel);
@@ -1816,6 +1859,14 @@
         else if (ev.kind === 'startBonus') subtitle('🌀 주문 폭주 — ' + (ev.p === 0 ? '내' : '적') + ' ' + ((MD.ATTRS[ev.attr] && MD.ATTRS[ev.attr].name) || ev.attr) + ' 시작 자원 +' + (ev.v || 1));
         try { const tb = document.getElementById('orig-tower-badge'); if (tb) { tb.classList.remove('pulse'); void tb.offsetWidth; tb.classList.add('pulse'); } } catch (e) { }
         await sleep(120);
+        break;
+      }
+      /* ---------- v90: ⚔️ 에린 로그라이크 원정 유물 ---------- */
+      case 'expeditionRelic': {
+        const exSubTxt = expRelicSubtitle(ev);
+        if (exSubTxt) subtitle(exSubTxt);
+        try { const eb = document.getElementById('orig-expedition-badge'); if (eb) { eb.classList.remove('pulse'); void eb.offsetWidth; eb.classList.add('pulse'); } } catch (e) { }
+        await sleep(90);
         break;
       }
       case 'ambush': {

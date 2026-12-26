@@ -637,6 +637,16 @@
     ];
     if (opts.p0.bossHp) { state.players[0].hp = opts.p0.bossHp; state.players[0].maxHp = opts.p0.bossHp; }
     if (opts.p1.bossHp) { state.players[1].hp = opts.p1.bossHp; state.players[1].maxHp = opts.p1.bossHp; }
+    /* v90: ⚔️ 에린 로그라이크 원정 — HP 승계 (state.meta.expedition.hp/maxHp 로 내 영웅 시작 HP 설정) */
+    const exInit = (meta && meta.expedition) ? meta.expedition : null;
+    if (exInit) {
+      const pEx = state.players[0];
+      const mxEx = Math.max(1, Math.floor(Number(exInit.maxHp) || 0) || pEx.maxHp);
+      pEx.maxHp = mxEx;
+      const hpExRaw = (exInit.hp != null) ? Math.floor(Number(exInit.hp)) : mxEx;
+      const hpEx = isFinite(hpExRaw) ? hpExRaw : mxEx;
+      pEx.hp = Math.max(1, Math.min(mxEx, hpEx));
+    }
     // 초기 자원 + 후공 경험치 +1
     for (let i = 0; i < 2; i++) {
       const p = state.players[i];
@@ -667,6 +677,9 @@
     // 선공의 첫 턴은 자원 페이즈 생략
     applyTurnStart(state, state.active, true);
     log(state, '전투 시작! ' + P(state, 0).name + ' vs ' + P(state, 1).name);
+    if (state.obj) checkObjective(state);
+    /* v90: ⚔️ 에린 로그라이크 원정 — 전투 시작 유물 (첫 턴 자원 · 마나 · 회복 · 선제 일격 · 보호막) */
+    if (exInit && state.winner == null) applyExpeditionStart(state, exInit);
     if (state.obj) checkObjective(state);
     return state;
   };
@@ -746,6 +759,20 @@
           const dET = addRes(p, aT, twRule.enemyRes);
           if (dET) { emit(state, { t: 'towerRule', kind: 'enemyRes', p: idx, attr: aT, v: dET, total: p.res[aT] }); log(state, '👑 보스 강화 — ' + p.name + ' ' + ((MD.ATTRS[aT] && MD.ATTRS[aT].name) || aT) + ' 자원 +' + dET); }
         }
+      }
+    }
+    /* v90: ⚔️ 에린 로그라이크 원정 — 내 턴 시작 유물 (💗 생명의 샘 HP 회복 · 💧 마나의 크리스탈 마나 +1) */
+    const exTurn = (state.meta && state.meta.expedition) ? state.meta.expedition : null;
+    if (exTurn && state.winner == null && idx === 0) {
+      const exHealN = exRelic(state, 'turn_heal');
+      if (exHealN > 0 && p.hp > 0 && p.hp < p.maxHp) {
+        const ehA = healHero(state, 0, 2 * exHealN);
+        if (ehA) emit(state, { t: 'expeditionRelic', kind: 'turnHeal', p: 0, amount: ehA, hp: p.hp });
+      }
+      const exManaN = exRelic(state, 'turn_mana');
+      if (exManaN > 0) {
+        const dEM = addRes(p, 'M', exManaN);
+        if (dEM) emit(state, { t: 'expeditionRelic', kind: 'turnMana', p: 0, attr: 'M', v: dEM, total: p.res.M });
       }
     }
     // 심판의 시간 (장기전 방지): 턴 30부터 양측 영웅에게 점점 커지는 피해
@@ -854,6 +881,60 @@
     }
     /* v47: 특수 조건 평가 (턴 시작 시점) */
     if (state.obj) checkObjective(state);
+  }
+
+  /* ============================================================
+     v90: ⚔️ 에린 로그라이크 원정 — 유물 훅 (state.meta.expedition)
+     meta.expedition = { stage, maxStage, relics: { relicId: count }, hp, maxHp, shield }
+     · 없으면 모든 훅이 no-op → 기존 모드 동작 100% 동일
+     ============================================================ */
+  function exRelic(state, id) {
+    const ex = (state && state.meta && state.meta.expedition) ? state.meta.expedition : null;
+    if (!ex || !ex.relics || typeof ex.relics !== 'object') return 0;
+    const n = Math.floor(Number(ex.relics[id]) || 0);
+    return n > 0 ? n : 0;
+  }
+  E.expeditionRelic = exRelic;
+  function applyExpeditionStart(state, ex) {
+    const p0 = P(state, 0), p1 = P(state, 1);
+    if (!p0 || !p1 || state.winner != null) return;
+    /* 🍀 개척자의 나침반 — 첫 턴 시작 시 무작위 덱 속성 자원 +N */
+    const nRes = exRelic(state, 'first_res');
+    if (nRes > 0) {
+      const attrsE = playerAttrs(p0);
+      if (attrsE.length) {
+        const aE = pickRand(state, attrsE);
+        const dE = addRes(p0, aE, nRes);
+        if (dE) emit(state, { t: 'expeditionRelic', kind: 'firstRes', p: 0, attr: aE, v: dE, total: p0.res[aE] });
+      }
+    }
+    /* ⭐ 마력의 잔불 — 첫 턴 시작 시 마나 +2 */
+    const nSM = exRelic(state, 'start_mana');
+    if (nSM > 0) {
+      const dSM = addRes(p0, 'M', 2 * nSM);
+      if (dSM) emit(state, { t: 'expeditionRelic', kind: 'startMana', p: 0, attr: 'M', v: dSM, total: p0.res.M });
+    }
+    /* 🌅 아침 이슬의 축복 — 전투 시작 시 HP +4 회복 */
+    const nFH = exRelic(state, 'first_heal');
+    if (nFH > 0 && p0.hp > 0 && p0.hp < p0.maxHp) {
+      const hFH = healHero(state, 0, 4 * nFH);
+      if (hFH) emit(state, { t: 'expeditionRelic', kind: 'firstHeal', p: 0, amount: hFH, hp: p0.hp });
+    }
+    /* 🗡 선제 일격 — 전투 시작 시 적 영웅 HP -4 (최소 1은 남긴다) */
+    const nED = exRelic(state, 'start_enemy_dmg');
+    if (nED > 0 && state.winner == null) {
+      const amtED = Math.min(4 * nED, Math.max(0, p1.hp - 1));
+      if (amtED > 0) {
+        damageHero(state, 1, amtED, { magic: true, noXp: true });
+        emit(state, { t: 'expeditionRelic', kind: 'startEnemyDmg', p: 1, amount: amtED, hp: p1.hp });
+      }
+    }
+    /* ✨ 수호의 성광 — 전투 시작 시 내 영웅 보호막 3 (받는 피해를 보호막이 대신 흡수) */
+    const nSH = exRelic(state, 'hero_shield');
+    if (nSH > 0 && state.winner == null) {
+      ex.shield = 3 * nSH;
+      emit(state, { t: 'expeditionRelic', kind: 'shieldStart', p: 0, amount: ex.shield });
+    }
   }
 
   /* ---------- 경험치 ---------- */
@@ -989,6 +1070,13 @@
     if (opts.magic && state.fieldAura && state.fieldAura.id === 'abyss_mist' && state._auraSpellCaster != null && state._auraSpellCaster === state.fieldAura.owner) amt += 1;
     const armor = (p.passive && p.passive.heroArmor) || 0;
     if (armor > 0) amt = Math.max(0, amt - armor);
+    /* v90: ⚔️ 에린 로그라이크 원정 — ✨ 수호의 성광 (내 영웅 보호막이 받는 피해를 먼저 흡수) */
+    if (state.meta && state.meta.expedition && ownerIdx === 0 && (state.meta.expedition.shield || 0) > 0 && amt > 0) {
+      const exShAbs = Math.min(amt, state.meta.expedition.shield);
+      state.meta.expedition.shield -= exShAbs;
+      amt -= exShAbs;
+      emit(state, { t: 'expeditionRelic', kind: 'shieldAbsorb', p: 0, amount: exShAbs, left: state.meta.expedition.shield });
+    }
     if (amt <= 0) { emit(state, { t: 'blocked', p: ownerIdx, lane: -1, amount: 0 }); return 0; }
     p.hp -= amt;
     emit(state, { t: 'heroDmg', p: ownerIdx, amount: amt, hp: p.hp });
@@ -1083,6 +1171,18 @@
           p.lanes[lane] = null;
           if (!c.isToken) p.cemetery.push({ iid: c.iid, id: c.cid, graveCost: (c.graveCost || 0) + 1 });
           emit(state, { t: 'death', p: pi, lane, cid: c.cid, name: c.name, isToken: c.isToken, attr: c.attr, tag: c.tag || '' });
+          /* v90: ⚔️ 에린 로그라이크 원정 — 💀 죽음의 환원 (내 크리처 사망 시 랜덤 덱 속성 자원 +N) */
+          if (pi === 0 && state.meta && state.meta.expedition) {
+            const exDrN = exRelic(state, 'death_res');
+            if (exDrN > 0) {
+              const attrsDr = playerAttrs(p);
+              if (attrsDr.length) {
+                const aDr = pickRand(state, attrsDr);
+                const dDr = addRes(p, aDr, exDrN);
+                if (dDr) emit(state, { t: 'expeditionRelic', kind: 'deathRes', p: 0, attr: aDr, v: dDr, total: p.res[aDr] });
+              }
+            }
+          }
           died = true;
           log(state, c.name + ' 파괴 (' + p.name + ')');
           /* v47: 특수 조건 — 목표 격파 추적 */
@@ -2189,6 +2289,21 @@
             applyOps(state, pIdx, L.entry, { cid: card.id, attr: def.attr, self: c }, c);
             cleanupDeaths(state);
           }
+          /* v90: ⚔️ 에린 로그라이크 원정 — 소환 유물 (⚔ 용맹의 깃발 · 🌿 생명의 뿌리 · 🧱 수호의 갑옷 · 🪨 철벽의 문장 · 🔗 에린의 결속) */
+          if (state.winner == null && pIdx === 0 && state.meta && state.meta.expedition && p.lanes[action.lane] === c && c.hp > 0) {
+            const exSa = exRelic(state, 'summon_atk');
+            const exSh = exRelic(state, 'summon_hp');
+            const exSd = exRelic(state, 'summon_def') + (state.turn === 1 ? exRelic(state, 'first_def') : 0);
+            const exSr = exRelic(state, 'summon_res');
+            if (exSa || exSh || exSd) {
+              buffCreature(state, 0, action.lane, exSa, 2 * exSh, exSd);
+              emit(state, { t: 'expeditionRelic', kind: 'summonBuff', p: 0, lane: action.lane, atk: exSa, hp: 2 * exSh, def: exSd, cAtk: c.atk, cHp: c.hp, cDef: c.def });
+            }
+            if (exSr > 0) {
+              const dSr = addRes(p, def.attr, exSr);
+              if (dSr) emit(state, { t: 'expeditionRelic', kind: 'summonRes', p: 0, attr: def.attr, v: dSr, total: p.res[def.attr] });
+            }
+          }
           /* v82: ⚡ 매복(ambush) — 맞은편 레인이 비어 있으면 그 턴 즉시 1회 기습 공격 */
           if (state.winner == null && p.lanes[action.lane] === c && c.hp > 0 && !c.silenced && c.kw.ambush && !P(state, foe(pIdx)).lanes[action.lane]) {
             runAmbushStrike(state, pIdx, action.lane, c);
@@ -2271,6 +2386,19 @@
           applyOps(state, pIdx, L.eff, { cid: card.id, attr: def.attr, targetLane, targetSide: sideOut, targetOwner,
             chainMode: (tgt === 'chain') ? action.mode : null, chainStart: action.startLane, chainEnd: action.endLane }, null);
           cleanupDeaths(state);
+          /* v90: ⚔️ 에린 로그라이크 원정 — 주문 유물 (🔮 주문 폭주의 고서 적 영웅 -1 · 📜 치유의 주문서 HP +1) */
+          if (state.winner == null && pIdx === 0 && state.meta && state.meta.expedition) {
+            const exSpD = exRelic(state, 'spell_dmg');
+            const exSpH = exRelic(state, 'spell_heal');
+            if (exSpD > 0) {
+              damageHero(state, 1, exSpD, { magic: true, noXp: true });
+              emit(state, { t: 'expeditionRelic', kind: 'spellDmg', p: 1, amount: exSpD, hp: P(state, 1).hp });
+            }
+            if (exSpH > 0 && state.winner == null && p.hp > 0 && p.hp < p.maxHp) {
+              const hSp = healHero(state, 0, exSpH);
+              if (hSp) emit(state, { t: 'expeditionRelic', kind: 'spellHeal', p: 0, amount: hSp, hp: p.hp });
+            }
+          }
           /* v82: ⚡ 필드 결계(fieldAura) 주문 — 시전 후 3턴간 결계 전개 */
           if (state.winner == null) {
             const faSp = (L && L.fieldAura) || def.fieldAura;

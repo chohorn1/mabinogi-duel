@@ -2734,3 +2734,140 @@ button.orig-stamina:active{transform:translateY(1px);}
   .orig-tower-deck .otd-card{aspect-ratio:3/2;}
   .orig-tower-enemy .ote-body b{font-size:16px;}
 }
+
+/* ============================================================
+   v90 ⚔️ 에린 로그라이크 원정 — 내 덱 도전 2차 (Roguelike Expedition · orig-endgame.js)
+   · 퀘스트 허브: .orig-q-expedition (무한의 탑 카드 바로 아래 · .orig-q-tower 레이아웃 공유 + 숲 초록/금강조)
+   · 원정 진입 화면(#orig-expedition): .orig-exp-hero · .orig-exp-hp · .orig-exp-track/.orig-exp-node ·
+     .orig-exp-relics/.orig-exp-relicchip · .orig-exp-next · .orig-exp-stages/.orig-exp-srow · .orig-exp-rw ·
+     .orig-exp-start · .orig-exp-abandon · .orig-exp-bonus · .orig-exp-titles
+   · 유물 3택 1 모달(#orig-expedition-relic-modal · .orig-ex-reliccard)
+   · 전투 상단: .orig-expedition-badge (#orig-expedition-badge · 요일/결계/탐 룰 배지 옆 · absolute 아님 → v78 손패 기하 영향 0)
+   ============================================================ */
+.orig-q-expedition{background:linear-gradient(100deg,#0e2a22 0%,#173e2e 46%,#4a3212 100%); border-color:rgba(255,205,110,.85);}
+.orig-q-expedition .orig-q-tower-badge{background:radial-gradient(circle at 34% 28%, #e9fff3, #7fd6a4 46%, #2f7d55); color:#06251a;
+  box-shadow:0 0 12px rgba(120,230,170,.5), inset 0 1px 0 rgba(255,255,255,.5);}
+
+.orig-exp-hero{position:relative; display:flex; flex-direction:column; gap:6px; min-width:0; padding:11px 12px; border-radius:14px; overflow:hidden;
+  background:linear-gradient(135deg,#0e2a22 0%,#17402f 52%,#4a3212 100%); border:1.5px solid rgba(255,205,110,.8); color:#fff; box-shadow:0 4px 12px rgba(0,0,0,.3);}
+.orig-exp-hero::after{content:'⚔️'; position:absolute; right:4px; top:-6px; font-size:76px; line-height:1; opacity:.1; pointer-events:none;}
+.orig-exp-stats{display:flex; align-items:center; flex-wrap:wrap; gap:5px; min-width:0; position:relative; z-index:1;}
+.orig-exp-stat{display:inline-flex; align-items:baseline; gap:3px; font-size:10.5px; font-weight:800; padding:2px 8px; border-radius:99px; background:rgba(6,14,10,.55); border:1px solid rgba(255,215,120,.55); color:#ffe9a3; white-space:nowrap;}
+.orig-exp-stat b{font-family:var(--f-num); font-size:14px; color:#fff6d8;}
+.orig-exp-stat.state.run{border-color:rgba(140,240,180,.75); color:#c9ffe0;}
+.orig-exp-stat.state.new{border-color:rgba(160,200,255,.55); color:#cfe6ff;}
+.orig-exp-hp{position:relative; z-index:1; display:flex; align-items:center; gap:6px; min-width:0;}
+.orig-exp-hp .ehp-lb{font-size:10.5px; font-weight:900; color:#ffd0d0; white-space:nowrap;}
+.orig-exp-hp .ehp-bar{flex:1 1 auto; height:9px; border-radius:99px; background:rgba(0,0,0,.4); border:1px solid rgba(255,255,255,.25); overflow:hidden;}
+.orig-exp-hp .ehp-bar i{display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#ff6b6b,#ffb199);}
+.orig-exp-hp .ehp-n{font-family:var(--f-num); font-size:12px; color:#fff3c4; white-space:nowrap;}
+.orig-exp-track{position:relative; z-index:1; display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:3px; min-width:0;}
+.orig-exp-node{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; height:38px; border-radius:8px; background:rgba(4,12,8,.6); border:1px solid rgba(255,255,255,.22); color:#cfd9ea; min-width:0;}
+.orig-exp-node b{font-family:var(--f-num); font-size:11px; line-height:1.1;}
+.orig-exp-node small{font-size:9px; line-height:1; opacity:.9;}
+.orig-exp-node.done{background:linear-gradient(180deg,#2f7d55,#17402f); border-color:#8fe0b4; color:#eafff2;}
+.orig-exp-node.now{border-color:#ffd36a; background:linear-gradient(180deg,#ffe9a3,#f4c964); color:#2a1a04; box-shadow:0 0 10px rgba(255,200,90,.55);}
+.orig-exp-node.boss{border-style:dashed;}
+.orig-exp-node.final{border-width:2px;}
+
+.orig-exp-relics{display:flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0; padding:7px 9px; border-radius:12px;
+  background:linear-gradient(180deg,#fffaf0,#f1ead9); border:1.5px solid #c9b07a;}
+.orig-exp-relics .oer-lb{font-size:10px; font-weight:900; color:#4a3a1a; white-space:nowrap; margin-right:2px;}
+.orig-exp-relics .oer-lb b{font-family:var(--f-num); color:#144032;}
+.orig-exp-relics-none{font-size:10px; color:#7a6a4a; line-height:1.4; word-break:keep-all;}
+.orig-exp-relicchip{display:inline-flex; align-items:center; gap:2px; font-size:10px; font-weight:800; padding:2px 7px 2px 5px; border-radius:99px;
+  background:linear-gradient(180deg,#e9fff3,#bfeacd); border:1px solid #4f9a70; color:#123824; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis;}
+.orig-exp-relicchip i{font-style:normal; font-size:11px;}
+.orig-exp-relicchip em{font-style:normal; font-weight:900; color:#8a2d12;}
+
+.orig-exp-deck .orig-exp-decknote{font-size:9.5px; color:#7a6a4a; line-height:1.35;}
+
+.orig-exp-next{display:flex; align-items:center; gap:8px; min-width:0; padding:7px 9px; border-radius:12px;
+  background:linear-gradient(90deg,#1d2c3e,#131c2b); border:1.5px solid rgba(150,200,235,.55); color:#fff; box-shadow:0 2px 7px rgba(0,0,0,.25);}
+.orig-exp-next.boss{border-color:#ffab6a; box-shadow:0 2px 10px rgba(60,20,4,.35), 0 0 14px rgba(255,150,80,.25);}
+.orig-exp-next .oen-portrait{flex:0 0 auto; width:42px; height:42px; border-radius:9px; object-fit:cover; border:1.5px solid rgba(216,178,90,.75); background:#0b1020;}
+.orig-exp-next .oen-body{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px;}
+.orig-exp-next .oen-lb{font-size:9.5px; font-weight:800; color:#ffe9a3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-exp-next .oen-name{font-family:var(--f-head); font-size:14px; color:#fff; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-exp-next .oen-sub{font-size:10px; color:#cfd9ea; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+
+.orig-exp-rw{display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; padding:6px 10px; border-radius:10px;
+  background:rgba(120,200,160,.14); border:1px solid rgba(120,200,160,.45); font-size:10.5px; color:#2f4a3c;}
+.orig-exp-rw b{font-family:var(--f-num); font-size:11px; color:#144032; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;}
+
+.orig-exp-start{width:100%; min-height:50px; padding:10px 12px; border-radius:13px; cursor:pointer; font-family:var(--f-head); font-size:17px; font-weight:900; color:#0e2a1a;
+  background:linear-gradient(180deg,#e9fff0,#8fe0b4 48%,#2f7d55); border:2px solid #eafff2; box-shadow:0 3px 0 #17402f, 0 6px 14px rgba(0,0,0,.25);}
+.orig-exp-start small{display:inline-block; font-family:var(--f-body); font-size:10px; font-weight:800; color:#0e2a1a; background:rgba(255,255,255,.55); border-radius:99px; padding:1px 6px; margin-left:3px; vertical-align:middle;}
+.orig-exp-start:active{transform:translateY(1px); box-shadow:0 2px 0 #17402f;}
+.orig-exp-start[disabled]{filter:grayscale(.75); opacity:.6; cursor:not-allowed; box-shadow:none;}
+.orig-exp-pickbtn{background:linear-gradient(180deg,#fff3b8,#f4c964 48%,#c08e2c); border-color:#fff2c2; color:#2a1a04; box-shadow:0 3px 0 #6a4a12, 0 6px 14px rgba(0,0,0,.25);}
+.orig-exp-pickbtn small{color:#5c3d09;}
+.orig-exp-abandon{width:100%; min-height:34px; padding:6px 10px; border-radius:11px; cursor:pointer; font-family:var(--f-body); font-size:12px; font-weight:800; color:#7a2a1a;
+  background:linear-gradient(180deg,#fff4f0,#f0d8cf); border:1.5px solid #c99a8a; box-shadow:0 2px 0 #a87868;}
+.orig-exp-abandon:active{transform:translateY(1px); box-shadow:none;}
+
+.orig-exp-stages{display:flex; flex-direction:column; gap:4px; min-width:0;}
+.orig-exp-srow{display:flex; align-items:center; gap:7px; min-width:0; padding:5px 8px; border-radius:10px; background:linear-gradient(180deg,#fffaf0,#ede4d0); border:1.5px solid #c9b07a;}
+.orig-exp-srow.done{opacity:.78;}
+.orig-exp-srow.now{border-color:#e0a020; box-shadow:0 0 0 2px rgba(255,200,80,.4); background:linear-gradient(180deg,#fffaea,#ffeec0);}
+.orig-exp-srow.todo{opacity:.7;}
+.orig-exp-srow.boss{border-left:3px solid #d97a2a;}
+.orig-exp-srow .osr-ico{flex:0 0 auto; font-size:17px; line-height:1;}
+.orig-exp-srow .osr-body{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:0;}
+.orig-exp-srow .osr-body b{font-family:var(--f-head); font-size:12px; color:#241c10; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-exp-srow .osr-body b em{font-style:normal; font-size:9.5px; color:#a04a12; font-weight:900;}
+.orig-exp-srow .osr-body span{font-size:9.5px; color:#6f6450; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-exp-srow .osr-state{flex:0 0 auto; font-size:9.5px; font-weight:900; color:#4a3a1a; white-space:nowrap;}
+
+.orig-exp-bonus{display:flex; flex-direction:column; gap:2px; min-width:0; padding:8px 10px; border-radius:12px;
+  background:linear-gradient(135deg,#1a1230,#3a2a12); border:1.5px solid rgba(255,205,110,.75); color:#ffe9a3;}
+.orig-exp-bonus b{font-family:var(--f-head); font-size:12.5px; color:#fff3c4;}
+.orig-exp-bonus span{font-size:10px; color:#f0e2c4; line-height:1.45; word-break:keep-all;}
+.orig-exp-titles{display:flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0; padding:0 2px;}
+.orig-exp-titles .oet-lb{font-size:10px; font-weight:800; color:#5c4a26; white-space:nowrap;}
+.orig-exp-titles .oet-none{font-size:10px; color:#8a7a5a;}
+.orig-exp-titlechip{display:inline-flex; align-items:center; gap:2px; font-size:10px; font-weight:800; padding:1px 7px; border-radius:99px;
+  background:linear-gradient(180deg,#fff3c4,#efc860); border:1px solid #9a7430; color:#3a2606; white-space:nowrap;}
+
+/* 유물 3택 1 모달 */
+.modal.orig-ex-relic-modal-wrap{width:min(94vw,400px); max-width:400px; padding:14px 12px 12px;}
+.orig-ex-relicmodal{display:flex; flex-direction:column; gap:8px; min-width:0;}
+.oerm-head{display:flex; flex-direction:column; gap:2px; text-align:center;}
+.oerm-eyebrow{font-size:9px; font-weight:900; letter-spacing:.12em; color:#b89a5a;}
+.oerm-title{margin:0; font-family:var(--f-head); font-size:19px; color:#fff3c4;}
+.oerm-sub{font-size:10.5px; color:#cfc6b4; line-height:1.4; word-break:keep-all;}
+.oerm-cards{display:flex; flex-direction:column; gap:7px; min-width:0;}
+.orig-ex-reliccard{display:flex; align-items:center; gap:9px; width:100%; min-height:56px; padding:8px 10px; border-radius:12px; cursor:pointer; text-align:left;
+  background:linear-gradient(180deg,#fffaf0,#ede4d0); border:2px solid #c9b07a; box-shadow:0 3px 0 #9a7d3c, 0 4px 10px rgba(0,0,0,.25); color:#241c10;}
+.orig-ex-reliccard:hover{border-color:#e0a020; background:linear-gradient(180deg,#fffaea,#ffeec0);}
+.orig-ex-reliccard:active{transform:translateY(1px); box-shadow:0 2px 0 #9a7d3c;}
+.orig-ex-reliccard .oer-ico{flex:0 0 auto; width:38px; height:38px; display:flex; align-items:center; justify-content:center; font-size:22px; border-radius:10px;
+  background:radial-gradient(circle at 34% 28%, #fff3c4, #f4c964 50%, #b9852a); box-shadow:inset 0 1px 0 rgba(255,255,255,.5);}
+.orig-ex-reliccard .oer-body{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px;}
+.orig-ex-reliccard .oer-name{font-family:var(--f-head); font-size:14px; color:#241c10; line-height:1.2;}
+.orig-ex-reliccard .oer-eff{font-size:10.5px; color:#5a4e3a; line-height:1.35; word-break:keep-all;}
+.orig-ex-reliccard .oer-stack{flex:0 0 auto; font-size:9px; font-weight:900; color:#3a2606; background:#ffe9a3; border:1px solid #9a7430; border-radius:99px; padding:2px 6px; white-space:nowrap;}
+.oerm-foot{font-size:9.5px; color:#a89c84; text-align:center; line-height:1.4;}
+
+/* 전투 상단 — ⚔️ 원정 N/10 · 유물 M개 배지 (.orig-status-row 안 · flex-wrap 이라 390px 넘침 0) */
+.orig-expedition-badge{display:inline-flex; align-items:center; gap:3px; height:20px; padding:0 7px; border-radius:99px;
+  background:linear-gradient(180deg, rgba(14,42,34,.95), rgba(6,14,10,.95)); border:1.5px solid #8fe0b4; color:#c9ffe0;
+  font-family:var(--f-num); font-weight:800; font-size:10px; white-space:nowrap; cursor:pointer; max-width:100%; overflow:hidden; text-overflow:ellipsis;
+  box-shadow:0 0 10px rgba(120,230,170,.22), inset 0 1px 0 rgba(255,255,255,.12);}
+.orig-expedition-badge.boss{border-color:#ffab6a; color:#ffd2a8; box-shadow:0 0 10px rgba(255,150,80,.28);}
+.orig-expedition-badge.final{border-color:#ff7a6a; color:#ffc0b0; box-shadow:0 0 12px rgba(255,90,70,.4);}
+.orig-expedition-badge.pulse{animation:auraBadgePulse .7s ease;}
+
+@media (max-width:380px){
+  .orig-q-expedition .orig-q-tower-badge{font-size:14px;}
+  .orig-exp-start{font-size:16px;}
+  .orig-exp-node{height:34px;}
+  .orig-exp-node b{font-size:10px;}
+  .orig-exp-srow .osr-body b{font-size:11.5px;}
+  .orig-ex-reliccard .oer-name{font-size:13px;}
+  .orig-expedition-badge{font-size:9px; height:18px; padding:0 5px;}
+}
+@media (min-width:600px){
+  .orig-exp-hero::after{font-size:96px;}
+  .orig-exp-next .oen-name{font-size:16px;}
+}

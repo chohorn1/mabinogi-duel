@@ -1,4 +1,4 @@
-/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v89)
+/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v90)
    · 페이지 이동(navigate)과 .html · .js · .css · .webmanifest: 네트워크 우선.
      fetch(req, { cache: 'no-cache' }) 로 서버에 재확인 → 성공 시 캐시 갱신, 오프라인 실패 시에만 캐시 폴백.
    · 이미지(.webp · .png · .jpg · .jpeg · .svg): 캐시 우선(빠른 로딩 · 용량 절약).
@@ -41,10 +41,11 @@
    · v87: 🃏 일일 50장 추가(774→824장 · data.js · assets/cards/*.webp 50장 · 미니 cards-art-p.js append 50키 · index.html · app.py) — 미사용 원작 28장(G10·L8·D10) + 오리지널 22장(M10·N10·L2 · 속성별 10장) · 신규 주문 17종 SPELL_CAT_MAP/SPELL_TYPE_MAP 등록 · MD.TAG_MAP.card_tags 50키 · 매복 6장 · 필드 결계 5장 · 미니 76파일 유지 · CACHE 이름만 v87 로 올림(정책 변화 없음).
    · v88: 🃏 일일 50장 추가(824→874장 · data.js · assets/cards/*.webp 50장 · 미니 새 번들 cards-art-q.js 50키 분할 · index.html · app.py) — 미사용 원작 14장(G4·D10) + 오리지널 36장(G6·L10·M10·N10 · 속성별 10장) · 신규 주문 16종 SPELL_CAT_MAP/SPELL_TYPE_MAP 등록 · MD.TAG_MAP.card_tags 50키 · 매복 5장 · 필드 결계 3장 · 미니 77파일(≤80) · CACHE 이름만 v88 로 올림(정책 변화 없음).
    · v89: 🗼 무한의 탑 — 내 덱 도전 엔드게임(orig-endgame.js 신규 · orig-quest.js 허브/뷰 · engine.js meta.tower 훅 · battle.js 층별 룰 칩 · orig-theme.css v89 · index.html · app.py) — 5층마다 보스층 · 10층마다 시련층 · 5/10/15/20/30/50층 마일스톤 · 카드 수 874장 유지 · 미니 78파일(≤80) · CACHE 이름만 v89 로 올림(정책 변화 없음).
+   · v90: ⚔️ 에린 로그라이크 원정 — 내 덱 도전 2차(orig-endgame.js Expedition 모듈 · orig-quest.js 허브 카드/뷰 · engine.js meta.expedition 유물 훅 · battle.js #orig-expedition-badge · orig-theme.css v90 · index.html · app.py) — 10전 연속 원정 · HP 승계 · 유물 17종 3택 1 · 5전 중간보스/10전 최종보스 · 완주 보상(5,000 G · 💎100 · 황실 전설 팩 · 칭호 ⚔️ 에린 원정대장) · 카드 수 874장 유지 · 미니 78파일(≤80) · CACHE 이름만 v90 으로 올림(정책 변화 없음).
    · install: addAll 에 cache:'reload'(HTTP 캐시 우회) + skipWaiting() / activate: 구버전 mabinogi-duel-* 캐시 전부 삭제 + clients.claim()
    · /api/* 는 페이지 안의 web-api.js(fetch 가로채기)가 처리하므로 여기까지 오지 않는다.
    · 파일을 고쳐 다시 배포할 때는 아래 CACHE 이름의 버전을 올려 주세요. */
-const CACHE = 'mabinogi-duel-v89';
+const CACHE = 'mabinogi-duel-v90';
 const CACHE_PREFIX = 'mabinogi-duel-';
 const CORE = [
   './',

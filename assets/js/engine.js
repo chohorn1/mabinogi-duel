@@ -674,6 +674,16 @@
     if (de != null) state.dayEffect = de;
     if (objDef) initObjective(state, objDef, objOwner);
     if (setupDef) applySetup(state, setupDef, objOwner);
+    /* v91: 👹 주간 거대 보스 — 보스 HP 400 · 내 턴 10턴 제한 · 누적 딜 0 초기화 */
+    const rdInit = (meta && meta.raid) ? meta.raid : null;
+    if (rdInit) {
+      rdInit.dmg = Math.max(0, Math.floor(Number(rdInit.dmg) || 0));
+      rdInit.myTurns = 0;
+      rdInit.maxTurns = Math.max(1, Math.floor(Number(rdInit.maxTurns) || 10));
+      rdInit.bossHp = Math.max(1, Math.floor(Number(rdInit.bossHp) || 400));
+      rdInit.cleared = !!rdInit.cleared;
+      rdInit.settled = false;
+    }
     // 선공의 첫 턴은 자원 페이즈 생략
     applyTurnStart(state, state.active, true);
     log(state, '전투 시작! ' + P(state, 0).name + ' vs ' + P(state, 1).name);
@@ -686,6 +696,11 @@
 
   function applyTurnStart(state, idx, skipRes) {
     const p = P(state, idx);
+    /* v91: 👹 주간 거대 보스 — 내 턴 시작마다 내 턴 카운트 (10턴 제한 · 상단 배지 남은 턴) */
+    const rdTurn = (state.meta && state.meta.raid) ? state.meta.raid : null;
+    if (rdTurn && state.winner == null && idx === 0) {
+      rdTurn.myTurns = Math.min(rdTurn.maxTurns || 10, Math.max(0, Math.floor(Number(rdTurn.myTurns) || 0)) + 1);
+    }
     p.actionsMax = p.lv; p.actionsLeft = p.lv; p.acted = null;
     // 공격 표시 초기화
     for (let pi = 0; pi < 2; pi++) P(state, pi).lanes.forEach(c => { if (c) c.attacked = false; });
@@ -940,6 +955,8 @@
   /* ---------- 경험치 ---------- */
   function gainXp(state, pIdx, amount, reason) {
     if (!amount || pIdx == null) return;
+    /* v91: 👹 주간 거대 보스 — 보스는 경험치를 얻지 않는다 (레벨업·최대 HP 증가 없음 → HP 400 고정) */
+    if (state && state.meta && state.meta.raid && pIdx === 1) return;
     const p = P(state, pIdx);
     if (!p || p.lv >= 3) return; // 최대 레벨에서는 경험치를 더 쌓지 않음
     p.xp += amount;
@@ -1078,8 +1095,18 @@
       emit(state, { t: 'expeditionRelic', kind: 'shieldAbsorb', p: 0, amount: exShAbs, left: state.meta.expedition.shield });
     }
     if (amt <= 0) { emit(state, { t: 'blocked', p: ownerIdx, lane: -1, amount: 0 }); return 0; }
+    const hpBeforeRaid = p.hp;
     p.hp -= amt;
     emit(state, { t: 'heroDmg', p: ownerIdx, amount: amt, hp: p.hp });
+    /* v91: 👹 주간 거대 보스 — 보스에게 실제로 넣은 누적 피해 추적 (실시간 배지 · 10턴 결산 점수) */
+    const rdDmg = (state.meta && state.meta.raid) ? state.meta.raid : null;
+    if (rdDmg && ownerIdx === 1) {
+      const dealtR = Math.max(0, Math.min(amt, hpBeforeRaid));
+      rdDmg.dmg = Math.max(0, Math.floor(Number(rdDmg.dmg) || 0)) + dealtR;
+      if (rdDmg.bossHp && rdDmg.dmg > rdDmg.bossHp) rdDmg.dmg = rdDmg.bossHp;
+      if (p.hp <= 0) { rdDmg.cleared = true; rdDmg.dmg = Math.max(rdDmg.dmg, rdDmg.bossHp || rdDmg.dmg); rdDmg.killTurn = rdDmg.myTurns || 0; }
+      emit(state, { t: 'raidDmg', p: 1, amount: dealtR, total: rdDmg.dmg, hp: Math.max(0, p.hp), cleared: !!rdDmg.cleared });
+    }
     // 상대 영웅이 피격당할 때마다(피해량 무관) 공격자 쪽 영웅 경험치 +1
     if (!opts.noXp) gainXp(state, ownerIdx ^ 1, 1, 'heroHit');
     /* v47: 특수 조건 — 내 영웅 피격 추적 */
@@ -2761,6 +2788,14 @@
 
     if (state.winner == null) {
       emit(state, { t: 'turnEnd', p: atkP });
+      /* v91: 👹 주간 거대 보스 — 내 턴 기준 10턴 종료 시 즉시 결산 (보스 생존 → 0~399딜 점수) */
+      const rdLim = (state.meta && state.meta.raid) ? state.meta.raid : null;
+      if (rdLim && atkP === 0 && (rdLim.myTurns || 0) >= (rdLim.maxTurns || 10)) {
+        rdLim.settledBy = 'turnLimit';
+        emit(state, { t: 'raidSettle', p: 0, dmg: Math.max(0, Math.floor(Number(rdLim.dmg) || 0)), turns: rdLim.myTurns, cleared: !!rdLim.cleared });
+        finishWith(state, 0, 'raidTurnLimit');
+        return { ok: true, events: state.events.filter(e => e.seq > eventsBefore) };
+      }
       state.active = defP;
       state.turn += 1;
       /* v47: 특수 조건 — 상대(적) 턴 종료로 1라운드 경과 */

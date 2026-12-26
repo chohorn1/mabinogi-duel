@@ -1,4 +1,4 @@
-/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v90)
+/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v91)
    · 페이지 이동(navigate)과 .html · .js · .css · .webmanifest: 네트워크 우선.
      fetch(req, { cache: 'no-cache' }) 로 서버에 재확인 → 성공 시 캐시 갱신, 오프라인 실패 시에만 캐시 폴백.
    · 이미지(.webp · .png · .jpg · .jpeg · .svg): 캐시 우선(빠른 로딩 · 용량 절약).
@@ -42,10 +42,11 @@
    · v88: 🃏 일일 50장 추가(824→874장 · data.js · assets/cards/*.webp 50장 · 미니 새 번들 cards-art-q.js 50키 분할 · index.html · app.py) — 미사용 원작 14장(G4·D10) + 오리지널 36장(G6·L10·M10·N10 · 속성별 10장) · 신규 주문 16종 SPELL_CAT_MAP/SPELL_TYPE_MAP 등록 · MD.TAG_MAP.card_tags 50키 · 매복 5장 · 필드 결계 3장 · 미니 77파일(≤80) · CACHE 이름만 v88 로 올림(정책 변화 없음).
    · v89: 🗼 무한의 탑 — 내 덱 도전 엔드게임(orig-endgame.js 신규 · orig-quest.js 허브/뷰 · engine.js meta.tower 훅 · battle.js 층별 룰 칩 · orig-theme.css v89 · index.html · app.py) — 5층마다 보스층 · 10층마다 시련층 · 5/10/15/20/30/50층 마일스톤 · 카드 수 874장 유지 · 미니 78파일(≤80) · CACHE 이름만 v89 로 올림(정책 변화 없음).
    · v90: ⚔️ 에린 로그라이크 원정 — 내 덱 도전 2차(orig-endgame.js Expedition 모듈 · orig-quest.js 허브 카드/뷰 · engine.js meta.expedition 유물 훅 · battle.js #orig-expedition-badge · orig-theme.css v90 · index.html · app.py) — 10전 연속 원정 · HP 승계 · 유물 17종 3택 1 · 5전 중간보스/10전 최종보스 · 완주 보상(5,000 G · 💎100 · 황실 전설 팩 · 칭호 ⚔️ 에린 원정대장) · 카드 수 874장 유지 · 미니 78파일(≤80) · CACHE 이름만 v90 으로 올림(정책 변화 없음).
+   · v91: 👹 주간 거대 보스 — 내 덱 도전 3차(orig-endgame.js Raid 모듈 · orig-quest.js 허브 카드/뷰 · engine.js meta.raid 훅(누적 딜·내 턴 카운트·10턴 종료 결산·보스 레벨업 없음) · battle.js #orig-raid-badge · web-api.js hub/raid/{weekId}/{uid} · orig-theme.css v91 · index.html · app.py raid_weekly · api/raid/rank·submit) — KST ISO 주 시즌 · 거대 보스 5종 로테이션(HP 400) · 10턴 최대 딜 · 처치 보너스 +100딜 · 딜 구간 보상 5단계(50/120/220/320/400딜) · 참가 200 G · 칭호 👹 거대 보스 토벌자 · 주간 서버 딜 랭킹 · 카드 수 874장 유지 · 미니 78파일(≤80) · CACHE 이름만 v91 로 올림(정책 변화 없음).
    · install: addAll 에 cache:'reload'(HTTP 캐시 우회) + skipWaiting() / activate: 구버전 mabinogi-duel-* 캐시 전부 삭제 + clients.claim()
    · /api/* 는 페이지 안의 web-api.js(fetch 가로채기)가 처리하므로 여기까지 오지 않는다.
    · 파일을 고쳐 다시 배포할 때는 아래 CACHE 이름의 버전을 올려 주세요. */
-const CACHE = 'mabinogi-duel-v90';
+const CACHE = 'mabinogi-duel-v91';
 const CACHE_PREFIX = 'mabinogi-duel-';
 const CORE = [
   './',

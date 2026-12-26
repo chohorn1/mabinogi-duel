@@ -227,7 +227,8 @@
     TOPIC_ROOT + 'hub/decks/+',
     TOPIC_ROOT + 'hub/market/+',
     TOPIC_ROOT + 'hub/trade/+',
-    TOPIC_ROOT + 'hub/arena/+/+'   /* v71: 🏆 주간 서버 전체 랭킹 — hub/arena/{weekId}/{uid} (retained) */
+    TOPIC_ROOT + 'hub/arena/+/+',   /* v71: 🏆 주간 서버 전체 랭킹 — hub/arena/{weekId}/{uid} (retained) */
+    TOPIC_ROOT + 'hub/raid/+/+'    /* v91: 👹 주간 거대 보스 딜 랭킹 — hub/raid/{weekId}/{uid} (retained) */
   ];
 
   function hubLiveCount() {
@@ -280,6 +281,7 @@
         publishMyRank();
         republishMine();
         publishMyArena();
+        publishMyRaid();
       }, 700);
     });
     c.on('message', function (topic, payload) {
@@ -368,6 +370,28 @@
           cacheA.weeks[wId][incA.uid] = mergedA;
           pruneArenaCache(cacheA, curW, prevW);
           saveArenaCache(cacheA);
+        }
+        return;
+      }
+      if (topic.indexOf(TOPIC_ROOT + 'hub/raid/') === 0) {
+        /* v91: 👹 주간 거대 보스 딜 랭킹 — hub/raid/{weekId}/{uid} retained */
+        var restR = topic.slice((TOPIC_ROOT + 'hub/raid/').length).split('/');
+        var wIdR = restR[0] || msg.weekId || '';
+        if (!/^\d{4}-W\d{2}$/.test(wIdR)) return;
+        var curWR = arenaWeekId(), prevWR = arenaPrevWeekId();
+        if (wIdR !== curWR && wIdR !== prevWR) return;
+        if (!msg.uid || msg.uid === myUid()) return;
+        var incR = normRaidEntry(msg);
+        if (!incR.uid || incR.score <= 0) return;
+        var cacheR = raidCache();
+        if (!cacheR.weeks[wIdR]) cacheR.weeks[wIdR] = {};
+        var oldR = cacheR.weeks[wIdR][incR.uid] || null;
+        var mergedR = mergeRaidEntry(oldR, incR);
+        var changedR = !oldR || mergedR.score !== oldR.score || mergedR.cleared !== oldR.cleared || mergedR.updated !== oldR.updated || mergedR.name !== oldR.name || mergedR.avatar !== oldR.avatar;
+        if (changedR) {
+          cacheR.weeks[wIdR][incR.uid] = mergedR;
+          pruneRaidCache(cacheR, curWR, prevWR);
+          saveRaidCache(cacheR);
         }
         return;
       }
@@ -892,6 +916,160 @@
   function arenaRankEntry(e, rank) {
     return { uid: e.uid, name: e.name, avatar: e.avatar, rank: rank, score: e.score, bestStreak: e.bestStreak, wins: e.wins, losses: e.losses, updated: e.updated };
   }
+
+  /* ============================================================
+     v91: 👹 주간 거대 보스 딜 랭킹 (웹 빌드)
+     · 주간 시즌: KST ISO 주(YYYY-Www) · arenaWeekId/arenaNextResetAt 재사용
+     · 전체 서버 공유: 공개 MQTT 허브 토픽 hub/raid/{weekId}/{uid} (retain: true)
+     · 저장 캐시 mdweb_raid_weekly(현재 주 + 직전 주) · 헤브 미연결 시 내 로컬 기록만으로 동작
+     ============================================================ */
+  var RAID_WK_KEY = LS + 'raid_weekly';
+  function raidCache() {
+    var c = getJSON(RAID_WK_KEY, null);
+    if (!c || typeof c !== 'object') c = {};
+    if (!c.weeks || typeof c.weeks !== 'object') c.weeks = {};
+    return c;
+  }
+  function saveRaidCache(c) { setJSON(RAID_WK_KEY, c); }
+  function pruneRaidCache(c, cur, prev) {
+    Object.keys(c.weeks).forEach(function (w) { if (w !== cur && w !== prev) delete c.weeks[w]; });
+  }
+  function normRaidEntry(e) {
+    var rawScore = (e && e.score != null) ? e.score : (e && e.damage);
+    return {
+      uid: str(e && e.uid, 40), name: str(e && e.name, 16) || '모험가', avatar: str(e && e.avatar, 24),
+      score: Math.min(999, Math.max(0, toInt(rawScore, 0))), cleared: toInt(e && e.cleared, 0) > 0 ? 1 : 0,
+      updated: Math.max(0, toInt(e && e.updated, 0))
+    };
+  }
+  function mergeRaidEntry(old, inc) {
+    if (!old) return normRaidEntry(inc);
+    var out = normRaidEntry(old);
+    var incN = normRaidEntry(inc);
+    if (incN.score > out.score || (incN.score === out.score && (incN.updated || 0) < (out.updated || 0))) {
+      var better = (incN.score > out.score) || ((incN.updated || 0) < (out.updated || 0));
+      if (better) {
+        out = { uid: out.uid, name: incN.name || out.name, avatar: incN.avatar || out.avatar, score: Math.max(out.score, incN.score), cleared: (out.cleared || incN.cleared) ? 1 : 0, updated: incN.updated || out.updated };
+      }
+    } else {
+      out.score = Math.max(out.score, incN.score);
+      out.cleared = (out.cleared || incN.cleared) ? 1 : 0;
+      if (incN.name && (!out.name || out.name === '모험가')) out.name = incN.name;
+      if (!out.avatar && incN.avatar) out.avatar = incN.avatar;
+    }
+    return out;
+  }
+  /* 정렬: 최고 딜 내림차순 → 먼저 달성한 기록 → uid */
+  function raidSorted(map) {
+    var out = [];
+    if (map && typeof map === 'object') {
+      Object.keys(map).forEach(function (uid) {
+        var e = normRaidEntry(map[uid]);
+        e.uid = e.uid || uid;
+        if (e.uid && e.score > 0) out.push(e);
+      });
+    }
+    out.sort(function (a, b) {
+      return (b.score - a.score) || ((a.updated || 0) - (b.updated || 0)) || (String(a.uid) < String(b.uid) ? -1 : 1);
+    });
+    return out;
+  }
+  function raidTopic(weekId, uid) {
+    return TOPIC_ROOT + 'hub/raid/' + weekId + '/' + String(uid || '').replace(/[^A-Za-z0-9_.-]/g, '_');
+  }
+  function raidPub(weekId, entry) {
+    if (!entry || !entry.uid) return;
+    hubPub(raidTopic(weekId, entry.uid), {
+      t: 'raid', weekId: weekId, uid: entry.uid, name: entry.name, avatar: entry.avatar,
+      score: entry.score, cleared: entry.cleared, updated: entry.updated
+    }, true);
+  }
+  function raidLocal() {
+    var w = getJSON('md_raid_week', null);
+    return (w && typeof w === 'object') ? w : null;
+  }
+  function publishMyRaid() {
+    var p = ensurePlayer();
+    var cur = arenaWeekId(), prev = arenaPrevWeekId();
+    var c = raidCache();
+    var lw = raidLocal();
+    if (lw && lw.weekId === cur && toInt(lw.best, 0) > 0) {
+      raidPub(cur, {
+        uid: p.uid, name: str(lw.name || p.name, 16) || '모험가', avatar: str(lw.avatar != null ? lw.avatar : getJSON('md_avatar_card', ''), 24),
+        score: toInt(lw.best, 0), cleared: toInt(lw.clears, 0) > 0 ? 1 : 0, updated: toInt(lw.updated, 0) || now()
+      });
+    }
+    var prevMine = c.weeks[prev] && c.weeks[prev][p.uid];
+    if (prevMine) raidPub(prev, prevMine);
+  }
+  function raidRankEntry(e, rank) {
+    return { uid: e.uid, name: e.name, avatar: e.avatar, rank: rank, score: e.score, cleared: e.cleared, updated: e.updated };
+  }
+
+  handlers['raid/rank'] = function (ctx) {
+    ensureHub();
+    var cur = arenaWeekId(), prev = arenaPrevWeekId();
+    var week = str(ctx.query.get('week'), 12) || cur;
+    if (!/^\d{4}-W\d{2}$/.test(week)) week = cur;
+    var p = ensurePlayer();
+    var c = raidCache();
+    var map = {};
+    var src = (c.weeks[week] && typeof c.weeks[week] === 'object') ? c.weeks[week] : {};
+    Object.keys(src).forEach(function (k) { map[k] = normRaidEntry(src[k]); });
+    if (week === cur) {
+      var lw = raidLocal();
+      if (lw && lw.weekId === cur && toInt(lw.best, 0) > 0) {
+        var mine = {
+          uid: p.uid, name: str(lw.name || p.name, 16) || '모험가', avatar: str(lw.avatar != null ? lw.avatar : getJSON('md_avatar_card', ''), 24),
+          score: toInt(lw.best, 0), cleared: toInt(lw.clears, 0) > 0 ? 1 : 0, updated: toInt(lw.updated, 0) || now()
+        };
+        map[p.uid] = mergeRaidEntry(map[p.uid], mine);
+      }
+    }
+    var sorted = raidSorted(map);
+    var entries = sorted.slice(0, 50).map(function (e, i) { return raidRankEntry(e, i + 1); });
+    var myRank = 0, myEntry = null;
+    for (var i = 0; i < sorted.length; i++) {
+      if (sorted[i].uid === p.uid) { myRank = i + 1; myEntry = raidRankEntry(sorted[i], myRank); break; }
+    }
+    var live = hubLiveCount();
+    return {
+      ok: true, weekId: week, prevWeekId: prev, nextResetAt: arenaNextResetAt(), serverTime: now(),
+      entries: entries, myRank: myRank, myEntry: myEntry, total: sorted.length,
+      hubLive: live, transport: live > 0 ? 'hub' : 'local'
+    };
+  };
+
+  handlers['raid/submit'] = function (ctx) {
+    ensureHub();
+    var b = ctx.body || {};
+    var cur = arenaWeekId(), prev = arenaPrevWeekId();
+    var p = ensurePlayer();
+    var week = str(b.weekId, 12) || cur;
+    if (week !== cur) return { ok: false, error: 'week_closed', weekId: cur, prevWeekId: prev, nextResetAt: arenaNextResetAt(), serverTime: now() };
+    var inc = normRaidEntry({
+      uid: p.uid, name: str(b.name, 16) || p.name, avatar: str(b.avatar, 24),
+      score: b.score != null ? b.score : b.damage, cleared: b.cleared, updated: now()
+    });
+    if (inc.score <= 0) return { ok: false, error: 'no_score', weekId: cur };
+    var c = raidCache();
+    if (!c.weeks[cur]) c.weeks[cur] = {};
+    var old = c.weeks[cur][p.uid] || null;
+    var merged = mergeRaidEntry(old, inc);
+    if (old && merged.score === old.score && merged.cleared === old.cleared && merged.name === old.name && merged.avatar === old.avatar) {
+      merged.updated = old.updated;
+    } else if (!old || merged.score > old.score) {
+      merged.updated = now();
+    }
+    c.weeks[cur][p.uid] = merged;
+    pruneRaidCache(c, cur, prev);
+    saveRaidCache(c);
+    raidPub(cur, merged);
+    var sorted = raidSorted(c.weeks[cur]);
+    var myRank = 0;
+    for (var i = 0; i < sorted.length; i++) if (sorted[i].uid === p.uid) { myRank = i + 1; break; }
+    return { ok: true, weekId: cur, prevWeekId: prev, entry: raidRankEntry(merged, myRank), myRank: myRank, total: sorted.length, nextResetAt: arenaNextResetAt(), serverTime: now(), hubLive: hubLiveCount() };
+  };
 
   handlers['arena/rank'] = function (ctx) {
     ensureHub();
@@ -1446,6 +1624,11 @@
     arena: {
       weekId: arenaWeekId, prevWeekId: arenaPrevWeekId, nextResetAt: arenaNextResetAt,
       cache: arenaCache, sorted: function (week) { var c = arenaCache(); return arenaSorted(c.weeks[week || arenaWeekId()] || {}); },
+      live: function () { return hubLiveCount(); }
+    },
+    raid: {
+      weekId: arenaWeekId, prevWeekId: arenaPrevWeekId, nextResetAt: arenaNextResetAt,
+      cache: raidCache, sorted: function (week) { var c = raidCache(); return raidSorted(c.weeks[week || arenaWeekId()] || {}); },
       live: function () { return hubLiveCount(); }
     },
     room: {

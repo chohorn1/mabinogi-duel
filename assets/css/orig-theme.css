@@ -2871,3 +2871,97 @@ button.orig-stamina:active{transform:translateY(1px);}
   .orig-exp-hero::after{font-size:96px;}
   .orig-exp-next .oen-name{font-size:16px;}
 }
+
+/* ============================================================
+   v91 👹 주간 거대 보스 — 내 덱 도전 3차 (World Boss Raid · orig-endgame.js)
+   · 퀘스트 허브: .orig-q-raid (에린 로그라이크 원정 카드 바로 아래 · .orig-q-tower 레이아웃 공유 + 심홍/금강조)
+   · 레이드 진입 화면(#orig-raid): .orig-raid-hero/.ora-portrait/.orig-raid-attrs/.orig-raid-hprow/.orig-raid-stats ·
+     .orig-raid-rule · .orig-raid-deck(.orig-tower-deck 공유) · .orig-raid-enemy(.orig-tower-enemy 공유) ·
+     .orig-raid-ms(.orig-tms 공유) · .orig-raid-rank/.orig-raid-rankrow
+   · 전투 상단: .orig-raid-badge (#orig-raid-badge · 남은 턴 · 누적 딜 · absolute 아님 → v78 손패 기하 영향 0)
+   ============================================================ */
+.orig-q-raid{background:linear-gradient(100deg,#2a0e14 0%,#4a1522 46%,#4a3212 100%); border-color:rgba(255,170,120,.9); box-shadow:0 3px 10px rgba(24,6,8,.45), 0 0 18px rgba(255,110,80,.22);}
+.orig-q-raid .orig-q-tower-badge{background:radial-gradient(circle at 34% 28%, #ffe6d8, #ff8a6a 46%, #8f2a1e); color:#2a0806;
+  box-shadow:0 0 12px rgba(255,120,90,.55), inset 0 1px 0 rgba(255,255,255,.5);}
+
+.orig-raid-hero{position:relative; display:flex; gap:9px; align-items:stretch; min-width:0; padding:11px 11px; border-radius:14px; overflow:hidden;
+  background:linear-gradient(135deg,#2a0e14 0%,#4a1522 50%,#4a3212 100%); border:1.5px solid rgba(255,170,120,.85); color:#fff; box-shadow:0 4px 12px rgba(0,0,0,.3);}
+.orig-raid-hero::after{content:'👹'; position:absolute; right:4px; top:-8px; font-size:76px; line-height:1; opacity:.1; pointer-events:none;}
+.orig-raid-hero .ora-portrait{flex:0 0 auto; width:78px; height:96px; object-fit:cover; border-radius:11px; border:1.5px solid rgba(255,205,140,.8); box-shadow:0 2px 8px rgba(0,0,0,.5); background:#12080a; align-self:center;}
+.orig-raid-hero .ora-body{position:relative; z-index:1; flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:3px;}
+.orig-raid-hero .ora-topline{display:flex; align-items:center; flex-wrap:wrap; gap:4px; min-width:0;}
+.orig-raid-season{font-family:var(--f-num); font-size:9.5px; font-weight:900; padding:1px 6px; border-radius:99px; background:rgba(6,8,14,.6); border:1px solid rgba(255,200,140,.6); color:#ffe9a3; white-space:nowrap;}
+.orig-raid-countdown{font-family:var(--f-num); font-size:9.5px; font-weight:800; padding:1px 6px; border-radius:99px; background:rgba(255,110,80,.22); border:1px solid rgba(255,150,110,.7); color:#ffd9c4; white-space:nowrap;}
+.orig-raid-bossname{font-family:var(--f-head); font-size:20px; font-weight:900; line-height:1.12; color:#fff3c4; text-shadow:0 2px 6px rgba(0,0,0,.65); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-raid-attrs{display:flex; flex-wrap:wrap; gap:4px; min-width:0;}
+.orig-raid-attr{display:inline-flex; align-items:center; gap:2px; font-size:9.5px; font-weight:900; padding:1px 6px; border-radius:99px; background:var(--ac,#d8b25a); color:#1a1308; border:1px solid rgba(0,0,0,.35); white-space:nowrap;}
+.orig-raid-trait{font-size:10px; color:#f0dcc8; line-height:1.4; word-break:keep-all;}
+.orig-raid-hprow{display:flex; align-items:center; gap:5px; min-width:0; margin-top:1px;}
+.orig-raid-hprow .orh-lb{font-family:var(--f-num); font-size:9px; font-weight:900; color:#ffb8a0; white-space:nowrap; letter-spacing:.02em;}
+.orig-raid-hprow .orh-bar{flex:1 1 auto; min-width:24px; height:8px; border-radius:99px; background:rgba(0,0,0,.45); border:1px solid rgba(255,255,255,.25); overflow:hidden;}
+.orig-raid-hprow .orh-bar i{display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#ff5d5d,#ffb36b);}
+.orig-raid-hprow .orh-n{font-family:var(--f-num); font-size:11px; color:#fff3c4; white-space:nowrap;}
+.orig-raid-hprow .orh-turns{font-family:var(--f-num); font-size:9px; font-weight:900; color:#ffe9a3; background:rgba(0,0,0,.4); border:1px solid rgba(255,200,140,.5); border-radius:99px; padding:1px 5px; white-space:nowrap;}
+.orig-raid-stats{display:flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0;}
+.orig-raid-stat{display:inline-flex; align-items:baseline; gap:3px; font-size:10px; font-weight:800; padding:2px 7px; border-radius:99px; background:rgba(8,6,10,.55); border:1px solid rgba(255,200,140,.5); color:#ffe9a3; white-space:nowrap;}
+.orig-raid-stat b{font-family:var(--f-num); font-size:13px; color:#fff6d8;}
+.orig-raid-stat small{font-size:9px; color:#d8c8b0;}
+.orig-raid-stat.attempts{border-color:rgba(160,200,255,.5); color:#cfe6ff;}
+.orig-raid-stat.rank{border-color:rgba(255,150,110,.6); color:#ffd2b8;}
+
+.orig-raid-rule{display:flex; align-items:center; gap:8px; min-width:0; padding:7px 9px; border-radius:11px;
+  background:linear-gradient(90deg, rgba(64,16,18,.09), rgba(120,70,20,.08)); border:1.5px solid rgba(190,110,70,.55);}
+.orig-raid-rule .orr-ico{flex:0 0 auto; font-size:18px; line-height:1;}
+.orig-raid-rule .orr-body{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px;}
+.orig-raid-rule .orr-body b{font-family:var(--f-head); font-size:12.5px; color:#4a1c10; line-height:1.25;}
+.orig-raid-rule .orr-body span{font-size:10px; color:#5a4636; line-height:1.45; word-break:keep-all;}
+
+.orig-raid-ms .orig-tower-mshead b small{font-family:var(--f-body); font-size:9.5px; font-weight:700; color:#7a6a4a;}
+.orig-raid-titles .orig-tower-titlechip{background:linear-gradient(180deg,#ffe0c8,#f09c6a); border-color:#9a4a24; color:#3a1406;}
+
+.orig-raid-rank{display:flex; flex-direction:column; gap:5px; min-width:0; padding:9px 10px; border-radius:13px;
+  background:linear-gradient(180deg,#fffaf0,#ede4d0); border:1.5px solid #c9b07a; box-shadow:0 2px 6px rgba(40,26,8,.15);}
+.orig-raid-rankhead{display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0;}
+.orig-raid-rankhead b{font-family:var(--f-head); font-size:13px; color:#2a1c10; white-space:nowrap;}
+.orig-raid-conn{font-size:9px; font-weight:800; padding:1px 6px; border-radius:99px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:64%;}
+.orig-raid-conn.live{background:#dff7e7; border:1px solid #4f9a70; color:#123824;}
+.orig-raid-conn.pending{background:#fff4cf; border:1px solid #b99b3a; color:#5a4408;}
+.orig-raid-conn.offline{background:#eee6dc; border:1px solid #9a8a78; color:#4a4036;}
+.orig-raid-ranksub{font-size:9.5px; color:#7a6a4a; line-height:1.35; word-break:keep-all;}
+.orig-raid-ranks{display:flex; flex-direction:column; gap:4px; min-width:0;}
+.orig-raid-rankrow{display:flex; align-items:center; gap:6px; min-width:0; padding:5px 8px; border-radius:9px; background:linear-gradient(180deg,#fffdf7,#f3ecdc); border:1px solid #d8c8a0;}
+.orig-raid-rankrow.me{border-color:#e0a020; background:linear-gradient(180deg,#fffaea,#ffeec0); box-shadow:0 0 0 2px rgba(255,200,80,.35);}
+.orig-raid-rankrow .orr-rank{flex:0 0 auto; min-width:24px; text-align:center; font-family:var(--f-num); font-size:11px; font-weight:900; color:#5a3a10; white-space:nowrap;}
+.orig-raid-rankrow .orr-name{flex:1 1 auto; min-width:0; font-size:11px; font-weight:800; color:#241c10; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-raid-rankrow .orr-name em{font-style:normal; font-size:8.5px; font-weight:900; padding:0 4px; border-radius:99px; background:#2a3c66; color:#ffe9a3; vertical-align:1px;}
+.orig-raid-rankrow .orr-name i{font-style:normal; font-size:8.5px; font-weight:900; color:#a23a16;}
+.orig-raid-rankrow .orr-score{flex:0 0 auto; font-size:10px; color:#5a4a2a; white-space:nowrap;}
+.orig-raid-rankrow .orr-score b{font-family:var(--f-num); font-size:12.5px; color:#7a1e10;}
+.orig-raid-rankempty{font-size:10.5px; color:#7a6a4a; text-align:center; padding:8px 6px; line-height:1.45; word-break:keep-all;}
+
+/* 전투 상단 — 👹 남은 N턴 · 누적 XXX딜 배지 (.orig-status-row 안 · flex-wrap 이라 390px 넘침 0) */
+.orig-raid-badge{display:inline-flex; align-items:center; gap:3px; height:20px; padding:0 7px; border-radius:99px;
+  background:linear-gradient(180deg, rgba(48,12,14,.96), rgba(16,6,8,.96)); border:1.5px solid #ff9a7a; color:#ffd9c4;
+  font-family:var(--f-num); font-weight:800; font-size:10px; white-space:nowrap; cursor:pointer; max-width:100%; overflow:hidden; text-overflow:ellipsis;
+  box-shadow:0 0 10px rgba(255,120,90,.28), inset 0 1px 0 rgba(255,255,255,.12);}
+.orig-raid-badge.urgent{border-color:#ffd36a; color:#fff0b8; box-shadow:0 0 10px rgba(255,200,90,.4);}
+.orig-raid-badge.cleared{border-color:#8fe0b4; color:#d8ffe8;}
+.orig-raid-badge.pulse{animation:auraBadgePulse .7s ease;}
+
+@media (max-width:380px){
+  .orig-q-raid .orig-q-tower-sub{font-size:9.5px;}
+  .orig-raid-hero{gap:7px; padding:9px 9px;}
+  .orig-raid-hero .ora-portrait{width:64px; height:82px;}
+  .orig-raid-bossname{font-size:17px;}
+  .orig-raid-badge{font-size:9px; height:18px; padding:0 5px;}
+  .orig-raid-stat{font-size:9.5px; padding:2px 6px;}
+  .orig-raid-rankrow .orr-name{font-size:10.5px;}
+}
+@media (min-width:600px){
+  .orig-raid-hero::after{font-size:96px;}
+  .orig-raid-hero .ora-portrait{width:96px; height:116px;}
+  .orig-raid-bossname{font-size:24px;}
+}
+
+/* v91: 허브 거대 보스 카드 — 부제(이번 주 최고 딜 · 보스명 · 남은 시간)를 2줄까지 허용해 잘림 없이 표시 */
+.orig-q-raid .orig-q-tower-sub{white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; text-overflow:clip; font-size:10.5px; line-height:1.35;}

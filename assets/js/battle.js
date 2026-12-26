@@ -338,6 +338,35 @@
     const n = expeditionRelicCount(ex);
     return `<span class="orig-expedition-badge${ex.boss ? (ex.final ? ' final' : ' boss') : ''}" id="orig-expedition-badge" data-stage="${stg}" data-relics="${n}" data-boss="${ex.boss ? '1' : '0'}" role="button" tabindex="0" title="${UI.esc('⚔️ 에린 로그라이크 원정 ' + stg + '/10전 · 유물 ' + n + '개 — 탭하면 보유 유물 목록')}">⚔️ 원정 ${stg}/10 · 유물 ${n}개</span>`;
   }
+  /* v91: 👹 주간 거대 보스 배지 — 남은 N턴 · 누적 XXX딜 (데미지가 들어갈 때마다 실시간 갱신) */
+  function raidRemainingTurns(s) {
+    const rd = s && s.meta && s.meta.raid; if (!rd) return 0;
+    if (s.winner != null) return 0;
+    const maxT = Math.max(1, Math.floor(Number(rd.maxTurns) || 10));
+    const cur = Math.max(1, Math.floor(Number(rd.myTurns) || 1));
+    const used = Math.max(0, cur - 1) + ((s.active === 1) ? 1 : 0);
+    return Math.max(0, maxT - used);
+  }
+  function raidBadgeHTML(s) {
+    const rd = s && s.meta && s.meta.raid; if (!rd) return '';
+    const left = raidRemainingTurns(s);
+    const dmg = Math.max(0, Math.floor(Number(rd.dmg) || 0));
+    const cls = (rd.cleared ? ' cleared' : '') + (left > 0 && left <= 3 && s.winner == null ? ' urgent' : '');
+    const bossHp = Math.floor(Number(rd.bossHp) || 400);
+    return `<span class="orig-raid-badge${cls}" id="orig-raid-badge" data-week="${UI.esc(rd.weekId || '')}" data-boss="${UI.esc(rd.bossId || '')}" data-turns="${left}" data-dmg="${dmg}" data-max-turns="${Math.floor(Number(rd.maxTurns) || 10)}" data-boss-hp="${bossHp}" role="button" tabindex="0" title="${UI.esc('👹 주간 거대 보스 — 남은 ' + left + '턴 · 누적 ' + dmg + '딜 / 보스 HP ' + bossHp)}">👹 남은 ${left}턴 · 누적 ${dmg}딜</span>`;
+  }
+  function refreshRaidBadge(s) {
+    const el = document.getElementById('orig-raid-badge');
+    if (!el || !s || !s.meta || !s.meta.raid) return;
+    const rd = s.meta.raid;
+    const left = raidRemainingTurns(s);
+    const dmg = Math.max(0, Math.floor(Number(rd.dmg) || 0));
+    el.dataset.turns = String(left); el.dataset.dmg = String(dmg);
+    el.textContent = '👹 남은 ' + left + '턴 · 누적 ' + dmg + '딜';
+    el.classList.toggle('urgent', left > 0 && left <= 3 && s.winner == null);
+    el.classList.toggle('cleared', !!rd.cleared);
+    el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse');
+  }
   function expRelicSubtitle(ev) {
     if (!ev) return '';
     const an = a => (MD.ATTRS && MD.ATTRS[a] && MD.ATTRS[a].name) || a;
@@ -601,6 +630,7 @@
           fieldAuraBadgeHTML(s) +
           towerRuleBadgeHTML(s) +
           expeditionBadgeHTML(s) +
+          raidBadgeHTML(s) +
         `</div>` +
         // ---- board (5×2) ----
         `<div class="battle-board">` +
@@ -707,6 +737,16 @@
         const EX = MD.Orig && MD.Orig.Endgame && MD.Orig.Endgame.Expedition;
         const listTxt = (EX && EX.relicSummaryText) ? EX.relicSummaryText(ex.relics) : '';
         UI.toast('⚔️ 에린 로그라이크 원정 ' + (ex.stage || 1) + '/10전 · 유물 ' + expeditionRelicCount(ex) + '개 — ' + (listTxt || '아직 없음'), 3800);
+      } catch (err) { }
+    });
+    bind('orig-raid-badge', (e) => {
+      if (e) e.stopPropagation();
+      try {
+        const rd = s.meta && s.meta.raid; if (!rd) return;
+        const left = raidRemainingTurns(s);
+        const dmg = Math.max(0, Math.floor(Number(rd.dmg) || 0));
+        const bossHp = Math.floor(Number(rd.bossHp) || 400);
+        UI.toast('👹 주간 거대 보스 ' + (rd.bossName || '') + ' — 남은 ' + left + '턴 · 누적 ' + dmg + '딜 / 보스 HP ' + Math.max(0, Math.floor(Number(P(1 - B.myIdx).hp) || 0)) + ' · ' + (rd.cleared ? '격파!' : '10턴 안에 최대 딜을 노려보세요!'), 3600);
       } catch (err) { }
     });
     bind('btn-level', onLevel);
@@ -1398,6 +1438,8 @@
         break;
       }
       case 'heroDmg': {
+        /* v91: 👹 주간 거대 보스 — 보스 피격마다 상단 배지(남은 턴 · 누적 딜)를 실시간 갱신 */
+        if (ev.p === 1 && s.meta && s.meta.raid) { try { refreshRaidBadge(s); } catch (e) { } }
         if (consumed && consumed[ev.seq]) { await sleep(20); break; }   /* v17: 컷인이 영웅 피해 표시를 대신함 */
         const pos = center(orbEl(ev.p));
         const orb = orbEl(ev.p);
@@ -1616,6 +1658,7 @@
       case 'enemyDiscard': { if (ev.p !== B.myIdx) subtitle('상대가 손패 1장을 버렸습니다'); await sleep(90); break; }
       case 'recalled': { if (ev.p === B.myIdx) { const p = center(document.getElementById('btn-recall') || document.body); FX.floatNum(p.x, p.y - 20, '+1장', 'heal'); } await sleep(60); break; }
       case 'turnStart': {
+        if (s.meta && s.meta.raid) { try { refreshRaidBadge(s); } catch (e) { } }
         if (ev.turn > 1) {
           const mine = ev.p === B.myIdx;
           const el = document.getElementById('battle-subtitle');
@@ -1867,6 +1910,19 @@
         if (exSubTxt) subtitle(exSubTxt);
         try { const eb = document.getElementById('orig-expedition-badge'); if (eb) { eb.classList.remove('pulse'); void eb.offsetWidth; eb.classList.add('pulse'); } } catch (e) { }
         await sleep(90);
+        break;
+      }
+      /* ---------- v91: 👹 주간 거대 보스 — 누적 딜 · 10턴 종료 결산 ---------- */
+      case 'raidDmg': {
+        try { refreshRaidBadge(s); } catch (e) { }
+        subtitle('👹 거대 보스에게 ' + (ev.amount || 0) + ' 피해! (누적 ' + (ev.total || 0) + '딜)' + (ev.cleared ? ' — 격파!' : ''));
+        await sleep(40);
+        break;
+      }
+      case 'raidSettle': {
+        try { refreshRaidBadge(s); } catch (e) { }
+        subtitle('⏱ ' + (ev.turns || 10) + '턴 종료 — 거대 보스 결산! 누적 ' + (ev.dmg || 0) + '딜');
+        await sleep(120);
         break;
       }
       case 'ambush': {

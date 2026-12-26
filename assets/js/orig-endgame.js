@@ -1,5 +1,5 @@
 /* ============================================================
-   마비노기 듀얼: 에린 아레나 — v89~v90 「내 덱 도전」 엔드게임 (orig-endgame.js · MD.Orig.Endgame)
+   마비노기 듀얼: 에린 아레나 — v89~v91 「내 덱 도전」 엔드게임 (orig-endgame.js · MD.Orig.Endgame)
    ------------------------------------------------------------
    · v89 🗼 무한의 탑 (Infinite Tower) — 내 덱(Core.activeDeck()) 전용 끝없는 층별 PvE
      - 층별 결정적 시드(floor * 7919 + 104729 + 89)로 874장 카탈로그에서 AI 덱 생성
@@ -13,17 +13,24 @@
        · md_expedition_clears(완주 횟수) · md_expedition_titles(칭호) · md_expedition_claims(완주 보상 수령한 원정 ID · 중복 차단)
      - 10전 연속: 1~4전 입문 · 5전 중간보스(HP +8 · AI intermediate) · 10전 최종보스(HP +16 · AI master) · 유물 17종(중첩 가능)
      - engine.js state.meta.expedition 훅으로 유물 효과를 실제 전투에 반영 (첫 턴 자원 · 턴 마나/회복 · 소환 버프 · 주문 피해 · 죽음 환원 · 보호막)
-   · v91~v92 에서 같은 파일에 주간 거대 보스 · 제약 챌린지를 이어 붙인다
+   · v91 👹 주간 거대 보스 (World Boss Raid) — KST ISO 주(YYYY-Www) 시즌 · 매주 로테이션 5종 보스(HP 400 · 2속성 테마 · 전용 초상 · 특징 1줄)
+     - 내 덱 12장으로 10턴(내 턴 기준) 최대 딜 도전 — 10턴 종료 시 즉시 결산, 400 HP 격파 시 처치 보너스 +100딜
+     - 저장 키: md_raid_week(주간 시즌 기록 · best/attempts/clears/titles) · md_raid_best(이번 주 최고 딜) · md_raid_attempts(도전 횟수)
+       · md_raid_claimed(주별 수령 키 'YYYY-Www:50' … 'YYYY-Www:part') — 중복 수령 절대 차단
+     - 딜 구간 보상 5단계(50/120/220/320/400딜) · 첫 도전 참가 보상 200 G(주간 1회) · 칭호 「👹 거대 보스 토벌자」
+     - 주간 서버 전체 딜 랭킹: 웹은 공개 MQTT 허브(hub/raid/{weekId}/{uid} retained), 미니앱은 Flask SQLite(raid_weekly · GET api/raid/rank · POST api/raid/submit)
+     - engine.js state.meta.raid 훅: 보스에게 입힌 실제 누적 피해(raidDmg) · 내 턴 카운트 · 10턴 종료 결산(raidSettle · raidTurnLimit) · 보스 레벨업 없음(HP 400 고정)
+   · v92 에서 같은 파일에 제약 챌린지를 이어 붙인다
      (피클 미니앱 80파일 한도를 넘지 않도록 새 파일을 더 만들지 않는다).
    ------------------------------------------------------------
-   · data.js · core.js 는 수정하지 않는다. engine.js 는 state.meta.tower / state.meta.expedition 훅만 추가(v89 · v90).
-   · 신규 DOM/CSS 는 모두 .orig-tower* / #orig-tower* / .orig-tms* / #orig-hub-tower / .orig-exp* / #orig-exp* / #orig-expedition* 접두사.
+   · data.js · core.js 는 수정하지 않는다. engine.js 는 state.meta.tower / state.meta.expedition / state.meta.raid 훅만 추가(v89 · v90 · v91).
+   · 신규 DOM/CSS 는 모두 .orig-tower* / #orig-tower* / .orig-tms* / #orig-hub-tower / .orig-exp* / #orig-exp* / #orig-expedition* / .orig-raid* / #orig-raid* / #orig-hub-raid 접두사.
    ============================================================ */
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
   const EG = O.Endgame = O.Endgame || {};
-  EG.VERSION = 'v90';
+  EG.VERSION = 'v91';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -1318,5 +1325,747 @@
   EG.expeditionSummary = exSummary;
   EG.expeditionStart = exStart;
   EG.expeditionRelicById = exRelicById;
+
+  /* ============================================================
+     5. 👹 주간 거대 보스 (v91 · World Boss Raid)
+        — KST ISO 주(YYYY-Www) 시즌 · 매주 로테이션 5종 거대 보스(HP 400)
+        — 내 덱 12장으로 내 턴 10턴 최대 딜 도전 · 10턴 종료 시 즉시 결산 · 400 HP 격파 시 +100딜
+        — 저장: md_raid_week(주간 기록) · md_raid_best(이번 주 최고 딜) · md_raid_attempts(도전 횟수) · md_raid_claimed(주별 수령 키)
+        — 보상: 첫 도전 참가 200 G(주간 1회 자동) · 딜 구간 5단계(50/120/220/320/400딜) · 칭호 「👹 거대 보스 토벌자」
+        — 주간 서버 랭킹: 웹 MQTT 허브 hub/raid/{weekId}/{uid} · 미니앱 Flask raid_weekly (GET api/raid/rank · POST api/raid/submit)
+     ============================================================ */
+  const RAID = {
+    WEEK_KEY: 'md_raid_week', BEST_KEY: 'md_raid_best', ATTEMPTS_KEY: 'md_raid_attempts', CLAIMED_KEY: 'md_raid_claimed',
+    BOSS_HP: 400, MAX_TURNS: 10, CLEAR_BONUS: 100, PARTICIPATION_GOLD: 200,
+    SEED_BASE: 104729 + 91, SEED_MUL: 7907,
+    TITLE: '👹 거대 보스 토벌자',
+    WEEK_MS: 7 * 24 * 3600 * 1000, KST_OFF: 9 * 3600 * 1000
+  };
+  /* 매주 로테이션되는 거대 보스 5종 — 각 2속성 테마 · 전용 초상(assets/bg/portraits/bossN.webp) · 특징 1줄 */
+  const RAID_BOSSES = [
+    { id: 'flame_dragon', icon: '🔥', name: '화염의 고룡', attrs: ['G', 'L'], img: 'assets/bg/portraits/boss22.webp',
+      trait: '끓어오르는 용의 불길 — 골드·빛의 화력 덱으로 정면 승부를 건다', deckName: '골드·빛 테마 덱' },
+    { id: 'frost_giant', icon: '❄️', name: '혹한의 거인', attrs: ['M', 'N'], img: 'assets/bg/portraits/boss2.webp',
+      trait: '빙결의 거인 — 마나·자연의 서리 덱으로 발을 묶어 온다', deckName: '마나·자연 테마 덱' },
+    { id: 'abyss_demon', icon: '🌑', name: '심연의 마왕', attrs: ['D', 'M'], img: 'assets/bg/portraits/boss23.webp',
+      trait: '심연의 군주 — 어둠·마나의 저주 덱으로 영웅을 갉아먹는다', deckName: '어둠·마나 테마 덱' },
+    { id: 'ancient_forest', icon: '🌿', name: '고대 숲의 수호신', attrs: ['N', 'L'], img: 'assets/bg/portraits/boss5.webp',
+      trait: '고대의 수호신 — 자연·빛의 수호 덱으로 굳건히 버틴다', deckName: '자연·빛 테마 덱' },
+    { id: 'storm_tyrant', icon: '⚡', name: '뇌전의 폭군', attrs: ['G', 'N'], img: 'assets/bg/portraits/boss30.webp',
+      trait: '폭풍의 지배자 — 골드·자연의 속공 덱으로 몰아친다', deckName: '골드·자연 테마 덱' }
+  ];
+  /* 주간 딜 구간 보상 5단계 — 이번 주 최고 딜 기준 · md_raid_claimed 주별 키로 중복 수령 절대 차단 */
+  const RAID_MILESTONES = [
+    { need: 50, label: '50딜', gold: 500, gems: 10, items: [], packs: [] },
+    { need: 120, label: '120딜', gold: 1200, gems: 25, items: [{ id: 'rate_scroll', n: 1 }], packs: [] },
+    { need: 220, label: '220딜', gold: 2500, gems: 50, items: [{ id: 'artisan_hammer', n: 1 }], packs: [] },
+    { need: 320, label: '320딜', gold: 4000, gems: 80, items: [{ id: 'protect_charm', n: 1 }], packs: [{ id: 'premium', n: 1 }] },
+    { need: 400, label: '400딜 격파!', gold: 8000, gems: 150, items: [], packs: [{ id: 'royal', n: 1 }], title: '👹 거대 보스 토벌자', clear: true }
+  ];
+  /* 보스 덱 등급 가중치 — 일반/희귀/영웅급/전설 범위의 공정한 2속성 테마 덱 (신화·태초 없음) */
+  const RAID_DECK_WEIGHTS = { common: 0, rare: 45, epic: 45, legend: 10, hero: 0, primordial: 0 };
+
+  function raidPad2(n) { return (n < 10 ? '0' : '') + n; }
+  /* KST(UTC+9) ISO 주 코드 — orig-arena.js 주간 랭킹과 같은 계산 방식(우선 재사용 · 없으면 동일 알고리즘) */
+  function raidWeekId(ms) {
+    try { const W = O.Arena && O.Arena.weekly; if (W && typeof W.isoWeekId === 'function') return W.isoWeekId(ms); } catch (e) { }
+    const t = (ms == null) ? Date.now() : Number(ms);
+    const d = new Date(t + RAID.KST_OFF);
+    const day = d.getUTCDay() || 7;
+    const th = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + (4 - day)));
+    const y = th.getUTCFullYear();
+    const jan1 = Date.UTC(y, 0, 1);
+    const wn = Math.ceil((((th.getTime() - jan1) / 86400000) + 1) / 7);
+    return y + '-W' + raidPad2(wn);
+  }
+  function raidNextResetAt(ms) {
+    try { const W = O.Arena && O.Arena.weekly; if (W && typeof W.nextResetAt === 'function') return W.nextResetAt(ms); } catch (e) { }
+    const t = (ms == null) ? Date.now() : Number(ms);
+    const d = new Date(t + RAID.KST_OFF);
+    const day = d.getUTCDay() || 7;
+    const addDays = 8 - day;
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + addDays) - RAID.KST_OFF;
+  }
+  function raidFmtRemain(ms) {
+    ms = Math.max(0, Number(ms) || 0);
+    const d = Math.floor(ms / 86400000), h = Math.floor((ms % 86400000) / 3600000), m = Math.floor((ms % 3600000) / 60000), s = Math.floor((ms % 60000) / 1000);
+    if (d > 0) return d + '일 ' + h + '시간 ' + raidPad2(m) + '분';
+    if (h > 0) return h + '시간 ' + raidPad2(m) + '분 ' + raidPad2(s) + '초';
+    return raidPad2(m) + '분 ' + raidPad2(s) + '초';
+  }
+  function raidFmtRemainShort(ms) {
+    ms = Math.max(0, Number(ms) || 0);
+    const d = Math.floor(ms / 86400000), h = Math.floor((ms % 86400000) / 3600000), m = Math.floor((ms % 3600000) / 60000);
+    if (d > 0) return d + '일 ' + h + '시간';
+    if (h > 0) return h + '시간 ' + m + '분';
+    return m + '분';
+  }
+
+  /* ---------- 주간 보스 로테이션 · 결정적 상대 덱 ---------- */
+  function raidWeekNum(weekId) {
+    const m = /^(\d{4})-W(\d{2})$/.exec(String(weekId || ''));
+    if (!m) return 0;
+    return (parseInt(m[1], 10) * 53 + parseInt(m[2], 10));
+  }
+  function raidBossIndexForWeek(weekId) {
+    const n = raidWeekNum(weekId);
+    return ((n % RAID_BOSSES.length) + RAID_BOSSES.length) % RAID_BOSSES.length;
+  }
+  function raidBossForWeek(weekId) { return RAID_BOSSES[raidBossIndexForWeek(weekId || raidWeekId())]; }
+  function raidSeed(weekId, bossId) {
+    let h = ((raidWeekNum(weekId) * RAID.SEED_MUL) + RAID.SEED_BASE) >>> 0;
+    const s = String(bossId || '');
+    for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) >>> 0;
+    return h >>> 0;
+  }
+  /* 874장 수집 풀(towerPool — 852장)에서 시드 기반 12장 결정적 생성 (중복 0 · 테마 8+4) */
+  function raidEnemyDeck(weekId, boss) {
+    const w = weekId || raidWeekId();
+    const b = boss || raidBossForWeek(w);
+    const rng = towerRng(raidSeed(w, b.id));
+    const pool = towerPool();
+    const weights = RAID_DECK_WEIGHTS;
+    const used = {}, picked = [];
+    function gather(attr) {
+      const out = [];
+      for (let i = 0; i < pool.length; i++) {
+        const c = pool[i];
+        if (used[c.id] || (weights[c.rarity] || 0) <= 0) continue;
+        if (attr && c.attr !== attr) continue;
+        out.push(c);
+      }
+      return out;
+    }
+    function pick(attr) {
+      let cs = gather(attr);
+      if (!cs.length) cs = gather(null);
+      if (!cs.length) { for (let i = 0; i < pool.length && !cs.length; i++) { const c = pool[i]; if (!used[c.id] && c.attr === attr) cs.push(c); } }
+      if (!cs.length) { for (let i = 0; i < pool.length && !cs.length; i++) { const c = pool[i]; if (!used[c.id]) cs.push(c); } }
+      if (!cs.length) return;
+      const c = towerWeightedPick(cs, weights, rng);
+      picked.push(c.id); used[c.id] = 1;
+    }
+    for (let i = 0; i < 8; i++) pick(b.attrs[0]);
+    for (let i = 0; i < 4; i++) pick(b.attrs[1]);
+    for (let i = 0; i < pool.length && picked.length < 12; i++) { const c = pool[i]; if (!used[c.id]) { picked.push(c.id); used[c.id] = 1; } }
+    return picked;
+  }
+  function raidEnemyInfo(weekId, boss) {
+    const w = weekId || raidWeekId();
+    const b = boss || raidBossForWeek(w);
+    const deck = raidEnemyDeck(w, b);
+    const rar = { common: 0, rare: 0, epic: 0, legend: 0, hero: 0, primordial: 0 };
+    let spells = 0;
+    deck.forEach(function (id) { const c = MD.CARD[id] || poolIndex()[id]; if (!c) return; if (rar[c.rarity] != null) rar[c.rarity]++; if (c.type === 'spell') spells++; });
+    const ai = TOWER_AI.master;
+    return {
+      weekId: w, boss: b, bossId: b.id, icon: b.icon, name: b.name, attrs: b.attrs.slice(), trait: b.trait, img: b.img,
+      hp: RAID.BOSS_HP, maxTurns: RAID.MAX_TURNS, ai: ai, deck: deck, deckName: b.deckName || (b.name + ' 테마 덱'),
+      rarity: rar, spells: spells, themeName: b.attrs.map(function (a) { return towerThemeName(a); }).join('·')
+    };
+  }
+
+  /* ---------- 저장 (주간 시즌) ---------- */
+  function raidWeekRec() {
+    const cur = raidWeekId();
+    let raw = tGet(RAID.WEEK_KEY, null);
+    if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = null; } }
+    const rec = { v: 1, weekId: cur, best: 0, attempts: 0, clears: 0, updated: 0, titles: [], prevWeekId: '', prevBest: 0 };
+    if (raw && typeof raw === 'object') {
+      rec.titles = Array.isArray(raw.titles) ? raw.titles.filter(function (x) { return typeof x === 'string' && x; }) : [];
+      if (raw.weekId === cur) {
+        rec.best = Math.max(0, toInt(raw.best, 0));
+        rec.attempts = Math.max(0, toInt(raw.attempts, 0));
+        rec.clears = Math.max(0, toInt(raw.clears, 0));
+        rec.updated = Math.max(0, toInt(raw.updated, 0));
+        rec.prevWeekId = String(raw.prevWeekId || '');
+        rec.prevBest = Math.max(0, toInt(raw.prevBest, 0));
+      } else {
+        rec.prevWeekId = String(raw.weekId || '');
+        rec.prevBest = Math.max(0, toInt(raw.best, 0));
+      }
+    }
+    return rec;
+  }
+  function raidSaveRec(rec) {
+    if (!rec) return;
+    tSet(RAID.WEEK_KEY, rec);
+    tSet(RAID.BEST_KEY, Math.max(0, toInt(rec.best, 0)));
+    tSet(RAID.ATTEMPTS_KEY, Math.max(0, toInt(rec.attempts, 0)));
+  }
+  /* 주가 바뀌었으면 저장된 주간 기록을 새 주차로 롤오버(칭호는 유지 · best/attempts 0부터) */
+  function raidEnsureWeek() {
+    const cur = raidWeekId();
+    let raw = tGet(RAID.WEEK_KEY, null);
+    if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = null; } }
+    if (raw && typeof raw === 'object' && raw.weekId && raw.weekId !== cur) {
+      const rec = raidWeekRec();
+      raidSaveRec(rec);
+      return rec;
+    }
+    return raidWeekRec();
+  }
+  function raidBest() { return raidWeekRec().best; }
+  function raidAttempts() { return raidWeekRec().attempts; }
+  function raidTitles() { return raidWeekRec().titles.slice(); }
+  function raidClaims() {
+    const a = tGet(RAID.CLAIMED_KEY, []);
+    if (!Array.isArray(a)) return [];
+    return a.map(function (x) { return String(x); }).filter(function (x) { return !!x; });
+  }
+  function raidClaimKey(weekId, need) { return String(weekId) + ':' + String(need); }
+  function raidIsClaimed(weekId, need) { return raidClaims().indexOf(raidClaimKey(weekId, need)) >= 0; }
+  function raidMilestoneByNeed(need) {
+    const n = toInt(need, 0);
+    for (let i = 0; i < RAID_MILESTONES.length; i++) { if (RAID_MILESTONES[i].need === n) return RAID_MILESTONES[i]; }
+    return null;
+  }
+  function raidClaimableList() {
+    const w = raidWeekId(); const rec = raidWeekRec();
+    return RAID_MILESTONES.filter(function (m) { return rec.best >= m.need && !raidIsClaimed(w, m.need); });
+  }
+
+  function raidRewardText(ms) {
+    if (!ms) return '';
+    const C = Core();
+    const parts = [];
+    if (ms.gold) parts.push('💰 ' + fmt(ms.gold) + ' G');
+    if (ms.gems) parts.push('💎 ' + ms.gems);
+    (ms.items || []).forEach(function (it) {
+      const d = (C && C.shopItem) ? C.shopItem(it.id) : null;
+      parts.push(((d && d.icon) ? d.icon + ' ' : '🎒 ') + ((d && d.name) || it.id) + ' ×' + it.n);
+    });
+    (ms.packs || []).forEach(function (p) {
+      const pk = (MD.PACK_BY_ID && MD.PACK_BY_ID[p.id]) || {};
+      parts.push('🎒 ' + (pk.short || pk.name || p.id) + ' ×' + p.n);
+    });
+    if (ms.title) parts.push('🏅 칭호 「' + ms.title + '」');
+    return parts.join(' · ');
+  }
+
+  /* ---------- 딜 구간 보상 수령 — 중복 수령 절대 차단 (md_raid_claimed 주별 키) ---------- */
+  function raidClaimMilestone(need) {
+    const C = Core();
+    const cur = raidWeekId();
+    const ms = raidMilestoneByNeed(need);
+    if (!ms) return { ok: false, reason: 'no_ms', need: need };
+    if (!C) return { ok: false, reason: 'no_core' };
+    raidEnsureWeek();
+    const rec = raidWeekRec();
+    if (rec.best < ms.need) return { ok: false, reason: 'not_reached', need: ms.need, best: rec.best };
+    const claims = raidClaims();
+    const key = raidClaimKey(cur, ms.need);
+    if (claims.indexOf(key) >= 0) return { ok: false, reason: 'already', need: ms.need };
+    claims.push(key);
+    tSet(RAID.CLAIMED_KEY, claims);              /* 지급 전에 먼저 기록 → 어떤 경로로도 중복 지급 0 */
+    const rewards = [];
+    if (ms.gold) { C.addGold(ms.gold); rewards.push({ txt: '💰 +' + fmt(ms.gold) + ' G' }); }
+    if (ms.gems) { C.addGems(ms.gems); rewards.push({ txt: '💎 +' + ms.gems }); }
+    (ms.items || []).forEach(function (it) {
+      const r = (C.addItem ? C.addItem(it.id, it.n) : null);
+      if (r && r.ok) {
+        const d = (C.shopItem ? C.shopItem(it.id) : null) || {};
+        rewards.push({ txt: ((d.icon) ? d.icon + ' ' : '🎒 ') + (d.name || it.id) + ' ×' + it.n });
+      }
+    });
+    (ms.packs || []).forEach(function (p) {
+      if (C.addOwnedPack && C.addOwnedPack(p.id, p.n) != null) {
+        const pk = (MD.PACK_BY_ID && MD.PACK_BY_ID[p.id]) || {};
+        rewards.push({ txt: '🎒 ' + (pk.short || pk.name || p.id) + ' ×' + p.n });
+      }
+    });
+    if (ms.title) {
+      if (rec.titles.indexOf(ms.title) < 0) { rec.titles.push(ms.title); raidSaveRec(rec); }
+      rewards.push({ txt: '🏅 칭호 「' + ms.title + '」 획득!' });
+    }
+    return { ok: true, need: ms.need, ms: ms, rewards: rewards };
+  }
+
+  function raidClaimAndShow(need) {
+    const r = raidClaimMilestone(need);
+    if (!r.ok) {
+      const msg = r.reason === 'already' ? '이미 ' + need + '딜 보상을 받았습니다'
+        : (r.reason === 'not_reached' ? (need + '딜을 달성하면 받을 수 있습니다 (이번 주 최고 ' + fmt(r.best) + '딜)') : '받을 수 없습니다');
+      toast(msg);
+      return r;
+    }
+    const ms = r.ms;
+    Packs().showResult({
+      win: true, title: 'RAID MILESTONE',
+      sub: '🎁 👹 주간 거대 보스 ' + ms.label + ' 보상 — ' + raidRewardText(ms),
+      rewards: r.rewards,
+      buttons: [
+        { label: '👹 주간 거대 보스로', cls: 'lg', onClick: function () { gotoView('raid'); } },
+        { label: '퀘스트 허브', cls: 'ghost', onClick: function () { gotoView('hub'); } }
+      ]
+    });
+    return r;
+  }
+
+  /* ---------- 주간 서버 전체 딜 랭킹 (웹 MQTT 허브 · 미니앱 Flask · 오프라인 로컬 폴백) ---------- */
+  let raidData = { ok: false, weekId: null, nextResetAt: 0, serverTime: 0, entries: [], myRank: 0, myEntry: null, total: 0, conn: 'pending', source: 'local', loadedAt: 0 };
+  let raidSubmitSeq = 0;
+  let raidServerOffset = 0;
+  let raidTimer = null;
+
+  function raidNormEntry(e) {
+    const rawScore = (e && e.score != null) ? e.score : (e && e.damage);
+    const score = Math.max(0, toInt(rawScore, 0));
+    return {
+      uid: String((e && e.uid) || ''), name: String((e && e.name) || '모험가').slice(0, 16), avatar: String((e && e.avatar) || '').slice(0, 24),
+      score: Math.min(999, score), cleared: toInt(e && e.cleared, 0) > 0 ? 1 : 0, updated: Math.max(0, toInt(e && e.updated, 0))
+    };
+  }
+  /* 정렬: 최고 딜 내림차순 → 먼저 달성한 기록 → uid */
+  function raidSortEntries(list) {
+    const arr = (Array.isArray(list) ? list : []).map(raidNormEntry).filter(function (e) { return e.uid && e.score > 0; });
+    const map = {};
+    arr.forEach(function (e) {
+      const p = map[e.uid];
+      if (!p) { map[e.uid] = e; return; }
+      const better = (e.score > p.score) || (e.score === p.score && (e.updated || 0) < (p.updated || 0));
+      if (better) {
+        map[e.uid] = { uid: e.uid, name: e.name || p.name, avatar: e.avatar || p.avatar, score: Math.max(e.score, p.score), cleared: (e.cleared || p.cleared) ? 1 : 0, updated: e.updated || p.updated };
+      } else {
+        if (!p.name || p.name === '모험가') p.name = e.name || p.name;
+        if (!p.avatar) p.avatar = e.avatar || '';
+        p.cleared = (p.cleared || e.cleared) ? 1 : 0;
+      }
+    });
+    const out = Object.keys(map).map(function (k) { return map[k]; });
+    out.sort(function (a, b) { return (b.score - a.score) || ((a.updated || 0) - (b.updated || 0)) || (String(a.uid) < String(b.uid) ? -1 : 1); });
+    out.forEach(function (e, i) { e.rank = i + 1; });
+    return out;
+  }
+  function raidLocalEntry(rec) {
+    const C = Core();
+    const r = rec || raidWeekRec();
+    return raidNormEntry({
+      uid: (C && C.me && C.me.uid) || 'local', name: (C && C.me && C.me.name) || '모험가',
+      avatar: (C && C.avatarCardId) ? (C.avatarCardId() || '') : '',
+      score: r.best, cleared: (r.clears || 0) > 0 ? 1 : 0, updated: r.updated || Date.now()
+    });
+  }
+  function raidFallbackRank(week) {
+    const cur = raidWeekId();
+    const w = week || cur;
+    const rec = raidWeekRec();
+    let entries = [];
+    if (w === cur && rec.best > 0) entries = raidSortEntries([raidLocalEntry(rec)]);
+    const uid = (Core() && Core().me && Core().me.uid) || '';
+    const myEntry = entries.filter(function (e) { return e.uid === uid; })[0] || null;
+    return { ok: true, weekId: w, nextResetAt: raidNextResetAt(), serverTime: Date.now(), entries: entries.slice(0, 50), myRank: myEntry ? myEntry.rank : 0, myEntry: myEntry, total: entries.length, conn: 'offline', source: 'local', loadedAt: Date.now() };
+  }
+  function raidLoadRank(force) {
+    const cur = raidWeekId();
+    if (!force && raidData && raidData.weekId === cur && raidData.loadedAt && (Date.now() - raidData.loadedAt < 15000)) return Promise.resolve(raidData);
+    const fallback = raidFallbackRank(cur);
+    if (!Core() || !Core().api) { raidData = fallback; return Promise.resolve(raidData); }
+    return Core().api('raid/rank?week=' + encodeURIComponent(cur)).then(function (res) {
+      if (!res || !Array.isArray(res.entries)) throw new Error('bad_rank');
+      const uid = (Core().me && Core().me.uid) || '';
+      const resWeek = res.weekId || cur;
+      const rec = raidWeekRec();
+      const myLocal = (resWeek === cur && rec.best > 0) ? raidLocalEntry(rec) : null;
+      let list = raidSortEntries(res.entries.concat(res.myEntry ? [res.myEntry] : []));
+      if (myLocal) {
+        const merged = list.map(function (e) {
+          if (e.uid !== myLocal.uid) return e;
+          if (myLocal.score > e.score) return Object.assign({}, e, { score: myLocal.score, cleared: myLocal.cleared ? 1 : e.cleared, updated: myLocal.updated || e.updated, name: myLocal.name, avatar: myLocal.avatar || e.avatar });
+          return e;
+        });
+        if (!merged.some(function (e) { return e.uid === myLocal.uid; })) merged.push(myLocal);
+        list = raidSortEntries(merged);
+      }
+      const myFromList = list.filter(function (e) { return e.uid === uid; })[0] || null;
+      const myEntry = myFromList || (res.myEntry ? raidNormEntry(res.myEntry) : null);
+      const myRank = myFromList ? myFromList.rank : Math.max(0, toInt(res.myRank, 0));
+      let conn = 'server';
+      if (window.IS_WEB_BUILD) conn = (Number(res.hubLive) > 0) ? 'hub' : 'pending';
+      const st = Number(res.serverTime) || Date.now();
+      raidServerOffset = st - Date.now();
+      raidData = {
+        ok: true, weekId: resWeek, nextResetAt: Number(res.nextResetAt) || raidNextResetAt(), serverTime: st,
+        entries: list.slice(0, 50), myRank: myRank, myEntry: myEntry, total: Math.max(list.length, toInt(res.total, 0)),
+        conn: conn, source: conn === 'server' ? 'server' : (conn === 'hub' ? 'hub' : 'local'), loadedAt: Date.now()
+      };
+      return raidData;
+    }).catch(function () {
+      raidData = fallback;
+      return raidData;
+    });
+  }
+  function raidSubmitScore(score, dmg, cleared, weekId) {
+    const C = Core();
+    const rec = raidWeekRec();
+    const payload = {
+      weekId: weekId || rec.weekId, score: Math.max(0, toInt(score, 0)), damage: Math.max(0, toInt(dmg, 0)), cleared: cleared ? 1 : 0,
+      name: (C && C.me && C.me.name) || '모험가', avatar: (C && C.avatarCardId) ? (C.avatarCardId() || '') : ''
+    };
+    if (!C || !C.api) return Promise.resolve({ ok: false, offline: true });
+    const seq = ++raidSubmitSeq;
+    return C.api('raid/submit', 'POST', payload).then(function (res) {
+      if (res && res.ok && seq === raidSubmitSeq) {
+        const cur = raidWeekId();
+        const r2 = raidWeekRec();
+        const myLocal = r2.best > 0 ? raidLocalEntry(r2) : null;
+        const base = (raidData && raidData.weekId === cur && Array.isArray(raidData.entries)) ? raidData.entries : [];
+        const list = raidSortEntries(base.concat(res.entry ? [res.entry] : []).concat(myLocal ? [myLocal] : []));
+        const mine = list.filter(function (e) { return e.uid === myLocal.uid; })[0] || null;
+        raidData = Object.assign({}, raidData, {
+          ok: true, weekId: cur, entries: list.slice(0, 50), myEntry: mine || (res.entry ? raidNormEntry(res.entry) : null),
+          myRank: mine ? mine.rank : Math.max(0, toInt(res.myRank, 0)), total: Math.max(list.length, toInt(res.total, 0)), loadedAt: 0
+        });
+      }
+      return res;
+    }).catch(function (e) { return { ok: false, offline: true, error: String((e && e.message) || e) }; });
+  }
+
+  /* ---------- 전투 시작 · 10턴 결산 ---------- */
+  function raidStart() {
+    const C = Core(), E2 = E();
+    if (!C || !E2) return false;
+    const deck = C.activeDeck ? C.activeDeck() : null;
+    if (!deck) { toast('내 덱을 불러올 수 없습니다'); return false; }
+    const cards = (deck.cards || []).slice();
+    const errs = (C.validateDeck ? C.validateDeck(cards) : []) || [];
+    const unknown = cards.filter(function (id) { return !MD.CARD[id]; });
+    if (errs.length || unknown.length) { toast('내 덱 오류 — ' + (errs[0] || '알 수 없는 카드가 포함되어 있습니다')); return false; }
+    raidEnsureWeek();
+    const weekId = raidWeekId();
+    const boss = raidBossForWeek(weekId);
+    const info = raidEnemyInfo(weekId, boss);
+    const meta = {
+      raid: { weekId: weekId, bossId: boss.id, bossName: boss.name, bossIcon: boss.icon, bossHp: RAID.BOSS_HP, maxTurns: RAID.MAX_TURNS, dmg: 0, myTurns: 0, cleared: false },
+      aiLevel: info.ai.id,
+      stage: { no: 1, title: '주간 거대 보스 · ' + boss.name, bossName: boss.name, quote: '', taunt: '', passiveText: '' }
+    };
+    let state;
+    try {
+      state = E2.newGame({
+        seed: rnd(1e9) + 1, mode: 'raid', meta: meta,
+        p0: { uid: C.me.uid, name: C.me.name, heroImg: C.avatarImgPath(), heroName: MD.PLAYER_HERO.name, deck: cards, deckName: deck.name, heroClass: C.heroClassId(), heroSkin: C.heroSkinId() },
+        p1: { uid: 'raid_' + boss.id, name: boss.name, heroImg: boss.img, heroName: boss.icon + ' ' + boss.name, deck: info.deck.slice(), deckName: info.deckName, isAI: true, ai: info.ai.id, bossHp: RAID.BOSS_HP }
+      });
+    } catch (e) {
+      console.error('raid newGame', e);
+      toast('전투를 시작할 수 없습니다');
+      return false;
+    }
+    MD.Battle.start({
+      state: state, myIdx: 0, mode: 'raid', meta: meta,
+      onFinish: function (win, s) { raidFinish(win, s); },
+      onForfeit: function () { }
+    });
+    return true;
+  }
+
+  function raidFinish(win, s) {
+    try {
+      const C = Core();
+      const rd = (s && s.meta && s.meta.raid) ? s.meta.raid : null;
+      if (!rd) {
+        Packs().showResult({
+          win: !!win, title: 'RAID RESULT', sub: '👹 주간 거대 보스 — 전투 기록을 찾을 수 없습니다', rewards: [],
+          buttons: [{ label: '👹 주간 거대 보스로', cls: 'lg', onClick: function () { gotoView('raid'); } }]
+        });
+        return;
+      }
+      if (rd.settled) {
+        Packs().showResult({
+          win: !!win, title: 'RAID RESULT', sub: '👹 주간 거대 보스 — 이미 처리된 전투입니다', rewards: [],
+          buttons: [
+            { label: '👹 주간 거대 보스로', cls: 'lg', onClick: function () { gotoView('raid'); } },
+            { label: '퀘스트 허브', cls: 'ghost', onClick: function () { gotoView('hub'); } }
+          ]
+        });
+        return;
+      }
+      rd.settled = true;
+      const weekId = String(rd.weekId || raidWeekId());
+      const curWeek = raidWeekId();
+      const sameWeek = (weekId === curWeek);
+      raidEnsureWeek();
+      const rec = raidWeekRec();
+      const p1hp = (s.players && s.players[1]) ? Math.max(0, toInt(s.players[1].hp, 0)) : 0;
+      const cleared = p1hp <= 0 || rd.cleared === true || toInt(rd.dmg, 0) >= RAID.BOSS_HP;
+      const dmg = cleared ? RAID.BOSS_HP : Math.max(0, Math.min(RAID.BOSS_HP - 1, toInt(rd.dmg, Math.max(0, RAID.BOSS_HP - p1hp))));
+      const score = dmg + (cleared ? RAID.CLEAR_BONUS : 0);
+      const turnsUsed = Math.max(1, Math.min(RAID.MAX_TURNS, toInt(rd.myTurns, RAID.MAX_TURNS)));
+      const bossName = rd.bossName || raidBossForWeek(curWeek).name;
+      const rewards = [];
+      let newBest = false, partGold = 0, prevBest = 0;
+      if (sameWeek) {
+        prevBest = rec.best;
+        rec.attempts += 1;
+        if (score > rec.best) { rec.best = score; newBest = true; }
+        if (cleared) rec.clears = (rec.clears || 0) + 1;
+        rec.updated = Date.now();
+        raidSaveRec(rec);
+        const claims = raidClaims();
+        const pKey = raidClaimKey(curWeek, 'part');
+        if (claims.indexOf(pKey) < 0) {
+          claims.push(pKey); tSet(RAID.CLAIMED_KEY, claims);
+          partGold = RAID.PARTICIPATION_GOLD;
+          if (C) C.addGold(partGold);
+        }
+        rewards.push({ txt: '👹 이번 판 데미지 — ' + fmt(dmg) + '딜' + (cleared ? (' + 처치 보너스 +' + RAID.CLEAR_BONUS + ' = ' + fmt(score) + '딜!') : '') });
+        rewards.push({ txt: (newBest ? ('🏆 새 주간 최고 기록! — ' + fmt(rec.best) + '딜') : ('🏆 이번 주 최고 기록 — ' + fmt(rec.best) + '딜')) + ((prevBest > 0 && !newBest) ? (' (이번 판 ' + fmt(score) + '딜)') : '') });
+        if (partGold > 0) rewards.push({ txt: '🎁 첫 도전 참가 보상 — 💰 +' + fmt(partGold) + ' G (주간 1회 자동 지급)' });
+        const claimable = RAID_MILESTONES.filter(function (m) { return rec.best >= m.need && !raidIsClaimed(curWeek, m.need); });
+        if (claimable.length) rewards.push({ txt: '🎁 받을 수 있는 딜 보상 ' + claimable.length + '개 (' + claimable.map(function (m) { return m.need + '딜'; }).join(' · ') + ') — 주간 거대 보스 화면에서 수령!' });
+        try { const sp = raidSubmitScore(score, dmg, cleared, curWeek); if (sp && sp.catch) sp.catch(function () { }); } catch (e2) { }
+      } else {
+        rewards.push({ txt: '👹 이번 판 데미지 — ' + fmt(dmg) + '딜' + (cleared ? (' · 처치 보너스 +' + RAID.CLEAR_BONUS) : '') });
+        rewards.push({ txt: '⏰ 주간 시즌이 바뀌어 새 주차 기록에는 반영되지 않습니다 — 새 주차 ' + curWeek + ' ' + raidBossForWeek(curWeek).icon + ' ' + raidBossForWeek(curWeek).name });
+      }
+      const claimableNow = raidClaimableList();
+      const title = cleared ? 'WORLD BOSS SLAIN' : 'RAID RESULT';
+      const sub = cleared
+        ? ('👹 주간 거대 보스 「' + bossName + '」 격파! — ' + fmt(dmg) + '딜 + 처치 보너스 +' + RAID.CLEAR_BONUS + ' = ' + fmt(score) + '딜 (' + turnsUsed + '턴)')
+        : (s.winner === 0
+          ? ('⏱ 10턴 종료 — 「' + bossName + '」에게 ' + fmt(dmg) + '딜! · 이번 주 최고 ' + fmt(raidWeekRec().best) + '딜')
+          : ('💀 「' + bossName + '」에게 패배 — ' + fmt(dmg) + '딜 기록 · 이번 주 최고 ' + fmt(raidWeekRec().best) + '딜'));
+      const buttons = [];
+      if (claimableNow.length) buttons.push({ label: '🎁 딜 보상 ' + claimableNow.length + '개 받기 ▶', cls: 'lg', onClick: function () { gotoView('raid'); } });
+      buttons.push({ label: '⚔ 다시 도전 ▶', cls: claimableNow.length ? '' : 'lg', onClick: function () { raidStart(); } });
+      buttons.push({ label: '👹 주간 거대 보스로', cls: '', onClick: function () { gotoView('raid'); } });
+      buttons.push({ label: '퀘스트 허브', cls: 'ghost', onClick: function () { gotoView('hub'); } });
+      Packs().showResult({ win: (cleared || s.winner === 0), title: title, sub: sub, rewards: rewards, buttons: buttons });
+    } catch (e) {
+      console.error('finishRaidBattle error', e);
+      try {
+        Packs().showResult({
+          win: !!win, title: win ? 'RAID RESULT' : 'DEFEAT', sub: '주간 거대 보스 결과 처리 중 오류', rewards: [],
+          buttons: [{ label: '👹 주간 거대 보스로', cls: 'lg', onClick: function () { gotoView('raid'); } }]
+        });
+      } catch (e2) { }
+    }
+  }
+
+  /* ---------- 요약 · 화면 ---------- */
+  function raidSummary() {
+    raidEnsureWeek();
+    const weekId = raidWeekId();
+    const rec = raidWeekRec();
+    const boss = raidBossForWeek(weekId);
+    const d = (raidData && raidData.weekId === weekId) ? raidData : null;
+    return {
+      weekId: weekId, boss: { id: boss.id, icon: boss.icon, name: boss.name, attrs: boss.attrs.slice(), img: boss.img, trait: boss.trait },
+      best: rec.best, attempts: rec.attempts, clears: rec.clears, titles: rec.titles.slice(),
+      myRank: d ? Math.max(0, toInt(d.myRank, 0)) : 0, total: d ? Math.max(0, toInt(d.total, 0)) : 0,
+      nextResetAt: raidNextResetAt(), remainingMs: Math.max(0, raidNextResetAt() - Date.now()),
+      claimable: RAID_MILESTONES.filter(function (m) { return rec.best >= m.need && !raidIsClaimed(weekId, m.need); }).length
+    };
+  }
+
+  function raidConnInfo(d) {
+    if (!window.IS_WEB_BUILD) {
+      if (d && d.conn === 'offline') return { txt: '📴 오프라인 · 로컬 기록', cls: 'offline' };
+      return { txt: '🌐 전체 서버 실시간', cls: 'live' };
+    }
+    if (d && d.conn === 'hub') return { txt: '🌐 전체 서버 실시간', cls: 'live' };
+    if (d && d.conn === 'pending') return { txt: '🟡 연결 중… · 로컬 기록', cls: 'pending' };
+    return { txt: '📴 오프라인 · 로컬 기록', cls: 'offline' };
+  }
+
+  function raidMsRowHTML(ms, weekId, best) {
+    const isClaimed = raidIsClaimed(weekId, ms.need);
+    const claimable = !isClaimed && best >= ms.need;
+    const st = isClaimed ? 'claimed' : (claimable ? 'claimable' : 'locked');
+    const txt = raidRewardText(ms);
+    let right;
+    if (isClaimed) right = '<span class="orig-tms-state">✔ 수령 완료</span>';
+    else if (claimable) right = '<button type="button" class="orig-tms-btn" data-raid-claim="' + ms.need + '">🎁 받기 ▶</button>';
+    else right = '<span class="orig-tms-state">🔒 ' + ms.need + '딜 필요</span>';
+    return '<div class="orig-tms ' + st + '" data-ms-need="' + ms.need + '" data-state="' + st + '">' +
+      '<span class="orig-tms-ico">' + (isClaimed ? '✔' : (ms.clear ? '👹' : '🎁')) + '</span>' +
+      '<span class="orig-tms-body"><b>' + esc(ms.label + (ms.clear ? ' — 거대 보스 격파!' : ' 보상')) + '</b><span>' + esc(txt) + '</span></span>' +
+      right +
+    '</div>';
+  }
+
+  function stopRaidTimer() { if (raidTimer) { clearInterval(raidTimer); raidTimer = null; } }
+  function raidStartTimer() {
+    stopRaidTimer();
+    const tick = function () {
+      const cnt = document.getElementById('orig-raid-countdown');
+      const season = document.getElementById('orig-raid-season');
+      if (!cnt || !season) { stopRaidTimer(); return; }
+      const reset = Number(season.dataset.nextReset) || raidNextResetAt();
+      const rem = Math.max(0, reset - (Date.now() + (raidServerOffset || 0)));
+      cnt.textContent = '남은 시간 ' + raidFmtRemain(rem);
+      if (rem <= 0) { stopRaidTimer(); }
+    };
+    tick();
+    raidTimer = setInterval(tick, 1000);
+  }
+
+  function renderRaid(el) {
+    if (!el) return;
+    const C = Core();
+    raidEnsureWeek();
+    const weekId = raidWeekId();
+    const rec = raidWeekRec();
+    const boss = raidBossForWeek(weekId);
+    const info = raidEnemyInfo(weekId, boss);
+    const deck = (C && C.activeDeck) ? C.activeDeck() : { name: '내 덱', cards: [] };
+    const cards = (deck.cards || []).slice();
+    const errs = ((C && C.validateDeck) ? C.validateDeck(cards) : []) || [];
+    const unknown = cards.filter(function (id) { return !MD.CARD[id]; });
+    const deckOk = !errs.length && !unknown.length;
+    const reset = raidNextResetAt();
+    const rem = Math.max(0, reset - Date.now());
+    const d = (raidData && raidData.weekId === weekId) ? raidData : null;
+    const conn = raidConnInfo(d);
+    const rankRows = (d && d.entries) ? d.entries.slice(0, 10) : [];
+    const myUid = (C && C.me && C.me.uid) || '';
+    const myRank = d ? Math.max(0, toInt(d.myRank, 0)) : 0;
+    const totalN = d ? Math.max(0, toInt(d.total, 0)) : 0;
+    const cardsHTML = cards.map(function (id) {
+      const c = MD.CARD[id];
+      const nm = c ? c.name : id;
+      const url = c ? MD.Art.cardUrl(id) : '';
+      return '<span class="otd-card" title="' + esc(nm) + '"><img src="' + url + '" data-art-path="' + esc(c && c.art ? c.art : ('assets/cards/' + id + '.webp')) + '" alt="' + esc(nm) + '"></span>';
+    }).join('');
+    const attrsHTML = boss.attrs.map(function (a) {
+      const inf = (MD.ATTRS && MD.ATTRS[a]) || { name: a, color: '#999' };
+      return '<span class="orig-raid-attr" style="--ac:' + esc(inf.color || '#999') + '" title="' + esc(inf.name || a) + ' 속성">' + esc(a + ' ' + (inf.name || a)) + '</span>';
+    }).join('');
+    const msHTML = RAID_MILESTONES.map(function (ms) { return raidMsRowHTML(ms, weekId, rec.best); }).join('');
+    const nextMs = RAID_MILESTONES.filter(function (m) { return rec.best < m.need; })[0] || null;
+    const msHeadSub = nextMs
+      ? ('이번 주 최고 ' + fmt(rec.best) + '딜 · 다음 보상 ' + nextMs.need + '딜')
+      : ('이번 주 최고 ' + fmt(rec.best) + '딜 · 모든 딜 보상 달성!');
+    const rarTxt = [['common', '일반'], ['rare', '희귀'], ['epic', '영웅급'], ['legend', '전설'], ['hero', '신화'], ['primordial', '태초']]
+      .filter(function (p) { return info.rarity[p[0]] > 0; })
+      .map(function (p) { return p[1] + ' ' + info.rarity[p[0]]; }).join(' · ');
+    const titles = rec.titles || [];
+    const titlesHTML = '<div class="orig-tower-titles orig-raid-titles" id="orig-raid-titles"><span class="ott-lb">🏅 획득 칭호</span>' +
+      (titles.length ? titles.map(function (t) { return '<span class="orig-tower-titlechip">' + esc(t) + '</span>'; }).join('') : '<span class="ott-none">아직 없음 — 400딜 격파 시 「👹 거대 보스 토벌자」</span>') + '</div>';
+    const rankHTML = rankRows.length
+      ? rankRows.map(function (e, i) {
+          const rk = e.rank || (i + 1);
+          const medal = rk === 1 ? '🥇' : (rk === 2 ? '🥈' : (rk === 3 ? '🥉' : (rk + '위')));
+          const mine = e.uid === myUid;
+          return '<div class="orig-raid-rankrow' + (mine ? ' me' : '') + '" data-rank="' + rk + '" data-score="' + e.score + '" data-mine="' + (mine ? '1' : '0') + '">' +
+            '<span class="orr-rank">' + medal + '</span>' +
+            '<span class="orr-name">' + esc(e.name || '모험가') + (mine ? ' <em>나</em>' : '') + (e.cleared ? ' <i>👹격파</i>' : '') + '</span>' +
+            '<span class="orr-score"><b>' + fmt(e.score) + '</b>딜</span>' +
+          '</div>';
+        }).join('')
+      : '<div class="orig-raid-rankempty" id="orig-raid-rankempty">아직 이번 주 기록이 없습니다 — 첫 도전으로 1위를 노려보세요!</div>';
+
+    el.innerHTML =
+      '<div class="orig-quest orig-raid" id="orig-raid" data-view="raid" data-week="' + esc(weekId) + '" data-boss="' + esc(boss.id) + '" data-best="' + rec.best + '" data-attempts="' + rec.attempts + '" data-my-rank="' + myRank + '" data-deck-ok="' + (deckOk ? '1' : '0') + '" data-boss-hp="' + RAID.BOSS_HP + '" data-max-turns="' + RAID.MAX_TURNS + '" data-reset="' + reset + '">' +
+        '<header class="orig-q-head orig-q-subhead">' +
+          '<button type="button" class="orig-q-back" data-qback="hub" aria-label="퀘스트 허브로">◀</button>' +
+          '<div class="orig-q-head-txt"><div class="orig-q-eyebrow">ENDGAME · 내 덱 도전</div><h1 class="orig-q-title">👹 주간 거대 보스</h1></div>' +
+        '</header>' +
+
+        '<section class="orig-raid-hero" id="orig-raid-hero" data-week="' + esc(weekId) + '" data-boss="' + esc(boss.id) + '" data-boss-hp="' + RAID.BOSS_HP + '">' +
+          '<img class="ora-portrait" src="' + MD.Art.url(boss.img) + '" data-art-path="' + esc(boss.img) + '" alt="' + esc(boss.name) + '">' +
+          '<div class="ora-body">' +
+            '<div class="ora-topline">' +
+              '<span class="orig-raid-season" id="orig-raid-season" data-week="' + esc(weekId) + '" data-next-reset="' + reset + '">시즌 ' + esc(weekId) + '</span>' +
+              '<span class="orig-raid-countdown" id="orig-raid-countdown">남은 시간 ' + esc(raidFmtRemain(rem)) + '</span>' +
+            '</div>' +
+            '<div class="orig-raid-bossname" id="orig-raid-bossname">' + esc(boss.icon + ' ' + boss.name) + '</div>' +
+            '<div class="orig-raid-attrs" id="orig-raid-attrs">' + attrsHTML + '</div>' +
+            '<div class="orig-raid-trait" id="orig-raid-trait">' + esc(boss.trait) + '</div>' +
+            '<div class="orig-raid-hprow">' +
+              '<span class="orh-lb">BOSS HP</span>' +
+              '<span class="orh-bar"><i style="width:100%"></i></span>' +
+              '<b class="orh-n" id="orig-raid-hp">' + RAID.BOSS_HP + ' / ' + RAID.BOSS_HP + '</b>' +
+              '<span class="orh-turns">⏱ ' + RAID.MAX_TURNS + '턴</span>' +
+            '</div>' +
+            '<div class="orig-raid-stats">' +
+              '<span class="orig-raid-stat best" id="orig-raid-best">이번 주 최고 <b>' + fmt(rec.best) + '</b>딜</span>' +
+              '<span class="orig-raid-stat attempts" id="orig-raid-attempts">도전 <b>' + rec.attempts + '</b>회</span>' +
+              '<span class="orig-raid-stat rank" id="orig-raid-myrank">내 순위 <b>' + (myRank > 0 ? (myRank + '위') : '—') + '</b>' + (totalN > 0 ? (' <small>/ ' + totalN + '명</small>') : '') + '</span>' +
+            '</div>' +
+          '</div>' +
+        '</section>' +
+
+        '<div class="orig-raid-rule" id="orig-raid-rule">' +
+          '<span class="orr-ico">⏱</span>' +
+          '<span class="orr-body"><b>내 턴 ' + RAID.MAX_TURNS + '턴 제한 · 최대 딜 도전</b><span>' + RAID.MAX_TURNS + '턴이 끝나면 즉시 결산 — 이번 판에 보스에게 넣은 누적 데미지가 점수! ' + RAID.BOSS_HP + ' HP를 다 깎으면 처치 보너스 +' + RAID.CLEAR_BONUS + '딜과 즉시 격파!</span></span>' +
+        '</div>' +
+
+        '<section class="orig-tower-deck orig-raid-deck' + (deckOk ? '' : ' bad') + '" id="orig-raid-deck" data-deck-ok="' + (deckOk ? '1' : '0') + '" data-deck-key="' + esc(deck.key || '') + '">' +
+          '<div class="otd-head">' +
+            '<span class="otd-lb">내 덱</span>' +
+            '<b class="otd-name" id="orig-raid-deck-name">' + esc(deck.name || '내 덱') + '</b>' +
+            '<span class="otd-attrs" id="orig-raid-deck-attrs">' + attrChipsHTML(cards) + '</span>' +
+            '<button type="button" class="orig-tower-deckbtn" id="orig-raid-change-deck">덱 변경</button>' +
+          '</div>' +
+          (deckOk ? '' : '<div class="otd-err" id="orig-raid-deck-err">⚠ 덱 오류 — ' + esc(errs[0] || '알 수 없는 카드가 포함되어 있습니다') + ' · 덱을 바꿔 주세요</div>') +
+          '<div class="otd-cards" id="orig-raid-deck-cards">' + cardsHTML + '</div>' +
+        '</section>' +
+
+        '<section class="orig-tower-enemy orig-raid-enemy" id="orig-raid-enemy" data-boss="' + esc(boss.id) + '" data-theme="' + esc(boss.attrs.join('')) + '" data-enemy-hp="' + RAID.BOSS_HP + '">' +
+          '<img class="ote-portrait" src="' + MD.Art.url(info.img) + '" data-art-path="' + esc(info.img) + '" alt="">' +
+          '<span class="ote-body">' +
+            '<span class="ote-lb">' + esc(boss.icon) + ' 이번 주 상대 — ' + esc(info.themeName) + ' 테마 덱</span>' +
+            '<b>' + esc(boss.name) + '</b>' +
+            '<span>보스 HP ' + RAID.BOSS_HP + ' · ' + RAID.MAX_TURNS + '턴 · AI ' + esc(info.ai.label) + ' · ' + esc(rarTxt) + ' · 주문 ' + info.spells + '장</span>' +
+          '</span>' +
+        '</section>' +
+
+        '<button type="button" class="orig-tower-start orig-raid-start" id="orig-raid-start"' + (deckOk ? '' : ' disabled') + '>⚔ 보스 도전 ▶ <small>' + esc(boss.icon + ' ' + boss.name + ' · HP ' + RAID.BOSS_HP + ' · ' + RAID.MAX_TURNS + '턴') + '</small></button>' +
+
+        '<section class="orig-tower-mswrap orig-raid-ms" id="orig-raid-ms" data-best="' + rec.best + '">' +
+          '<div class="orig-tower-mshead"><b>🎁 주간 딜 보상 <small>(이번 주 최고 딜 기준 · 중복 수령 불가)</small></b><span id="orig-raid-ms-sub">' + esc(msHeadSub) + '</span></div>' +
+          msHTML +
+        '</section>' +
+        titlesHTML +
+
+        '<section class="orig-raid-rank" id="orig-raid-rank" data-conn="' + conn.cls + '" data-total="' + totalN + '">' +
+          '<div class="orig-raid-rankhead"><b>🌐 주간 딜 랭킹</b><span class="orig-raid-conn ' + conn.cls + '" id="orig-raid-conn">' + esc(conn.txt) + '</span></div>' +
+          '<div class="orig-raid-ranksub">' + esc(weekId) + ' 시즌 서버 전체 최고 딜 — 자동 제출 · 최고 기록 갱신 시 반영</div>' +
+          '<div class="orig-raid-ranks" id="orig-raid-ranks">' + rankHTML + '</div>' +
+        '</section>' +
+        '<div class="orig-q-foot">매주 월요일 00:00(KST) 새 시즌 — 거대 보스 로테이션 · 내 덱 12장으로 ' + RAID.MAX_TURNS + '턴 최대 딜 도전 · 도전 횟수 무제한(스태미나 0) · 첫 도전 참가 보상 💰 ' + fmt(RAID.PARTICIPATION_GOLD) + ' G</div>' +
+      '</div>';
+
+    el.onclick = function (e) {
+      const t = e.target.closest ? e.target.closest('[data-qback],[data-raid-claim],#orig-raid-start,#orig-raid-change-deck') : null;
+      if (!t) return;
+      clickSfx();
+      if (t.dataset.qback === 'hub') { stopRaidTimer(); gotoView('hub'); return; }
+      if (t.id === 'orig-raid-change-deck') { try { UI().show('deck'); } catch (e2) { } return; }
+      if (t.id === 'orig-raid-start') {
+        if (t.disabled || !deckOk) { toast('내 덱을 먼저 확인해 주세요'); return; }
+        raidStart(); return;
+      }
+      if (t.getAttribute('data-raid-claim')) { raidClaimAndShow(Number(t.getAttribute('data-raid-claim'))); return; }
+    };
+
+    raidStartTimer();
+    if (!d || !d.loadedAt || (Date.now() - d.loadedAt > 15000)) {
+      raidLoadRank().then(function () {
+        const el2 = document.getElementById('orig-raid');
+        if (el2 && UI() && UI().current === 'story') renderRaid(el2);
+      });
+    }
+  }
+
+  /* ---------- 공개 API ---------- */
+  EG.Raid = {
+    KEYS: RAID, BOSSES: RAID_BOSSES, MILESTONES: RAID_MILESTONES, TITLE: RAID.TITLE,
+    WEEK_KEY: RAID.WEEK_KEY, BEST_KEY: RAID.BEST_KEY, ATTEMPTS_KEY: RAID.ATTEMPTS_KEY, CLAIMED_KEY: RAID.CLAIMED_KEY,
+    BOSS_HP: RAID.BOSS_HP, MAX_TURNS: RAID.MAX_TURNS, CLEAR_BONUS: RAID.CLEAR_BONUS, PARTICIPATION_GOLD: RAID.PARTICIPATION_GOLD,
+    weekId: raidWeekId, nextResetAt: raidNextResetAt, fmtRemain: raidFmtRemain, fmtRemainShort: raidFmtRemainShort,
+    bossForWeek: raidBossForWeek, bossIndexForWeek: raidBossIndexForWeek, bosses: function () { return RAID_BOSSES.slice(); },
+    seed: raidSeed, enemyDeck: raidEnemyDeck, enemyInfo: raidEnemyInfo,
+    rec: raidWeekRec, best: raidBest, attempts: raidAttempts, titles: raidTitles, claims: raidClaims, isClaimed: raidIsClaimed,
+    milestones: function () { return RAID_MILESTONES.slice(); }, milestoneByNeed: raidMilestoneByNeed, rewardText: raidRewardText,
+    claimMilestone: raidClaimMilestone, claimAndShow: raidClaimAndShow, claimableList: raidClaimableList,
+    start: raidStart, finish: raidFinish, render: renderRaid, summary: raidSummary, gotoView: gotoView,
+    rankData: function () { return raidData; }, setRankData: function (d) { raidData = d || { ok: false, weekId: null, entries: [], myRank: 0, total: 0, loadedAt: 0, conn: 'pending' }; },
+    loadRank: raidLoadRank, submitScore: raidSubmitScore, fallbackRank: raidFallbackRank, sortEntries: raidSortEntries, normEntry: raidNormEntry
+  };
+  EG.raidSummary = raidSummary;
+  EG.raidStart = raidStart;
 
 })(window.MD);

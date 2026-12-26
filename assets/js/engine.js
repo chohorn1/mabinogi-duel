@@ -643,6 +643,19 @@
       grantInitialResources(state, p, i === firstActive);
       if (i !== firstActive) p.xp = 1;
     }
+    /* v89: 🗼 무한의 탑 — 시련층(10의 배수) 「주문 폭주」 시작 자원 보너스 (양측 덱 속성마다 +N) */
+    const twStart = (meta && meta.tower) ? meta.tower : null;
+    if (twStart && twStart.startBonus) {
+      const sbT = twStart.startBonus;
+      for (let i = 0; i < 2; i++) {
+        const pT = state.players[i];
+        const giveT = (sbT && typeof sbT === 'object') ? (i === 0 ? (sbT.me != null ? sbT.me : sbT) : (sbT.enemy != null ? sbT.enemy : sbT)) : sbT;
+        if (giveT) playerAttrs(pT).forEach(aT => {
+          const dT = addRes(pT, aT, giveT);
+          if (dT) emit(state, { t: 'towerRule', kind: 'startBonus', p: i, attr: aT, v: dT, total: pT.res[aT] });
+        });
+      }
+    }
     // v47: 특수 조건/시작 배치/요일 효과 (없으면 기존과 100% 동일)
     const objDef = meta.objective || opts.objective || null;
     const setupDef = meta.setup || opts.setup || null;
@@ -716,6 +729,24 @@
         const d = addRes(p, nr.attr, nr.v);
         if (d) emit(state, { t: 'turnRes', p: idx, attr: nr.attr, v: d, total: p.res[nr.attr], extra: true });
       });
+    }
+    /* v89: 🗼 무한의 탑 — 층별 특수 룰 (meta.tower)
+       · boss  : 5의 배수 보스층 — 매 턴 내(적) 턴 시작 시 적 랜덤 속성 자원 +1
+       · trial : 10의 배수 시련층 — 매 턴 시작 시 양측 마나 +1 (주문 폭주) */
+    const twRule = (state.meta && state.meta.tower) ? state.meta.tower : null;
+    if (twRule && state.winner == null && !skipRes) {
+      if (twRule.manaFlood) {
+        const dMF = addRes(p, 'M', twRule.manaFlood);
+        if (dMF) { emit(state, { t: 'towerRule', kind: 'manaFlood', p: idx, attr: 'M', v: dMF, total: p.res.M }); log(state, '🌀 주문 폭주 — ' + p.name + ' 마나 +' + dMF); }
+      }
+      if (twRule.enemyRes && idx === 1) {
+        const eAttrsT = playerAttrs(p).slice();
+        if (eAttrsT.length) {
+          const aT = pickRand(state, eAttrsT);
+          const dET = addRes(p, aT, twRule.enemyRes);
+          if (dET) { emit(state, { t: 'towerRule', kind: 'enemyRes', p: idx, attr: aT, v: dET, total: p.res[aT] }); log(state, '👑 보스 강화 — ' + p.name + ' ' + ((MD.ATTRS[aT] && MD.ATTRS[aT].name) || aT) + ' 자원 +' + dET); }
+        }
+      }
     }
     // 심판의 시간 (장기전 방지): 턴 30부터 양측 영웅에게 점점 커지는 피해
     if (state.turn >= 30 && state.winner == null) {

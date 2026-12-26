@@ -317,6 +317,15 @@
     return `<span class="orig-aura-badge aura-${info.id}" id="orig-aura-badge" data-aura="${info.id}" data-turns="${fa.turns}" data-owner="${fa.owner}" style="--auc:${col}" role="button" tabindex="0" title="${UI.esc(info.icon + ' ' + info.name + ' — ' + info.desc + ' · 남은 ' + fa.turns + '턴')}"><span class="oab-ico">${info.icon}</span><span class="oab-nm">${UI.esc(info.name)}</span><span class="oab-turns">${fa.turns}턴</span></span>`;
   }
 
+  /* v89: 🗼 무한의 탑 층별 특수 룰 배지 — 요일/결계 배지 옆 (층수 · 룰 이름 · 탭하면 설명) */
+  function towerRuleBadgeHTML(s) {
+    const tw = s && s.meta && s.meta.tower; if (!tw) return '';
+    const cls = tw.rule === 'trial' ? 'rule-trial' : (tw.rule === 'boss' ? 'rule-boss' : 'rule-normal');
+    const ric = tw.ruleIcon || (tw.rule === 'trial' ? '🌀' : (tw.rule === 'boss' ? '👑' : '🗼'));
+    const rnm = tw.ruleName || (tw.rule === 'trial' ? '주문 폭주' : (tw.rule === 'boss' ? '보스 강화' : '일반층'));
+    return `<span class="orig-tower-badge ${cls}" id="orig-tower-badge" data-rule="${UI.esc(tw.rule || 'normal')}" data-floor="${tw.floor || 1}" role="button" tabindex="0" title="${UI.esc(ric + ' 무한의 탑 ' + (tw.floor || 1) + '층 — ' + rnm + ' · ' + (tw.ruleDesc || ''))}"><span class="otb-ico">${UI.esc(ric)}</span><span class="otb-floor">${tw.floor || 1}층</span><span class="otb-nm">${UI.esc(rnm)}</span></span>`;
+  }
+
   function boardCardHTML(c) {
     // creature on board — compact card with live stats
     const id = c.cid;
@@ -557,6 +566,7 @@
           })()}${gmAutoMiniHTML()}</div>` +
           dayEffectBadgeHTML(s) +
           fieldAuraBadgeHTML(s) +
+          towerRuleBadgeHTML(s) +
         `</div>` +
         // ---- board (5×2) ----
         `<div class="battle-board">` +
@@ -647,6 +657,13 @@
       try {
         const fa = s.fieldAura; const info = fa && (MD.fieldAuraInfo ? MD.fieldAuraInfo(fa.id) : (MD.FIELD_AURA_BY_ID || {})[fa.id]);
         if (info) UI.toast(info.icon + ' 필드 결계 「' + info.name + '」 — ' + info.desc + ' · 남은 ' + fa.turns + '턴', 3200);
+      } catch (err) { }
+    });
+    bind('orig-tower-badge', (e) => {
+      if (e) e.stopPropagation();
+      try {
+        const tw = s.meta && s.meta.tower; if (!tw) return;
+        UI.toast((tw.ruleIcon || '🗼') + ' 🗼 무한의 탑 ' + (tw.floor || 1) + '층 — ' + (tw.ruleName || '일반층') + ' · ' + (tw.ruleDesc || ''), 3400);
       } catch (err) { }
     });
     bind('btn-level', onLevel);
@@ -1790,6 +1807,15 @@
         subtitle(`${ev.name || '필드 결계'}의 기운이 사라집니다`);
         try { UI.toast('✦ ' + (ev.name || '필드 결계') + ' 종료', 1800); } catch (e) { }
         await sleep(80);
+        break;
+      }
+      /* ---------- v89: 🗼 무한의 탑 층별 특수 룰 ---------- */
+      case 'towerRule': {
+        if (ev.kind === 'enemyRes') subtitle('👑 보스 강화 — 적이 ' + ((MD.ATTRS[ev.attr] && MD.ATTRS[ev.attr].name) || ev.attr) + ' 자원 +' + (ev.v || 1));
+        else if (ev.kind === 'manaFlood') subtitle('🌀 주문 폭주 — ' + (ev.p === 0 ? '내' : '적') + ' 마나 +' + (ev.v || 1));
+        else if (ev.kind === 'startBonus') subtitle('🌀 주문 폭주 — ' + (ev.p === 0 ? '내' : '적') + ' ' + ((MD.ATTRS[ev.attr] && MD.ATTRS[ev.attr].name) || ev.attr) + ' 시작 자원 +' + (ev.v || 1));
+        try { const tb = document.getElementById('orig-tower-badge'); if (tb) { tb.classList.remove('pulse'); void tb.offsetWidth; tb.classList.add('pulse'); } } catch (e) { }
+        await sleep(120);
         break;
       }
       case 'ambush': {

@@ -2603,3 +2603,134 @@ button.orig-stamina:active{transform:translateY(1px);}
 .pack-wrap.tier-g34{background:linear-gradient(160deg,#0f3a52 0%,#101326 46%,#3a1a5c 100%); border-color:#9fe6ff; box-shadow:0 10px 24px rgba(0,0,0,.7), 0 0 22px rgba(120,220,255,.45), inset 0 0 0 2px rgba(0,0,0,.4);}
 #screen-shop .pack-card.G34{border-color:rgba(140,210,255,.62); background:linear-gradient(140deg, rgba(16,50,74,.95), rgba(22,14,42,.96));}
 #screen-shop .pack-card.G34 .pk-n{color:#c9f1ff;}
+
+/* ============================================================
+   v89 🗼 무한의 탑 — 내 덱 도전 (Infinite Tower · orig-endgame.js)
+   · 퀘스트 허브: 「⚔️ 내 덱 도전」 구역 슬림 카드(.orig-eg-sec · .orig-q-tower)
+   · 무한의 탑 진입 화면: 층수·특수 룰(.orig-tower-rule) · 내 덱 미리보기(.orig-tower-deck) · 상대(.orig-tower-enemy) · 마일스톤(.orig-tms) · 칭호(.orig-tower-titles)
+   · 전투 상단: 층별 특수 룰 칩(.orig-tower-badge · 요일/결계 배지 옆 · absolute 아님 → v78 손패 기하 영향 0)
+   ============================================================ */
+/* 허브 — ⚔️ 내 덱 도전 구역 */
+.orig-eg-sec{display:flex; flex-direction:column; gap:5px; min-width:0;}
+.orig-eg-head{display:flex; align-items:baseline; gap:6px; min-width:0; padding:0 2px;}
+.orig-eg-lb{font-family:var(--f-head); font-size:13px; font-weight:900; color:#3a2c14; letter-spacing:.02em; white-space:nowrap;}
+.orig-eg-sub{font-size:10px; color:#7a6a4a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;}
+.orig-q-tower{display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; align-items:center; gap:8px; width:100%; height:84px; padding:8px 10px;
+  background:linear-gradient(100deg,#1a1230 0%,#2b1b4a 46%,#4a2a1a 100%); border:1.5px solid rgba(255,205,110,.85); color:#fff;}
+.orig-q-tower.rule-boss{border-color:#ffab6a; box-shadow:0 3px 10px rgba(40,16,4,.4), 0 0 18px rgba(255,150,80,.28);}
+.orig-q-tower.rule-trial{border-color:#9fe6ff; box-shadow:0 3px 10px rgba(8,26,46,.4), 0 0 18px rgba(120,220,255,.3);}
+.orig-q-tower-badge{display:flex; flex-direction:column; align-items:center; justify-content:center; width:48px; height:54px; border-radius:11px;
+  background:radial-gradient(circle at 34% 28%, #fff3c4, #f4c964 46%, #b9852a); color:#2a1a04; font-family:var(--f-num); font-weight:900; font-size:17px; line-height:1; text-align:center;
+  box-shadow:0 0 12px rgba(255,200,90,.55), inset 0 1px 0 rgba(255,255,255,.5);}
+.orig-q-tower-body{min-width:0; display:flex; flex-direction:column; gap:1px; text-align:left;}
+.orig-q-tower-title{font-family:var(--f-head); font-size:16px; line-height:1.15; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.8); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-q-tower-sub{font-size:10px; color:#f0e2c4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-q-tower-art{width:78px; height:54px; border-radius:9px; object-fit:cover; border:1.5px solid rgba(216,178,90,.75); box-shadow:0 2px 6px rgba(0,0,0,.5);}
+.orig-q-tower .orig-q-go{position:static; flex:0 0 auto; font-size:10.5px; padding:4px 8px;}
+
+/* 무한의 탑 진입 화면 */
+.orig-tower-hero{position:relative; display:flex; flex-direction:column; gap:6px; min-width:0; padding:11px 12px; border-radius:14px; overflow:hidden;
+  background:linear-gradient(135deg,#1a1230 0%,#2a1b4c 52%,#4a2a12 100%); border:1.5px solid rgba(255,205,110,.8); color:#fff; box-shadow:0 4px 12px rgba(0,0,0,.3);}
+.orig-tower-hero::after{content:'🗼'; position:absolute; right:4px; top:-6px; font-size:82px; line-height:1; opacity:.11; pointer-events:none;}
+.orig-tower-stats{display:flex; align-items:center; flex-wrap:wrap; gap:5px; min-width:0; position:relative; z-index:1;}
+.orig-tower-stat{display:inline-flex; align-items:baseline; gap:3px; font-size:10.5px; font-weight:800; padding:2px 8px; border-radius:99px; background:rgba(8,10,24,.55); border:1px solid rgba(255,215,120,.55); color:#ffe9a3; white-space:nowrap;}
+.orig-tower-stat b{font-family:var(--f-num); font-size:14px; color:#fff6d8;}
+.orig-tower-stat.ai{border-color:rgba(160,200,255,.55); color:#cfe6ff;}
+.orig-tower-stat.ai b{font-size:11.5px;}
+.orig-tower-floorbig{position:relative; z-index:1; font-family:var(--f-head); font-size:25px; font-weight:900; color:#fff3c4; text-shadow:0 2px 6px rgba(0,0,0,.6); line-height:1.08;}
+.orig-tower-floorbig small{font-family:var(--f-body); font-size:11px; font-weight:700; color:#dccba8; margin-left:4px; word-break:keep-all;}
+.orig-tower-rule{position:relative; z-index:1; display:flex; align-items:center; gap:8px; min-width:0; padding:7px 9px; border-radius:10px; border:1.5px solid rgba(160,180,220,.55); background:rgba(6,10,26,.55);}
+.orig-tower-rule.rule-boss{border-color:#ffab6a; background:linear-gradient(90deg, rgba(72,22,10,.78), rgba(30,14,30,.72));}
+.orig-tower-rule.rule-trial{border-color:#9fe6ff; background:linear-gradient(90deg, rgba(10,40,64,.82), rgba(40,18,66,.72));}
+.orig-tower-rule .otr-ico{flex:0 0 auto; font-size:20px; line-height:1;}
+.orig-tower-rule .otr-body{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px;}
+.orig-tower-rule .otr-body b{font-family:var(--f-head); font-size:13px; color:#fff; line-height:1.2;}
+.orig-tower-rule .otr-body span{font-size:10px; color:#d6dcec; line-height:1.45; word-break:keep-all;}
+
+.orig-tower-deck{display:flex; flex-direction:column; gap:6px; min-width:0; padding:9px 10px; border-radius:13px;
+  background:linear-gradient(180deg,#fffaf0,#ede4d0); border:1.5px solid #b99b55; box-shadow:0 2px 6px rgba(40,26,8,.15);}
+.orig-tower-deck.bad{border-color:#c0392b; background:linear-gradient(180deg,#fff1ee,#f6d9d2);}
+.orig-tower-deck .otd-head{display:flex; align-items:center; gap:5px; min-width:0;}
+.orig-tower-deck .otd-lb{flex:0 0 auto; font-size:10px; font-weight:900; padding:1px 6px; border-radius:99px; background:#2a3c66; color:#ffe9a3; white-space:nowrap;}
+.orig-tower-deck .otd-name{flex:1 1 auto; min-width:0; font-family:var(--f-head); font-size:14px; color:#241c10; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-tower-deck .otd-attrs{flex:0 0 auto; display:inline-flex; gap:3px;}
+.orig-tower-deck .otd-attr{display:inline-flex; align-items:center; justify-content:center; width:17px; height:17px; border-radius:50%; font-family:var(--f-num); font-size:9.5px; font-weight:900; color:#1a1308; background:var(--ac,#d8b25a); border:1px solid rgba(0,0,0,.35);}
+.orig-tower-deckbtn{flex:0 0 auto; font-family:var(--f-body); font-size:11px; font-weight:900; padding:5px 9px; border-radius:99px; cursor:pointer; color:#2a1a04;
+  background:linear-gradient(180deg,#fff3b8,#f4c964 55%,#c08e2c); border:1.5px solid #fff2c2; box-shadow:0 2px 0 #6a4a12; white-space:nowrap;}
+.orig-tower-deckbtn:active{transform:translateY(1px);}
+.orig-tower-deck .otd-err{font-size:11px; font-weight:800; color:#a31d12; line-height:1.4; word-break:keep-all;}
+.orig-tower-deck .otd-cards{display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px;}
+.orig-tower-deck .otd-card{position:relative; display:block; aspect-ratio:3/2; border-radius:6px; overflow:hidden; border:1px solid #9a7d3c; background:#1a1626;}
+.orig-tower-deck .otd-card img{width:100%; height:100%; object-fit:cover; display:block;}
+
+.orig-tower-enemy{display:flex; align-items:center; gap:8px; min-width:0; padding:7px 9px; border-radius:12px;
+  background:linear-gradient(90deg,#1d263e,#141b2e); border:1.5px solid rgba(150,180,235,.55); color:#fff; box-shadow:0 2px 7px rgba(0,0,0,.25);}
+.orig-tower-enemy .ote-portrait{flex:0 0 auto; width:42px; height:42px; border-radius:9px; object-fit:cover; border:1.5px solid rgba(216,178,90,.75); background:#0b1020;}
+.orig-tower-enemy .ote-body{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px;}
+.orig-tower-enemy .ote-lb{font-size:9.5px; font-weight:800; color:#ffe9a3; letter-spacing:.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-tower-enemy .ote-body b{font-family:var(--f-head); font-size:14px; color:#fff; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-tower-enemy .ote-body span:last-child{font-size:10px; color:#cfd9ea; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+
+.orig-tower-rw{display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; padding:6px 10px; border-radius:10px;
+  background:rgba(120,170,220,.13); border:1px solid rgba(120,170,220,.4); font-size:10.5px; color:#3c4a60;}
+.orig-tower-rw b{font-family:var(--f-num); font-size:11px; color:#1c3c58; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;}
+
+.orig-tower-start{width:100%; min-height:50px; padding:10px 12px; border-radius:13px; cursor:pointer; font-family:var(--f-head); font-size:17px; font-weight:900; color:#2a1a04;
+  background:linear-gradient(180deg,#fff3b8,#f4c964 48%,#c08e2c); border:2px solid #fff2c2; box-shadow:0 3px 0 #6a4a12, 0 6px 14px rgba(0,0,0,.25);}
+.orig-tower-start small{display:inline-block; font-family:var(--f-body); font-size:10px; font-weight:800; color:#5c3d09; background:rgba(255,255,255,.45); border-radius:99px; padding:1px 6px; margin-left:3px; vertical-align:middle;}
+.orig-tower-start:active{transform:translateY(1px); box-shadow:0 2px 0 #6a4a12;}
+.orig-tower-start[disabled]{filter:grayscale(.75); opacity:.6; cursor:not-allowed; box-shadow:none;}
+
+.orig-tower-mswrap{display:flex; flex-direction:column; gap:5px; min-width:0;}
+.orig-tower-mshead{display:flex; flex-direction:column; gap:1px; min-width:0; padding:0 2px;}
+.orig-tower-mshead b{font-family:var(--f-head); font-size:13px; color:#3a2c14;}
+.orig-tower-mshead span{font-size:10px; color:#7a6a4a; line-height:1.4; word-break:keep-all;}
+.orig-tms{display:flex; align-items:center; gap:7px; min-width:0; padding:6px 8px; border-radius:10px;
+  background:linear-gradient(180deg,#fffaf0,#ede4d0); border:1.5px solid #c9b07a; box-shadow:0 2px 5px rgba(40,26,8,.12);}
+.orig-tms.claimable{border-color:#e0a020; box-shadow:0 0 0 2px rgba(255,200,80,.45), 0 3px 8px rgba(60,36,6,.22); background:linear-gradient(180deg,#fffaea,#ffeec0);}
+.orig-tms.claimed{opacity:.72;}
+.orig-tms.locked{opacity:.66; filter:grayscale(.3);}
+.orig-tms-ico{flex:0 0 auto; font-size:18px; line-height:1;}
+.orig-tms-body{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px;}
+.orig-tms-body b{font-family:var(--f-head); font-size:12px; color:#241c10; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.orig-tms-body span{font-size:9.5px; color:#6f6450; line-height:1.4; word-break:keep-all;}
+.orig-tms-btn{flex:0 0 auto; font-family:var(--f-body); font-size:11px; font-weight:900; padding:6px 9px; border-radius:99px; cursor:pointer; color:#2a1a04;
+  background:linear-gradient(180deg,#fff3b8,#f4c964 55%,#c08e2c); border:1.5px solid #fff2c2; box-shadow:0 2px 0 #6a4a12; white-space:nowrap;}
+.orig-tms-btn:active{transform:translateY(1px);}
+.orig-tms-state{flex:0 0 auto; font-size:10px; font-weight:800; color:#5c4e36; white-space:nowrap;}
+
+.orig-tower-titles{display:flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0; padding:0 2px;}
+.orig-tower-titles .ott-lb{font-size:10px; font-weight:800; color:#5c4a26; white-space:nowrap;}
+.orig-tower-titles .ott-none{font-size:10px; color:#8a7a5a;}
+.orig-tower-titles .orig-tower-titlechip{display:inline-flex; align-items:center; gap:2px; font-size:10px; font-weight:800; padding:1px 6px; border-radius:99px;
+  background:linear-gradient(180deg,#fff3c4,#efc860); border:1px solid #9a7430; color:#3a2606; white-space:nowrap;}
+
+/* 전투 상단 — 층별 특수 룰 칩 (.orig-status-row 안 · flex-wrap 이라 390px 넘침 0) */
+.orig-tower-badge{display:inline-flex; align-items:center; gap:3px; height:20px; padding:0 6px 0 5px; border-radius:99px;
+  background:linear-gradient(180deg, rgba(26,18,48,.95), rgba(8,10,20,.95)); border:1.5px solid var(--twc,#ffe9a3); color:var(--twc,#ffe9a3);
+  font-family:var(--f-num); font-weight:800; font-size:10px; white-space:nowrap; cursor:pointer; max-width:100%; overflow:hidden; text-overflow:ellipsis;
+  box-shadow:0 0 10px rgba(255,205,110,.22), inset 0 1px 0 rgba(255,255,255,.12);}
+.orig-tower-badge.rule-normal{--twc:#ffe9a3;}
+.orig-tower-badge.rule-boss{--twc:#ffb070;}
+.orig-tower-badge.rule-trial{--twc:#9fe6ff;}
+.orig-tower-badge .otb-ico{font-size:11px; line-height:1;}
+.orig-tower-badge .otb-floor{display:inline-flex; align-items:center; height:14px; padding:0 5px; border-radius:99px; background:var(--twc,#ffe9a3); color:#141018; font-size:9px; font-weight:900; line-height:1;}
+.orig-tower-badge.pulse{animation:auraBadgePulse .7s ease;}
+@media (max-width:380px){
+  .orig-q-tower{height:78px; gap:6px; padding:7px 8px;}
+  .orig-q-tower-badge{width:42px; height:48px; font-size:15px;}
+  .orig-q-tower-title{font-size:14.5px;}
+  .orig-q-tower-art{width:62px; height:46px;}
+  .orig-q-tower .orig-q-go{font-size:9.5px; padding:3px 6px;}
+  .orig-tower-floorbig{font-size:22px;}
+  .orig-tower-deck .otd-name{font-size:13px;}
+  .orig-tower-badge{font-size:9px; height:18px; padding:0 5px 0 4px;}
+  .orig-tower-badge .otb-floor{height:13px; font-size:8.5px;}
+  .orig-tms-body b{font-size:11.5px;}
+  .orig-tms-btn{font-size:10px; padding:5px 7px;}
+}
+@media (min-width:600px){
+  .orig-tower-floorbig{font-size:30px;}
+  .orig-tower-deck .otd-card{aspect-ratio:3/2;}
+  .orig-tower-enemy .ote-body b{font-size:16px;}
+}

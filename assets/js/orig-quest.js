@@ -18,7 +18,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v88';
+  O.VERSION = 'v89';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -2092,6 +2092,14 @@
     const g34Hero = g34ArtCard ? MD.Art.cardUrl('l_radiant_ward_knight') : MD.Art.url('assets/cards/l_radiant_ward_knight.webp');
     const g34HeroPath = g34ArtCard ? (g34ArtCard.art || 'assets/cards/l_radiant_ward_knight.webp') : 'assets/cards/l_radiant_ward_knight.webp';
     const g34Sub = clearedG34 + '/6 클리어' + (nextEp34 ? (' · 다음: ' + nextEp34.title) : ' · 🏆 6전 완주!');
+    /* v89: 🗼 내 덱 도전 — 무한의 탑 (내 덱 전용 엔드게임 · 이후 v90~v92 에서 확장) */
+    const EG = (MD.Orig && MD.Orig.Endgame && MD.Orig.Endgame.Tower) ? MD.Orig.Endgame : null;
+    const twSum = EG ? EG.Tower.summary() : { floor: 1, best: 0, rule: { id: 'normal', icon: '🗼', name: '일반층' } };
+    const twRule = twSum.rule || { id: 'normal', icon: '🗼', name: '일반층' };
+    const twArtCard = (MD.CARD && MD.CARD['g_barbarian_watchtower']) ? MD.CARD['g_barbarian_watchtower'] : null;
+    const twHero = twArtCard ? MD.Art.cardUrl('g_barbarian_watchtower') : MD.Art.url('assets/cards/g_barbarian_watchtower.webp');
+    const twHeroPath = twArtCard ? (twArtCard.art || 'assets/cards/g_barbarian_watchtower.webp') : 'assets/cards/g_barbarian_watchtower.webp';
+    const twSub = '최고 ' + twSum.best + '층 · 도전 ' + twSum.floor + '층 · ' + twRule.icon + ' ' + twRule.name;
     const C = Core();
     const classicCleared = (C && C.visibleStoryCleared) ? C.visibleStoryCleared() : ((C && C.story) ? C.story.cleared.length : 0);
     const classicTotal = (C && C.visibleStoryTotal) ? C.visibleStoryTotal() : (MD.STORY ? MD.STORY.length : 36);
@@ -2143,6 +2151,21 @@
           '<span class="orig-q-go">입장 ▶</span>' +
         '</button>' +
 
+        /* v89: ⚔️ 내 덱 도전 — 🗼 무한의 탑 (활성 카드 1개만 깔끔하게 노출 · v90~v92 에서 이어서 활성화) */
+        '<section class="orig-eg-sec" id="orig-eg-sec">' +
+          '<div class="orig-eg-head"><span class="orig-eg-lb">⚔️ 내 덱 도전</span><span class="orig-eg-sub">내 덱 12장으로 끝없이 도전하는 엔드게임</span></div>' +
+          '<button type="button" class="orig-q-card orig-q-tower rule-' + esc(twRule.id) + '" id="orig-hub-tower" data-go="tower" data-floor="' + twSum.floor + '" data-best="' + twSum.best + '" data-rule="' + esc(twRule.id) + '">' +
+            '<span class="orig-q-tower-badge">🗼<br>탑</span>' +
+            '<span class="orig-q-tower-body">' +
+              '<span class="orig-q-tag">내 덱 전용 · 무한 층 등반</span>' +
+              '<span class="orig-q-tower-title">무한의 탑</span>' +
+              '<span class="orig-q-tower-sub">' + esc(twSub) + '</span>' +
+            '</span>' +
+            '<img class="orig-q-tower-art" src="' + twHero + '" data-art-path="' + esc(twHeroPath) + '" alt="">' +
+            '<span class="orig-q-go">입장 ▶</span>' +
+          '</button>' +
+        '</section>' +
+
         '<div class="orig-q-two">' +
           '<button type="button" class="orig-q-card orig-q-draft" id="orig-hub-draft" data-go="draft">' +
             '<span class="orig-q-ico">🎲</span>' +
@@ -2166,7 +2189,7 @@
             '<span class="orig-q-classic-go">▶</span>' +
           '</button>' +
         '</details>' +
-        '<div class="orig-q-foot">원작 「마비노기 듀얼」(2015) G1 파르카의 제왕 · G2 망각의 해안 · ⚡ G3·G4 확장팩 챌린지(6전) · 스토리는 조력자 대여 덱으로, 오늘의 미션은 내 덱으로!</div>' +
+        '<div class="orig-q-foot">원작 「마비노기 듀얼」(2015) G1 파르카의 제왕 · G2 망각의 해안 · ⚡ G3·G4 확장팩 챌린지(6전) · 🗼 내 덱 도전(무한의 탑) · 스토리는 조력자 대여 덱으로, 오늘의 미션과 무한의 탑은 내 덱으로!</div>' +
       '</div>';
     el.onclick = function (e) {
       const b = e.target.closest ? e.target.closest('[data-go],[data-qstamina],#orig-hub-stamina') : null;
@@ -2180,6 +2203,7 @@
         questView = 'g2'; renderStoryTab();
       }
       else if (go === 'g34') { questView = 'g34'; renderStoryTab(); }
+      else if (go === 'tower') { questView = 'tower'; renderStoryTab(); }
       else if (go === 'draft') { questView = 'draft'; Draft.ensureInit(); renderStoryTab(); }
       else if (go === 'daily') { questView = 'daily'; renderStoryTab(); }
       else if (go === 'classic') { questView = 'classic'; renderStoryTab(); }
@@ -2390,6 +2414,10 @@
     if (questView === 'g1') { renderG1List(el); return; }
     if (questView === 'g2') { renderG2List(el); return; }
     if (questView === 'g34') { renderG34List(el); return; }
+    if (questView === 'tower') {
+      if (MD.Orig && MD.Orig.Endgame && MD.Orig.Endgame.Tower && MD.Orig.Endgame.Tower.render) { MD.Orig.Endgame.Tower.render(el); return; }
+      questView = 'hub';
+    }
     if (questView === 'draft') { renderDraftView(el); return; }
     if (questView === 'daily') { renderDailyView(el); return; }
     renderHub(el);

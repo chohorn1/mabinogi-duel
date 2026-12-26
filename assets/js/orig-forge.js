@@ -24,7 +24,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v92';
+  O.VERSION = 'v93';
   const RATE_WARN_FUSE = '⚠ 실패 시 골드·재료 1장 소모';
   const RATE_WARN_FUSE_HIGH = '🔥 실패 시 재료 2장 모두 소멸!';
 
@@ -236,10 +236,11 @@
       const ownA = C.ownCount(r.a), ownB = C.ownCount(r.b), ownR = C.ownCount(r.result);
       const gold = Math.max(0, Number(C.wallet.gold) || 0);
       const high = !!chk.highTier;
+      const resOwned = ownR > 0;
       const base = chk.baseRate != null ? chk.baseRate : baseRateOf(r.result);
       const eff = chk.rate != null ? chk.rate : effRateOf('fuse', r.result);
       const html =
-        `<div class="forge-row${can ? ' can' : ''}${rDef.forgeOnly ? ' forge-only-row' : ''}${high ? ' high-tier' : ''}" data-forge-row="fuse:${i}" data-a="${esc(r.a)}" data-b="${esc(r.b)}" data-result="${esc(r.result)}"${rDef.forgeOnly ? ' data-forge-only="1"' : ''} data-high-tier="${high ? '1' : '0'}">` +
+        `<div class="forge-row${can ? ' can' : ''}${rDef.forgeOnly ? ' forge-only-row' : ''}${high ? ' high-tier' : ''}${resOwned ? '' : ' unowned'}" data-forge-row="fuse:${i}" data-a="${esc(r.a)}" data-b="${esc(r.b)}" data-result="${esc(r.result)}"${rDef.forgeOnly ? ' data-forge-only="1"' : ''} data-high-tier="${high ? '1' : '0'}" data-owned="${resOwned ? '1' : '0'}">` +
           `<div class="forge-arts-row">` +
             `<div class="forge-arts">` +
               thumbHTML(r.a, ownA, '', true) + `<span class="forge-op">+</span>` + thumbHTML(r.b, ownB, '', true) +
@@ -247,7 +248,7 @@
             `</div>` +
             `<span class="forge-cost${gold < chk.cost ? ' lack' : ''}">💰 ${fmt(chk.cost)} G</span>` +
           `</div>` +
-          `<div class="forge-title"><b>${esc(aDef.name || r.a)}</b> + <b>${esc(bDef.name || r.b)}</b> <span class="res">→ ${esc(rDef.name || r.result)}</span>${forgeOnlyBadgeHTML(rDef, 'fuse')}</div>` +
+          `<div class="forge-title"><b>${esc(aDef.name || r.a)}</b> + <b>${esc(bDef.name || r.b)}</b> <span class="res">→ ${esc(rDef.name || r.result)}</span>${forgeOnlyBadgeHTML(rDef, 'fuse')}${resOwned ? '' : '<span class="forge-new-badge" title="도감 미보유 결과 카드 — 미보유 우선 정렬">🆕 미보유</span>'}</div>` +
           `<div class="forge-chips">` +
             `<span class="forge-chip${ownA ? '' : ' lack'}">${esc(aDef.name || r.a)} ×${ownA}</span>` +
             `<span class="forge-chip${ownB ? '' : ' lack'}">${esc(bDef.name || r.b)} ×${ownB}</span>` +
@@ -260,7 +261,7 @@
             `<button type="button" class="btn sm forge-go${can ? '' : ' dis'}" data-forge-fuse="${i}"${can ? '' : ' disabled'}>영구 합성</button>` +
           `</div>` +
         `</div>`;
-      out.push({ can: can, html: html });
+      out.push({ can: can, owned: resOwned, html: html });
     });
     return out;
   }
@@ -276,18 +277,19 @@
       const chk = C.forgeEvolveCheck(c.id, bestPick(C, c.id, need));
       const can = !!chk.ok;
       const ownF = C.ownCount(c.id), ownT = C.ownCount(c.evolveTo);
+      const resOwned = ownT > 0;
       const gold = Math.max(0, Number(C.wallet.gold) || 0);
       const base = chk.baseRate != null ? chk.baseRate : baseRateOf(c.evolveTo);
       const eff = chk.rate != null ? chk.rate : effRateOf('evolve', c.evolveTo);
       const html =
-        `<div class="forge-row${can ? ' can' : ''}${toDef.forgeOnly ? ' forge-only-row' : ''}${high ? ' high-tier' : ''}" data-forge-row="evolve:${esc(c.id)}" data-from="${esc(c.id)}" data-to="${esc(c.evolveTo)}"${toDef.forgeOnly ? ' data-forge-only="1"' : ''} data-high-tier="${high ? '1' : '0'}" data-mat-need="${need}">` +
+        `<div class="forge-row${can ? ' can' : ''}${toDef.forgeOnly ? ' forge-only-row' : ''}${high ? ' high-tier' : ''}${resOwned ? '' : ' unowned'}" data-forge-row="evolve:${esc(c.id)}" data-from="${esc(c.id)}" data-to="${esc(c.evolveTo)}"${toDef.forgeOnly ? ' data-forge-only="1"' : ''} data-high-tier="${high ? '1' : '0'}" data-mat-need="${need}" data-owned="${resOwned ? '1' : '0'}">` +
           `<div class="forge-arts-row">` +
             `<div class="forge-arts">` +
               thumbHTML(c.id, ownF, '', true) + `<span class="forge-op arrow">→</span>` + thumbHTML(c.evolveTo, ownT, 'res', false) +
             `</div>` +
             `<span class="forge-cost${gold < chk.cost ? ' lack' : ''}">💰 ${fmt(chk.cost)} G</span>` +
           `</div>` +
-          `<div class="forge-title"><b>${esc(c.name)}</b> <span class="res">→ ${esc(toDef.name)}</span>${forgeOnlyBadgeHTML(toDef, 'evolve')}</div>` +
+          `<div class="forge-title"><b>${esc(c.name)}</b> <span class="res">→ ${esc(toDef.name)}</span>${forgeOnlyBadgeHTML(toDef, 'evolve')}${resOwned ? '' : '<span class="forge-new-badge" title="도감 미보유 결과 카드 — 미보유 우선 정렬">🆕 미보유</span>'}</div>` +
           `<div class="forge-chips">` +
             `<span class="forge-chip">Lv.${c.evolveOnHeroLevel} 각성</span>` +
             `<span class="forge-chip${ownF ? '' : ' lack'}">원본 ×${ownF}</span>` +
@@ -300,7 +302,7 @@
             `<button type="button" class="btn sm forge-go${can ? '' : ' dis'}" data-forge-evolve="${esc(c.id)}"${can ? '' : ' disabled'}>영구 진화</button>` +
           `</div>` +
         `</div>`;
-      out.push({ can: can, html: html });
+      out.push({ can: can, owned: resOwned, html: html });
     });
     return out;
   }
@@ -320,12 +322,22 @@
     if (gg && C.forgeGauge) gg.outerHTML = gaugeBarsHTML(C);
     const only = m.querySelector('#forge-only');
     if (only) only.checked = !!Forge.state.only;
+    const ufOn = Forge.state.unownedFirst !== false;
+    const ufBtn = m.querySelector('#forge-unowned-first');
+    if (ufBtn) { ufBtn.classList.toggle('on', ufOn); ufBtn.setAttribute('aria-pressed', ufOn ? 'true' : 'false'); }
     const all = Forge.state.tab === 'fuse' ? buildFuseRows(C) : buildEvolveRows(C);
     const canCount = all.filter(function (x) { return x.can; }).length;
-    const ordered = all.filter(function (x) { return x.can; }).concat(all.filter(function (x) { return !x.can; }));
+    const unownedCount = all.filter(function (x) { return !x.owned; }).length;
+    const baseOrdered = all.filter(function (x) { return x.can; }).concat(all.filter(function (x) { return !x.can; }));
+    /* v93: 미보유(도감 미획득 결과 카드) 우선 정렬 — 켜져 있으면 미보유 그룹이 항상 보유 그룹보다 앞(그룹 내 기존 정렬 유지) */
+    const ordered = ufOn ? baseOrdered.filter(function (x) { return !x.owned; }).concat(baseOrdered.filter(function (x) { return x.owned; })) : baseOrdered;
     const shown = Forge.state.only ? ordered.filter(function (x) { return x.can; }) : ordered;
     const list = m.querySelector('#forge-list');
     if (list) {
+      list.setAttribute('data-unowned-first', ufOn ? '1' : '0');
+      list.setAttribute('data-total', String(all.length));
+      list.setAttribute('data-unowned', String(unownedCount));
+      list.setAttribute('data-shown', String(shown.length));
       list.innerHTML = shown.length ? shown.map(function (x) { return x.html; }).join('')
         : `<div class="forge-empty">지금 바로 가능한 ${Forge.state.tab === 'fuse' ? '합성' : '진화'}가 없습니다.<br><span>재료 카드나 💰 골드를 더 모아 보세요.</span></div>`;
     }
@@ -486,7 +498,7 @@
   }
 
   const Forge = O.Forge = {
-    state: { tab: 'fuse', only: false },
+    state: { tab: 'fuse', only: false, unownedFirst: true },
     showResultOverlay: showResultOverlay,
     closeResultOverlay: closeResultOverlay,
     get COST_FUSE() { return Core().FORGE_FUSE_COST; },
@@ -507,13 +519,14 @@
       const C = Core();
       const html =
         `<h3>⚗️ 합성·진화 공방 <span class="forge-wallet" id="forge-wallet"></span></h3>` +
-        `<div class="forge-sub-note">보유 재료 카드와 💰 골드를 소비해 상위 카드를 <b>영구 획득</b>합니다. 전투 중 융합·각성은 그대로 유지됩니다. <b>⚗️ 공방 전용</b> 카드 10종은 오직 이 공방에서만 얻을 수 있습니다.<br><b>🔥 고등급(전설 이상·공방 전용)</b> 합성은 실패 시 <b>재료 2장 모두 소멸</b> · 진화는 <b>같은 속성 재료 카드</b>가 추가로 필요합니다. 실패할수록 <b>합성/진화 게이지</b>가 차올라 성공 확률을 높여 줍니다!<br>🛍️ <b>아이템</b>: 🔨 장인의 망치(게이지 바 옆 버튼 +20%p) · 🛡️ 파괴 방지 부적 / 📜 확률 상승 주문서(확인 창 토글)는 <b>상점 → 🛍️ 아이템 상점</b>에서 구입합니다.</div>` +
+        `<div class="forge-sub-note">보유 재료 카드와 💰 골드를 소비해 상위 카드를 <b>영구 획득</b>합니다. 전투 중 융합·각성은 그대로 유지됩니다. <b>⚗️ 공방 전용</b> 카드 10종은 오직 이 공방에서만 얻을 수 있습니다.<br><b>🆕 미보유 우선</b> 정렬 — 도감에 아직 없는 결과 카드가 맨 위에 먼저 보입니다(상단 칩으로 끄고 켤 수 있습니다).<br><b>🔥 고등급(전설 이상·공방 전용)</b> 합성은 실패 시 <b>재료 2장 모두 소멸</b> · 진화는 <b>같은 속성 재료 카드</b>가 추가로 필요합니다. 실패할수록 <b>합성/진화 게이지</b>가 차올라 성공 확률을 높여 줍니다!<br>🛍️ <b>아이템</b>: 🔨 장인의 망치(게이지 바 옆 버튼 +20%p) · 🛡️ 파괴 방지 부적 / 📜 확률 상승 주문서(확인 창 토글)는 <b>상점 → 🛍️ 아이템 상점</b>에서 구입합니다.</div>` +
         gaugeBarsHTML(C) +
         `<div class="forge-tabs" role="tablist" aria-label="공방 종류">` +
           `<button type="button" class="forge-tab" data-forge-tab="fuse" role="tab" aria-selected="false">⚗ 합성 (${(MD.FUSIONS || []).length})</button>` +
           `<button type="button" class="forge-tab" data-forge-tab="evolve" role="tab" aria-selected="false">✨ 진화 (${evoTotal()})</button>` +
         `</div>` +
         `<div class="forge-tools">` +
+          `<button type="button" class="forge-sort-chip on" id="forge-unowned-first" aria-pressed="true" title="미보유(도감 미획득) 결과 카드를 먼저 보여줍니다 — 누르면 끄고 켤 수 있습니다">🆕 미보유 우선</button>` +
           `<label class="forge-only-label"><input type="checkbox" id="forge-only"> 가능한 것만 보기</label>` +
           `<span class="forge-avail" id="forge-avail" aria-live="polite"></span>` +
         `</div>` +
@@ -532,6 +545,8 @@
         });
         const only = m.querySelector('#forge-only');
         if (only) only.onchange = function () { clickSfx(); Forge.state.only = !!only.checked; paintForge(m); };
+        const ufBtn = m.querySelector('#forge-unowned-first');
+        if (ufBtn) ufBtn.onclick = function () { clickSfx(); Forge.state.unownedFirst = !(Forge.state.unownedFirst !== false); paintForge(m); };
         const list = m.querySelector('#forge-list');
         if (list) list.onclick = function (e) {
           const fb = e.target.closest ? e.target.closest('[data-forge-fuse]') : null;

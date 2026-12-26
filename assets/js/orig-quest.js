@@ -18,7 +18,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v92';
+  O.VERSION = 'v93';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -1694,7 +1694,7 @@
     S: { diff: 'beginner', board: [], locked: -1, rerolls: 3, exclude: null, allowed: null, stage: 0, charged: false, extra: 0, inited: false },
     _pool: function (attrs) {
       return MD.CARDS.filter(function (c) {
-        if (!c || c.storyOnly || c.attendanceOnly || c.forgeOnly || c.eventOnly || c.arenaOnly) return false;
+        if (!c || c.storyOnly || c.attendanceOnly || c.forgeOnly || c.eventOnly || c.arenaOnly || c.endgameOnly) return false;
         if (attrs && attrs.length && attrs.indexOf(c.attr) < 0) return false;
         return true;
       }).map(function (c) { return c.id; });
@@ -1794,7 +1794,7 @@
     },
     pickRewardCard: function (def) {
       const tiers = def.cardTier || ['rare'];
-      const pool = MD.CARDS.filter(function (c) { return !c.storyOnly && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !c.arenaOnly && tiers.indexOf(c.rarity) >= 0; });
+      const pool = MD.CARDS.filter(function (c) { return !c.storyOnly && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !c.arenaOnly && !c.endgameOnly && tiers.indexOf(c.rarity) >= 0; });
       if (!pool.length) return null;
       return pool[rnd(pool.length)].id;
     },
@@ -1947,7 +1947,7 @@
     },
     themeDeck: function (diff, date) {
       const theme = this.themeFor(date); const def = DAILY_DIFFS[diff] || DAILY_DIFFS.beginner;
-      const pool = MD.CARDS.filter(function (c) { return c && !c.storyOnly && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !c.arenaOnly && c.attr === theme.attr; });
+      const pool = MD.CARDS.filter(function (c) { return c && !c.storyOnly && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !c.arenaOnly && !c.endgameOnly && c.attr === theme.attr; });
       const sorted = pool.slice().sort(function (a, b) { return ((a.lv && a.lv[0] && a.lv[0].cost) || 0) - ((b.lv && b.lv[0] && b.lv[0].cost) || 0) || String(a.id).localeCompare(String(b.id)); });
       /* 난이도별 코스트 대역: 초급=저코스트, 중급=중간, 상급=전체 */
       let band;
@@ -2023,7 +2023,7 @@
             if (def.gems) { C.addGems(def.gems); rewards.push({ txt: '💎 +' + def.gems }); }
             if (def.card) {
               const tiers = ['epic', 'legend'];
-              const pool = MD.CARDS.filter(function (c) { return !c.storyOnly && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !c.arenaOnly && tiers.indexOf(c.rarity) >= 0; });
+              const pool = MD.CARDS.filter(function (c) { return !c.storyOnly && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !c.arenaOnly && !c.endgameOnly && tiers.indexOf(c.rarity) >= 0; });
               if (pool.length) { const c = pool[rnd(pool.length)]; const r = C.addCard(c.id); rewards.push({ txt: '🃏 ' + c.name + (r.isNew ? ' (NEW!)' : ' → ✨+' + r.starlight) }); }
             }
             try { C.addExp(30); rewards.push({ txt: '⭐ EXP +30' }); } catch (e) { }
@@ -2099,14 +2099,32 @@
     const twArtCard = (MD.CARD && MD.CARD['g_barbarian_watchtower']) ? MD.CARD['g_barbarian_watchtower'] : null;
     const twHero = twArtCard ? MD.Art.cardUrl('g_barbarian_watchtower') : MD.Art.url('assets/cards/g_barbarian_watchtower.webp');
     const twHeroPath = twArtCard ? (twArtCard.art || 'assets/cards/g_barbarian_watchtower.webp') : 'assets/cards/g_barbarian_watchtower.webp';
-    const twSub = '최고 ' + twSum.best + '층 · 도전 ' + twSum.floor + '층 · ' + twRule.icon + ' ' + twRule.name;
+    /* v93: 🏆 내 덱 도전 4종 모드 전용 신화 카드 상태 (허브 부제 앞머리 — 잘리지 않게 최우선 노출) */
+    const egCardTag = function (role) {
+      try {
+        const info = (MD.Orig && MD.Orig.Endgame && MD.Orig.Endgame.cardInfo) ? MD.Orig.Endgame.cardInfo(role) : null;
+        if (!info) return '';
+        if (info.owned) return '✔ 전용 카드 보유 · ';
+        if (info.claimable) return '🏅 전용 카드 획득 가능 · ';
+      } catch (e) { }
+      return '🃏 전용 카드 · ';
+    };
+    const egCardMeta = function (role) {
+      try {
+        const info = (MD.Orig && MD.Orig.Endgame && MD.Orig.Endgame.cardInfo) ? MD.Orig.Endgame.cardInfo(role) : null;
+        if (!info) return '';
+        return ' data-card-id="' + esc(info.id) + '" data-card-owned="' + (info.owned ? '1' : '0') + '" data-card-claimable="' + (info.claimable ? '1' : '0') + '"';
+      } catch (e) { return ''; }
+    };
+    const twCardTag = egCardTag('tower');
+    const twSub = twCardTag + '최고 ' + twSum.best + '층 · 도전 ' + twSum.floor + '층 · ' + twRule.icon + ' ' + twRule.name;
     /* v90: ⚔️ 에린 로그라이크 원정 — 허브 슬림 카드 요약 (무한의 탑 바로 아래) */
     const exMod = (MD.Orig && MD.Orig.Endgame && MD.Orig.Endgame.Expedition) ? MD.Orig.Endgame.Expedition : null;
     const exSum = exMod ? exMod.summary() : { best: 0, clears: 0, inProgress: false, stage: 1, relicCount: 0, pending: false };
     const exArtCard = (MD.CARD && MD.CARD['n_elf_ranger']) ? MD.CARD['n_elf_ranger'] : null;
     const exHero = exArtCard ? MD.Art.cardUrl('n_elf_ranger') : MD.Art.url('assets/cards/n_elf_ranger.webp');
     const exHeroPath = exArtCard ? (exArtCard.art || 'assets/cards/n_elf_ranger.webp') : 'assets/cards/n_elf_ranger.webp';
-    const exSub = '최고 ' + exSum.best + '/10전 · ' + (exSum.inProgress ? ('진행 중 ' + exSum.stage + '전' + (exSum.relicCount ? (' · 유물 ' + exSum.relicCount + '개') : '')) : '새 원정');
+    const exSub = egCardTag('expedition') + '최고 ' + exSum.best + '/10전 · ' + (exSum.inProgress ? ('진행 중 ' + exSum.stage + '전' + (exSum.relicCount ? (' · 유물 ' + exSum.relicCount + '개') : '')) : '새 원정');
     /* v91: 👹 주간 거대 보스 — 허브 슬림 카드 요약 (에린 로그라이크 원정 바로 아래) */
     const rdMod = (MD.Orig && MD.Orig.Endgame && MD.Orig.Endgame.Raid) ? MD.Orig.Endgame.Raid : null;
     const rdSum = rdMod ? rdMod.summary() : { weekId: '', best: 0, attempts: 0, remainingMs: 0, boss: { id: 'flame_dragon', icon: '👹', name: '화염의 고룡', img: 'assets/bg/portraits/boss5.webp' } };
@@ -2114,7 +2132,7 @@
     const rdHeroPath = rdBoss.img || 'assets/bg/portraits/boss5.webp';
     const rdHero = MD.Art.url(rdHeroPath);
     const rdRemainTxt = (rdMod && rdMod.fmtRemainShort) ? rdMod.fmtRemainShort(rdSum.remainingMs) : '';
-    const rdSub = '이번 주 최고 ' + fmt(rdSum.best || 0) + '딜 · ' + rdBoss.icon + ' ' + rdBoss.name + ' · 남은 ' + rdRemainTxt;
+    const rdSub = egCardTag('raid') + '이번 주 최고 ' + fmt(rdSum.best || 0) + '딜 · ' + rdBoss.icon + ' ' + rdBoss.name + ' · 남은 ' + rdRemainTxt;
     /* v92: 🏆 주간 제약 챌린지 — 허브 4번째 카드 요약 (거대 보스 바로 아래) */
     const chMod = (MD.Orig && MD.Orig.Endgame && MD.Orig.Endgame.Challenge) ? MD.Orig.Endgame.Challenge : null;
     const chSum = chMod ? chMod.summary() : { weekId: '', theme: { id: 'single_attr', icon: '🏆', name: '단일 속성 마스터' }, clearedCount: 0, claimable: 0, nextStage: 1 };
@@ -2122,7 +2140,7 @@
     const chArtCard = (MD.CARD && MD.CARD['d_duel_master_nao']) ? MD.CARD['d_duel_master_nao'] : null;
     const chHero = chArtCard ? MD.Art.cardUrl('d_duel_master_nao') : MD.Art.url('assets/cards/d_duel_master_nao.webp');
     const chHeroPath = chArtCard ? (chArtCard.art || 'assets/cards/d_duel_master_nao.webp') : 'assets/cards/d_duel_master_nao.webp';
-    const chSub = '이번 주 ' + chTheme.icon + ' ' + chTheme.name + ' · ' + (chSum.clearedCount || 0) + '/3 클리어' + ((chSum.claimable || 0) > 0 ? (' · 🎁 ' + chSum.claimable) : '');
+    const chSub = egCardTag('challenge') + '이번 주 ' + chTheme.icon + ' ' + chTheme.name + ' · ' + (chSum.clearedCount || 0) + '/3 클리어' + ((chSum.claimable || 0) > 0 ? (' · 🎁 ' + chSum.claimable) : '');
     const C = Core();
     const classicCleared = (C && C.visibleStoryCleared) ? C.visibleStoryCleared() : ((C && C.story) ? C.story.cleared.length : 0);
     const classicTotal = (C && C.visibleStoryTotal) ? C.visibleStoryTotal() : (MD.STORY ? MD.STORY.length : 36);
@@ -2177,7 +2195,7 @@
         /* v89: ⚔️ 내 덱 도전 — 🗼 무한의 탑 · v90 ⚔️ 에린 로그라이크 원정 · v91 👹 주간 거대 보스 · v92 🏆 주간 제약 챌린지 (4종 라인업 완성) */
         '<section class="orig-eg-sec" id="orig-eg-sec">' +
           '<div class="orig-eg-head"><span class="orig-eg-lb">⚔️ 내 덱 도전</span><span class="orig-eg-sub">내 덱 12장으로 끝없이 도전하는 엔드게임</span></div>' +
-          '<button type="button" class="orig-q-card orig-q-tower rule-' + esc(twRule.id) + '" id="orig-hub-tower" data-go="tower" data-floor="' + twSum.floor + '" data-best="' + twSum.best + '" data-rule="' + esc(twRule.id) + '">' +
+          '<button type="button" class="orig-q-card orig-q-tower rule-' + esc(twRule.id) + '" id="orig-hub-tower" data-go="tower" data-floor="' + twSum.floor + '" data-best="' + twSum.best + '" data-rule="' + esc(twRule.id) + '"' + egCardMeta('tower') + '>' +
             '<span class="orig-q-tower-badge">🗼<br>탑</span>' +
             '<span class="orig-q-tower-body">' +
               '<span class="orig-q-tag">내 덱 전용 · 무한 층 등반</span>' +
@@ -2187,7 +2205,7 @@
             '<img class="orig-q-tower-art" src="' + twHero + '" data-art-path="' + esc(twHeroPath) + '" alt="">' +
             '<span class="orig-q-go">입장 ▶</span>' +
           '</button>' +
-          '<button type="button" class="orig-q-card orig-q-tower orig-q-expedition" id="orig-hub-expedition" data-go="expedition" data-best="' + exSum.best + '" data-stage="' + exSum.stage + '" data-clears="' + exSum.clears + '" data-inprogress="' + (exSum.inProgress ? '1' : '0') + '" data-relics="' + exSum.relicCount + '">' +
+          '<button type="button" class="orig-q-card orig-q-tower orig-q-expedition" id="orig-hub-expedition" data-go="expedition" data-best="' + exSum.best + '" data-stage="' + exSum.stage + '" data-clears="' + exSum.clears + '" data-inprogress="' + (exSum.inProgress ? '1' : '0') + '" data-relics="' + exSum.relicCount + '"' + egCardMeta('expedition') + '>' +
             '<span class="orig-q-tower-badge exp-badge">⚔️<br>원정</span>' +
             '<span class="orig-q-tower-body">' +
               '<span class="orig-q-tag">내 덱 전용 · 로그라이크 10연전</span>' +
@@ -2197,7 +2215,7 @@
             '<img class="orig-q-tower-art" src="' + exHero + '" data-art-path="' + esc(exHeroPath) + '" alt="">' +
             '<span class="orig-q-go">입장 ▶</span>' +
           '</button>' +
-          '<button type="button" class="orig-q-card orig-q-tower orig-q-raid" id="orig-hub-raid" data-go="raid" data-week="' + esc(rdSum.weekId || '') + '" data-boss="' + esc(rdBoss.id || '') + '" data-best="' + (rdSum.best || 0) + '" data-attempts="' + (rdSum.attempts || 0) + '" data-reset="' + (rdSum.nextResetAt || 0) + '">' +
+          '<button type="button" class="orig-q-card orig-q-tower orig-q-raid" id="orig-hub-raid" data-go="raid" data-week="' + esc(rdSum.weekId || '') + '" data-boss="' + esc(rdBoss.id || '') + '" data-best="' + (rdSum.best || 0) + '" data-attempts="' + (rdSum.attempts || 0) + '" data-reset="' + (rdSum.nextResetAt || 0) + '"' + egCardMeta('raid') + '>' +
             '<span class="orig-q-tower-badge raid-badge">👹<br>보스</span>' +
             '<span class="orig-q-tower-body">' +
               '<span class="orig-q-tag">내 덱 전용 · 주간 월드 보스 레이드</span>' +
@@ -2207,7 +2225,7 @@
             '<img class="orig-q-tower-art" src="' + rdHero + '" data-art-path="' + esc(rdHeroPath) + '" alt="">' +
             '<span class="orig-q-go">입장 ▶</span>' +
           '</button>' +
-          '<button type="button" class="orig-q-card orig-q-tower orig-q-challenge" id="orig-hub-challenge" data-go="challenge" data-week="' + esc(chSum.weekId || '') + '" data-theme="' + esc(chTheme.id || '') + '" data-cleared="' + (chSum.clearedCount || 0) + '" data-next="' + (chSum.nextStage || 1) + '" data-claimable="' + (chSum.claimable || 0) + '" data-reset="' + (chSum.nextResetAt || 0) + '">' +
+          '<button type="button" class="orig-q-card orig-q-tower orig-q-challenge" id="orig-hub-challenge" data-go="challenge" data-week="' + esc(chSum.weekId || '') + '" data-theme="' + esc(chTheme.id || '') + '" data-cleared="' + (chSum.clearedCount || 0) + '" data-next="' + (chSum.nextStage || 1) + '" data-claimable="' + (chSum.claimable || 0) + '" data-reset="' + (chSum.nextResetAt || 0) + '"' + egCardMeta('challenge') + '>' +
             '<span class="orig-q-tower-badge chal-badge">🏆<br>제약</span>' +
             '<span class="orig-q-tower-body">' +
               '<span class="orig-q-tag">내 덱 전용 · 주간 제약 3연전</span>' +

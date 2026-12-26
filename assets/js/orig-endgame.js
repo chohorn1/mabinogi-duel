@@ -1,5 +1,5 @@
 /* ============================================================
-   마비노기 듀얼: 에린 아레나 — v89~v92 「내 덱 도전」 엔드게임 (orig-endgame.js · MD.Orig.Endgame)
+   마비노기 듀얼: 에린 아레나 — v89~v93 「내 덱 도전」 엔드게임 (orig-endgame.js · MD.Orig.Endgame)
    ------------------------------------------------------------
    · v89 🗼 무한의 탑 (Infinite Tower) — 내 덱(Core.activeDeck()) 전용 끝없는 층별 PvE
      - 층별 결정적 시드(floor * 7919 + 104729 + 89)로 874장 카탈로그에서 AI 덱 생성
@@ -24,15 +24,23 @@
      - 실시간 덱 조건 판정(1속성 · 코스트 3 이하 · 주문 6장+ · 크리처 9장+ · 일반·희귀만 · 삼원소 3속성) · AI 3연전(초급/중급/상급 HP 20/26/34)
      - 저장 키: md_challenge_week(prevWeekId/prevCleared 보존) · md_challenge_cleared · md_challenge_claimed(주별 키) · md_challenge_titles
      - 단계별 보상 1회 수령(800G·💎20 / 1,600G·💎40·📜 / 3,200G·💎80·🔨·🎒·칭호 🏆 제약의 파훼자)
+   · v93 🏆 내 덱 도전 4종 모드 전용 신화 카드 4장 (874 → 878장 · endgameOnly · hiddenUntilOwned)
+     - 🗼 무한의 탑 15층 마일스톤 → eg_tower_sovereign 「천공의 탑주: 아스테리온」 (빛 · 3/3/4코 · 8/20 · 10/26 · 13/32 · 수호 · 부활 1 · 등장 내 크리처 전체 최대·현재 체력 +3/+4/+5 · 매 내 턴 시작 시 빛 +1)
+     - ⚔️ 에린 로그라이크 원정 10/10전 완주 → eg_expedition_pioneer 「에린의 개척자: 셀레스트」 (자연 · 3/3/4코 · 9/18 · 12/23 · 15/28 · 매복 · 관통 · 등장 자연 +2)
+     - 👹 주간 거대 보스 400딜 격파 → eg_raid_slayer 「고룡 토벌자: 이그니스」 (골드 · 3/4/4코 · 11/19 · 14/25 · 17/31 · 관통 · 부활 1 · 등장 상대 영웅 3/5/7 피해 + 모든 적 크리처 2/3/4 피해)
+     - 🏆 주간 제약 챌린지 3/3 상급 완주 → eg_challenge_breaker 「제약의 파훼자: 발타르」 (어둠 · 3/3/4코 · 10/18 · 13/23 · 16/29 · 관통 · 부활 1 · 등장 무작위 적 1명 파괴 + 모든 적 독 1/2 + 상대 자원 -1(Lv.2+) + 전체 2 피해(Lv.3))
+     - 이미 보유 중이면 💎 +100 대체 지급 (중복 카드 0장) · v92 이전에 이미 조건을 달성·수령한 사용자는 각 모드 화면에서 1회 소급 수령
+     - 저장 키: md_tower_card_v93 · md_expedition_card_v93 · md_raid_card_v93 · md_challenge_card_v93
    ------------------------------------------------------------
-   · data.js · core.js 는 수정하지 않는다. engine.js 는 state.meta.tower / state.meta.expedition / state.meta.raid 훅만 추가(v89 · v90 · v91).
+   · data.js · core.js 는 수정하지 않는다 (v89~v92). engine.js 는 state.meta.tower / state.meta.expedition / state.meta.raid 훅만 추가(v89 · v90 · v91).
+   · v93: data.js(전용 카드 4장 추가) · core.js/dom.js/screens*.js/orig-*.js/web-api.js(endgameOnly 제외 필터 · 셀/배지) 만 추가 — engine.js 무변경.
    · 신규 DOM/CSS 는 모두 .orig-tower* / #orig-tower* / .orig-tms* / #orig-hub-tower / .orig-exp* / #orig-exp* / #orig-expedition* / .orig-raid* / #orig-raid* / #orig-hub-raid / .orig-chal* / #orig-chal* / #orig-hub-challenge / #orig-challenge / #orig-challenge-badge 접두사.
    ============================================================ */
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
   const EG = O.Endgame = O.Endgame || {};
-  EG.VERSION = 'v92';
+  EG.VERSION = 'v93';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -46,10 +54,73 @@
   function rnd(n) { return Math.floor(Math.random() * n); }
 
   /* ============================================================
+     v93 — 🏆 내 덱 도전 4종 모드 전용 신화 카드 4장 (endgameOnly · hiddenUntilOwned)
+     · 각 모드의 해금 조건 달성 시 1장 지급 · 이미 보유 중이면 💎 +100 대체 지급
+     · 소급 수령: v92 이전에 이미 조건을 달성·수령한 사용자를 위해 모드 화면에서 1회 수령
+     ============================================================ */
+  const EG_CARDS = {
+    tower: { role: 'tower', id: 'eg_tower_sovereign', icon: '🗼', modeName: '무한의 탑', how: '15층 클리어 마일스톤', fallbackGems: 100, lockTxt: '15층 달성 시 획득' },
+    expedition: { role: 'expedition', id: 'eg_expedition_pioneer', icon: '⚔️', modeName: '에린 로그라이크 원정', how: '10/10전 완주 보상', fallbackGems: 100, lockTxt: '10/10전 완주 시 획득' },
+    raid: { role: 'raid', id: 'eg_raid_slayer', icon: '👹', modeName: '주간 거대 보스', how: '400딜 격파 보상', fallbackGems: 100, lockTxt: '400딜 격파 시 획득' },
+    challenge: { role: 'challenge', id: 'eg_challenge_breaker', icon: '🏆', modeName: '주간 제약 챌린지', how: '3/3 상급 완주 보상', fallbackGems: 100, lockTxt: '3/3 상급 완주 시 획득' }
+  };
+  const EG_CARD_ROLES = ['tower', 'expedition', 'raid', 'challenge'];
+  function egCardDef(role) { return EG_CARDS[role] || null; }
+  function egCardObj(role) { const d = egCardDef(role); return (d && MD.CARD && MD.CARD[d.id]) || null; }
+  function egCardName(role) { const def = egCardObj(role); const d = egCardDef(role); return def ? def.name : (d ? d.id : ''); }
+  function egCardOwned(role) { const C = Core(); const d = egCardDef(role); return !!(C && d && C.hasCard && C.hasCard(d.id)); }
+  /* 카드 1장 지급 — 이미 보유 중이면 💎 +100 대체 지급 (중복 카드 0장) */
+  function egGrantRewardCard(role) {
+    const C = Core(); const d = egCardDef(role);
+    if (!C || !d || !MD.CARD || !MD.CARD[d.id]) return { ok: false, reason: 'no_card', role: role };
+    const name = egCardName(role);
+    if (C.hasCard(d.id)) {
+      C.addGems(d.fallbackGems);
+      return { ok: true, role: role, cardId: d.id, name: name, granted: false, replaced: true, gems: d.fallbackGems,
+        txt: '🃏 ' + name + ' 이미 보유 중 → 💎 +' + d.fallbackGems + ' 대체 지급' };
+    }
+    const res = C.addCard(d.id);
+    return { ok: true, role: role, cardId: d.id, name: name, granted: true, replaced: false, isNew: !!(res && res.isNew), gems: 0,
+      txt: '🃏 모드 전용 신화 카드 「' + name + '」 획득!' };
+  }
+  function egCardStatsLine(def) {
+    if (!def || !def.lv) return '';
+    return def.lv.map(function (L, i) { return 'Lv.' + (i + 1) + ' ' + L.cost + '코 ' + L.atk + '/' + L.hp; }).join(' · ');
+  }
+  /* 모드 진입 화면 보상 섹션 — 전용 카드 썸네일 · 이름 · 신화 배지 · 능력치 요약 · '모드 전용 · 팩 획득 불가' 라벨 */
+  function egCardRewardHTML(role, opt) {
+    opt = opt || {};
+    const d = egCardDef(role); if (!d) return '';
+    const def = egCardObj(role);
+    const owned = egCardOwned(role);
+    const claimable = !!opt.claimable && !owned;
+    const st = owned ? 'owned' : (claimable ? 'claimable' : 'locked');
+    const artPath = (def && def.art) ? def.art : ('assets/cards/' + d.id + '.webp');
+    const url = (MD.Art && MD.Art.url) ? MD.Art.url(artPath) : artPath;
+    const attrDef = (MD.ATTRS && def) ? MD.ATTRS[def.attr] : null;
+    const stateTxt = owned ? '✔ 보유 중' : (claimable ? '🎁 지금 획득 가능!' : '🔒 ' + (d.lockTxt || '조건 달성 시 획득'));
+    const lv1 = (def && def.lv && def.lv[0]) ? def.lv[0] : {};
+    return '<section class="orig-egc-card ' + st + '" id="orig-egc-' + role + '" data-role="' + role + '" data-card-id="' + d.id + '" data-owned="' + (owned ? '1' : '0') + '" data-state="' + st + '">' +
+      '<div class="oec-head"><span class="oec-lb">🃏 모드 전용 신화 카드</span><span class="oec-state">' + esc(stateTxt) + '</span></div>' +
+      '<div class="oec-body">' +
+        '<span class="oec-thumb"><img src="' + esc(url) + '" data-art-path="' + esc(artPath) + '" alt="' + esc(def ? def.name : d.id) + '" draggable="false"><i class="oec-myth">신화</i></span>' +
+        '<span class="oec-info">' +
+          '<b class="oec-name">' + esc(def ? def.name : d.id) + '</b>' +
+          '<span class="oec-meta">' + esc(((attrDef && attrDef.name) || '') + ' ' + (def ? def.attr : '') + ' · 크리처 · 신화') + '</span>' +
+          '<span class="oec-stats">' + esc(egCardStatsLine(def)) + '</span>' +
+          '<span class="oec-eff">' + esc(lv1.text || '') + '</span>' +
+          '<span class="oec-labels"><em class="oec-only">' + esc(d.icon + ' ' + d.modeName + ' 전용') + '</em><em class="oec-nopack">팩 획득 불가</em><em class="oec-how">' + esc(opt.how || d.how) + '</em></span>' +
+        '</span>' +
+      '</div>' +
+      (opt.extraHTML || '') +
+    '</section>';
+  }
+
+  /* ============================================================
      1. 🗼 무한의 탑 — 상수 · 저장 · 층별 특수 룰 · 스케일링
      ============================================================ */
   const TOWER = {
-    FLOOR_KEY: 'md_tower_floor', BEST_KEY: 'md_tower_best', CLAIMED_KEY: 'md_tower_claimed', TITLES_KEY: 'md_tower_titles',
+    FLOOR_KEY: 'md_tower_floor', BEST_KEY: 'md_tower_best', CLAIMED_KEY: 'md_tower_claimed', TITLES_KEY: 'md_tower_titles', CARD_KEY: 'md_tower_card_v93',
     SEED_MUL: 7919, SEED_BASE: 104729 + 89,
     BASE_HP: 18, HP_PER_FLOOR: 2, BOSS_HP_BONUS: 10, HP_CAP: 200,
     GOLD_BASE: 150, GOLD_PER_FLOOR: 25, EXP_CLEAR: 30, EXP_MS: 50
@@ -64,7 +135,7 @@
   const TOWER_MILESTONES = [
     { floor: 5, icon: '🎁', title: '탑의 등반가', titleIcon: '🗼', gold: 1000, gems: 30, items: [{ id: 'rate_scroll', n: 1 }], packs: [] },
     { floor: 10, icon: '🎁', title: '구름 위의 도전자', titleIcon: '☁️', gold: 2500, gems: 60, items: [{ id: 'artisan_hammer', n: 1 }], packs: [{ id: 'premium', n: 1 }] },
-    { floor: 15, icon: '🎁', title: '하늘을 걷는 자', titleIcon: '🪜', gold: 4000, gems: 80, items: [{ id: 'rate_scroll', n: 2 }], packs: [{ id: 'premium', n: 1 }] },
+    { floor: 15, icon: '🎁', title: '하늘을 걷는 자', titleIcon: '🪜', gold: 4000, gems: 80, items: [{ id: 'rate_scroll', n: 2 }], packs: [{ id: 'premium', n: 1 }], card: 'tower', cardFallbackGems: 100 },
     { floor: 20, icon: '🎁', title: '폭풍의 정복자', titleIcon: '🌩️', gold: 6000, gems: 120, items: [{ id: 'protect_charm', n: 1 }], packs: [{ id: 'royal', n: 1 }] },
     { floor: 30, icon: '🎁', title: '천공의 지배자', titleIcon: '👑', gold: 10000, gems: 180, items: [{ id: 'artisan_hammer', n: 2 }, { id: 'protect_charm', n: 1 }], packs: [{ id: 'royal', n: 2 }] },
     { floor: 50, icon: '🎁', title: '무한의 탑 주인', titleIcon: '♾️', gold: 25000, gems: 300, items: [{ id: 'protect_charm', n: 2 }, { id: 'rate_scroll', n: 3 }], packs: [{ id: 'royal', n: 3 }] }
@@ -162,7 +233,7 @@
      스포일러/전용 등급이 AI 덱에 섞이지 않게 한다(수집 가능한 전체 카드 풀). */
   function towerPool() {
     return (MD.CARDS || []).filter(function (c) {
-      return c && c.id && c.lv && c.lv[0] && c.attr && !c.storyOnly && !c.attendanceOnly && !c.eventOnly && !c.arenaOnly && !c.hiddenUntilOwned;
+      return c && c.id && c.lv && c.lv[0] && c.attr && !c.storyOnly && !c.attendanceOnly && !c.eventOnly && !c.arenaOnly && !c.hiddenUntilOwned && !c.endgameOnly;   /* v93: 내 덱 도전 전용 카드는 AI 덱 풀에서도 제외 */
     });
   }
   /* 층수 구간별 등급 가중치 — 1~4층 입문(일반/희귀) → 5~9층 희귀/영웅급 → 10층+ 전설/신화 비중 상승 */
@@ -297,6 +368,7 @@
       const pk = (MD.PACK_BY_ID && MD.PACK_BY_ID[p.id]) || {};
       parts.push('🎒 ' + (pk.short || pk.name || p.id) + ' ×' + p.n);
     });
+    if (ms.card) parts.push('🃏 모드 전용 신화 「' + egCardName(ms.card) + '」');
     if (ms.title) parts.push('🏅 칭호 「' + (ms.titleIcon || '') + ' ' + ms.title + '」');
     return parts.join(' · ');
   }
@@ -345,8 +417,42 @@
       if (tl.indexOf(ms.title) < 0) { tl.push(ms.title); saveTowerTitles(tl); }
       rewards.push({ txt: '🏅 칭호 「' + (ms.titleIcon || '') + ' ' + ms.title + '」 획득!' });
     }
+    if (ms.card) {
+      const gr = egGrantRewardCard(ms.card);
+      if (gr.ok) {
+        rewards.push({ txt: gr.txt });
+        if (ms.card === 'tower') tSet(TOWER.CARD_KEY, { done: 1, at: Date.now(), via: 'milestone' });
+      }
+    }
     try { C.addExp(TOWER.EXP_MS); rewards.push({ txt: '⭐ EXP +' + TOWER.EXP_MS }); } catch (e) { }
     return { ok: true, floor: ms.floor, ms: ms, rewards: rewards };
+  }
+
+  /* v93: 15층 마일스톤을 v92 이전에 이미 수령한 사용자 — 전용 카드 1회 소급 수령 */
+  function towerCardBackfillDone() { const v = tGet(TOWER.CARD_KEY, null); return !!(v && (v.done || v.at)); }
+  function towerCardBackfillNeeded() { return towerBest() >= 15 && towerClaimed().indexOf(15) >= 0 && !towerCardBackfillDone(); }
+  function towerClaimCardBackfill() {
+    if (!Core()) return { ok: false, reason: 'no_core' };
+    if (towerCardBackfillDone()) return { ok: false, reason: 'already' };
+    if (towerBest() < 15 || towerClaimed().indexOf(15) < 0) return { ok: false, reason: 'not_reached' };
+    const gr = egGrantRewardCard('tower');
+    if (!gr.ok) return { ok: false, reason: gr.reason };
+    tSet(TOWER.CARD_KEY, { done: 1, at: Date.now(), via: 'backfill' });
+    return { ok: true, floor: 15, grant: gr, rewards: [{ txt: gr.txt }] };
+  }
+  function towerClaimCardBackfillAndShow() {
+    const r = towerClaimCardBackfill();
+    if (!r.ok) { toast(r.reason === 'already' ? '15층 전용 카드는 이미 받았습니다' : '15층 마일스톤을 먼저 달성해야 합니다'); return r; }
+    Packs().showResult({
+      win: true, title: 'TOWER CARD REWARD',
+      sub: '🃏 🗼 무한의 탑 15층 전용 신화 카드 — 소급 수령',
+      rewards: r.rewards,
+      buttons: [
+        { label: '🗼 무한의 탑으로', cls: 'lg', onClick: function () { gotoView('tower'); } },
+        { label: '퀘스트 허브', cls: 'ghost', onClick: function () { gotoView('hub'); } }
+      ]
+    });
+    return r;
   }
 
   function towerClaimAndShow(floor) {
@@ -526,9 +632,13 @@
     if (isClaimed) right = '<span class="orig-tms-state">✔ 수령 완료</span>';
     else if (claimable) right = '<button type="button" class="orig-tms-btn" data-ms-claim="' + ms.floor + '">🎁 받기 ▶</button>';
     else right = '<span class="orig-tms-state">🔒 ' + ms.floor + '층 필요</span>';
-    return '<div class="orig-tms ' + st + '" data-ms-floor="' + ms.floor + '" data-state="' + st + '">' +
+    const cdef = ms.card ? egCardObj(ms.card) : null;
+    const cid = ms.card ? (egCardDef(ms.card) || {}).id : '';
+    const cthumb = cdef ? '<span class="orig-tms-cthumb" data-card-id="' + esc(cid) + '" title="' + esc(cdef.name) + '"><img src="' + esc(MD.Art.cardUrl(cid)) + '" data-art-path="' + esc(cdef.art || ('assets/cards/' + cid + '.webp')) + '" alt="' + esc(cdef.name) + '"></span>' : '';
+    return '<div class="orig-tms ' + st + '" data-ms-floor="' + ms.floor + '" data-state="' + st + '"' + (cdef ? (' data-ms-card="' + esc(cid) + '"') : '') + '>' +
       '<span class="orig-tms-ico">' + (isClaimed ? '✔' : (ms.icon || '🎁')) + '</span>' +
-      '<span class="orig-tms-body"><b>' + ms.floor + '층 · ' + esc((ms.titleIcon || '') + ' ' + ms.title) + '</b><span>' + esc(txt) + '</span></span>' +
+      '<span class="orig-tms-body"><b>' + ms.floor + '층 · ' + esc((ms.titleIcon || '') + ' ' + ms.title) + (cdef ? ' <em class="orig-tms-cardbadge">🃏 전용 신화</em>' : '') + '</b><span>' + esc(txt) + '</span></span>' +
+      cthumb +
       right +
     '</div>';
   }
@@ -567,6 +677,12 @@
       : '<div class="orig-tower-titles" id="orig-tower-titles"><span class="ott-lb">🏅 획득 칭호</span><span class="ott-none">아직 없음 — 5층 마일스톤부터</span></div>';
     const nextMs = st.nextMs;
     const nextMsTxt = nextMs ? ('다음 마일스톤: ' + nextMs.floor + '층 — ' + milestoneRewardText(nextMs)) : '모든 마일스톤 달성! 끝없이 더 높이 올라가자.';
+    const towerCardOwned = egCardOwned('tower');
+    const towerCardBackfill = towerCardBackfillNeeded();
+    const towerCardHTML = egCardRewardHTML('tower', {
+      claimable: best >= 15 && !towerCardOwned, how: '15층 클리어 마일스톤 보상 · 최초 1회',
+      extraHTML: towerCardBackfill ? '<button type="button" class="orig-egc-claim" id="orig-tower-card-backfill">🃏 15층 전용 신화 카드 소급 수령 ▶</button>' : ''
+    });
 
     el.innerHTML =
       '<div class="orig-quest orig-tower" id="orig-tower" data-view="tower" data-floor="' + f + '" data-best="' + best + '" data-rule="' + esc(rule.id) + '" data-deck-ok="' + (deckOk ? '1' : '0') + '" data-ai="' + esc(info.ai.key) + '" data-enemy-hp="' + info.hp + '">' +
@@ -618,12 +734,13 @@
           '<div class="orig-tower-mshead"><b>🎁 층별 마일스톤</b><span>' + esc(nextMsTxt) + '</span></div>' +
           msHTML +
         '</section>' +
+        towerCardHTML +
         titlesHTML +
         '<div class="orig-q-foot">내 덱 12장으로 끝없이 오르는 무한의 탑 — 패배해도 층은 그대로, 덱을 바꿔 다시 도전! · 5층마다 👑 보스층 · 10층마다 🌀 시련층</div>' +
       '</div>';
 
     el.onclick = function (e) {
-      const t = e.target.closest ? e.target.closest('[data-qback],[data-ms-claim],#orig-tower-start,#orig-tower-change-deck') : null;
+      const t = e.target.closest ? e.target.closest('[data-qback],[data-ms-claim],#orig-tower-card-backfill,#orig-tower-start,#orig-tower-change-deck') : null;
       if (!t) return;
       clickSfx();
       if (t.dataset.qback === 'hub') { gotoView('hub'); return; }
@@ -633,13 +750,15 @@
         towerStart(); return;
       }
       if (t.getAttribute('data-ms-claim')) { towerClaimAndShow(Number(t.getAttribute('data-ms-claim'))); return; }
+      if (t.id === 'orig-tower-card-backfill') { towerClaimCardBackfillAndShow(); return; }
     };
   }
 
   /* ---------- 공개 API ---------- */
   EG.Tower = {
     KEYS: TOWER, MILESTONES: TOWER_MILESTONES,
-    FLOOR_KEY: TOWER.FLOOR_KEY, BEST_KEY: TOWER.BEST_KEY, CLAIMED_KEY: TOWER.CLAIMED_KEY, TITLES_KEY: TOWER.TITLES_KEY,
+    FLOOR_KEY: TOWER.FLOOR_KEY, BEST_KEY: TOWER.BEST_KEY, CLAIMED_KEY: TOWER.CLAIMED_KEY, TITLES_KEY: TOWER.TITLES_KEY, CARD_KEY: TOWER.CARD_KEY,
+    cardBackfillDone: towerCardBackfillDone, cardBackfillNeeded: towerCardBackfillNeeded, claimCardBackfill: towerClaimCardBackfill, claimCardBackfillAndShow: towerClaimCardBackfillAndShow,
     floor: towerFloor, best: towerBest, saveFloor: saveTowerFloor, saveBest: saveTowerBest,
     claimed: towerClaimed, saveClaimed: saveTowerClaimed, titles: towerTitles,
     milestones: function () { return TOWER_MILESTONES.slice(); }, milestoneByFloor: milestoneByFloor, nextMilestone: nextMilestone,
@@ -662,11 +781,11 @@
      ============================================================ */
   const EXP = {
     STAGES: 10, MID_STAGE: 5, FINAL_STAGE: 10,
-    RUN_KEY: 'md_expedition_run', BEST_KEY: 'md_expedition_best', CLEARS_KEY: 'md_expedition_clears', TITLES_KEY: 'md_expedition_titles', CLAIMS_KEY: 'md_expedition_claims',
+    RUN_KEY: 'md_expedition_run', BEST_KEY: 'md_expedition_best', CLEARS_KEY: 'md_expedition_clears', TITLES_KEY: 'md_expedition_titles', CLAIMS_KEY: 'md_expedition_claims', CARD_KEY: 'md_expedition_card_v93',
     BASE_HP: 25, HP_BASE: 16, HP_PER_STAGE: 2, MID_HP_BONUS: 8, FINAL_HP_BONUS: 16,
     GOLD_BASE: 120, GOLD_PER_STAGE: 30, PARTIAL_GOLD: 100,
     WIN_HEAL: 6, MAX_HP_UP: 5, SEED_ADD: 90, SEED_MUL: 31, SHIELD: 3,
-    COMPLETE: { gold: 5000, gems: 100, items: [{ id: 'artisan_hammer', n: 1 }, { id: 'rate_scroll', n: 1 }], packs: [{ id: 'royal', n: 1 }], title: '⚔️ 에린 원정대장', exp: 200 }
+    COMPLETE: { gold: 5000, gems: 100, items: [{ id: 'artisan_hammer', n: 1 }, { id: 'rate_scroll', n: 1 }], packs: [{ id: 'royal', n: 1 }], title: '⚔️ 에린 원정대장', exp: 200, card: 'expedition', cardFallbackGems: 100 }
   };
   const EXP_STAGES = [
     { s: 1, icon: '🌿', name: '숲의 도적떼' },
@@ -851,7 +970,7 @@
   }
   function exCompleteText() {
     const c = EXP.COMPLETE;
-    return '💰 ' + fmt(c.gold) + ' G · 💎 ' + c.gems + ' · 🔨 장인의 망치 ×1 · 📜 확률 상승 주문서 ×1 · 🎒 황실 전설 팩 ×1 · 🏅 칭호 「' + c.title + '」';
+    return '💰 ' + fmt(c.gold) + ' G · 💎 ' + c.gems + ' · 🔨 장인의 망치 ×1 · 📜 확률 상승 주문서 ×1 · 🎒 황실 전설 팩 ×1 · 🏅 칭호 「' + c.title + '」 · 🃏 모드 전용 신화 「' + egCardName('expedition') + '」';
   }
 
   /* ---------- 유물 3택 1 ---------- */
@@ -1007,6 +1126,13 @@
         const tl = exTitles(); if (tl.indexOf(comp.title) < 0) { tl.push(comp.title); exSaveTitles(tl); }
         rewards.push({ txt: '🏅 칭호 「' + comp.title + '」 획득!' });
       }
+      if (comp.card) {
+        const gr = egGrantRewardCard(comp.card);
+        if (gr.ok) {
+          rewards.push({ txt: gr.txt });
+          if (comp.card === 'expedition') tSet(EXP.CARD_KEY, { done: 1, at: Date.now(), via: 'complete' });
+        }
+      }
       try { C.addExp(comp.exp); rewards.push({ txt: '⭐ EXP +' + comp.exp }); } catch (e) { }
     }
     exSaveClears(exClears() + 1);
@@ -1145,6 +1271,33 @@
     return { ok: true, cleared: cleared };
   }
 
+  /* v93: v92 이전에 이미 10/10전을 완주한 사용자 — 원정 전용 카드 1회 소급 수령 */
+  function exCardBackfillDone() { const v = tGet(EXP.CARD_KEY, null); return !!(v && (v.done || v.at)); }
+  function exCardBackfillNeeded() { return exClears() >= 1 && !egCardOwned('expedition') && !exCardBackfillDone(); }
+  function exClaimCardBackfill() {
+    if (!Core()) return { ok: false, reason: 'no_core' };
+    if (exCardBackfillDone() || egCardOwned('expedition')) return { ok: false, reason: 'already' };
+    if (exClears() < 1) return { ok: false, reason: 'not_reached' };
+    const gr = egGrantRewardCard('expedition');
+    if (!gr.ok) return { ok: false, reason: gr.reason };
+    tSet(EXP.CARD_KEY, { done: 1, at: Date.now(), via: 'backfill' });
+    return { ok: true, grant: gr, rewards: [{ txt: gr.txt }] };
+  }
+  function exClaimCardBackfillAndShow() {
+    const r = exClaimCardBackfill();
+    if (!r.ok) { toast(r.reason === 'already' ? '원정 전용 카드는 이미 받았습니다' : '10/10전 완주 기록이 있어야 소급 수령할 수 있습니다'); return r; }
+    Packs().showResult({
+      win: true, title: 'EXPEDITION CARD REWARD',
+      sub: '🃏 ⚔️ 에린 로그라이크 원정 10/10전 완주 전용 신화 카드 — 소급 수령',
+      rewards: r.rewards,
+      buttons: [
+        { label: '⚔️ 원정 화면으로', cls: 'lg', onClick: function () { gotoView('expedition'); } },
+        { label: '퀘스트 허브', cls: 'ghost', onClick: function () { gotoView('hub'); } }
+      ]
+    });
+    return r;
+  }
+
   /* ---------- 요약 · 화면 ---------- */
   function exSummary() {
     const run = exRun();
@@ -1243,6 +1396,12 @@
 
     let titlesHTML = '<div class="orig-exp-titles" id="orig-exp-titles"><span class="oet-lb">🏅 획득 칭호</span>' +
       (titles.length ? titles.map(function (t) { return '<span class="orig-exp-titlechip">' + esc(t) + '</span>'; }).join('') : '<span class="oet-none">아직 없음 — 10/10전 완주 시 「⚔️ 에린 원정대장」</span>') + '</div>';
+    const exCardOwned = egCardOwned('expedition');
+    const exCardBackfill = exCardBackfillNeeded();
+    const exCardHTML = egCardRewardHTML('expedition', {
+      claimable: !exCardOwned && (exCardBackfill || clears >= 1 || (run && run.stage >= EXP.STAGES)), how: '10/10전 완주 보상 · 완주할 때마다 (보유 중이면 💎 +100)',
+      extraHTML: exCardBackfill ? '<button type="button" class="orig-egc-claim" id="orig-exp-card-backfill">🃏 완주 전용 신화 카드 소급 수령 ▶</button>' : ''
+    });
 
     el.innerHTML =
       '<div class="orig-quest orig-expedition" id="orig-expedition" data-view="expedition" data-stage="' + stage + '" data-best="' + best + '" data-clears="' + clears + '" data-hp="' + hpNow + '" data-max-hp="' + maxHpNow + '" data-inprogress="' + (run ? '1' : '0') + '" data-relics="' + relicTotal + '" data-pending="' + (pending ? '1' : '0') + '" data-deck-ok="' + (deckOk ? '1' : '0') + '" data-ai="' + esc(info.ai.key) + '" data-enemy-hp="' + info.hp + '">' +
@@ -1281,17 +1440,19 @@
         actionHTML +
         stagesHTML +
         '<section class="orig-exp-bonus" id="orig-exp-bonus"><b>🏆 10/10전 완주 보상</b><span>' + esc(exCompleteText()) + '</span></section>' +
+        exCardHTML +
         titlesHTML +
         '<div class="orig-q-foot">내 덱 12장으로 10전 연속 원정 — 남은 HP가 다음 전투로 그대로 이어집니다 · 승리할 때마다 🎁 유물 3택 1 · 5전 ☠ 중간보스 · 10전 👑 최종보스</div>' +
       '</div>';
 
     el.onclick = function (e) {
-      const t = e.target.closest ? e.target.closest('[data-qback],#orig-exp-start,#orig-exp-abandon,#orig-exp-change-deck,#orig-exp-pickrelic') : null;
+      const t = e.target.closest ? e.target.closest('[data-qback],#orig-exp-start,#orig-exp-abandon,#orig-exp-change-deck,#orig-exp-pickrelic,#orig-exp-card-backfill') : null;
       if (!t) return;
       clickSfx();
       if (t.dataset.qback === 'hub') { gotoView('hub'); return; }
       if (t.id === 'orig-exp-change-deck') { try { UI().show('deck'); } catch (e2) { } return; }
       if (t.id === 'orig-exp-pickrelic') { exOpenRelicModal(); return; }
+      if (t.id === 'orig-exp-card-backfill') { exClaimCardBackfillAndShow(); return; }
       if (t.id === 'orig-exp-abandon') {
         const rr = exRun(); if (!rr) return;
         UI().confirm('원정 포기', '진행 중인 원정(' + rr.stage + '/10전)을 포기할까요? 도달 기록은 최고 기록에 남고 부분 보상은 없습니다.', '포기하기').then(function (ok) { if (ok) exAbandon(); });
@@ -1312,8 +1473,9 @@
   /* ---------- 공개 API ---------- */
   EG.Expedition = {
     KEYS: EXP, STAGES: EXP_STAGES, RELICS: EXP_RELICS, COMPLETE: EXP.COMPLETE,
-    RUN_KEY: EXP.RUN_KEY, BEST_KEY: EXP.BEST_KEY, CLEARS_KEY: EXP.CLEARS_KEY, TITLES_KEY: EXP.TITLES_KEY, CLAIMS_KEY: EXP.CLAIMS_KEY,
+    RUN_KEY: EXP.RUN_KEY, BEST_KEY: EXP.BEST_KEY, CLEARS_KEY: EXP.CLEARS_KEY, TITLES_KEY: EXP.TITLES_KEY, CLAIMS_KEY: EXP.CLAIMS_KEY, CARD_KEY: EXP.CARD_KEY,
     MAX_STAGE: EXP.STAGES, BASE_HP: EXP.BASE_HP,
+    cardBackfillDone: exCardBackfillDone, cardBackfillNeeded: exCardBackfillNeeded, claimCardBackfill: exClaimCardBackfill, claimCardBackfillAndShow: exClaimCardBackfillAndShow,
     run: exRun, saveRun: exSaveRun, best: exBest, clears: exClears, titles: exTitles, summary: exSummary,
     relicById: exRelicById, relicList: function () { return EXP_RELICS.slice(); }, relicCount: exRelicCountOf, relicCounts: exCountsOf, relicCountMap: exRelicCountMap,
     relicSummaryText: exRelicSummaryText,
@@ -1337,7 +1499,7 @@
         — 주간 서버 랭킹: 웹 MQTT 허브 hub/raid/{weekId}/{uid} · 미니앱 Flask raid_weekly (GET api/raid/rank · POST api/raid/submit)
      ============================================================ */
   const RAID = {
-    WEEK_KEY: 'md_raid_week', BEST_KEY: 'md_raid_best', ATTEMPTS_KEY: 'md_raid_attempts', CLAIMED_KEY: 'md_raid_claimed',
+    WEEK_KEY: 'md_raid_week', BEST_KEY: 'md_raid_best', ATTEMPTS_KEY: 'md_raid_attempts', CLAIMED_KEY: 'md_raid_claimed', CARD_KEY: 'md_raid_card_v93',
     BOSS_HP: 400, MAX_TURNS: 10, CLEAR_BONUS: 100, PARTICIPATION_GOLD: 200,
     SEED_BASE: 104729 + 91, SEED_MUL: 7907,
     TITLE: '👹 거대 보스 토벌자',
@@ -1362,7 +1524,7 @@
     { need: 120, label: '120딜', gold: 1200, gems: 25, items: [{ id: 'rate_scroll', n: 1 }], packs: [] },
     { need: 220, label: '220딜', gold: 2500, gems: 50, items: [{ id: 'artisan_hammer', n: 1 }], packs: [] },
     { need: 320, label: '320딜', gold: 4000, gems: 80, items: [{ id: 'protect_charm', n: 1 }], packs: [{ id: 'premium', n: 1 }] },
-    { need: 400, label: '400딜 격파!', gold: 8000, gems: 150, items: [], packs: [{ id: 'royal', n: 1 }], title: '👹 거대 보스 토벌자', clear: true }
+    { need: 400, label: '400딜 격파!', gold: 8000, gems: 150, items: [], packs: [{ id: 'royal', n: 1 }], title: '👹 거대 보스 토벌자', clear: true, card: 'raid', cardFallbackGems: 100 }
   ];
   /* 보스 덱 등급 가중치 — 일반/희귀/영웅급/전설 범위의 공정한 2속성 테마 덱 (신화·태초 없음) */
   const RAID_DECK_WEIGHTS = { common: 0, rare: 45, epic: 45, legend: 10, hero: 0, primordial: 0 };
@@ -1541,6 +1703,7 @@
       const pk = (MD.PACK_BY_ID && MD.PACK_BY_ID[p.id]) || {};
       parts.push('🎒 ' + (pk.short || pk.name || p.id) + ' ×' + p.n);
     });
+    if (ms.card) parts.push('🃏 모드 전용 신화 「' + egCardName(ms.card) + '」');
     if (ms.title) parts.push('🏅 칭호 「' + ms.title + '」');
     return parts.join(' · ');
   }
@@ -1580,6 +1743,13 @@
       if (rec.titles.indexOf(ms.title) < 0) { rec.titles.push(ms.title); raidSaveRec(rec); }
       rewards.push({ txt: '🏅 칭호 「' + ms.title + '」 획득!' });
     }
+    if (ms.card) {
+      const gr = egGrantRewardCard(ms.card);
+      if (gr.ok) {
+        rewards.push({ txt: gr.txt });
+        if (ms.card === 'raid') tSet(RAID.CARD_KEY, { week: cur, at: Date.now(), via: 'milestone' });
+      }
+    }
     return { ok: true, need: ms.need, ms: ms, rewards: rewards };
   }
 
@@ -1595,6 +1765,35 @@
     Packs().showResult({
       win: true, title: 'RAID MILESTONE',
       sub: '🎁 👹 주간 거대 보스 ' + ms.label + ' 보상 — ' + raidRewardText(ms),
+      rewards: r.rewards,
+      buttons: [
+        { label: '👹 주간 거대 보스로', cls: 'lg', onClick: function () { gotoView('raid'); } },
+        { label: '퀘스트 허브', cls: 'ghost', onClick: function () { gotoView('hub'); } }
+      ]
+    });
+    return r;
+  }
+
+  /* v93: v92 이전에 이번 주 400딜 격파 보상을 이미 수령한 사용자 — 전용 카드 1회 소급 수령 */
+  function raidCardWeek() { const v = tGet(RAID.CARD_KEY, null); return (v && typeof v === 'object' && v.week) ? String(v.week) : ''; }
+  function raidCardBackfillNeeded() { const w = raidWeekId(); const rec = raidWeekRec(); return rec.best >= 400 && raidIsClaimed(w, 400) && raidCardWeek() !== w; }
+  function raidClaimCardBackfill() {
+    if (!Core()) return { ok: false, reason: 'no_core' };
+    const w = raidWeekId();
+    if (raidCardWeek() === w) return { ok: false, reason: 'already' };
+    const rec = raidWeekRec();
+    if (!(rec.best >= 400 && raidIsClaimed(w, 400))) return { ok: false, reason: 'not_reached' };
+    const gr = egGrantRewardCard('raid');
+    if (!gr.ok) return { ok: false, reason: gr.reason };
+    tSet(RAID.CARD_KEY, { week: w, at: Date.now(), via: 'backfill' });
+    return { ok: true, weekId: w, grant: gr, rewards: [{ txt: gr.txt }] };
+  }
+  function raidClaimCardBackfillAndShow() {
+    const r = raidClaimCardBackfill();
+    if (!r.ok) { toast(r.reason === 'already' ? '이번 주 거대 보스 전용 카드는 이미 받았습니다' : '이번 주 400딜 격파 보상을 수령한 기록이 있어야 소급 수령할 수 있습니다'); return r; }
+    Packs().showResult({
+      win: true, title: 'RAID CARD REWARD',
+      sub: '🃏 👹 주간 거대 보스 400딜 격파 전용 신화 카드 — 소급 수령',
       rewards: r.rewards,
       buttons: [
         { label: '👹 주간 거대 보스로', cls: 'lg', onClick: function () { gotoView('raid'); } },
@@ -1880,9 +2079,13 @@
     if (isClaimed) right = '<span class="orig-tms-state">✔ 수령 완료</span>';
     else if (claimable) right = '<button type="button" class="orig-tms-btn" data-raid-claim="' + ms.need + '">🎁 받기 ▶</button>';
     else right = '<span class="orig-tms-state">🔒 ' + ms.need + '딜 필요</span>';
-    return '<div class="orig-tms ' + st + '" data-ms-need="' + ms.need + '" data-state="' + st + '">' +
+    const cdef = ms.card ? egCardObj(ms.card) : null;
+    const cid = ms.card ? (egCardDef(ms.card) || {}).id : '';
+    const cthumb = cdef ? '<span class="orig-tms-cthumb" data-card-id="' + esc(cid) + '" title="' + esc(cdef.name) + '"><img src="' + esc(MD.Art.cardUrl(cid)) + '" data-art-path="' + esc(cdef.art || ('assets/cards/' + cid + '.webp')) + '" alt="' + esc(cdef.name) + '"></span>' : '';
+    return '<div class="orig-tms ' + st + '" data-ms-need="' + ms.need + '" data-state="' + st + '"' + (cdef ? (' data-ms-card="' + esc(cid) + '"') : '') + '>' +
       '<span class="orig-tms-ico">' + (isClaimed ? '✔' : (ms.clear ? '👹' : '🎁')) + '</span>' +
-      '<span class="orig-tms-body"><b>' + esc(ms.label + (ms.clear ? ' — 거대 보스 격파!' : ' 보상')) + '</b><span>' + esc(txt) + '</span></span>' +
+      '<span class="orig-tms-body"><b>' + esc(ms.label + (ms.clear ? ' — 거대 보스 격파!' : ' 보상')) + (cdef ? ' <em class="orig-tms-cardbadge">🃏 전용 신화</em>' : '') + '</b><span>' + esc(txt) + '</span></span>' +
+      cthumb +
       right +
     '</div>';
   }
@@ -1943,6 +2146,12 @@
       .filter(function (p) { return info.rarity[p[0]] > 0; })
       .map(function (p) { return p[1] + ' ' + info.rarity[p[0]]; }).join(' · ');
     const titles = rec.titles || [];
+    const raidCardOwned = egCardOwned('raid');
+    const raidCardBackfill = raidCardBackfillNeeded();
+    const raidCardHTML = egCardRewardHTML('raid', {
+      claimable: rec.best >= 400 && !raidCardOwned, how: '400딜 격파 보상 · 주간 1회 (보유 중이면 💎 +100)',
+      extraHTML: raidCardBackfill ? '<button type="button" class="orig-egc-claim" id="orig-raid-card-backfill">🃏 400딜 격파 전용 신화 카드 소급 수령 ▶</button>' : ''
+    });
     const titlesHTML = '<div class="orig-tower-titles orig-raid-titles" id="orig-raid-titles"><span class="ott-lb">🏅 획득 칭호</span>' +
       (titles.length ? titles.map(function (t) { return '<span class="orig-tower-titlechip">' + esc(t) + '</span>'; }).join('') : '<span class="ott-none">아직 없음 — 400딜 격파 시 「👹 거대 보스 토벌자」</span>') + '</div>';
     const rankHTML = rankRows.length
@@ -2020,6 +2229,7 @@
           '<div class="orig-tower-mshead"><b>🎁 주간 딜 보상 <small>(이번 주 최고 딜 기준 · 중복 수령 불가)</small></b><span id="orig-raid-ms-sub">' + esc(msHeadSub) + '</span></div>' +
           msHTML +
         '</section>' +
+        raidCardHTML +
         titlesHTML +
 
         '<section class="orig-raid-rank" id="orig-raid-rank" data-conn="' + conn.cls + '" data-total="' + totalN + '">' +
@@ -2031,7 +2241,7 @@
       '</div>';
 
     el.onclick = function (e) {
-      const t = e.target.closest ? e.target.closest('[data-qback],[data-raid-claim],#orig-raid-start,#orig-raid-change-deck') : null;
+      const t = e.target.closest ? e.target.closest('[data-qback],[data-raid-claim],#orig-raid-card-backfill,#orig-raid-start,#orig-raid-change-deck') : null;
       if (!t) return;
       clickSfx();
       if (t.dataset.qback === 'hub') { stopRaidTimer(); gotoView('hub'); return; }
@@ -2041,6 +2251,7 @@
         raidStart(); return;
       }
       if (t.getAttribute('data-raid-claim')) { raidClaimAndShow(Number(t.getAttribute('data-raid-claim'))); return; }
+      if (t.id === 'orig-raid-card-backfill') { raidClaimCardBackfillAndShow(); return; }
     };
 
     raidStartTimer();
@@ -2055,7 +2266,8 @@
   /* ---------- 공개 API ---------- */
   EG.Raid = {
     KEYS: RAID, BOSSES: RAID_BOSSES, MILESTONES: RAID_MILESTONES, TITLE: RAID.TITLE,
-    WEEK_KEY: RAID.WEEK_KEY, BEST_KEY: RAID.BEST_KEY, ATTEMPTS_KEY: RAID.ATTEMPTS_KEY, CLAIMED_KEY: RAID.CLAIMED_KEY,
+    WEEK_KEY: RAID.WEEK_KEY, BEST_KEY: RAID.BEST_KEY, ATTEMPTS_KEY: RAID.ATTEMPTS_KEY, CLAIMED_KEY: RAID.CLAIMED_KEY, CARD_KEY: RAID.CARD_KEY,
+    cardWeek: raidCardWeek, cardBackfillNeeded: raidCardBackfillNeeded, claimCardBackfill: raidClaimCardBackfill, claimCardBackfillAndShow: raidClaimCardBackfillAndShow,
     BOSS_HP: RAID.BOSS_HP, MAX_TURNS: RAID.MAX_TURNS, CLEAR_BONUS: RAID.CLEAR_BONUS, PARTICIPATION_GOLD: RAID.PARTICIPATION_GOLD,
     weekId: raidWeekId, nextResetAt: raidNextResetAt, fmtRemain: raidFmtRemain, fmtRemainShort: raidFmtRemainShort,
     bossForWeek: raidBossForWeek, bossIndexForWeek: raidBossIndexForWeek, bosses: function () { return RAID_BOSSES.slice(); },
@@ -2079,7 +2291,7 @@
         — 보상(주별·단계별 1회 수령 · 중복 절대 차단): 1단계 800 G·💎20 / 2단계 1,600 G·💎40·📜 주문서 / 3단계 3,200 G·💎80·🔨 망치·🎒 프리미엄 팩·칭호 「🏆 제약의 파훼자」
      ============================================================ */
   const CHAL = {
-    WEEK_KEY: 'md_challenge_week', CLEARED_KEY: 'md_challenge_cleared', CLAIMED_KEY: 'md_challenge_claimed', TITLES_KEY: 'md_challenge_titles',
+    WEEK_KEY: 'md_challenge_week', CLEARED_KEY: 'md_challenge_cleared', CLAIMED_KEY: 'md_challenge_claimed', TITLES_KEY: 'md_challenge_titles', CARD_KEY: 'md_challenge_card_v93',
     STAGES: 3, SEED_BASE: 104729 + 92, SEED_MUL: 7919,
     TITLE: '🏆 제약의 파훼자',
     WEEK_MS: 7 * 24 * 3600 * 1000, KST_OFF: 9 * 3600 * 1000
@@ -2097,7 +2309,7 @@
   const CHAL_STAGES = [
     { no: 1, tier: '초급', icon: '🥉', hp: 20, ai: TOWER_AI.beginner, gold: 800, gems: 20, items: [], packs: [], title: '' },
     { no: 2, tier: '중급', icon: '🥈', hp: 26, ai: TOWER_AI.intermediate, gold: 1600, gems: 40, items: [{ id: 'rate_scroll', n: 1 }], packs: [], title: '' },
-    { no: 3, tier: '상급', icon: '🥇', hp: 34, ai: TOWER_AI.master, gold: 3200, gems: 80, items: [{ id: 'artisan_hammer', n: 1 }], packs: [{ id: 'premium', n: 1 }], title: CHAL.TITLE }
+    { no: 3, tier: '상급', icon: '🥇', hp: 34, ai: TOWER_AI.master, gold: 3200, gems: 80, items: [{ id: 'artisan_hammer', n: 1 }], packs: [{ id: 'premium', n: 1 }], title: CHAL.TITLE, card: 'challenge', cardFallbackGems: 100 }
   ];
   /* 단계별 상대 덱 등급 가중치 — 874장 수집 풀(852장)에서 결정적 시드로 생성 */
   const CHAL_DECK_WEIGHTS = [
@@ -2389,6 +2601,7 @@
       const pk = (MD.PACK_BY_ID && MD.PACK_BY_ID[p.id]) || {};
       parts.push('🎒 ' + (pk.short || pk.name || p.id) + ' ×' + p.n);
     });
+    if (def.card) parts.push('🃏 모드 전용 신화 「' + egCardName(def.card) + '」');
     if (def.title) parts.push('🏅 칭호 「' + def.title + '」');
     return parts.join(' · ');
   }
@@ -2428,6 +2641,13 @@
       if (tl.indexOf(def.title) < 0) { tl.push(def.title); chalSaveTitles(tl); }
       rewards.push({ txt: '🏅 칭호 「' + def.title + '」 획득!' });
     }
+    if (def.card) {
+      const gr = egGrantRewardCard(def.card);
+      if (gr.ok) {
+        rewards.push({ txt: gr.txt });
+        if (def.card === 'challenge') tSet(CHAL.CARD_KEY, { week: cur, at: Date.now(), via: 'stage3' });
+      }
+    }
     return { ok: true, stage: st, def: def, rewards: rewards };
   }
   function chalClaimAndShow(stage) {
@@ -2443,6 +2663,34 @@
     Packs().showResult({
       win: true, title: 'CHALLENGE REWARD',
       sub: '🎁 🏆 주간 제약 챌린지 ' + def.icon + ' ' + def.tier + ' 보상 — ' + chalRewardText(def),
+      rewards: r.rewards,
+      buttons: [
+        { label: '🏆 제약 챌린지로', cls: 'lg', onClick: function () { gotoView('challenge'); } },
+        { label: '퀘스트 허브', cls: 'ghost', onClick: function () { gotoView('hub'); } }
+      ]
+    });
+    return r;
+  }
+
+  /* v93: v92 이전에 이번 주 3/3 상급 보상을 이미 수령한 사용자 — 전용 카드 1회 소급 수령 */
+  function chalCardWeek() { const v = tGet(CHAL.CARD_KEY, null); return (v && typeof v === 'object' && v.week) ? String(v.week) : ''; }
+  function chalCardBackfillNeeded() { const w = chalWeekId(); return chalIsClaimed(w, CHAL.STAGES) && chalCardWeek() !== w; }
+  function chalClaimCardBackfill() {
+    if (!Core()) return { ok: false, reason: 'no_core' };
+    const w = chalWeekId();
+    if (chalCardWeek() === w) return { ok: false, reason: 'already' };
+    if (!chalIsClaimed(w, CHAL.STAGES)) return { ok: false, reason: 'not_reached' };
+    const gr = egGrantRewardCard('challenge');
+    if (!gr.ok) return { ok: false, reason: gr.reason };
+    tSet(CHAL.CARD_KEY, { week: w, at: Date.now(), via: 'backfill' });
+    return { ok: true, weekId: w, grant: gr, rewards: [{ txt: gr.txt }] };
+  }
+  function chalClaimCardBackfillAndShow() {
+    const r = chalClaimCardBackfill();
+    if (!r.ok) { toast(r.reason === 'already' ? '이번 주 제약 챌린지 전용 카드는 이미 받았습니다' : '이번 주 3/3 상급 보상을 수령한 기록이 있어야 소급 수령할 수 있습니다'); return r; }
+    Packs().showResult({
+      win: true, title: 'CHALLENGE CARD REWARD',
+      sub: '🃏 🏆 주간 제약 챌린지 3/3 상급 완주 전용 신화 카드 — 소급 수령',
       rewards: r.rewards,
       buttons: [
         { label: '🏆 제약 챌린지로', cls: 'lg', onClick: function () { gotoView('challenge'); } },
@@ -2683,6 +2931,12 @@
     const sumTxt = chalOk
       ? ('✅ 덱 조건 충족 — ' + theme.icon + ' ' + theme.name + ' (' + ev.passCount + '/' + ev.total + ')')
       : ('❌ 덱 조건 미달 — ' + theme.icon + ' ' + theme.name + ' (' + ev.passCount + '/' + ev.total + ')');
+    const chalCardOwned = egCardOwned('challenge');
+    const chalCardBackfill = chalCardBackfillNeeded();
+    const chalCardHTML = egCardRewardHTML('challenge', {
+      claimable: rec.cleared.indexOf(CHAL.STAGES) >= 0 && !chalCardOwned, how: '3/3 상급 완주 보상 · 주간 1회 (보유 중이면 💎 +100)',
+      extraHTML: chalCardBackfill ? '<button type="button" class="orig-egc-claim" id="orig-chal-card-backfill">🃏 3/3 상급 전용 신화 카드 소급 수령 ▶</button>' : ''
+    });
     const blockHTML = chalOk ? '' :
       '<div class="orig-chal-block" id="orig-chal-block">' + (deckOk ? '❌ 덱 제약 조건을 만족해야 도전할 수 있습니다 — 위반 카드 ' + ev.offenders.length + '장을 바꾸거나 「덱 변경」으로 새 덱을 만드세요' : '⚠ 덱 오류 — ' + esc(errs[0] || '알 수 없는 카드가 포함되어 있습니다') + ' · 덱을 바꿔 주세요') + '</div>';
 
@@ -2737,15 +2991,16 @@
         '<button type="button" class="orig-tower-start orig-chal-start" id="orig-chal-start"' + (chalOk ? '' : ' disabled') + '>⚔ ' + nextStage + '전 도전 ▶ <small>' + esc(nextDef.icon + ' ' + nextDef.tier + ' · HP ' + nextInfo.hp + ' · AI ' + nextDef.ai.label + ' · ' + theme.icon + ' ' + theme.name) + '</small></button>' +
 
         '<section class="orig-chal-stages-wrap" id="orig-chal-stages-wrap">' +
-          '<div class="orig-tower-mshead"><b>🎁 3단계 연전 보상 <small>(주별·단계별 1회 수령 · 중복 수령 불가)</small></b><span>3연전 총 💰 5,600 G · 💎 140 · 📜 주문서 ×1 · 🔨 망치 ×1 · 🎒 프리미엄 팩 ×1</span></div>' +
+          '<div class="orig-tower-mshead"><b>🎁 3단계 연전 보상 <small>(주별·단계별 1회 수령 · 중복 수령 불가)</small></b><span>3연전 총 💰 5,600 G · 💎 140 · 📜 주문서 ×1 · 🔨 망치 ×1 · 🎒 프리미엄 팩 ×1 · 🃏 모드 전용 신화 카드 1장</span></div>' +
           '<div class="orig-chal-stages" id="orig-chal-stages">' + stagesHTML + '</div>' +
         '</section>' +
+        chalCardHTML +
         titlesHTML +
         '<div class="orig-q-foot">매주 월요일 00:00(KST) 새 시즌 — 제약 테마 6종 로테이션 · 내 덱 12장이 이번 주 제약을 만족해야 도전 가능 · AI 3연전(초급 HP 20 → 중급 HP 26 → 상급 HP 34) · 보상은 주간 1회</div>' +
       '</div>';
 
     el.onclick = function (e) {
-      const t = e.target.closest ? e.target.closest('[data-qback],[data-chal-claim],[data-chal-go],#orig-chal-start,#orig-chal-change-deck') : null;
+      const t = e.target.closest ? e.target.closest('[data-qback],[data-chal-claim],[data-chal-go],#orig-chal-card-backfill,#orig-chal-start,#orig-chal-change-deck') : null;
       if (!t) return;
       clickSfx();
       if (t.dataset.qback === 'hub') { stopChalTimer(); gotoView('hub'); return; }
@@ -2759,6 +3014,7 @@
         chalStart(Number(t.getAttribute('data-chal-go'))); return;
       }
       if (t.getAttribute('data-chal-claim')) { chalClaimAndShow(Number(t.getAttribute('data-chal-claim'))); return; }
+      if (t.id === 'orig-chal-card-backfill') { chalClaimCardBackfillAndShow(); return; }
     };
 
     chalStartTimer();
@@ -2767,7 +3023,8 @@
   /* ---------- 공개 API ---------- */
   EG.Challenge = {
     KEYS: CHAL, THEMES: CHAL_THEMES, STAGES: CHAL_STAGES, TITLE: CHAL.TITLE, STAGE_COUNT: CHAL.STAGES,
-    WEEK_KEY: CHAL.WEEK_KEY, CLEARED_KEY: CHAL.CLEARED_KEY, CLAIMED_KEY: CHAL.CLAIMED_KEY, TITLES_KEY: CHAL.TITLES_KEY,
+    WEEK_KEY: CHAL.WEEK_KEY, CLEARED_KEY: CHAL.CLEARED_KEY, CLAIMED_KEY: CHAL.CLAIMED_KEY, TITLES_KEY: CHAL.TITLES_KEY, CARD_KEY: CHAL.CARD_KEY,
+    cardWeek: chalCardWeek, cardBackfillNeeded: chalCardBackfillNeeded, claimCardBackfill: chalClaimCardBackfill, claimCardBackfillAndShow: chalClaimCardBackfillAndShow,
     weekId: chalWeekId, nextResetAt: chalNextResetAt, fmtRemain: raidFmtRemain, fmtRemainShort: raidFmtRemainShort,
     themeForWeek: chalThemeForWeek, themeIndexForWeek: chalThemeIndexForWeek, themeById: chalThemeById, themes: function () { return CHAL_THEMES.slice(); },
     stageDef: chalStageDef, stages: function () { return CHAL_STAGES.slice(); },
@@ -2779,5 +3036,29 @@
   };
   EG.challengeSummary = chalSummary;
   EG.challengeStart = chalStart;
+
+  /* ---------- v93 공개 API — 모드 전용 신화 카드 4장 ---------- */
+  function egCardInfo(role) {
+    const d = egCardDef(role); if (!d) return null;
+    const owned = egCardOwned(role);
+    let claimable = false;
+    try {
+      if (role === 'tower') claimable = towerBest() >= 15 && !owned;
+      else if (role === 'expedition') claimable = !owned && (exCardBackfillNeeded() || exClears() >= 1);
+      else if (role === 'raid') claimable = raidWeekRec().best >= 400 && !owned;
+      else if (role === 'challenge') claimable = chalWeekRec().cleared.indexOf(CHAL.STAGES) >= 0 && !owned;
+    } catch (e) { }
+    return { role: role, id: d.id, name: egCardName(role), owned: owned, claimable: !!claimable };
+  }
+  EG.cards = EG_CARDS;
+  EG.cardRoles = EG_CARD_ROLES;
+  EG.cardInfo = egCardInfo;
+  EG.cardOwned = egCardOwned;
+  EG.grantRewardCard = egGrantRewardCard;
+  EG.cardRewardHTML = egCardRewardHTML;
+  EG.TOWER_CARD_KEY = TOWER.CARD_KEY;
+  EG.EXP_CARD_KEY = EXP.CARD_KEY;
+  EG.RAID_CARD_KEY = RAID.CARD_KEY;
+  EG.CHAL_CARD_KEY = CHAL.CARD_KEY;
 
 })(window.MD);

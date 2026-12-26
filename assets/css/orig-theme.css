@@ -3062,3 +3062,65 @@ button.orig-stamina:active{transform:translateY(1px);}
   .orig-chal-hero::after{font-size:96px;}
   .orig-chal-theme .oct-name{font-size:25px;}
 }
+
+/* ============================================================
+   v93 🏆 내 덱 도전 4종 모드 전용 신화 카드 4장 + ⚗️ 합성·진화 미보유 우선 정렬
+   · 모드 진입 화면 보상 섹션: .orig-egc-card (#orig-egc-tower / -expedition / -raid / -challenge) · .oec-head/.oec-lb/.oec-state ·
+     .oec-body/.oec-thumb/.oec-myth/.oec-info/.oec-name/.oec-meta/.oec-stats/.oec-eff/.oec-labels(.oec-only/.oec-nopack/.oec-how) · .orig-egc-claim
+   · 마일스톤/보상 행: .orig-tms-cardbadge(🃏 전용 신화) · .orig-tms-cthumb(썸네일 미리보기)
+   · 카드 씰·배지·상세 획득처: .endgame-only-seal / .endgame-only-badge / .detail-excl-box.endgame-excl-box / .card.endgame-only-card
+   · 공방: .forge-sort-chip(#forge-unowned-first · 기본 ON) · .forge-row.unowned(점선 테두리) · .forge-new-badge(🆕 미보유)
+   ============================================================ */
+.orig-egc-card{display:flex; flex-direction:column; gap:6px; min-width:0; padding:8px 9px 9px; border-radius:13px;
+  background:linear-gradient(135deg,#1b1630 0%,#2a2050 52%,#3a2a12 100%); border:1.5px solid rgba(255,215,130,.85); color:#fff;
+  box-shadow:0 3px 10px rgba(0,0,0,.32), 0 0 16px rgba(255,205,110,.16);}
+.orig-egc-card.claimable{border-color:#ffd36a; box-shadow:0 0 0 2px rgba(255,215,120,.45), 0 0 20px rgba(255,205,110,.4);}
+.orig-egc-card.owned{border-color:#8fe0b4;}
+.oec-head{display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0;}
+.oec-lb{font-family:var(--f-head); font-size:11.5px; font-weight:900; color:#ffe9a3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.oec-state{flex:0 0 auto; font-size:9.5px; font-weight:800; padding:1.5px 7px; border-radius:99px; white-space:nowrap; color:#2a1a04; background:linear-gradient(180deg,#fff3b8,#f4c964);}
+.orig-egc-card.owned .oec-state{background:linear-gradient(180deg,#e9fff0,#8fe0b4); color:#0e2a1a;}
+.orig-egc-card.locked .oec-state{background:rgba(6,8,20,.55); color:#cfd9ea; border:1px solid rgba(255,255,255,.25);}
+.oec-body{display:flex; align-items:flex-start; gap:8px; min-width:0;}
+.oec-thumb{position:relative; flex:0 0 auto; width:92px; height:62px; border-radius:8px; overflow:hidden; border:1.5px solid rgba(255,215,130,.8); box-shadow:0 2px 6px rgba(0,0,0,.5);}
+.oec-thumb img{width:100%; height:100%; object-fit:cover; display:block;}
+.oec-myth{position:absolute; right:2px; top:2px; font-style:normal; font-size:8.5px; font-weight:900; padding:1px 5px; border-radius:99px; background:linear-gradient(180deg,#ffe9a3,#e09a2a); color:#2a1404; box-shadow:0 1px 3px rgba(0,0,0,.5);}
+.orig-egc-card.locked .oec-thumb img{filter:saturate(.85) brightness(.92);}
+.oec-info{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px; text-align:left;}
+.oec-name{font-family:var(--f-head); font-size:13.5px; line-height:1.2; color:#fff6d8; text-shadow:0 1px 3px rgba(0,0,0,.7); word-break:keep-all;}
+.oec-meta{font-size:9.5px; font-weight:800; color:#ffd98a;}
+.oec-stats{font-family:var(--f-num); font-size:10px; color:#d9e6ff; line-height:1.35;}
+.oec-eff{font-size:9.5px; color:#e7dcc4; line-height:1.4; word-break:keep-all;}
+.oec-labels{display:flex; flex-wrap:wrap; gap:3px; margin-top:2px;}
+.oec-labels em{font-style:normal; font-size:8.5px; font-weight:900; padding:1px 5px; border-radius:99px; white-space:nowrap;}
+.oec-only{background:rgba(255,215,120,.18); border:1px solid rgba(255,215,120,.65); color:#ffe9a3;}
+.oec-nopack{background:rgba(255,90,90,.18); border:1px solid rgba(255,120,120,.65); color:#ffc4c4;}
+.oec-how{background:rgba(140,200,255,.15); border:1px solid rgba(140,200,255,.55); color:#cfe6ff;}
+.orig-egc-claim{width:100%; margin-top:2px; padding:8px 10px; border-radius:10px; cursor:pointer; font-family:var(--f-body); font-size:12px; font-weight:900; color:#2a1a04;
+  background:linear-gradient(180deg,#fff6cf,#ffd36a 55%,#c08e2c); border:1.5px solid #fff2c2; box-shadow:0 2px 0 #6a4a12;}
+.orig-egc-claim:active{transform:translateY(1px);}
+
+.orig-tms-body b .orig-tms-cardbadge{font-style:normal; font-family:var(--f-body); font-size:8.5px; font-weight:900; color:#4a2a86; margin-left:3px;}
+.orig-tms-cthumb{flex:0 0 auto; width:42px; height:28px; border-radius:6px; overflow:hidden; border:1.5px solid #b8913a; box-shadow:0 1px 4px rgba(0,0,0,.3);}
+.orig-tms-cthumb img{width:100%; height:100%; object-fit:cover; display:block;}
+
+.card > .endgame-only-seal{position:absolute; left:3.2cqw; top:30.4cqw; z-index:14; display:inline-flex; align-items:center; gap:.35cqw; max-width:calc(100% - 6.4cqw);
+  font-family:var(--f-body); font-weight:900; font-size:2.8cqw; line-height:1.1; letter-spacing:-.01em; padding:.5cqw 1.45cqw; border-radius:99cqw; color:#2a1404; white-space:nowrap;
+  background:linear-gradient(180deg,#fff6cf,#ffd36a 55%,#c08e2c); border:.3cqw solid #fff2c2; box-shadow:0 .4cqw .9cqw rgba(0,0,0,.6), 0 0 1.1cqw rgba(255,205,110,.55); pointer-events:none; overflow:hidden; text-overflow:ellipsis;}
+.endgame-only-badge{display:inline-flex; align-items:center; gap:3px; font-size:11px; font-weight:900; padding:2px 8px; border-radius:99px; color:#2a1404; background:linear-gradient(180deg,#fff6cf,#ffd36a 55%,#c08e2c); border:1px solid #fff2c2; white-space:nowrap; vertical-align:middle;}
+.endgame-only-badge.sm{font-size:9.5px; padding:1px 6px;}
+.card.endgame-only-card{border-color:rgba(255,215,130,.9); box-shadow:0 0 0 2px rgba(255,205,110,.28), 0 4px 12px rgba(0,0,0,.4);}
+.detail-excl-box.endgame-excl-box{background:linear-gradient(180deg,#fff7dd,#ffe9b0); border-color:#d9a53a;}
+.modal.orig-card-detail .detail-excl-box.endgame-excl-box{background:#fff4d6; border-color:#d9a53a; box-shadow:none;}
+.modal.orig-card-detail .detail-excl-box.endgame-excl-box .dex-main{color:#4a2a0a;}
+.modal.orig-card-detail .detail-excl-box.endgame-excl-box .dex-note{color:#5a4a2a;}
+
+/* ⚗️ 합성·진화 — 미보유 우선 정렬 토글 칩 · 미보유 행 · NEW 배지 */
+.forge-sort-chip{display:inline-flex; align-items:center; gap:4px; font-family:var(--f-body); font-size:11px; font-weight:900; padding:5px 10px; border-radius:99px; cursor:pointer; white-space:nowrap;
+  color:#5a4a2a; background:#f3ecdc; border:1.5px solid #c7ad74; box-shadow:0 1px 2px rgba(40,26,8,.15);}
+.forge-sort-chip.on{color:#2a1404; background:linear-gradient(180deg,#fff3b8,#f4c964 55%,#d09a34); border-color:#fff2c2; box-shadow:0 2px 0 #8a5e12;}
+.forge-sort-chip:active{transform:translateY(1px);}
+.forge-row.unowned{border-style:dashed; border-color:#c79a3a;}
+.forge-row.unowned.can{border-style:solid; border-color:#b8913a;}
+.forge-new-badge{display:inline-flex; align-items:center; margin-left:4px; vertical-align:middle; font-family:var(--f-body); font-size:9.5px; font-weight:900; padding:1.5px 6px; border-radius:99px;
+  color:#fff; background:linear-gradient(180deg,#ff8a4c,#d94a2e); border:1px solid #ffd0b0; box-shadow:0 1px 3px rgba(120,30,10,.35); white-space:nowrap;}

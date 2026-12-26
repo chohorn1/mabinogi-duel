@@ -74,6 +74,17 @@
     return 'cost-row' + (n >= 5 && n <= 7 ? ' n' + n : '') + (n > 7 ? ' n7 many' : '');
   };
   // opt: { lv, w, cls, token:{atk,hp,def,name,attr,art}, noText, showStats, cur }
+  /* v93: 🏆 내 덱 도전 4종 모드 전용(endgameOnly) 라벨·획득처 */
+  const ENDGAME_MODE_LABEL = { tower: '🗼 무한의 탑 전용', expedition: '⚔️ 원정 전용', raid: '👹 거대 보스 전용', challenge: '🏆 제약 챌린지 전용' };
+  const ENDGAME_MODE_HOW = {
+    tower: '무한의 탑 15층 클리어 마일스톤 보상 (이미 15층을 달성했다면 탑 화면에서 소급 수령)',
+    expedition: '에린 로그라이크 원정 10/10전 첫 완주 보상 (재완주 시 이미 보유면 💎 +100)',
+    raid: '주간 거대 보스 400딜 격파 보상 (주간 1회 수령 · 재수령 시 이미 보유면 💎 +100)',
+    challenge: '주간 제약 챌린지 3/3 상급 완주 보상 (주간 1회 수령 · 재수령 시 이미 보유면 💎 +100)'
+  };
+  function endgameModeLabel(mode) { return ENDGAME_MODE_LABEL[mode] || '🏆 모드 전용'; }
+  function endgameModeHow(mode) { return ENDGAME_MODE_HOW[mode] || '내 덱 도전 모드 보상'; }
+
   UI.cardEl = function (id, opt) {
     opt = opt || {};
     const def = MD.CARD[id];
@@ -106,6 +117,7 @@
     if (def && def.forgeOnly) el.classList.add('forge-only-card');
     if (def && def.eventOnly) el.classList.add(def.id === 'l_newyear_dawn' ? 'newyear-event-card' : 'xmas-event-card');   /* v66: 🎄 2026 크리스마스 이벤트 한정 · v77: 🌅 2027 신년 이벤트 한정 */
     if (def && def.arenaOnly) el.classList.add('arena-only-card');   /* v71: 🏆 아레나 주간 랭킹 1위 한정 */
+    if (def && def.endgameOnly) el.classList.add('endgame-only-card');   /* v93: 🏆 내 덱 도전 4종 모드 전용 */
     if (vtag) { el.classList.add('has-variant', 'v-' + (vKind || 'attr')); el.dataset.variant = vtag; }
     if (isMasked) { el.classList.add('card-hidden-mask'); el.dataset.hiddenMask = '1'; }
     if (opt.w != null) el.style.setProperty('--w', typeof opt.w === 'number' ? opt.w + 'px' : opt.w);
@@ -173,6 +185,7 @@
       ((def && def.forgeOnly) ? `<div class="forge-only-seal" data-forge-kind="${UI.esc(def.forgeKind || '')}">⚗️ 공방 전용</div>` : '') +
       ((def && def.eventOnly) ? (def.id === 'l_newyear_dawn' ? `<div class="xmas-event-seal newyear-event-seal">🌅 2027 신년 이벤트</div>` : `<div class="xmas-event-seal">🎄 크리스마스 이벤트</div>`) : '') +
       ((def && def.arenaOnly) ? `<div class="arena-only-seal">🏆 아레나 한정</div>` : '') +
+      ((def && def.endgameOnly) ? `<div class="endgame-only-seal" data-endgame-mode="${UI.esc(def.endgameOnly)}">${UI.esc(endgameModeLabel(def.endgameOnly))}</div>` : '') +
       (vtag ? `<div class="variant-badge vb-${vKind}${vBlocked ? ' blocked' : ''}" title="${UI.esc(MD.variantTagTitle ? MD.variantTagTitle(vtag) : ('변종 ' + vtag))}">${vKind === 'attr' ? `<i class="vb-dot" style="background:${(MD.ATTRS[vtag] || {}).color || '#fff'}"></i>${UI.esc(MD.ATTRS[vtag] ? MD.ATTRS[vtag].name : vtag)}<small>${UI.esc(vtag)}</small>` : ('🧬 ' + UI.esc(vtag === '+1' ? '+1' : '−1'))}</div>` : '') +
       `<div class="fc tl"></div><div class="fc tr"></div><div class="fc bl"></div><div class="fc br"></div>` +
       `<div class="foil"></div>`;
@@ -370,7 +383,13 @@
       `<b class="dex-main">획득처: 🏆 주간 아레나 서버 전체 랭킹 1위 보상 — 지난주 보상 수령 시 1장 확정 지급</b>` +
       `<span class="dex-note">팩 뽑기 · 카드 조합소 · 렌탈 랜덤덱 · 아레나 드래프트 · 거래소 · 일일 미션 보상 등에서는 등장하지 않는 아레나 한정 카드입니다. 이미 보유 중이면 보석 <b>+30</b>으로 대체 지급됩니다.</span>` +
       `</div>` : '';
-    const exclBox = forgeExclBox || xmasExclBox || newyearExclBox || arenaExclBox || (def.attendanceOnly ? `<div class="detail-excl-box att-excl-box">` +
+    /* v93: 🏆 내 덱 도전 4종 모드 전용 — 획득처 안내 */
+    const endgameExclBox = def.endgameOnly ? `<div class="detail-excl-box endgame-excl-box" data-endgame-mode="${UI.esc(def.endgameOnly)}">` +
+      `<span class="endgame-only-badge">${UI.esc(endgameModeLabel(def.endgameOnly))}</span>` +
+      `<b class="dex-main">획득처: ⚔️ 내 덱 도전 — ${UI.esc(endgameModeHow(def.endgameOnly))}</b>` +
+      `<span class="dex-note">팩 뽑기 · 카드 조합소 · 렌탈 랜덤덱 · 아레나 드래프트 · 거래소 · 일일 미션 보상 등에서는 등장하지 않는 모드 전용 신화 카드입니다. 이미 보유 중이면 💎 <b>+100</b>으로 대체 지급됩니다.</span>` +
+      `</div>` : '';
+    const exclBox = forgeExclBox || xmasExclBox || newyearExclBox || arenaExclBox || endgameExclBox || (def.attendanceOnly ? `<div class="detail-excl-box att-excl-box">` +
       `<span class="att-badge">📅 출석 한정</span>` +
       `<b class="dex-main">획득처: 31일 출석 보상 최종일 — 31일차 확정 지급</b>` +
       `<span class="dex-note">팩 · 카드 조합소 · 아레나 드래프트 · 거래소에서는 획득할 수 없습니다. 매일 1회(한국 시간 자정 기준) 출석하여 <b>31일</b>을 채우면 반드시 얻을 수 있습니다.</span>` +
@@ -398,6 +417,7 @@
           (def.forgeOnly ? ` <span class="forge-only-badge sm" data-forge-kind="${UI.esc(def.forgeKind || '')}">⚗️ 공방 전용 · ${forgeKindLbl}</span>` : '') +
           (def.eventOnly ? (isNewyearDef ? ` <span class="newyear-badge sm">🌅 2027 신년 이벤트</span>` : ` <span class="xmas-badge sm">🎄 크리스마스 이벤트</span>`) : '') +
           (def.arenaOnly ? ` <span class="arena-only-badge sm">🏆 아레나 한정</span>` : '') +
+          (def.endgameOnly ? ` <span class="endgame-only-badge sm">${UI.esc(endgameModeLabel(def.endgameOnly))}</span>` : '') +
           (def.timeWarpTo ? ` <span class="chip elem-chip warp-chip">⏳ 시간 돌리기 → ${UI.esc((MD.TOKENS[def.timeWarpTo] || MD.CARD[def.timeWarpTo] || {}).name || '천년용')}</span>` : '') +
           (def.timeAegis ? ` <span class="chip elem-chip warp-chip">⏳ 시간의 가호 — 내 크리처 노화 면역</span>` : '') + `</div>` +
         cats +

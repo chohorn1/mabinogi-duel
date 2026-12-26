@@ -188,7 +188,7 @@
     setJSON(LS + 'decks', decks);
 
     /* 거래소 시드 — NPC 판매 상품 12종 (v13: 👑 보스 한정 카드 · v58: ⚗️ 공방 전용(forgeOnly) 카드는 거래소에 등장하지 않는다) */
-    var cards = MD.CARDS.filter(function (c) { return !c.token && !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !c.arenaOnly; });
+    var cards = MD.CARDS.filter(function (c) { return !c.token && !c.storyOnly && c.rarity !== 'boss' && !c.attendanceOnly && !c.forgeOnly && !c.eventOnly && !c.arenaOnly && !c.endgameOnly; });
     var listings = safeArr(getJSON(LS + 'listings', []));
     for (var i = 0; i < 12 && cards.length; i++) {
       var c = cards[(i * 4 + 3) % cards.length];
@@ -1417,6 +1417,8 @@
     if (MD.CARD && MD.CARD[card_id] && MD.CARD[card_id].eventOnly) return { ok: false, error: 'event_exclusive' };
     /* v71: 🏆 아레나 한정(arenaOnly) 카드도 거래소 판매 불가 */
     if (MD.CARD && MD.CARD[card_id] && MD.CARD[card_id].arenaOnly) return { ok: false, error: 'arena_exclusive' };
+    /* v93: 🏆 내 덱 도전 전용(endgameOnly) 카드는 거래소 판매 불가 */
+    if (MD.CARD && MD.CARD[card_id] && MD.CARD[card_id].endgameOnly) return { ok: false, error: 'endgame_exclusive' };
     if (!card_id) fail(400, 'no_card');
     if (price < 10 || price > 99999) fail(400, 'bad_price');
     var p = ensurePlayer();
@@ -1488,6 +1490,8 @@
     if ((MD.CARD && MD.CARD[offer_card] && MD.CARD[offer_card].eventOnly) || (MD.CARD && MD.CARD[want_card] && MD.CARD[want_card].eventOnly)) return { ok: false, error: 'event_exclusive' };
     /* v71: 🏆 아레나 한정(arenaOnly) 카드도 카드 교환 불가 */
     if ((MD.CARD && MD.CARD[offer_card] && MD.CARD[offer_card].arenaOnly) || (MD.CARD && MD.CARD[want_card] && MD.CARD[want_card].arenaOnly)) return { ok: false, error: 'arena_exclusive' };
+    /* v93: 🏆 내 덱 도전 전용(endgameOnly) 카드는 카드 교환 불가 */
+    if ((MD.CARD && MD.CARD[offer_card] && MD.CARD[offer_card].endgameOnly) || (MD.CARD && MD.CARD[want_card] && MD.CARD[want_card].endgameOnly)) return { ok: false, error: 'endgame_exclusive' };
     if (!to_name || !offer_card || !want_card) fail(400, 'missing');
     var p = ensurePlayer();
     if (p.name === to_name) return { ok: false, error: 'self_trade' };

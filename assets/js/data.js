@@ -4392,7 +4392,9 @@ window.MD = window.MD || {};
     /* v86 일일 50장 신규 주문 16종 분류 */
     g_dragon_bombardment: ["공격"], g_fire_execution: ["공격", "약화"], g_poison_gas_trap: ["약화", "광역"], g_summon_jammer_bomb: ["광역", "공격"], g_guided_missile: ["공격"], l_summon_weaken: ["약화"], l_endurance_trap: ["회복", "강화"], l_effort_talent: ["강화", "회복"], d_mirror_battle: ["광역", "공격"], d_demon_hands: ["제거", "공격"], m_starlight_volley: ["공격", "광역"], m_arcane_surge: ["광역", "공격", "자원"], m_mana_overflow: ["자원"], n_sunbeam_blessing: ["회복", "강화"], n_quaking_roots: ["광역", "공격", "약화"], n_wolf_howl: ["강화"],
     /* v87 일일 50장 신규 주문 17종 분류 */
-    g_summon_commission: ["강화", "자원"], g_mushroom_frenzy: ["강화"], g_mushroom_cultivation: ["강화", "자원"], g_lucky_vessel: ["자원", "강화"], g_bomb_throw: ["공격"], g_wildfire: ["광역", "공격"], g_summon_throw: ["공격", "강화"], g_boomerang: ["공격"], g_domingo_support: ["공격", "자원"], g_paralyze_bullet: ["약화", "제거"], l_beast_calm: ["강화"], l_great_harvest: ["자원"], l_mass_move: ["강화"], l_bandwagon: ["강화"], d_summon_swap: ["제거", "부활"], d_nymph_temptation: ["약화", "제거"], d_to_grave: ["제거", "약화"]
+    g_summon_commission: ["강화", "자원"], g_mushroom_frenzy: ["강화"], g_mushroom_cultivation: ["강화", "자원"], g_lucky_vessel: ["자원", "강화"], g_bomb_throw: ["공격"], g_wildfire: ["광역", "공격"], g_summon_throw: ["공격", "강화"], g_boomerang: ["공격"], g_domingo_support: ["공격", "자원"], g_paralyze_bullet: ["약화", "제거"], l_beast_calm: ["강화"], l_great_harvest: ["자원"], l_mass_move: ["강화"], l_bandwagon: ["강화"], d_summon_swap: ["제거", "부활"], d_nymph_temptation: ["약화", "제거"], d_to_grave: ["제거", "약화"],
+    /* v88 일일 50장 신규 주문 16종 분류 */
+    g_cheek_slap: ["공격"], g_anesthesia_bomb: ["약화", "제거"], g_mushroom_burst: ["광역", "공격"], g_goblin_megaphone: ["강화", "자원"], g_mercenary_contract: ["자원", "강화"], d_grave_press: ["약화", "제거"], d_memory_erase_ray: ["약화", "제거"], d_undying_totem: ["부활", "자원"], d_ancient_curse: ["광역", "약화"], d_death_revenge: ["제거", "약화"], d_unlucky_number: ["제거"], d_death_wave: ["공격", "광역"], d_aging: ["약화", "광역"], l_blessing_ritual: ["회복", "강화"], m_mana_convergence: ["자원", "강화"], n_grove_revival: ["회복", "강화"]
   };
   C.forEach(c => { if (c.type === 'spell') c.spellCats = SPELL_CAT_MAP[c.id] || ['공격']; });
 
@@ -4462,7 +4464,9 @@ window.MD = window.MD || {};
     /* v86 일일 50장 신규 주문 16종 발동 방식 */
     g_dragon_bombardment: '마법', g_fire_execution: '마법', g_poison_gas_trap: '저주', g_summon_jammer_bomb: '마법', g_guided_missile: '마법', l_summon_weaken: '약화', l_endurance_trap: '강화', l_effort_talent: '강화', d_mirror_battle: '저주', d_demon_hands: '저주', m_starlight_volley: '마법', m_arcane_surge: '마법', m_mana_overflow: '마법', n_sunbeam_blessing: '강화', n_quaking_roots: '마법', n_wolf_howl: '마법',
     /* v87 일일 50장 신규 주문 17종 발동 방식 */
-    g_summon_commission: '강화', g_mushroom_frenzy: '강화', g_mushroom_cultivation: '강화', g_lucky_vessel: '강화', g_bomb_throw: '마법', g_wildfire: '마법', g_summon_throw: '마법', g_boomerang: '마법', g_domingo_support: '마법', g_paralyze_bullet: '약화', l_beast_calm: '강화', l_great_harvest: '강화', l_mass_move: '강화', l_bandwagon: '마법', d_summon_swap: '저주', d_nymph_temptation: '약화', d_to_grave: '저주'
+    g_summon_commission: '강화', g_mushroom_frenzy: '강화', g_mushroom_cultivation: '강화', g_lucky_vessel: '강화', g_bomb_throw: '마법', g_wildfire: '마법', g_summon_throw: '마법', g_boomerang: '마법', g_domingo_support: '마법', g_paralyze_bullet: '약화', l_beast_calm: '강화', l_great_harvest: '강화', l_mass_move: '강화', l_bandwagon: '마법', d_summon_swap: '저주', d_nymph_temptation: '약화', d_to_grave: '저주',
+    /* v88 일일 50장 신규 주문 16종 발동 방식 */
+    g_cheek_slap: '마법', g_anesthesia_bomb: '약화', g_mushroom_burst: '마법', g_goblin_megaphone: '강화', g_mercenary_contract: '강화', d_grave_press: '저주', d_memory_erase_ray: '약화', d_undying_totem: '저주', d_ancient_curse: '저주', d_death_revenge: '저주', d_unlucky_number: '저주', d_death_wave: '마법', d_aging: '저주', l_blessing_ritual: '강화', m_mana_convergence: '마법', n_grove_revival: '강화'
   };
   C.forEach(c => {
     if (c.type !== 'spell') return;
@@ -8123,6 +8127,485 @@ window.MD = window.MD || {};
       {"cost": 3, "atk": 3, "hp": 5, "def": 0, "kw": ["guard"], "text": "수호."}
     ]
   });
+  // ============ 🃏 v88 일일 50장 추가 (824 → 874장 · 2D 마비노기 애니풍) ============
+  // 구성: 미사용 원작 위키 카드 14장(G4·D10) + 오리지널 36장(G6·L10·M10·N10) — 속성별 10장 (G10·M10·L10·D10·N10)
+  // 희귀도: 신화 5 · 전설 7 · 영웅급 13 · 희귀 13 · 일반 12 · 크리처 34 + 주문 16 · 전체 데이터는 work/v88_art/v88_cards_50.json
+  // 신규 엔진 훅·토큰 없음 — 기존 op 22종 + 기존 패시브 훅(attackBuff·doubleStrike·healBuff·poisonStrike·poisonThorns·spellTrigger·thorns·turnDefGrow·turnHeal·turnHealAllAlly·turnRes) + 기존 토큰(tok_goblin·tok_guard2·tok_guard3·tok_skeleton·tok_skeleton2·tok_slime)만 사용
+  // v82 메커니즘 반영: 매복(ambush) 5장 · 필드 결계(fieldAura) 3장 (l_radiant_seraph=holy_ward, m_astral_archmage=storm_sea, n_filia_great_spirit=holy_ward)
+  // --- 골드(G) — 뺨 때리기 · 마취탄 투척 · 버섯폭발 · 고블린 확성기 · 황금 용병단장 · 카루 대상단장 · 보물 고블린 두목 · 대상단 경비병 · 용병 계약서 · 고블린 심부름꾼 ---
+  C.push({
+    id: 'g_cheek_slap', name: '뺨 때리기', attr: 'G', type: 'spell', rarity: 'common', spellCat: '마법', castMode: '즉시', pack: 'FOD',
+    spellCats: ["공격"],
+    lore: "뺨 한 대에 얼굴도 마음도 뜨끈해진다. 손끝이 얼얼할 만큼 세게 때릴수록 상대는 더 아프다.",
+    lv: [
+      {"cost": 1, "target": "none", "eff": [{"op": "dmgEnemyHero", "v": 2}], "text": "상대 영웅에게 2 피해."},
+      {"cost": 2, "target": "none", "eff": [{"op": "dmgEnemyHero", "v": 3}, {"op": "addRes", "attr": "G", "v": 1}], "text": "상대 영웅에게 3 피해. 골드 +1."},
+      {"cost": 3, "target": "none", "eff": [{"op": "dmgEnemyHero", "v": 4}, {"op": "addRes", "attr": "G", "v": 1}], "text": "상대 영웅에게 4 피해. 골드 +1."}
+    ]
+  });
+  C.push({
+    id: 'g_anesthesia_bomb', name: '마취탄 투척', attr: 'G', type: 'spell', rarity: 'common', spellCat: '약화', castMode: '지정', pack: 'G1',
+    spellCats: ["약화", "제거"],
+    lore: "한 발 명중하면 온몸이 마비된다. 숨을 들이쉰 적은 손끝 하나 까딱하지 못한다.",
+    lv: [
+      {"cost": 1, "target": "enemyCreature", "eff": [{"op": "silenceChosenEnemy"}, {"op": "poisonChosenEnemy", "v": 1}], "text": "지정한 적 크리처 1명을 마비(침묵)시키고 독 1 부여."},
+      {"cost": 2, "target": "enemyCreature", "eff": [{"op": "silenceChosenEnemy"}, {"op": "poisonChosenEnemy", "v": 2}], "text": "지정한 적 크리처 1명을 마비(침묵)시키고 독 2 부여."},
+      {"cost": 3, "target": "enemyCreature", "eff": [{"op": "silenceChosenEnemy"}, {"op": "poisonChosenEnemy", "v": 2}, {"op": "debuffChosenEnemy", "atk": -1}], "text": "지정한 적 크리처 1명을 마비(침묵)시키고 독 2 부여, 공격력 -1."}
+    ]
+  });
+  C.push({
+    id: 'g_mushroom_burst', name: '버섯폭발', attr: 'G', type: 'spell', rarity: 'common', spellCat: '마법', castMode: '지정', pack: 'G2',
+    spellCats: ["광역", "공격"],
+    lore: "버섯은 터질 때 가장 요란하다. 포자 연기가 걷히면 적의 진영에는 작은 슬라임만 남는다.",
+    lv: [
+      {"cost": 4, "target": "enemyCreature", "eff": [{"op": "dmgAllEnemy", "v": 2}, {"op": "transformChosenEnemy", "token": "tok_slime"}], "text": "모든 적 크리처에게 2 피해. 살아남은 지정한 적 크리처 1명은 슬라임(1/1)으로 변신."},
+      {"cost": 5, "target": "enemyCreature", "eff": [{"op": "dmgAllEnemy", "v": 3}, {"op": "transformChosenEnemy", "token": "tok_slime"}], "text": "모든 적 크리처에게 3 피해. 살아남은 지정한 적 크리처 1명은 슬라임(1/1)으로 변신."},
+      {"cost": 6, "target": "enemyCreature", "eff": [{"op": "dmgAllEnemy", "v": 4}, {"op": "transformChosenEnemy", "token": "tok_slime"}], "text": "모든 적 크리처에게 4 피해. 살아남은 지정한 적 크리처 1명은 슬라임(1/1)으로 변신."}
+    ]
+  });
+  C.push({
+    id: 'g_goblin_megaphone', name: '고블린 확성기', attr: 'G', type: 'spell', rarity: 'common', spellCat: '강화', castMode: '즉시', pack: 'G4',
+    spellCats: ["강화", "자원"],
+    lore: "요란한 나팔 소리만으로도 고블린은 몰려온다. 소리가 클수록 아군의 기세도 함께 올라간다.",
+    lv: [
+      {"cost": 2, "target": "none", "eff": [{"op": "summonToken", "token": "tok_goblin", "count": 1}, {"op": "buffAllAlly", "atk": 1, "hp": 0}], "text": "빈 칸에 고블린(1/1) 1명 소환. 내 크리처 모두 공격력 +1."},
+      {"cost": 3, "target": "none", "eff": [{"op": "summonToken", "token": "tok_goblin", "count": 2}, {"op": "buffAllAlly", "atk": 1, "hp": 0}], "text": "빈 칸에 고블린(1/1) 2명 소환. 내 크리처 모두 공격력 +1."},
+      {"cost": 4, "target": "none", "eff": [{"op": "summonToken", "token": "tok_goblin", "count": 2}, {"op": "buffAllAlly", "atk": 1, "hp": 1}], "text": "빈 칸에 고블린(1/1) 2명 소환. 내 크리처 모두 +1/+1."}
+    ]
+  });
+  C.push({
+    id: 'g_mercenary_warlord', name: '황금 용병단장', attr: 'G', type: 'creature', rarity: 'hero', pack: 'V88',
+    lore: "황금 용병단장이 검을 들면 단원 모두가 앞장선다. 그가 벌어 오는 금화는 늘 단원들의 몫까지 함께 늘어난다.",
+    lv: [
+      {"cost": 4, "atk": 4, "hp": 6, "def": 0, "kw": ["rush"], "attackBuff": {"atk": 1}, "entry": [{"op": "addRes", "attr": "G", "v": 1}, {"op": "buffAllAlly", "atk": 1, "hp": 0}], "text": "속공. 등장: 골드 +1, 내 크리처 모두 공격력 +1. 공격할 때마다 다른 아군 크리처 공격력 +1."},
+      {"cost": 5, "atk": 6, "hp": 8, "def": 1, "kw": ["rush"], "attackBuff": {"atk": 1, "hp": 1}, "entry": [{"op": "addRes", "attr": "G", "v": 2}, {"op": "buffAllAlly", "atk": 1, "hp": 1}], "text": "속공. 등장: 골드 +2, 내 크리처 모두 +1/+1. 공격할 때마다 다른 아군 크리처 +1/+1."},
+      {"cost": 6, "atk": 8, "hp": 11, "def": 1, "kw": ["rush", "pierce"], "attackBuff": {"atk": 1, "hp": 1}, "turnRes": {"attr": "G", "v": 1}, "entry": [{"op": "addRes", "attr": "G", "v": 2}, {"op": "buffAllAlly", "atk": 2, "hp": 1}], "text": "속공, 관통. 등장: 골드 +2, 내 크리처 모두 +2/+1. 매 내 턴 시작 시 골드 +1. 공격할 때마다 다른 아군 크리처 +1/+1."}
+    ]
+  });
+  C.push({
+    id: 'g_karu_caravan_master', name: '카루 대상단장', attr: 'G', type: 'creature', rarity: 'legend', pack: 'V88',
+    lore: "카루 숲의 길을 아는 건 그뿐이다. 대상단이 지나간 자리마다 금화가 떨어진다.",
+    lv: [
+      {"cost": 3, "atk": 3, "hp": 5, "def": 0, "kw": [], "turnRes": {"attr": "G", "v": 1}, "spellTrigger": {"res": 1}, "entry": [{"op": "addRes", "attr": "G", "v": 2}], "text": "등장: 골드 +2. 매 내 턴 시작 시 골드 +1. 내가 주문을 시전할 때마다 골드 +1."},
+      {"cost": 4, "atk": 4, "hp": 7, "def": 1, "kw": [], "turnRes": {"attr": "G", "v": 1}, "spellTrigger": {"res": 1}, "attackBuff": {"atk": 1}, "entry": [{"op": "addRes", "attr": "G", "v": 2}], "text": "등장: 골드 +2. 매 내 턴 시작 시 골드 +1. 내가 주문을 시전할 때마다 골드 +1. 공격할 때마다 다른 아군 크리처 공격력 +1."},
+      {"cost": 5, "atk": 6, "hp": 9, "def": 1, "kw": [], "turnRes": {"attr": "G", "v": 1}, "spellTrigger": {"res": 1}, "attackBuff": {"atk": 1, "hp": 1}, "entry": [{"op": "addRes", "attr": "G", "v": 3}], "text": "등장: 골드 +3. 매 내 턴 시작 시 골드 +1. 내가 주문을 시전할 때마다 골드 +1. 공격할 때마다 다른 아군 크리처 +1/+1."}
+    ]
+  });
+  C.push({
+    id: 'g_treasure_goblin_chief', name: '보물 고블린 두목', attr: 'G', type: 'creature', rarity: 'epic', pack: 'V88',
+    lore: "보물 두목은 소리 없이 기습한다. 그는 도망칠 때도, 쓰러질 때도 금화를 남긴다.",
+    lv: [
+      {"cost": 2, "atk": 2, "hp": 2, "def": 0, "kw": ["ambush"], "entry": [{"op": "summonToken", "token": "tok_goblin", "count": 1}], "death": [{"op": "addRes", "attr": "G", "v": 2}], "text": "매복. 등장: 빈 칸에 고블린(1/1) 1명 소환. 유언: 골드 +2."},
+      {"cost": 3, "atk": 3, "hp": 4, "def": 0, "kw": ["ambush"], "entry": [{"op": "summonToken", "token": "tok_goblin", "count": 1}, {"op": "addRes", "attr": "G", "v": 1}], "death": [{"op": "addRes", "attr": "G", "v": 2}], "text": "매복. 등장: 빈 칸에 고블린(1/1) 1명 소환, 골드 +1. 유언: 골드 +2."},
+      {"cost": 4, "atk": 4, "hp": 6, "def": 1, "kw": ["ambush"], "entry": [{"op": "summonToken", "token": "tok_goblin", "count": 2}, {"op": "addRes", "attr": "G", "v": 2}], "death": [{"op": "addRes", "attr": "G", "v": 3}], "text": "매복. 등장: 빈 칸에 고블린(1/1) 2명 소환, 골드 +2. 유언: 골드 +3."}
+    ]
+  });
+  C.push({
+    id: 'g_caravan_guard', name: '대상단 경비병', attr: 'G', type: 'creature', rarity: 'rare', pack: 'V88',
+    lore: "대상단의 마차가 무사히 목적지에 닿는 건 이 경비병들이 앞에 서 있기 때문이다.",
+    lv: [
+      {"cost": 2, "atk": 2, "hp": 3, "def": 0, "kw": ["guard"], "entry": [{"op": "addRes", "attr": "G", "v": 1}], "text": "수호. 등장: 골드 +1."},
+      {"cost": 3, "atk": 3, "hp": 5, "def": 0, "kw": ["guard"], "entry": [{"op": "addRes", "attr": "G", "v": 1}], "death": [{"op": "addRes", "attr": "G", "v": 1}], "text": "수호. 등장: 골드 +1. 유언: 골드 +1."},
+      {"cost": 4, "atk": 4, "hp": 7, "def": 1, "kw": ["guard"], "entry": [{"op": "addRes", "attr": "G", "v": 2}], "death": [{"op": "addRes", "attr": "G", "v": 1}], "text": "수호. 등장: 골드 +2. 유언: 골드 +1."}
+    ]
+  });
+  C.push({
+    id: 'g_mercenary_contract', name: '용병 계약서', attr: 'G', type: 'spell', rarity: 'rare', spellCat: '강화', castMode: '즉시', pack: 'V88',
+    spellCats: ["자원", "강화"],
+    lore: "서명 한 번이면 든든한 방패가 내 편이 된다. 계약서에는 늘 활기찬 경비병이 대기해 둔다.",
+    lv: [
+      {"cost": 2, "target": "none", "eff": [{"op": "addRes", "attr": "G", "v": 1}, {"op": "summonToken", "token": "tok_guard2", "count": 1}], "text": "골드 +1. 빈 칸에 경비병(2/2, 수호) 1명 소환."},
+      {"cost": 3, "target": "none", "eff": [{"op": "addRes", "attr": "G", "v": 2}, {"op": "summonToken", "token": "tok_guard2", "count": 1}], "text": "골드 +2. 빈 칸에 경비병(2/2, 수호) 1명 소환."},
+      {"cost": 4, "target": "none", "eff": [{"op": "addRes", "attr": "G", "v": 2}, {"op": "summonToken", "token": "tok_guard3", "count": 1}], "text": "골드 +2. 빈 칸에 황금 경비병(3/3, 수호) 1명 소환."}
+    ]
+  });
+  C.push({
+    id: 'g_goblin_errand', name: '고블린 심부름꾼', attr: 'G', type: 'creature', rarity: 'common', pack: 'V88',
+    lore: "고블린은 심부름보다 금화를 더 좋아한다. 그래도 부탁하면 늘 금화 한 닢을 들고 온다.",
+    lv: [
+      {"cost": 1, "atk": 1, "hp": 2, "def": 0, "kw": [], "entry": [{"op": "addRes", "attr": "G", "v": 1}], "death": [{"op": "addRes", "attr": "G", "v": 1}], "text": "등장: 골드 +1. 유언: 골드 +1."},
+      {"cost": 2, "atk": 2, "hp": 3, "def": 0, "kw": [], "entry": [{"op": "addRes", "attr": "G", "v": 1}], "death": [{"op": "addRes", "attr": "G", "v": 1}], "text": "등장: 골드 +1. 유언: 골드 +1."},
+      {"cost": 3, "atk": 3, "hp": 4, "def": 0, "kw": [], "entry": [{"op": "addRes", "attr": "G", "v": 1}], "death": [{"op": "addRes", "attr": "G", "v": 2}], "text": "등장: 골드 +1. 유언: 골드 +2."}
+    ]
+  });
+  // --- 마나(M) — 성좌의 대마도사 · 이멘마하 검무관 · 수정 거신 · 별빛 예언자 · 룬 방패기사 · 마나 샘의 치유사 · 마력 수렴 · 별빛 나방 · 마나 방울 · 마법 고양이 ---
+  C.push({
+    id: 'm_astral_archmage', name: '성좌의 대마도사', attr: 'M', type: 'creature', rarity: 'hero', pack: 'V88',
+    fieldAura: 'storm_sea',
+    lore: "그는 하늘의 별자리를 읽고, 성좌가 그리는 길을 따라 별을 떨어뜨린다. 그가 지팡이를 든 동안 하늘에는 폭풍이 머문다.",
+    lv: [
+      {"cost": 5, "atk": 4, "hp": 7, "def": 0, "kw": ["mres:1"], "turnRes": {"attr": "M", "v": 1}, "spellTrigger": {"dmgRandom": 2}, "entry": [{"op": "addRes", "attr": "M", "v": 2}, {"op": "recallRandom", "n": 1}], "text": "마법 내성 1. 등장: 마나 +2, 내 묘지에서 무작위 카드 1장을 손패로. 매 내 턴 시작 시 마나 +1. 내가 주문을 시전할 때마다 무작위 적 크리처 1명에게 2 피해. 3턴간 ⚡ 폭풍의 해역 — 매 턴 시작 시 모든 크리처에게 1 피해."},
+      {"cost": 6, "atk": 6, "hp": 9, "def": 0, "kw": ["mres:2"], "turnRes": {"attr": "M", "v": 1}, "spellTrigger": {"dmgRandom": 2}, "entry": [{"op": "addRes", "attr": "M", "v": 2}, {"op": "recallRandom", "n": 1}], "text": "마법 내성 2. 등장: 마나 +2, 내 묘지에서 무작위 카드 1장을 손패로. 매 내 턴 시작 시 마나 +1. 내가 주문을 시전할 때마다 무작위 적 크리처 1명에게 2 피해. 3턴간 ⚡ 폭풍의 해역 — 매 턴 시작 시 모든 크리처에게 1 피해."},
+      {"cost": 7, "atk": 8, "hp": 12, "def": 1, "kw": ["mres:2"], "turnRes": {"attr": "M", "v": 2}, "spellTrigger": {"dmgRandom": 2}, "entry": [{"op": "addRes", "attr": "M", "v": 3}, {"op": "recallRandom", "n": 2}, {"op": "dmgRandomEnemy", "v": 2, "n": 1}], "text": "마법 내성 2. 등장: 마나 +3, 내 묘지에서 무작위 카드 2장을 손패로, 무작위 적 크리처 1명에게 2 피해. 매 내 턴 시작 시 마나 +2. 내가 주문을 시전할 때마다 무작위 적 크리처 1명에게 2 피해. 3턴간 ⚡ 폭풍의 해역 — 매 턴 시작 시 모든 크리처에게 1 피해."}
+    ]
+  });
+  C.push({
+    id: 'm_imen_swordmaster', name: '이멘마하 검무관', attr: 'M', type: 'creature', rarity: 'legend', pack: 'V88',
+    lore: "검무관은 궁정의 그림자처럼 조용히 다가온다. 칼춤이 시작되면 아군의 검도 함께 춤춘다.",
+    lv: [
+      {"cost": 3, "atk": 4, "hp": 4, "def": 0, "kw": ["ambush", "rush"], "attackBuff": {"atk": 1}, "entry": [{"op": "addRes", "attr": "M", "v": 1}], "text": "매복, 속공. 등장: 마나 +1. 공격할 때마다 다른 아군 크리처 공격력 +1."},
+      {"cost": 4, "atk": 5, "hp": 6, "def": 0, "kw": ["ambush", "rush"], "attackBuff": {"atk": 1, "hp": 1}, "entry": [{"op": "addRes", "attr": "M", "v": 1}, {"op": "dmgRandomEnemy", "v": 2, "n": 1}], "text": "매복, 속공. 등장: 마나 +1, 무작위 적 크리처 1명에게 2 피해. 공격할 때마다 다른 아군 크리처 +1/+1."},
+      {"cost": 5, "atk": 7, "hp": 8, "def": 1, "kw": ["ambush", "rush", "pierce"], "attackBuff": {"atk": 1, "hp": 1}, "entry": [{"op": "addRes", "attr": "M", "v": 2}, {"op": "dmgRandomEnemy", "v": 2, "n": 2}], "text": "매복, 속공, 관통. 등장: 마나 +2, 무작위 적 크리처 2명에게 2 피해. 공격할 때마다 다른 아군 크리처 +1/+1."}
+    ]
+  });
+  C.push({
+    id: 'm_crystal_colossus', name: '수정 거신', attr: 'M', type: 'creature', rarity: 'legend', pack: 'V88',
+    lore: "수정 거신은 세월을 견디며 더 단단해진다. 그 껍질에 부딪힌 자는 푸른 파편에 베인다.",
+    lv: [
+      {"cost": 4, "atk": 2, "hp": 8, "def": 1, "kw": ["guard", "mres:1"], "turnDefGrow": 1, "thorns": 1, "text": "수호, 마법 내성 1. 매 내 턴 시작 시 방어 +1. 공격받을 때마다 공격한 적에게 1 피해."},
+      {"cost": 5, "atk": 3, "hp": 11, "def": 2, "kw": ["guard", "mres:1"], "turnDefGrow": 1, "thorns": 2, "text": "수호, 마법 내성 1. 매 내 턴 시작 시 방어 +1. 공격받을 때마다 공격한 적에게 2 피해."},
+      {"cost": 6, "atk": 4, "hp": 14, "def": 2, "kw": ["guard", "mres:2"], "turnDefGrow": 1, "thorns": 2, "turnRes": {"attr": "M", "v": 1}, "text": "수호, 마법 내성 2. 매 내 턴 시작 시 방어 +1, 마나 +1. 공격받을 때마다 공격한 적에게 2 피해."}
+    ]
+  });
+  C.push({
+    id: 'm_star_oracle', name: '별빛 예언자', attr: 'M', type: 'creature', rarity: 'epic', pack: 'V88',
+    lore: "예언자가 구슬을 만질 때마다 별이 한 알씩 적진에 떨어진다. 그녀가 주문을 읊을 때면 별이 더 자주 떨어진다.",
+    lv: [
+      {"cost": 3, "atk": 2, "hp": 5, "def": 0, "kw": [], "spellTrigger": {"res": 1, "dmgRandom": 1}, "entry": [{"op": "addRes", "attr": "M", "v": 1}], "text": "등장: 마나 +1. 내가 주문을 시전할 때마다 마나 +1, 무작위 적 크리처 1명에게 1 피해."},
+      {"cost": 4, "atk": 3, "hp": 7, "def": 1, "kw": [], "turnRes": {"attr": "M", "v": 1}, "spellTrigger": {"res": 1, "dmgRandom": 1}, "entry": [{"op": "addRes", "attr": "M", "v": 1}], "text": "등장: 마나 +1. 매 내 턴 시작 시 마나 +1. 내가 주문을 시전할 때마다 마나 +1, 무작위 적 크리처 1명에게 1 피해."},
+      {"cost": 5, "atk": 4, "hp": 9, "def": 1, "kw": ["mres:1"], "turnRes": {"attr": "M", "v": 1}, "spellTrigger": {"res": 1, "dmgRandom": 2}, "entry": [{"op": "addRes", "attr": "M", "v": 2}], "text": "마법 내성 1. 등장: 마나 +2. 매 내 턴 시작 시 마나 +1. 내가 주문을 시전할 때마다 마나 +1, 무작위 적 크리처 1명에게 2 피해."}
+    ]
+  });
+  C.push({
+    id: 'm_rune_aegis_knight', name: '룬 방패기사', attr: 'M', type: 'creature', rarity: 'epic', pack: 'V88',
+    lore: "룬 방패가 빛나는 동안 그 뒤의 아군은 안전하다. 방패의 룬이 마력을 빨아들여 기사를 지킨다.",
+    lv: [
+      {"cost": 3, "atk": 2, "hp": 6, "def": 1, "kw": ["guard"], "entry": [{"op": "addRes", "attr": "M", "v": 1}], "text": "수호. 등장: 마나 +1."},
+      {"cost": 4, "atk": 3, "hp": 8, "def": 1, "kw": ["guard", "mres:1"], "entry": [{"op": "addRes", "attr": "M", "v": 1}, {"op": "healHero", "v": 2}], "text": "수호, 마법 내성 1. 등장: 마나 +1, 내 영웅 2 회복."},
+      {"cost": 5, "atk": 4, "hp": 10, "def": 2, "kw": ["guard", "mres:1"], "turnDefGrow": 1, "entry": [{"op": "addRes", "attr": "M", "v": 2}, {"op": "healHero", "v": 3}], "text": "수호, 마법 내성 1. 등장: 마나 +2, 내 영웅 3 회복. 매 내 턴 시작 시 방어 +1."}
+    ]
+  });
+  C.push({
+    id: 'm_manawell_healer', name: '마나 샘의 치유사', attr: 'M', type: 'creature', rarity: 'epic', pack: 'V88',
+    lore: "마나 샘의 물 한 모금이면 상처가 아문다. 치유된 자의 몸에는 샘의 마력이 한 겹 둘러진다.",
+    lv: [
+      {"cost": 3, "atk": 1, "hp": 5, "def": 0, "kw": [], "healBuff": {"atk": 1}, "entry": [{"op": "healAllAllyCreatures", "v": 1}, {"op": "healHero", "v": 2}], "text": "등장: 내 크리처 모두 1 회복, 내 영웅 2 회복. 내 크리처가 회복될 때마다 공격력 +1."},
+      {"cost": 4, "atk": 2, "hp": 7, "def": 1, "kw": [], "healBuff": {"atk": 1, "hp": 1}, "entry": [{"op": "healAllAllyCreatures", "v": 1}, {"op": "healHero", "v": 3}], "text": "등장: 내 크리처 모두 1 회복, 내 영웅 3 회복. 내 크리처가 회복될 때마다 +1/+1."},
+      {"cost": 5, "atk": 3, "hp": 9, "def": 1, "kw": ["mres:1"], "turnHealAllAlly": 1, "healBuff": {"atk": 1, "hp": 1}, "entry": [{"op": "healAllAllyCreatures", "v": 2}, {"op": "healHero", "v": 4}], "text": "마법 내성 1. 등장: 내 크리처 모두 2 회복, 내 영웅 4 회복. 매 내 턴 시작 시 내 크리처 모두 1 회복. 내 크리처가 회복될 때마다 +1/+1."}
+    ]
+  });
+  C.push({
+    id: 'm_mana_convergence', name: '마력 수렴', attr: 'M', type: 'spell', rarity: 'rare', spellCat: '마법', castMode: '즉시', pack: 'V88',
+    spellCats: ["자원", "강화"],
+    lore: "흩어진 마력을 한곳에 모으면 더 큰 힘이 된다. 수렴한 마나는 다음 턴에도 사라지지 않는다.",
+    lv: [
+      {"cost": 1, "target": "none", "eff": [{"op": "addRes", "attr": "M", "v": 2}, {"op": "nextTurnRes", "attr": "M", "v": 1}], "text": "마나 +2. 다음 턴 시작 시 마나 +1."},
+      {"cost": 2, "target": "none", "eff": [{"op": "addRes", "attr": "M", "v": 3}, {"op": "nextTurnRes", "attr": "M", "v": 1}], "text": "마나 +3. 다음 턴 시작 시 마나 +1."},
+      {"cost": 3, "target": "none", "eff": [{"op": "addRes", "attr": "M", "v": 4}, {"op": "nextTurnRes", "attr": "M", "v": 2}], "text": "마나 +4. 다음 턴 시작 시 마나 +2."}
+    ]
+  });
+  C.push({
+    id: 'm_starlight_moth', name: '별빛 나방', attr: 'M', type: 'creature', rarity: 'rare', pack: 'V88',
+    lore: "별빛 나방은 빛을 따라다니며 마력을 모은다. 날아간 자리에는 늘 푸른 가루가 남는다.",
+    lv: [
+      {"cost": 1, "atk": 1, "hp": 2, "def": 0, "kw": ["mres:1"], "entry": [{"op": "addRes", "attr": "M", "v": 1}], "text": "마법 내성 1. 등장: 마나 +1."},
+      {"cost": 2, "atk": 2, "hp": 3, "def": 0, "kw": ["mres:1"], "turnRes": {"attr": "M", "v": 1}, "entry": [{"op": "addRes", "attr": "M", "v": 1}], "text": "마법 내성 1. 등장: 마나 +1. 매 내 턴 시작 시 마나 +1."},
+      {"cost": 3, "atk": 3, "hp": 4, "def": 0, "kw": ["mres:1"], "turnRes": {"attr": "M", "v": 1}, "entry": [{"op": "addRes", "attr": "M", "v": 2}], "death": [{"op": "addRes", "attr": "M", "v": 1}], "text": "마법 내성 1. 등장: 마나 +2. 매 내 턴 시작 시 마나 +1. 유언: 마나 +1."}
+    ]
+  });
+  C.push({
+    id: 'm_mana_drop_sprite', name: '마나 방울', attr: 'M', type: 'creature', rarity: 'common', pack: 'V88',
+    lore: "마나 방울은 작아도 제 몫을 한다. 톡 하고 터지는 순간 마력 한 방울이 샘으로 돌아간다.",
+    lv: [
+      {"cost": 1, "atk": 1, "hp": 1, "def": 0, "kw": [], "death": [{"op": "addRes", "attr": "M", "v": 1}], "text": "유언: 마나 +1."},
+      {"cost": 2, "atk": 1, "hp": 2, "def": 0, "kw": [], "entry": [{"op": "addRes", "attr": "M", "v": 1}], "text": "등장: 마나 +1."},
+      {"cost": 3, "atk": 2, "hp": 3, "def": 0, "kw": [], "entry": [{"op": "addRes", "attr": "M", "v": 1}], "death": [{"op": "addRes", "attr": "M", "v": 1}], "text": "등장: 마나 +1. 유언: 마나 +1."}
+    ]
+  });
+  C.push({
+    id: 'm_arcane_cat', name: '마법 고양이', attr: 'M', type: 'creature', rarity: 'common', pack: 'V88',
+    lore: "마법 고양이는 주문 냄새를 맡는다. 누군가 주문을 읊으면 슬그머니 다가와 마력을 받아 간다.",
+    lv: [
+      {"cost": 1, "atk": 1, "hp": 2, "def": 0, "kw": [], "spellTrigger": {"res": 1}, "text": "내가 주문을 시전할 때마다 마나 +1."},
+      {"cost": 2, "atk": 2, "hp": 3, "def": 0, "kw": [], "spellTrigger": {"res": 1}, "text": "내가 주문을 시전할 때마다 마나 +1."},
+      {"cost": 3, "atk": 3, "hp": 4, "def": 0, "kw": [], "spellTrigger": {"res": 2}, "entry": [{"op": "addRes", "attr": "M", "v": 1}], "text": "등장: 마나 +1. 내가 주문을 시전할 때마다 마나 +2."}
+    ]
+  });
+  // --- 빛(L) — 성광의 세라핌 · 서약의 성기사 · 빛의 심판관 · 신전 수호기사 · 태양의 여사제 · 성광의 종지기 · 축복의 의식 · 신전 시종 · 마을 민병대 · 촛불 정령 ---
+  C.push({
+    id: 'l_radiant_seraph', name: '성광의 세라핌', attr: 'L', type: 'creature', rarity: 'hero', pack: 'V88',
+    fieldAura: 'holy_ward',
+    lore: "성광의 세라핌이 날개를 펼치면 전장에 새벽이 내려앉는다. 그 빛 아래에서 아군의 무기는 꺾이지 않는다.",
+    lv: [
+      {"cost": 5, "atk": 4, "hp": 8, "def": 1, "kw": ["guard", "mres:1"], "turnRes": {"attr": "L", "v": 1}, "entry": [{"op": "healHero", "v": 3}, {"op": "buffAllAlly", "atk": 1, "hp": 0}], "text": "수호, 마법 내성 1. 등장: 내 영웅 3 회복, 내 크리처 모두 공격력 +1. 매 내 턴 시작 시 빛 +1. 3턴간 ✨ 성광의 결계 — 매 턴 시작 시 내 크리처 모두 1 회복."},
+      {"cost": 6, "atk": 6, "hp": 11, "def": 1, "kw": ["guard", "mres:2"], "turnRes": {"attr": "L", "v": 1}, "entry": [{"op": "healHero", "v": 4}, {"op": "buffAllAlly", "atk": 1, "hp": 1}], "text": "수호, 마법 내성 2. 등장: 내 영웅 4 회복, 내 크리처 모두 +1/+1. 매 내 턴 시작 시 빛 +1. 3턴간 ✨ 성광의 결계 — 매 턴 시작 시 내 크리처 모두 1 회복."},
+      {"cost": 7, "atk": 8, "hp": 14, "def": 2, "kw": ["guard", "mres:2"], "turnRes": {"attr": "L", "v": 2}, "entry": [{"op": "healHero", "v": 5}, {"op": "buffAllAlly", "atk": 2, "hp": 1}], "text": "수호, 마법 내성 2. 등장: 내 영웅 5 회복, 내 크리처 모두 +2/+1. 매 내 턴 시작 시 빛 +2. 3턴간 ✨ 성광의 결계 — 매 턴 시작 시 내 크리처 모두 1 회복."}
+    ]
+  });
+  C.push({
+    id: 'l_oath_paladin', name: '서약의 성기사', attr: 'L', type: 'creature', rarity: 'legend', pack: 'V88',
+    lore: "서약을 새긴 방패는 결코 부서지지 않는다. 그가 앞에 선 동안 아군의 갑옷은 점점 단단해진다.",
+    lv: [
+      {"cost": 4, "atk": 4, "hp": 6, "def": 1, "kw": ["guard"], "turnDefGrow": 1, "entry": [{"op": "buffAllAlly", "atk": 1, "hp": 1}, {"op": "healHero", "v": 2}], "text": "수호. 등장: 내 크리처 모두 +1/+1, 내 영웅 2 회복. 매 내 턴 시작 시 방어 +1."},
+      {"cost": 5, "atk": 6, "hp": 9, "def": 1, "kw": ["guard", "mres:1"], "turnDefGrow": 1, "entry": [{"op": "buffAllAlly", "atk": 1, "hp": 1}, {"op": "healHero", "v": 3}], "text": "수호, 마법 내성 1. 등장: 내 크리처 모두 +1/+1, 내 영웅 3 회복. 매 내 턴 시작 시 방어 +1."},
+      {"cost": 6, "atk": 8, "hp": 12, "def": 2, "kw": ["guard", "mres:1"], "turnDefGrow": 1, "thorns": 2, "entry": [{"op": "buffAllAlly", "atk": 2, "hp": 2}, {"op": "healHero", "v": 4}], "text": "수호, 마법 내성 1. 등장: 내 크리처 모두 +2/+2, 내 영웅 4 회복. 매 내 턴 시작 시 방어 +1. 공격받을 때마다 공격한 적에게 2 피해."}
+    ]
+  });
+  C.push({
+    id: 'l_light_arbiter', name: '빛의 심판관', attr: 'L', type: 'creature', rarity: 'legend', pack: 'V88',
+    lore: "심판관은 소리 없이 다가온다. 저울이 기울면 빛이 곧 형벌이 된다.",
+    lv: [
+      {"cost": 4, "atk": 5, "hp": 5, "def": 0, "kw": ["ambush", "pierce"], "turnRes": {"attr": "L", "v": 1}, "entry": [{"op": "dmgRandomEnemy", "v": 2, "n": 1}], "text": "매복, 관통. 등장: 무작위 적 크리처 1명에게 2 피해. 매 내 턴 시작 시 빛 +1."},
+      {"cost": 5, "atk": 7, "hp": 7, "def": 1, "kw": ["ambush", "pierce"], "turnRes": {"attr": "L", "v": 1}, "entry": [{"op": "dmgRandomEnemy", "v": 2, "n": 2}], "text": "매복, 관통. 등장: 무작위 적 크리처 2명에게 2 피해. 매 내 턴 시작 시 빛 +1."},
+      {"cost": 6, "atk": 9, "hp": 9, "def": 1, "kw": ["ambush", "pierce", "mres:1"], "turnRes": {"attr": "L", "v": 2}, "entry": [{"op": "dmgAllEnemy", "v": 2}], "text": "매복, 관통, 마법 내성 1. 등장: 모든 적 크리처에게 2 피해. 매 내 턴 시작 시 빛 +2."}
+    ]
+  });
+  C.push({
+    id: 'l_temple_warden', name: '신전 수호기사', attr: 'L', type: 'creature', rarity: 'epic', pack: 'V88',
+    lore: "신전의 문턱을 넘으려면 수호기사의 방패를 먼저 넘어야 한다. 방패에 닿은 자는 빛의 가시에 찔린다.",
+    lv: [
+      {"cost": 3, "atk": 3, "hp": 5, "def": 0, "kw": ["guard"], "thorns": 1, "text": "수호. 공격받을 때마다 공격한 적에게 1 피해."},
+      {"cost": 4, "atk": 4, "hp": 7, "def": 1, "kw": ["guard"], "thorns": 1, "entry": [{"op": "healHero", "v": 2}], "text": "수호. 등장: 내 영웅 2 회복. 공격받을 때마다 공격한 적에게 1 피해."},
+      {"cost": 5, "atk": 5, "hp": 10, "def": 1, "kw": ["guard", "mres:1"], "thorns": 2, "entry": [{"op": "healHero", "v": 2}], "text": "수호, 마법 내성 1. 등장: 내 영웅 2 회복. 공격받을 때마다 공격한 적에게 2 피해."}
+    ]
+  });
+  C.push({
+    id: 'l_sun_priestess', name: '태양의 여사제', attr: 'L', type: 'creature', rarity: 'epic', pack: 'V88',
+    lore: "태양의 여사제가 기도하면 구름 한 점 없는 햇빛이 내려온다. 그 빛은 아군의 상처를 어루만진다.",
+    lv: [
+      {"cost": 3, "atk": 2, "hp": 4, "def": 0, "kw": [], "turnRes": {"attr": "L", "v": 1}, "entry": [{"op": "healHero", "v": 3}, {"op": "healAllAllyCreatures", "v": 1}], "text": "등장: 내 영웅 3 회복, 내 크리처 모두 1 회복. 매 내 턴 시작 시 빛 +1."},
+      {"cost": 4, "atk": 3, "hp": 6, "def": 1, "kw": [], "turnRes": {"attr": "L", "v": 1}, "entry": [{"op": "healHero", "v": 4}, {"op": "healAllAllyCreatures", "v": 1}], "text": "등장: 내 영웅 4 회복, 내 크리처 모두 1 회복. 매 내 턴 시작 시 빛 +1."},
+      {"cost": 5, "atk": 4, "hp": 8, "def": 1, "kw": ["mres:1"], "turnRes": {"attr": "L", "v": 1}, "turnHealAllAlly": 1, "entry": [{"op": "healHero", "v": 5}, {"op": "healAllAllyCreatures", "v": 2}], "text": "마법 내성 1. 등장: 내 영웅 5 회복, 내 크리처 모두 2 회복. 매 내 턴 시작 시 빛 +1. 매 내 턴 시작 시 내 크리처 모두 1 회복."}
+    ]
+  });
+  C.push({
+    id: 'l_bell_keeper', name: '성광의 종지기', attr: 'L', type: 'creature', rarity: 'epic', pack: 'V88',
+    lore: "종이 한 번 울릴 때마다 성광이 한 겹씩 번진다. 종소리를 들은 아군은 상처가 아물고 기운을 얻는다.",
+    lv: [
+      {"cost": 2, "atk": 1, "hp": 4, "def": 0, "kw": ["guard"], "spellTrigger": {"res": 1}, "text": "수호. 내가 주문을 시전할 때마다 빛 +1."},
+      {"cost": 3, "atk": 2, "hp": 6, "def": 0, "kw": ["guard"], "spellTrigger": {"res": 1}, "turnHealAllAlly": 1, "text": "수호. 내가 주문을 시전할 때마다 빛 +1. 매 내 턴 시작 시 내 크리처 모두 1 회복."},
+      {"cost": 4, "atk": 3, "hp": 8, "def": 1, "kw": ["guard"], "spellTrigger": {"res": 2}, "turnHealAllAlly": 1, "text": "수호. 내가 주문을 시전할 때마다 빛 +2. 매 내 턴 시작 시 내 크리처 모두 1 회복."}
+    ]
+  });
+  C.push({
+    id: 'l_blessing_ritual', name: '축복의 의식', attr: 'L', type: 'spell', rarity: 'rare', spellCat: '강화', castMode: '즉시', pack: 'V88',
+    spellCats: ["회복", "강화"],
+    lore: "촛불이 모이면 축복이 내려온다. 의식이 끝난 자리에는 상처뿐 아니라 용기까지 남는다.",
+    lv: [
+      {"cost": 2, "target": "none", "eff": [{"op": "healHero", "v": 3}, {"op": "healAllAllyCreatures", "v": 1}], "text": "내 영웅 3 회복. 내 크리처 모두 1 회복."},
+      {"cost": 3, "target": "none", "eff": [{"op": "healHero", "v": 4}, {"op": "healAllAllyCreatures", "v": 1}, {"op": "buffAllAlly", "atk": 1, "hp": 0}], "text": "내 영웅 4 회복. 내 크리처 모두 1 회복, 공격력 +1."},
+      {"cost": 4, "target": "none", "eff": [{"op": "healHero", "v": 5}, {"op": "healAllAllyCreatures", "v": 2}, {"op": "buffAllAlly", "atk": 1, "hp": 1}], "text": "내 영웅 5 회복. 내 크리처 모두 2 회복, +1/+1."}
+    ]
+  });
+  C.push({
+    id: 'l_shrine_acolyte', name: '신전 시종', attr: 'L', type: 'creature', rarity: 'rare', pack: 'V88',
+    lore: "시종의 촛불은 작지만 꺼지지 않는다. 그가 지나간 자리에는 늘 빛이 한 줌 남는다.",
+    lv: [
+      {"cost": 2, "atk": 1, "hp": 3, "def": 0, "kw": [], "entry": [{"op": "healHero", "v": 2}], "death": [{"op": "addRes", "attr": "L", "v": 1}], "text": "등장: 내 영웅 2 회복. 유언: 빛 +1."},
+      {"cost": 3, "atk": 2, "hp": 5, "def": 0, "kw": [], "entry": [{"op": "healHero", "v": 2}], "death": [{"op": "addRes", "attr": "L", "v": 1}], "text": "등장: 내 영웅 2 회복. 유언: 빛 +1."},
+      {"cost": 4, "atk": 3, "hp": 7, "def": 1, "kw": [], "entry": [{"op": "healHero", "v": 3}], "death": [{"op": "addRes", "attr": "L", "v": 2}], "text": "등장: 내 영웅 3 회복. 유언: 빛 +2."}
+    ]
+  });
+  C.push({
+    id: 'l_town_militia', name: '마을 민병대', attr: 'L', type: 'creature', rarity: 'common', pack: 'V88',
+    lore: "마을을 지키는 건 영웅만이 아니다. 낫과 쇠스랑을 든 이들이 해 질 녘 마을 입구에 선다.",
+    lv: [
+      {"cost": 1, "atk": 1, "hp": 2, "def": 0, "kw": [], "text": "—"},
+      {"cost": 2, "atk": 2, "hp": 3, "def": 0, "kw": [], "entry": [{"op": "healHero", "v": 1}], "text": "등장: 내 영웅 1 회복."},
+      {"cost": 3, "atk": 3, "hp": 5, "def": 0, "kw": [], "entry": [{"op": "healHero", "v": 2}], "text": "등장: 내 영웅 2 회복."}
+    ]
+  });
+  C.push({
+    id: 'l_candle_wisp', name: '촛불 정령', attr: 'L', type: 'creature', rarity: 'common', pack: 'V88',
+    lore: "작은 촛불 정령은 스러질 때도 빛을 남긴다. 그 빛이 다음 촛불을 밝힌다.",
+    lv: [
+      {"cost": 1, "atk": 1, "hp": 1, "def": 0, "kw": [], "death": [{"op": "addRes", "attr": "L", "v": 1}], "text": "유언: 빛 +1."},
+      {"cost": 2, "atk": 2, "hp": 1, "def": 0, "kw": [], "entry": [{"op": "healHero", "v": 1}], "death": [{"op": "addRes", "attr": "L", "v": 1}], "text": "등장: 내 영웅 1 회복. 유언: 빛 +1."},
+      {"cost": 3, "atk": 2, "hp": 2, "def": 0, "kw": [], "entry": [{"op": "healHero", "v": 1}], "death": [{"op": "addRes", "attr": "L", "v": 2}], "text": "등장: 내 영웅 1 회복. 유언: 빛 +2."}
+    ]
+  });
+  // --- 어둠(D) — 마녀:젠 · 견습마녀:슈슈 · 무덤 누르기 · 기억제거 광선 · 불사의 토템 건설 · 고대의 저주 · 죽음의 복수 · 불운의 숫자 · 죽음의 파도 · 노화 ---
+  C.push({
+    id: 'd_witch_jen', name: '마녀:젠', attr: 'D', type: 'creature', rarity: 'epic', pack: 'WNB',
+    lore: "젠의 온실에서 자란 독버섯은 적을 시들게 하고, 같은 온실의 약초는 아군을 되살린다.",
+    lv: [
+      {"cost": 3, "atk": 2, "hp": 4, "def": 0, "kw": [], "turnHealAllAlly": 1, "entry": [{"op": "poisonAllEnemy", "v": 1}], "text": "등장: 모든 적 크리처에게 독 1 부여. 매 내 턴 시작 시 내 크리처 모두 1 회복."},
+      {"cost": 4, "atk": 3, "hp": 6, "def": 1, "kw": [], "turnHealAllAlly": 1, "entry": [{"op": "poisonAllEnemy", "v": 2}], "text": "등장: 모든 적 크리처에게 독 2 부여. 매 내 턴 시작 시 내 크리처 모두 1 회복."},
+      {"cost": 5, "atk": 4, "hp": 8, "def": 1, "kw": ["mres:1"], "turnHealAllAlly": 1, "entry": [{"op": "poisonAllEnemy", "v": 2}, {"op": "addRes", "attr": "D", "v": 1}], "text": "마법 내성 1. 등장: 모든 적 크리처에게 독 2 부여, 어둠 +1. 매 내 턴 시작 시 내 크리처 모두 1 회복."}
+    ]
+  });
+  C.push({
+    id: 'd_apprentice_susu', name: '견습마녀:슈슈', attr: 'D', type: 'creature', rarity: 'epic', pack: 'WNB',
+    lore: "슈슈의 주문은 아직 서툴지만, 그녀가 마법을 한 번 읊을 때마다 별이 하나씩 적진으로 날아간다.",
+    lv: [
+      {"cost": 3, "atk": 2, "hp": 4, "def": 0, "kw": [], "spellTrigger": {"dmgRandom": 1}, "entry": [{"op": "dmgRandomEnemy", "v": 2, "n": 1}], "text": "등장: 무작위 적 크리처 1명에게 2 피해. 내가 주문을 시전할 때마다 무작위 적 크리처 1명에게 1 피해."},
+      {"cost": 4, "atk": 3, "hp": 6, "def": 1, "kw": [], "spellTrigger": {"dmgRandom": 2}, "entry": [{"op": "dmgRandomEnemy", "v": 2, "n": 1}], "text": "등장: 무작위 적 크리처 1명에게 2 피해. 내가 주문을 시전할 때마다 무작위 적 크리처 1명에게 2 피해."},
+      {"cost": 5, "atk": 4, "hp": 8, "def": 1, "kw": [], "spellTrigger": {"dmgRandom": 2}, "entry": [{"op": "dmgRandomEnemy", "v": 3, "n": 1}], "text": "등장: 무작위 적 크리처 1명에게 3 피해. 내가 주문을 시전할 때마다 무작위 적 크리처 1명에게 2 피해."}
+    ]
+  });
+  C.push({
+    id: 'd_grave_press', name: '무덤 누르기', attr: 'D', type: 'spell', rarity: 'epic', spellCat: '저주', castMode: '즉시', pack: 'G3',
+    spellCats: ["약화", "제거"],
+    lore: "무덤을 누르면 그 아래 묻힌 것들이 다시는 일어나지 못한다. 상대의 패도 그 무게를 견디지 못한다.",
+    lv: [
+      {"cost": 4, "target": "none", "eff": [{"op": "drainEnemyRes", "v": 1}, {"op": "discardRandomEnemy", "n": 1}], "text": "상대의 가장 많은 자원 -1. 상대 손패 1장을 무덤으로 보낸다."},
+      {"cost": 5, "target": "none", "eff": [{"op": "drainEnemyRes", "v": 1}, {"op": "discardRandomEnemy", "n": 1}, {"op": "dmgAllEnemy", "v": 1}], "text": "상대의 가장 많은 자원 -1. 상대 손패 1장을 무덤으로. 모든 적 크리처에게 1 피해."},
+      {"cost": 7, "target": "none", "eff": [{"op": "drainEnemyRes", "v": 2}, {"op": "discardRandomEnemy", "n": 2}, {"op": "dmgAllEnemy", "v": 2}], "text": "상대의 가장 많은 자원 -2. 상대 손패 2장을 무덤으로. 모든 적 크리처에게 2 피해."}
+    ]
+  });
+  C.push({
+    id: 'd_memory_erase_ray', name: '기억제거 광선', attr: 'D', type: 'spell', rarity: 'rare', spellCat: '약화', castMode: '지정', pack: 'G4',
+    spellCats: ["약화", "제거"],
+    lore: "기억을 지우면 기술도 사라진다. 광선에 꿰뚫린 적은 무엇을 하려 했는지조차 잊는다.",
+    lv: [
+      {"cost": 5, "target": "enemyCreature", "eff": [{"op": "silenceChosenEnemy"}, {"op": "dmgChosen", "v": 3}, {"op": "drainEnemyRes", "v": 1}], "text": "지정한 적 크리처 1명을 침묵시키고 3 피해. 상대의 가장 많은 자원 -1."},
+      {"cost": 6, "target": "enemyCreature", "eff": [{"op": "silenceChosenEnemy"}, {"op": "dmgChosen", "v": 4}, {"op": "drainEnemyRes", "v": 1}], "text": "지정한 적 크리처 1명을 침묵시키고 4 피해. 상대의 가장 많은 자원 -1."},
+      {"cost": 7, "target": "enemyCreature", "eff": [{"op": "silenceChosenEnemy"}, {"op": "dmgChosen", "v": 5}, {"op": "drainEnemyRes", "v": 2}, {"op": "addRes", "attr": "D", "v": 1}], "text": "지정한 적 크리처 1명을 침묵시키고 5 피해. 상대의 가장 많은 자원 -2. 어둠 +1."}
+    ]
+  });
+  C.push({
+    id: 'd_undying_totem', name: '불사의 토템 건설', attr: 'D', type: 'spell', rarity: 'rare', spellCat: '저주', castMode: '즉시', pack: 'G1',
+    spellCats: ["부활", "자원"],
+    lore: "토템이 서면 무덤은 더 이상 끝이 아니다. 한 번 묻힌 자도 다시 일어난다.",
+    lv: [
+      {"cost": 3, "target": "none", "eff": [{"op": "summonToken", "token": "tok_skeleton", "count": 1}, {"op": "reviveFromCemetery", "n": 1}], "text": "빈 칸에 해골(1/1) 1명 소환. 내 묘지에서 무작위 크리처 1명을 부활시킨다."},
+      {"cost": 4, "target": "none", "eff": [{"op": "summonToken", "token": "tok_skeleton", "count": 1}, {"op": "reviveFromCemetery", "n": 1}, {"op": "addRes", "attr": "D", "v": 1}], "text": "빈 칸에 해골(1/1) 1명 소환. 내 묘지에서 무작위 크리처 1명 부활. 어둠 +1."},
+      {"cost": 5, "target": "none", "eff": [{"op": "summonToken", "token": "tok_skeleton2", "count": 1}, {"op": "reviveFromCemetery", "n": 1}, {"op": "addRes", "attr": "D", "v": 1}], "text": "빈 칸에 해골(2/2) 1명 소환. 내 묘지에서 무작위 크리처 1명 부활. 어둠 +1."}
+    ]
+  });
+  C.push({
+    id: 'd_ancient_curse', name: '고대의 저주', attr: 'D', type: 'spell', rarity: 'rare', spellCat: '저주', castMode: '즉시', pack: 'G1',
+    spellCats: ["광역", "약화"],
+    lore: "잊힌 언어로 적힌 저주는 사라지지 않는다. 돌판이 빛나는 순간 적의 진영이 검게 물든다.",
+    lv: [
+      {"cost": 6, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 4}, {"op": "poisonAllEnemy", "v": 2}], "text": "모든 적 크리처에게 4 피해. 모든 적 크리처에게 독 2 부여."},
+      {"cost": 7, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 5}, {"op": "poisonAllEnemy", "v": 3}], "text": "모든 적 크리처에게 5 피해. 모든 적 크리처에게 독 3 부여."},
+      {"cost": 8, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 6}, {"op": "poisonAllEnemy", "v": 4}], "text": "모든 적 크리처에게 6 피해. 모든 적 크리처에게 독 4 부여."}
+    ]
+  });
+  C.push({
+    id: 'd_death_revenge', name: '죽음의 복수', attr: 'D', type: 'spell', rarity: 'rare', spellCat: '저주', castMode: '지정', pack: 'G3',
+    spellCats: ["제거", "약화"],
+    lore: "쓰러지는 자의 마지막 한숨이 적의 가장 강한 자를 함께 끌고 간다.",
+    lv: [
+      {"cost": 6, "target": "allyCreature", "eff": [{"op": "destroyChosenAlly"}, {"op": "destroyStrongestEnemy"}], "text": "지정한 아군 크리처 1명을 희생하여 가장 강한 적 크리처 1명을 파괴한다."},
+      {"cost": 8, "target": "allyCreature", "eff": [{"op": "destroyChosenAlly"}, {"op": "destroyStrongestEnemy"}, {"op": "dmgAllEnemy", "v": 2}], "text": "지정한 아군 크리처 1명을 희생하여 가장 강한 적 크리처 1명을 파괴하고, 모든 적 크리처에게 2 피해."},
+      {"cost": 9, "target": "allyCreature", "eff": [{"op": "destroyChosenAlly"}, {"op": "destroyStrongestEnemy"}, {"op": "dmgAllEnemy", "v": 3}, {"op": "addRes", "attr": "D", "v": 1}], "text": "지정한 아군 크리처 1명을 희생하여 가장 강한 적 크리처 1명을 파괴하고, 모든 적 크리처에게 3 피해. 어둠 +1."}
+    ]
+  });
+  C.push({
+    id: 'd_unlucky_number', name: '불운의 숫자', attr: 'D', type: 'spell', rarity: 'rare', spellCat: '저주', castMode: '즉시', pack: 'G3',
+    spellCats: ["제거"],
+    lore: "4는 이 세계에서 불운의 숫자다. 그 숫자가 겹치는 순간 재수 없는 일이 벌어진다.",
+    lv: [
+      {"cost": 2, "target": "none", "eff": [{"op": "destroyWeakRandomEnemy", "maxAtk": 4}], "text": "공격력 4 이하인 무작위 적 크리처 1명을 파괴한다."},
+      {"cost": 3, "target": "none", "eff": [{"op": "destroyWeakRandomEnemy", "maxAtk": 4}, {"op": "addRes", "attr": "D", "v": 1}], "text": "공격력 4 이하인 무작위 적 크리처 1명을 파괴한다. 어둠 +1."},
+      {"cost": 4, "target": "none", "eff": [{"op": "destroyWeakRandomEnemy", "maxAtk": 5}, {"op": "addRes", "attr": "D", "v": 1}], "text": "공격력 5 이하인 무작위 적 크리처 1명을 파괴한다. 어둠 +1."}
+    ]
+  });
+  C.push({
+    id: 'd_death_wave', name: '죽음의 파도', attr: 'D', type: 'spell', rarity: 'common', spellCat: '마법', castMode: '지정', pack: 'G4',
+    spellCats: ["공격", "광역"],
+    lore: "죽음의 파도는 한 번 밀려오면 멈추지 않는다. 파도에 휩쓸린 자리에는 어둠만 남는다.",
+    lv: [
+      {"cost": 3, "target": "enemyCreature", "eff": [{"op": "dmgChosen", "v": 4}, {"op": "dmgAllEnemy", "v": 1}], "text": "지정한 적 크리처 1명에게 4 피해. 모든 적 크리처에게 1 피해."},
+      {"cost": 4, "target": "enemyCreature", "eff": [{"op": "dmgChosen", "v": 5}, {"op": "dmgAllEnemy", "v": 2}], "text": "지정한 적 크리처 1명에게 5 피해. 모든 적 크리처에게 2 피해."},
+      {"cost": 5, "target": "enemyCreature", "eff": [{"op": "dmgChosen", "v": 6}, {"op": "dmgAllEnemy", "v": 2}, {"op": "addRes", "attr": "D", "v": 1}], "text": "지정한 적 크리처 1명에게 6 피해. 모든 적 크리처에게 2 피해. 어둠 +1."}
+    ]
+  });
+  C.push({
+    id: 'd_aging', name: '노화', attr: 'D', type: 'spell', rarity: 'common', spellCat: '저주', castMode: '즉시', pack: 'G2',
+    spellCats: ["약화", "광역"],
+    lore: "시간은 누구에게나 공평하게 흐른다. 하지만 노화의 모래는 적에게만 유독 빠르게 쏟아진다.",
+    lv: [
+      {"cost": 2, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 1}, {"op": "poisonAllEnemy", "v": 1}], "text": "모든 적 크리처에게 1 피해, 독 1 부여."},
+      {"cost": 3, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 1}, {"op": "poisonAllEnemy", "v": 2}], "text": "모든 적 크리처에게 1 피해, 독 2 부여."},
+      {"cost": 4, "target": "none", "eff": [{"op": "dmgAllEnemy", "v": 2}, {"op": "poisonAllEnemy", "v": 2}], "text": "모든 적 크리처에게 2 피해, 독 2 부여."}
+    ]
+  });
+  // --- 자연(N) — 필리아의 대정령 · 천둥갈기 그리핀 · 고목 사제 · 필리아 야수왕 · 그림자 표범 · 엘프 명사수 · 가시덩굴 괴물 · 숲의 재생 의식 · 약초 사슴 · 도토리 다람쥐 ---
+  C.push({
+    id: 'n_filia_great_spirit', name: '필리아의 대정령', attr: 'N', type: 'creature', rarity: 'hero', pack: 'V88',
+    fieldAura: 'holy_ward',
+    lore: "필리아의 숲이 부르면 대정령이 깨어난다. 그의 발자국마다 초록빛이 번지고 숲 전체가 아군의 편이 된다.",
+    lv: [
+      {"cost": 5, "atk": 4, "hp": 8, "def": 1, "kw": ["mres:1"], "turnRes": {"attr": "N", "v": 1}, "entry": [{"op": "addRes", "attr": "N", "v": 2}, {"op": "healAllAllyCreatures", "v": 1}], "text": "마법 내성 1. 등장: 자연 +2, 내 크리처 모두 1 회복. 매 내 턴 시작 시 자연 +1. 3턴간 ✨ 성광의 결계 — 매 턴 시작 시 내 크리처 모두 1 회복."},
+      {"cost": 6, "atk": 6, "hp": 11, "def": 1, "kw": ["mres:1"], "turnRes": {"attr": "N", "v": 1}, "entry": [{"op": "addRes", "attr": "N", "v": 2}, {"op": "healAllAllyCreatures", "v": 1}, {"op": "dmgRandomEnemy", "v": 2, "n": 1}], "text": "마법 내성 1. 등장: 자연 +2, 내 크리처 모두 1 회복, 무작위 적 크리처 1명에게 2 피해. 매 내 턴 시작 시 자연 +1. 3턴간 ✨ 성광의 결계 — 매 턴 시작 시 내 크리처 모두 1 회복."},
+      {"cost": 7, "atk": 8, "hp": 14, "def": 2, "kw": ["mres:2"], "turnRes": {"attr": "N", "v": 2}, "entry": [{"op": "addRes", "attr": "N", "v": 3}, {"op": "healAllAllyCreatures", "v": 2}, {"op": "dmgRandomEnemy", "v": 2, "n": 2}], "text": "마법 내성 2. 등장: 자연 +3, 내 크리처 모두 2 회복, 무작위 적 크리처 2명에게 2 피해. 매 내 턴 시작 시 자연 +2. 3턴간 ✨ 성광의 결계 — 매 턴 시작 시 내 크리처 모두 1 회복."}
+    ]
+  });
+  C.push({
+    id: 'n_thunder_griffin', name: '천둥갈기 그리핀', attr: 'N', type: 'creature', rarity: 'hero', pack: 'V88',
+    lore: "천둥갈기 그리핀은 날개를 두 번 펄럭인다. 한 번에 번개가 떨어지고, 다시 한 번에 번개가 한 번 더 떨어진다.",
+    lv: [
+      {"cost": 5, "atk": 3, "hp": 7, "def": 0, "kw": ["ambush"], "doubleStrike": true, "turnRes": {"attr": "N", "v": 1}, "entry": [{"op": "addRes", "attr": "N", "v": 1}, {"op": "dmgRandomEnemy", "v": 2, "n": 1}], "text": "매복, 2회 공격. 등장: 자연 +1, 무작위 적 크리처 1명에게 2 피해. 매 내 턴 시작 시 자연 +1."},
+      {"cost": 6, "atk": 4, "hp": 9, "def": 1, "kw": ["ambush"], "doubleStrike": true, "turnRes": {"attr": "N", "v": 1}, "entry": [{"op": "addRes", "attr": "N", "v": 2}, {"op": "dmgRandomEnemy", "v": 2, "n": 1}], "text": "매복, 2회 공격. 등장: 자연 +2, 무작위 적 크리처 1명에게 2 피해. 매 내 턴 시작 시 자연 +1."},
+      {"cost": 7, "atk": 5, "hp": 12, "def": 1, "kw": ["ambush", "pierce"], "doubleStrike": true, "turnRes": {"attr": "N", "v": 2}, "entry": [{"op": "addRes", "attr": "N", "v": 2}, {"op": "dmgRandomEnemy", "v": 3, "n": 2}], "text": "매복, 관통, 2회 공격. 등장: 자연 +2, 무작위 적 크리처 2명에게 3 피해. 매 내 턴 시작 시 자연 +2."}
+    ]
+  });
+  C.push({
+    id: 'n_elder_treant_priest', name: '고목 사제', attr: 'N', type: 'creature', rarity: 'legend', pack: 'V88',
+    lore: "고목 사제의 기도는 바람을 타고 숲 전체에 닿는다. 그가 가지를 들어 올리면 숲의 상처가 아문다.",
+    lv: [
+      {"cost": 4, "atk": 3, "hp": 7, "def": 1, "kw": ["guard"], "turnHealAllAlly": 1, "entry": [{"op": "addRes", "attr": "N", "v": 1}, {"op": "healAllAllyCreatures", "v": 1}], "text": "수호. 등장: 자연 +1, 내 크리처 모두 1 회복. 매 내 턴 시작 시 내 크리처 모두 1 회복."},
+      {"cost": 5, "atk": 4, "hp": 10, "def": 1, "kw": ["guard"], "turnHealAllAlly": 1, "turnRes": {"attr": "N", "v": 1}, "entry": [{"op": "addRes", "attr": "N", "v": 1}, {"op": "healAllAllyCreatures", "v": 1}], "text": "수호. 등장: 자연 +1, 내 크리처 모두 1 회복. 매 내 턴 시작 시 내 크리처 모두 1 회복, 자연 +1."},
+      {"cost": 6, "atk": 6, "hp": 13, "def": 1, "kw": ["guard", "mres:1"], "turnHealAllAlly": 1, "turnRes": {"attr": "N", "v": 1}, "thorns": 1, "entry": [{"op": "addRes", "attr": "N", "v": 2}, {"op": "healAllAllyCreatures", "v": 2}], "text": "수호, 마법 내성 1. 등장: 자연 +2, 내 크리처 모두 2 회복. 매 내 턴 시작 시 내 크리처 모두 1 회복, 자연 +1. 공격받을 때마다 공격한 적에게 1 피해."}
+    ]
+  });
+  C.push({
+    id: 'n_filia_beast_lord', name: '필리아 야수왕', attr: 'N', type: 'creature', rarity: 'legend', pack: 'V88',
+    lore: "필리아의 야수들이 야수왕의 포효에 화답한다. 그가 달리는 길에는 언제나 야수 무리가 뒤따른다.",
+    lv: [
+      {"cost": 4, "atk": 5, "hp": 5, "def": 0, "kw": ["rush"], "attackBuff": {"atk": 1}, "entry": [{"op": "buffAllAlly", "atk": 1, "hp": 0}, {"op": "addRes", "attr": "N", "v": 1}], "text": "속공. 등장: 내 크리처 모두 공격력 +1, 자연 +1. 공격할 때마다 다른 아군 크리처 공격력 +1."},
+      {"cost": 5, "atk": 6, "hp": 7, "def": 1, "kw": ["rush"], "attackBuff": {"atk": 1, "hp": 1}, "entry": [{"op": "buffAllAlly", "atk": 1, "hp": 1}, {"op": "addRes", "attr": "N", "v": 1}], "text": "속공. 등장: 내 크리처 모두 +1/+1, 자연 +1. 공격할 때마다 다른 아군 크리처 +1/+1."},
+      {"cost": 6, "atk": 8, "hp": 9, "def": 1, "kw": ["rush", "pierce"], "attackBuff": {"atk": 1, "hp": 1}, "entry": [{"op": "buffAllAlly", "atk": 2, "hp": 1}, {"op": "addRes", "attr": "N", "v": 2}], "text": "속공, 관통. 등장: 내 크리처 모두 +2/+1, 자연 +2. 공격할 때마다 다른 아군 크리처 +1/+1."}
+    ]
+  });
+  C.push({
+    id: 'n_stalker_panther', name: '그림자 표범', attr: 'N', type: 'creature', rarity: 'epic', pack: 'V88',
+    lore: "그림자 표범은 소리 없이 다가온다. 발톱에 긁힌 상처에서는 초록빛 독기가 번진다.",
+    lv: [
+      {"cost": 3, "atk": 4, "hp": 3, "def": 0, "kw": ["ambush"], "poisonStrike": 1, "text": "매복. 공격할 때마다 적에게 독 1 부여."},
+      {"cost": 4, "atk": 5, "hp": 5, "def": 1, "kw": ["ambush"], "poisonStrike": 1, "text": "매복. 공격할 때마다 적에게 독 1 부여."},
+      {"cost": 5, "atk": 7, "hp": 6, "def": 1, "kw": ["ambush"], "poisonStrike": 2, "text": "매복. 공격할 때마다 적에게 독 2 부여."}
+    ]
+  });
+  C.push({
+    id: 'n_elf_marksman', name: '엘프 명사수', attr: 'N', type: 'creature', rarity: 'epic', pack: 'V88',
+    lore: "엘프 명사수의 화살은 바람을 타고 빗나가지 않는다. 그가 활시위를 놓을 때마다 숲이 잠시 조용해진다.",
+    lv: [
+      {"cost": 3, "atk": 3, "hp": 4, "def": 0, "kw": [], "entry": [{"op": "dmgRandomEnemy", "v": 2, "n": 1}], "text": "등장: 무작위 적 크리처 1명에게 2 피해."},
+      {"cost": 4, "atk": 4, "hp": 6, "def": 0, "kw": [], "entry": [{"op": "dmgRandomEnemy", "v": 2, "n": 2}], "text": "등장: 무작위 적 크리처 2명에게 2 피해."},
+      {"cost": 5, "atk": 5, "hp": 8, "def": 1, "kw": ["pierce"], "entry": [{"op": "dmgRandomEnemy", "v": 3, "n": 2}], "text": "관통. 등장: 무작위 적 크리처 2명에게 3 피해."}
+    ]
+  });
+  C.push({
+    id: 'n_briar_horror', name: '가시덩굴 괴물', attr: 'N', type: 'creature', rarity: 'epic', pack: 'V88',
+    lore: "가시덩굴 괴물을 공격한 자는 스스로 가시에 찔린다. 그 가시에는 초록빛 독이 배어 있다.",
+    lv: [
+      {"cost": 3, "atk": 2, "hp": 6, "def": 0, "kw": ["guard"], "thorns": 1, "poisonThorns": 1, "text": "수호. 공격받을 때마다 공격한 적에게 1 피해, 공격한 적에게 독 1 부여."},
+      {"cost": 4, "atk": 3, "hp": 8, "def": 1, "kw": ["guard"], "thorns": 1, "poisonThorns": 2, "text": "수호. 공격받을 때마다 공격한 적에게 1 피해, 공격한 적에게 독 2 부여."},
+      {"cost": 5, "atk": 4, "hp": 10, "def": 1, "kw": ["guard"], "thorns": 2, "poisonThorns": 2, "text": "수호. 공격받을 때마다 공격한 적에게 2 피해, 공격한 적에게 독 2 부여."}
+    ]
+  });
+  C.push({
+    id: 'n_grove_revival', name: '숲의 재생 의식', attr: 'N', type: 'spell', rarity: 'rare', spellCat: '강화', castMode: '즉시', pack: 'V88',
+    spellCats: ["회복", "강화"],
+    lore: "숲의 의식은 상처를 아물게 할 뿐만 아니라 잃어버린 기운까지 되돌려 준다. 의식이 끝나면 숲은 다시 푸르러진다.",
+    lv: [
+      {"cost": 3, "target": "none", "eff": [{"op": "healAllAllyCreatures", "v": 2}, {"op": "addRes", "attr": "N", "v": 1}], "text": "내 크리처 모두 2 회복. 자연 +1."},
+      {"cost": 4, "target": "none", "eff": [{"op": "healAllAllyCreatures", "v": 3}, {"op": "addRes", "attr": "N", "v": 1}, {"op": "nextTurnRes", "attr": "N", "v": 1}], "text": "내 크리처 모두 3 회복. 자연 +1. 다음 턴 시작 시 자연 +1."},
+      {"cost": 5, "target": "none", "eff": [{"op": "healAllAllyCreatures", "v": 3}, {"op": "buffAllAlly", "atk": 1, "hp": 1}, {"op": "addRes", "attr": "N", "v": 2}], "text": "내 크리처 모두 3 회복, +1/+1. 자연 +2."}
+    ]
+  });
+  C.push({
+    id: 'n_herb_deer', name: '약초 사슴', attr: 'N', type: 'creature', rarity: 'rare', pack: 'V88',
+    lore: "약초 사슴의 뿔에는 늘 싱싱한 약초가 자란다. 그 곁에 서 있으면 상처가 천천히 아문다.",
+    lv: [
+      {"cost": 2, "atk": 1, "hp": 4, "def": 0, "kw": [], "turnHeal": 1, "entry": [{"op": "addRes", "attr": "N", "v": 1}], "text": "등장: 자연 +1. 매 내 턴 시작 시 1 회복."},
+      {"cost": 3, "atk": 2, "hp": 6, "def": 0, "kw": [], "turnHeal": 1, "entry": [{"op": "addRes", "attr": "N", "v": 1}], "death": [{"op": "addRes", "attr": "N", "v": 1}], "text": "등장: 자연 +1. 매 내 턴 시작 시 1 회복. 유언: 자연 +1."},
+      {"cost": 4, "atk": 3, "hp": 8, "def": 1, "kw": [], "turnHeal": 2, "entry": [{"op": "addRes", "attr": "N", "v": 2}], "death": [{"op": "addRes", "attr": "N", "v": 1}], "text": "등장: 자연 +2. 매 내 턴 시작 시 2 회복. 유언: 자연 +1."}
+    ]
+  });
+  C.push({
+    id: 'n_acorn_squirrel', name: '도토리 다람쥐', attr: 'N', type: 'creature', rarity: 'common', pack: 'V88',
+    lore: "도토리 하나 주우러 간 다람쥐가 숲의 기운을 한 줌 물어 온다. 넘어져도 도토리는 꼭 챙긴다.",
+    lv: [
+      {"cost": 1, "atk": 1, "hp": 1, "def": 0, "kw": [], "entry": [{"op": "addRes", "attr": "N", "v": 1}], "text": "등장: 자연 +1."},
+      {"cost": 2, "atk": 2, "hp": 2, "def": 0, "kw": [], "entry": [{"op": "addRes", "attr": "N", "v": 1}], "text": "등장: 자연 +1."},
+      {"cost": 3, "atk": 2, "hp": 3, "def": 0, "kw": [], "entry": [{"op": "addRes", "attr": "N", "v": 1}], "death": [{"op": "addRes", "attr": "N", "v": 1}], "text": "등장: 자연 +1. 유언: 자연 +1."}
+    ]
+  });
   MD.CARDS = C;
   MD.CARD = {};
   C.forEach((c, i) => { c.no = i + 1; c.art = 'assets/cards/' + c.id + '.webp'; MD.CARD[c.id] = c; });
@@ -8214,7 +8697,7 @@ window.MD = window.MD || {};
      ============================================================ */
   MD.TIME_WARP_IMMORTAL_TAGS = ['undead', 'vampire', 'elf', 'dragon'];
   MD.TAG_MAP = {
-    card_tags: {"g_bomber":["fire"],"g_golem":["earth_forest"],"g_warlord":["vampire"],"m_storm":["earth_forest"],"d_skeleton":["undead"],"d_ghoul":["undead"],"d_vampire":["vampire"],"d_reaper":["undead"],"d_lord":["vampire"],"n_archer":["elf","earth_forest"],"n_wolf":["vampire","earth_forest"],"n_druid":["earth_forest"],"n_trent":["earth_forest"],"n_worldtree":["earth_forest"],"n_avatar":["earth_forest"],"m_runic_golem":["earth_forest"],"d_wraith":["undead"],"d_blood_priestess":["vampire"],"d_soul_armor":["undead"],"d_king_of_ghouls":["undead","vampire"],"n_venom_spider":["earth_forest"],"n_spirit_wolf":["earth_forest"],"n_stag_knight":["earth_forest"],"n_forest_guardian":["earth_forest"],"d_crom":["dragon","vampire","fire"],"n_ceridwen":["earth_forest"],"b_knox":["vampire"],"b_morgana":["dragon","vampire","fire"],"b_avis":["vampire"],"b_vega":["vampire"],"b_adelheid":["vampire"],"b_ignis":["fire"],"b_sola":["earth_forest"],"c_hero_archer":["earth_forest"],"d_wraith_summoner":["undead"],"d_cursed_knight":["vampire"],"d_soul_harvester":["undead"],"n_thorn_hunter":["earth_forest"],"n_forest_tuner":["earth_forest"],"n_lifespring_warden":["earth_forest"],"n_elder_spirit":["earth_forest"],"g_goblin_bomber":["fire"],"g_phoenix":["fire"],"g_red_dragon":["dragon","fire"],"g_ifrit_paiora":["fire"],"m_fairy":["earth_forest"],"m_undine_aquora":["aquatic"],"d_skeleton_knight":["undead"],"n_elf_tris":["elf","earth_forest"],"n_wolfking_boro":["earth_forest"],"n_giant_tob":["earth_forest"],"n_druid_tarlach":["earth_forest"],"n_arachne":["earth_forest"],"g_magma_monster":["fire"],"g_barbarian_shasha":["vampire"],"g_volcano_barus":["dragon","fire"],"m_fire_servant":["fire"],"m_stone_golem":["earth_forest"],"m_metal_golem":["earth_forest"],"n_slime":["earth_forest"],"n_wolf_perry":["earth_forest"],"n_lion_croa":["earth_forest"],"m_water_servant":["aquatic"],"l_machine_dragon_tiranok":["dragon","fire"],"d_zombie_dragon":["dragon","undead","fire"],"d_vampire_goblin":["vampire"],"d_zombie":["undead"],"n_grandelf_ishla":["elf","earth_forest"],"n_horn_boar":["earth_forest"],"n_lifegarden":["earth_forest"],"m_golem":["earth_forest"],"d_skeleton_unit":["undead"],"n_fox":["earth_forest"],"n_elf":["elf","earth_forest"],"n_hound":["earth_forest"],"m_soul_reaper_fraus":["undead","vampire"],"m_penguin":["aquatic"],"d_skeleton_soldier":["undead"],"n_great_dragon_jinbar":["dragon","earth_forest","fire"],"n_elf_knight":["elf","earth_forest"],"n_green_dragon":["dragon","earth_forest","fire"],"n_eagle":["earth_forest"],"n_grandelf_norka":["elf","earth_forest"],"g_gold_golem":["earth_forest"],"m_merfolk_seris":["aquatic"],"m_great_whale_shark":["aquatic"],"m_dolphin":["aquatic"],"l_raphak":["dragon","fire"],"d_vampire_besh":["vampire"],"d_golem_tavartas":["earth_forest"],"n_summoner_raimo":["earth_forest"],"n_spellweaver_elbenkier":["earth_forest"],"n_boar":["earth_forest"],"n_giant_ant":["earth_forest"],"g_dwarf":["earth_forest"],"g_mud_pyromancer":["fire"],"g_wanderer_pao":["vampire"],"g_doom_yong":["dragon","fire"],"m_fairy_yormi":["earth_forest"],"m_jellyfish":["aquatic"],"m_wolf_phantom":["earth_forest"],"m_sky_dragon_spira":["dragon","fire"],"m_white_shark":["aquatic"],"l_lady_serre":["vampire"],"l_merna":["vampire"],"l_dantruger":["earth_forest"],"d_doom_machine_mak":["vampire"],"d_vampire_hero_seira":["vampire"],"d_vampire_thirst":["vampire"],"d_blood_bat":["vampire"],"d_dark_elf":["elf"],"d_ghost_tracker":["undead"],"d_grave_golem":["earth_forest"],"d_piyojenjor":["vampire"],"d_skeleton_king":["undead"],"n_aurora_dragon":["dragon","earth_forest","fire"],"n_big_hippo":["earth_forest"],"n_doom_machine_cho":["earth_forest"],"n_hawk":["earth_forest"],"n_tiger_hecta":["earth_forest"],"n_wolf_beast":["earth_forest"],"n_shurka":["earth_forest"],"n_grandelf_elenoa":["elf","earth_forest"],"n_king_mandrake":["earth_forest"],"n_rhino":["earth_forest"],"g_red_crossbow_golem":["earth_forest"],"m_dragon_phantom":["dragon","fire"],"m_merfolk_sise":["aquatic"],"m_shield_spirit":["earth_forest"],"m_giant_squid":["aquatic"],"l_holy_dragon":["dragon","fire"],"d_vampire_hero_yura":["vampire"],"d_black_dragon_zeraska":["dragon","fire"],"d_nightmare":["vampire"],"d_skeleton_swordmaster":["undead"],"d_dark_elf_hero":["elf"],"n_dragon_hunter_jack":["earth_forest"],"n_rainbow_dragon":["dragon","earth_forest","fire"],"n_alby_golem":["earth_forest"],"n_grandelf_tijiroi":["elf","earth_forest"],"n_titanoboa":["earth_forest"],"n_elfa_miroka":["elf","earth_forest"],"n_herald_owl":["earth_forest"],"n_grizzly_bear":["earth_forest"],"n_giant_snake":["earth_forest"],"g_sunking_arthur":["vampire"],"d_abyss_soulking":["undead","vampire"],"n_life_aurora":["dragon","earth_forest","fire"],"d_abyss_overlord":["vampire"],"n_prime_avatar":["earth_forest"],"n_baby_dragon":["dragon","fire","earth_forest"],"m_time_guardian":["dragon","fire"],"m_time_warp":[],"m_tidal_wave":[],"n_great_earthquake":[],"g_fire_storm":[],"l_christmas_promise":[],"l_arena_champion":[],"l_newyear_dawn":[],"g_mud_hero_puga":["earth_forest"],"g_barbarian_watchtower":["earth_forest"],"g_alchemist_goldhand":["earth_forest"],"g_mud_shaman":["earth_forest"],"g_mud_shieldman":["earth_forest"],"g_orc":["earth_forest"],"m_hawk_phantom":["earth_forest"],"m_tech_reed":["earth_forest"],"m_hero_phantom":["earth_forest"],"m_blue_crossbow_golem":["earth_forest"],"l_machine_dragon_norik":["dragon","fire"],"l_machine_dragon_lamuz":["dragon","fire"],"l_persona_nark":["vampire"],"l_mage_39":["earth_forest"],"l_village_hall":["earth_forest"],"l_banner":["earth_forest"],"d_persona_mercedes":["vampire"],"d_manticore_helord":["vampire"],"d_revenge_ghosts":["undead"],"d_duel_master_nao":["vampire"],"d_mirror_naier":["undead"],"d_devil_teo":["vampire"],"d_ghost_pirate_silver":["undead"],"d_lizardman_defender":["earth_forest"],"d_succubus_kiss":["vampire"],"n_dragon_guardian":["dragon","earth_forest"],"n_giant_hero_chao":["earth_forest"],"n_elfa_kropika":["elf","earth_forest"],"n_acid_monster":["earth_forest"],"n_big_feast":["earth_forest"],"n_giant":["earth_forest"],"n_hyena":["earth_forest"],"n_wasp":["earth_forest"],"g_bandit_boss":["earth_forest"],"g_goblin_treasure_chest":["earth_forest"],"g_ogre":["earth_forest"],"g_volley_gunner":["earth_forest"],"m_siege_golem":["earth_forest"],"m_fire_spirit":["fire"],"m_blue_ring_octopus":["aquatic"],"l_bard_jinbaepak":["earth_forest"],"l_guardian_golem":["earth_forest"],"l_garrison_trebo":["earth_forest"],"l_town_crier":["earth_forest"],"d_devil_takaros":["vampire"],"d_vampire_marika":["vampire"],"d_vampire_cat":["vampire"],"d_army_ant":["earth_forest"],"n_acroterium":["earth_forest"],"n_grandelf":["elf","earth_forest"],"n_tiger":["earth_forest"],"n_hyena_king":["earth_forest"],"n_elephant":["earth_forest"],"n_basilisk":["earth_forest"],"n_net_spider":["earth_forest"],"n_wildcat":["earth_forest"],"g_goblin_mortar":["earth_forest"],"g_half_goblin":["earth_forest"],"m_bear_phantom":["earth_forest"],"g_dwarf_hero":["earth_forest"],"g_goblin_village":["earth_forest"],"g_goblin_sprinter":["earth_forest"],"g_mud_merchant":["earth_forest"],"m_wisdom_golem":["earth_forest"],"m_mage_jure":["earth_forest"],"m_armor_spirit":["earth_forest"],"m_knight_phantom":["undead"],"m_witch_phantom":["undead"],"m_dolphin_ria":["aquatic"],"m_swallow":["earth_forest"],"l_hermit_serre":["earth_forest"],"l_inn":["earth_forest"],"l_siege_ram":["earth_forest"],"l_monk_kadien":["earth_forest"],"l_judgment_altar":["earth_forest"],"l_demolition_expert":["earth_forest"],"l_bodyguard":["earth_forest"],"l_astro_clock":["earth_forest"],"l_trade_wagon":["earth_forest"],"d_zena_dead_king":["undead","vampire"],"d_grudge_grave":["undead"],"d_manticore_hellride":["vampire"],"d_assassin_shasra":["vampire"],"n_giant_worm":["earth_forest"],"n_altar_of_abundance":["earth_forest"],"n_rhino_king":["earth_forest"],"n_stalker_spider":["earth_forest"],"n_eagle_chief":["earth_forest"],"n_red_moon_reflector":["earth_forest"],"n_mandrake_harvest":["earth_forest"],"n_grave_worm":["earth_forest"],"n_giant_spider":["earth_forest"],"g_dragonkin_knight":["dragon","earth_forest"],"g_goldspoon_merchant":["earth_forest"],"g_donar_clown":["earth_forest"],"g_card_merchant":["earth_forest"],"g_gambling_den":["earth_forest"],"g_fearless_goblin":["earth_forest"],"g_treasure_chest":["earth_forest"],"m_sword_spirit":["earth_forest"],"m_corrupt_judgment_altar":["undead"],"m_shapeshifter":["earth_forest"],"m_shadow_human":["undead"],"m_dark_fairy_yomi":["earth_forest","undead"],"m_water_ghost":["aquatic","undead"],"m_fairy_luna":["earth_forest"],"m_altar_of_knowledge":["earth_forest"],"l_prisoner_serre":["vampire"],"l_fugitive_serre":["vampire"],"l_blacksmith_aidern":["earth_forest"],"l_timebomb_golem":["earth_forest"],"l_apprentice_iro_ma":["earth_forest"],"l_pessimist_ally":["earth_forest"],"l_altar_of_light":["earth_forest"],"l_tavern":["earth_forest"],"d_mage_xenon_yornda":["vampire"],"d_assassin_nosran":["vampire"],"d_dark_knight":["vampire"],"d_devil_tintarka":["vampire"],"d_demon_zakara":["vampire"],"d_dark_elf_archer":["elf"],"d_skeleton_sage":["undead"],"d_mirror_ghost":["undead"],"n_red_moon_charger":["earth_forest"],"n_lurking_vine":["earth_forest"],"n_queen_ant":["earth_forest"],"n_traveling_rat":["earth_forest"],"n_swarm_mushroom":["earth_forest"],"g_dealer_zab":["earth_forest"],"g_goblin_bunker":["earth_forest"],"g_goblin_gravekeeper":["earth_forest"],"g_ratman":["earth_forest"],"g_golden_clown":["earth_forest"],"g_bandit":["earth_forest"],"g_anger_curse":["earth_forest"],"m_guild_archmage":["earth_forest"],"m_star_library":["earth_forest"],"m_arcane_familiar":["earth_forest"],"m_fairy_yorna":["earth_forest"],"m_coward_imp":["earth_forest"],"m_guild_apprentice":["earth_forest"],"l_tiron_statue":["earth_forest"],"l_professor":["earth_forest"],"l_net_warrior":["earth_forest"],"l_restaurant":["earth_forest"],"l_siege_tank":["earth_forest"],"l_machine_soldier":["earth_forest"],"l_young_thief":["earth_forest"],"l_mercenary":["earth_forest"],"d_demon_calamos":["vampire"],"d_succubus":["vampire"],"d_tanor_jailer":["vampire"],"d_dark_cat_merchant":["earth_forest"],"d_hell_wheel":["vampire"],"d_ghost_ship":["undead","aquatic"],"d_city_rat":["earth_forest"],"d_fallen_monk":["undead"],"n_forest_archdruid":["earth_forest"],"n_dunbarton_guardian":["earth_forest"],"n_elf_ranger":["elf","earth_forest"],"n_seed_of_life":["earth_forest"],"n_wandering_herbalist":["earth_forest"],"n_thorn_vine_lasso":["earth_forest"],"n_tir_farmer":["earth_forest"],"n_herb_brew":["earth_forest"],"n_forest_sprite":["earth_forest"],"n_wild_bloom":["earth_forest"],"g_cowardly_goblin":["earth_forest"],"g_magic_sensor_bomb":["earth_forest"],"g_summon_sensor_bomb":["earth_forest"],"g_cowardly_ogre":["earth_forest"],"g_wandering_knight":["earth_forest"],"g_dragon_bombardment":["dragon"],"g_fire_execution":["fire"],"g_poison_gas_trap":["earth_forest"],"g_summon_jammer_bomb":["earth_forest"],"g_guided_missile":["earth_forest"],"l_thief":["earth_forest"],"l_hoodlum":["earth_forest"],"l_scholar":["earth_forest"],"l_lumberjack":["earth_forest"],"l_slash_burner":["fire"],"l_angler":["aquatic"],"l_peace_sign":["earth_forest"],"l_summon_weaken":["earth_forest"],"l_endurance_trap":["earth_forest"],"l_effort_talent":["earth_forest"],"d_succubus_semi":["vampire"],"d_demon_chafrak":["vampire"],"d_masked_field":["undead"],"d_black_sheep_pen":["vampire"],"d_lonely_grave":["undead"],"d_shadow_merchant":["earth_forest"],"d_ghost_lighthouse":["undead"],"d_lizardman_knight":["earth_forest"],"d_mirror_battle":["undead"],"d_demon_hands":["vampire"],"m_imen_court_mage":["earth_forest"],"m_tara_star_archivist":["earth_forest"],"m_crystal_cave_spirit":["earth_forest"],"m_runelight_golem":["earth_forest"],"m_mana_well_keeper":["earth_forest"],"m_spell_thief":["earth_forest"],"m_owl_familiar":["earth_forest"],"m_starlight_volley":["earth_forest"],"m_arcane_surge":["earth_forest"],"m_mana_overflow":["earth_forest"],"n_druid_elder":["earth_forest"],"n_giant_stag_spirit":["earth_forest"],"n_moss_treant":["earth_forest"],"n_moonlit_wolf":["earth_forest"],"n_wild_boar":["earth_forest"],"n_butterfly_fairy":["earth_forest"],"n_mushroom_sprite":["earth_forest"],"n_sunbeam_blessing":["earth_forest"],"n_quaking_roots":["earth_forest"],"n_wolf_howl":["earth_forest"],"g_summon_commission":["earth_forest"],"g_mushroom_frenzy":["earth_forest"],"g_mushroom_cultivation":["earth_forest"],"g_lucky_vessel":["earth_forest"],"g_bomb_throw":["earth_forest"],"g_wildfire":["fire"],"g_summon_throw":["earth_forest"],"g_boomerang":["earth_forest"],"g_domingo_support":["earth_forest"],"g_paralyze_bullet":["earth_forest"],"l_beast_josh":["earth_forest"],"l_beast_jones":["earth_forest"],"l_beast_obi":["earth_forest"],"l_clown":["earth_forest"],"l_beast_calm":["earth_forest"],"l_great_harvest":["earth_forest"],"l_mass_move":["earth_forest"],"l_bandwagon":["earth_forest"],"l_dawn_archangel":["earth_forest"],"l_valkyrie_captain":["earth_forest"],"d_witch_lilisin_meria":["vampire"],"d_witch_inferia":["vampire"],"d_witch_zena":["vampire"],"d_witch_stephanie":["vampire"],"d_witch_barba":["vampire"],"d_apprentice_chichi":["earth_forest"],"d_dark_altar":["undead"],"d_summon_swap":["undead"],"d_nymph_temptation":["undead"],"d_to_grave":["undead"],"m_tara_grand_magister":["earth_forest"],"m_imen_archmage":["earth_forest"],"m_starfall_sage":["earth_forest"],"m_crystal_matron":["earth_forest"],"m_spellblade_dancer":["earth_forest"],"m_arcanist_apprentice":["earth_forest"],"m_mana_knight":["earth_forest"],"m_mana_spring_wisp":["earth_forest"],"m_crystal_beetle":["earth_forest"],"m_rune_hunter":["earth_forest"],"n_worldtree_guardian":["earth_forest"],"n_forest_queen":["earth_forest"],"n_ancient_ent_elder":["earth_forest"],"n_white_wolf_alpha":["earth_forest"],"n_hawk_scout":["earth_forest"],"n_spore_shaman":["earth_forest"],"n_thornback_boar":["earth_forest"],"n_forest_wisp":["earth_forest"],"n_wolf_caller":["earth_forest"],"n_sprout_cub":["earth_forest"]},
+    card_tags: {"g_bomber":["fire"],"g_golem":["earth_forest"],"g_warlord":["vampire"],"m_storm":["earth_forest"],"d_skeleton":["undead"],"d_ghoul":["undead"],"d_vampire":["vampire"],"d_reaper":["undead"],"d_lord":["vampire"],"n_archer":["elf","earth_forest"],"n_wolf":["vampire","earth_forest"],"n_druid":["earth_forest"],"n_trent":["earth_forest"],"n_worldtree":["earth_forest"],"n_avatar":["earth_forest"],"m_runic_golem":["earth_forest"],"d_wraith":["undead"],"d_blood_priestess":["vampire"],"d_soul_armor":["undead"],"d_king_of_ghouls":["undead","vampire"],"n_venom_spider":["earth_forest"],"n_spirit_wolf":["earth_forest"],"n_stag_knight":["earth_forest"],"n_forest_guardian":["earth_forest"],"d_crom":["dragon","vampire","fire"],"n_ceridwen":["earth_forest"],"b_knox":["vampire"],"b_morgana":["dragon","vampire","fire"],"b_avis":["vampire"],"b_vega":["vampire"],"b_adelheid":["vampire"],"b_ignis":["fire"],"b_sola":["earth_forest"],"c_hero_archer":["earth_forest"],"d_wraith_summoner":["undead"],"d_cursed_knight":["vampire"],"d_soul_harvester":["undead"],"n_thorn_hunter":["earth_forest"],"n_forest_tuner":["earth_forest"],"n_lifespring_warden":["earth_forest"],"n_elder_spirit":["earth_forest"],"g_goblin_bomber":["fire"],"g_phoenix":["fire"],"g_red_dragon":["dragon","fire"],"g_ifrit_paiora":["fire"],"m_fairy":["earth_forest"],"m_undine_aquora":["aquatic"],"d_skeleton_knight":["undead"],"n_elf_tris":["elf","earth_forest"],"n_wolfking_boro":["earth_forest"],"n_giant_tob":["earth_forest"],"n_druid_tarlach":["earth_forest"],"n_arachne":["earth_forest"],"g_magma_monster":["fire"],"g_barbarian_shasha":["vampire"],"g_volcano_barus":["dragon","fire"],"m_fire_servant":["fire"],"m_stone_golem":["earth_forest"],"m_metal_golem":["earth_forest"],"n_slime":["earth_forest"],"n_wolf_perry":["earth_forest"],"n_lion_croa":["earth_forest"],"m_water_servant":["aquatic"],"l_machine_dragon_tiranok":["dragon","fire"],"d_zombie_dragon":["dragon","undead","fire"],"d_vampire_goblin":["vampire"],"d_zombie":["undead"],"n_grandelf_ishla":["elf","earth_forest"],"n_horn_boar":["earth_forest"],"n_lifegarden":["earth_forest"],"m_golem":["earth_forest"],"d_skeleton_unit":["undead"],"n_fox":["earth_forest"],"n_elf":["elf","earth_forest"],"n_hound":["earth_forest"],"m_soul_reaper_fraus":["undead","vampire"],"m_penguin":["aquatic"],"d_skeleton_soldier":["undead"],"n_great_dragon_jinbar":["dragon","earth_forest","fire"],"n_elf_knight":["elf","earth_forest"],"n_green_dragon":["dragon","earth_forest","fire"],"n_eagle":["earth_forest"],"n_grandelf_norka":["elf","earth_forest"],"g_gold_golem":["earth_forest"],"m_merfolk_seris":["aquatic"],"m_great_whale_shark":["aquatic"],"m_dolphin":["aquatic"],"l_raphak":["dragon","fire"],"d_vampire_besh":["vampire"],"d_golem_tavartas":["earth_forest"],"n_summoner_raimo":["earth_forest"],"n_spellweaver_elbenkier":["earth_forest"],"n_boar":["earth_forest"],"n_giant_ant":["earth_forest"],"g_dwarf":["earth_forest"],"g_mud_pyromancer":["fire"],"g_wanderer_pao":["vampire"],"g_doom_yong":["dragon","fire"],"m_fairy_yormi":["earth_forest"],"m_jellyfish":["aquatic"],"m_wolf_phantom":["earth_forest"],"m_sky_dragon_spira":["dragon","fire"],"m_white_shark":["aquatic"],"l_lady_serre":["vampire"],"l_merna":["vampire"],"l_dantruger":["earth_forest"],"d_doom_machine_mak":["vampire"],"d_vampire_hero_seira":["vampire"],"d_vampire_thirst":["vampire"],"d_blood_bat":["vampire"],"d_dark_elf":["elf"],"d_ghost_tracker":["undead"],"d_grave_golem":["earth_forest"],"d_piyojenjor":["vampire"],"d_skeleton_king":["undead"],"n_aurora_dragon":["dragon","earth_forest","fire"],"n_big_hippo":["earth_forest"],"n_doom_machine_cho":["earth_forest"],"n_hawk":["earth_forest"],"n_tiger_hecta":["earth_forest"],"n_wolf_beast":["earth_forest"],"n_shurka":["earth_forest"],"n_grandelf_elenoa":["elf","earth_forest"],"n_king_mandrake":["earth_forest"],"n_rhino":["earth_forest"],"g_red_crossbow_golem":["earth_forest"],"m_dragon_phantom":["dragon","fire"],"m_merfolk_sise":["aquatic"],"m_shield_spirit":["earth_forest"],"m_giant_squid":["aquatic"],"l_holy_dragon":["dragon","fire"],"d_vampire_hero_yura":["vampire"],"d_black_dragon_zeraska":["dragon","fire"],"d_nightmare":["vampire"],"d_skeleton_swordmaster":["undead"],"d_dark_elf_hero":["elf"],"n_dragon_hunter_jack":["earth_forest"],"n_rainbow_dragon":["dragon","earth_forest","fire"],"n_alby_golem":["earth_forest"],"n_grandelf_tijiroi":["elf","earth_forest"],"n_titanoboa":["earth_forest"],"n_elfa_miroka":["elf","earth_forest"],"n_herald_owl":["earth_forest"],"n_grizzly_bear":["earth_forest"],"n_giant_snake":["earth_forest"],"g_sunking_arthur":["vampire"],"d_abyss_soulking":["undead","vampire"],"n_life_aurora":["dragon","earth_forest","fire"],"d_abyss_overlord":["vampire"],"n_prime_avatar":["earth_forest"],"n_baby_dragon":["dragon","fire","earth_forest"],"m_time_guardian":["dragon","fire"],"m_time_warp":[],"m_tidal_wave":[],"n_great_earthquake":[],"g_fire_storm":[],"l_christmas_promise":[],"l_arena_champion":[],"l_newyear_dawn":[],"g_mud_hero_puga":["earth_forest"],"g_barbarian_watchtower":["earth_forest"],"g_alchemist_goldhand":["earth_forest"],"g_mud_shaman":["earth_forest"],"g_mud_shieldman":["earth_forest"],"g_orc":["earth_forest"],"m_hawk_phantom":["earth_forest"],"m_tech_reed":["earth_forest"],"m_hero_phantom":["earth_forest"],"m_blue_crossbow_golem":["earth_forest"],"l_machine_dragon_norik":["dragon","fire"],"l_machine_dragon_lamuz":["dragon","fire"],"l_persona_nark":["vampire"],"l_mage_39":["earth_forest"],"l_village_hall":["earth_forest"],"l_banner":["earth_forest"],"d_persona_mercedes":["vampire"],"d_manticore_helord":["vampire"],"d_revenge_ghosts":["undead"],"d_duel_master_nao":["vampire"],"d_mirror_naier":["undead"],"d_devil_teo":["vampire"],"d_ghost_pirate_silver":["undead"],"d_lizardman_defender":["earth_forest"],"d_succubus_kiss":["vampire"],"n_dragon_guardian":["dragon","earth_forest"],"n_giant_hero_chao":["earth_forest"],"n_elfa_kropika":["elf","earth_forest"],"n_acid_monster":["earth_forest"],"n_big_feast":["earth_forest"],"n_giant":["earth_forest"],"n_hyena":["earth_forest"],"n_wasp":["earth_forest"],"g_bandit_boss":["earth_forest"],"g_goblin_treasure_chest":["earth_forest"],"g_ogre":["earth_forest"],"g_volley_gunner":["earth_forest"],"m_siege_golem":["earth_forest"],"m_fire_spirit":["fire"],"m_blue_ring_octopus":["aquatic"],"l_bard_jinbaepak":["earth_forest"],"l_guardian_golem":["earth_forest"],"l_garrison_trebo":["earth_forest"],"l_town_crier":["earth_forest"],"d_devil_takaros":["vampire"],"d_vampire_marika":["vampire"],"d_vampire_cat":["vampire"],"d_army_ant":["earth_forest"],"n_acroterium":["earth_forest"],"n_grandelf":["elf","earth_forest"],"n_tiger":["earth_forest"],"n_hyena_king":["earth_forest"],"n_elephant":["earth_forest"],"n_basilisk":["earth_forest"],"n_net_spider":["earth_forest"],"n_wildcat":["earth_forest"],"g_goblin_mortar":["earth_forest"],"g_half_goblin":["earth_forest"],"m_bear_phantom":["earth_forest"],"g_dwarf_hero":["earth_forest"],"g_goblin_village":["earth_forest"],"g_goblin_sprinter":["earth_forest"],"g_mud_merchant":["earth_forest"],"m_wisdom_golem":["earth_forest"],"m_mage_jure":["earth_forest"],"m_armor_spirit":["earth_forest"],"m_knight_phantom":["undead"],"m_witch_phantom":["undead"],"m_dolphin_ria":["aquatic"],"m_swallow":["earth_forest"],"l_hermit_serre":["earth_forest"],"l_inn":["earth_forest"],"l_siege_ram":["earth_forest"],"l_monk_kadien":["earth_forest"],"l_judgment_altar":["earth_forest"],"l_demolition_expert":["earth_forest"],"l_bodyguard":["earth_forest"],"l_astro_clock":["earth_forest"],"l_trade_wagon":["earth_forest"],"d_zena_dead_king":["undead","vampire"],"d_grudge_grave":["undead"],"d_manticore_hellride":["vampire"],"d_assassin_shasra":["vampire"],"n_giant_worm":["earth_forest"],"n_altar_of_abundance":["earth_forest"],"n_rhino_king":["earth_forest"],"n_stalker_spider":["earth_forest"],"n_eagle_chief":["earth_forest"],"n_red_moon_reflector":["earth_forest"],"n_mandrake_harvest":["earth_forest"],"n_grave_worm":["earth_forest"],"n_giant_spider":["earth_forest"],"g_dragonkin_knight":["dragon","earth_forest"],"g_goldspoon_merchant":["earth_forest"],"g_donar_clown":["earth_forest"],"g_card_merchant":["earth_forest"],"g_gambling_den":["earth_forest"],"g_fearless_goblin":["earth_forest"],"g_treasure_chest":["earth_forest"],"m_sword_spirit":["earth_forest"],"m_corrupt_judgment_altar":["undead"],"m_shapeshifter":["earth_forest"],"m_shadow_human":["undead"],"m_dark_fairy_yomi":["earth_forest","undead"],"m_water_ghost":["aquatic","undead"],"m_fairy_luna":["earth_forest"],"m_altar_of_knowledge":["earth_forest"],"l_prisoner_serre":["vampire"],"l_fugitive_serre":["vampire"],"l_blacksmith_aidern":["earth_forest"],"l_timebomb_golem":["earth_forest"],"l_apprentice_iro_ma":["earth_forest"],"l_pessimist_ally":["earth_forest"],"l_altar_of_light":["earth_forest"],"l_tavern":["earth_forest"],"d_mage_xenon_yornda":["vampire"],"d_assassin_nosran":["vampire"],"d_dark_knight":["vampire"],"d_devil_tintarka":["vampire"],"d_demon_zakara":["vampire"],"d_dark_elf_archer":["elf"],"d_skeleton_sage":["undead"],"d_mirror_ghost":["undead"],"n_red_moon_charger":["earth_forest"],"n_lurking_vine":["earth_forest"],"n_queen_ant":["earth_forest"],"n_traveling_rat":["earth_forest"],"n_swarm_mushroom":["earth_forest"],"g_dealer_zab":["earth_forest"],"g_goblin_bunker":["earth_forest"],"g_goblin_gravekeeper":["earth_forest"],"g_ratman":["earth_forest"],"g_golden_clown":["earth_forest"],"g_bandit":["earth_forest"],"g_anger_curse":["earth_forest"],"m_guild_archmage":["earth_forest"],"m_star_library":["earth_forest"],"m_arcane_familiar":["earth_forest"],"m_fairy_yorna":["earth_forest"],"m_coward_imp":["earth_forest"],"m_guild_apprentice":["earth_forest"],"l_tiron_statue":["earth_forest"],"l_professor":["earth_forest"],"l_net_warrior":["earth_forest"],"l_restaurant":["earth_forest"],"l_siege_tank":["earth_forest"],"l_machine_soldier":["earth_forest"],"l_young_thief":["earth_forest"],"l_mercenary":["earth_forest"],"d_demon_calamos":["vampire"],"d_succubus":["vampire"],"d_tanor_jailer":["vampire"],"d_dark_cat_merchant":["earth_forest"],"d_hell_wheel":["vampire"],"d_ghost_ship":["undead","aquatic"],"d_city_rat":["earth_forest"],"d_fallen_monk":["undead"],"n_forest_archdruid":["earth_forest"],"n_dunbarton_guardian":["earth_forest"],"n_elf_ranger":["elf","earth_forest"],"n_seed_of_life":["earth_forest"],"n_wandering_herbalist":["earth_forest"],"n_thorn_vine_lasso":["earth_forest"],"n_tir_farmer":["earth_forest"],"n_herb_brew":["earth_forest"],"n_forest_sprite":["earth_forest"],"n_wild_bloom":["earth_forest"],"g_cowardly_goblin":["earth_forest"],"g_magic_sensor_bomb":["earth_forest"],"g_summon_sensor_bomb":["earth_forest"],"g_cowardly_ogre":["earth_forest"],"g_wandering_knight":["earth_forest"],"g_dragon_bombardment":["dragon"],"g_fire_execution":["fire"],"g_poison_gas_trap":["earth_forest"],"g_summon_jammer_bomb":["earth_forest"],"g_guided_missile":["earth_forest"],"l_thief":["earth_forest"],"l_hoodlum":["earth_forest"],"l_scholar":["earth_forest"],"l_lumberjack":["earth_forest"],"l_slash_burner":["fire"],"l_angler":["aquatic"],"l_peace_sign":["earth_forest"],"l_summon_weaken":["earth_forest"],"l_endurance_trap":["earth_forest"],"l_effort_talent":["earth_forest"],"d_succubus_semi":["vampire"],"d_demon_chafrak":["vampire"],"d_masked_field":["undead"],"d_black_sheep_pen":["vampire"],"d_lonely_grave":["undead"],"d_shadow_merchant":["earth_forest"],"d_ghost_lighthouse":["undead"],"d_lizardman_knight":["earth_forest"],"d_mirror_battle":["undead"],"d_demon_hands":["vampire"],"m_imen_court_mage":["earth_forest"],"m_tara_star_archivist":["earth_forest"],"m_crystal_cave_spirit":["earth_forest"],"m_runelight_golem":["earth_forest"],"m_mana_well_keeper":["earth_forest"],"m_spell_thief":["earth_forest"],"m_owl_familiar":["earth_forest"],"m_starlight_volley":["earth_forest"],"m_arcane_surge":["earth_forest"],"m_mana_overflow":["earth_forest"],"n_druid_elder":["earth_forest"],"n_giant_stag_spirit":["earth_forest"],"n_moss_treant":["earth_forest"],"n_moonlit_wolf":["earth_forest"],"n_wild_boar":["earth_forest"],"n_butterfly_fairy":["earth_forest"],"n_mushroom_sprite":["earth_forest"],"n_sunbeam_blessing":["earth_forest"],"n_quaking_roots":["earth_forest"],"n_wolf_howl":["earth_forest"],"g_summon_commission":["earth_forest"],"g_mushroom_frenzy":["earth_forest"],"g_mushroom_cultivation":["earth_forest"],"g_lucky_vessel":["earth_forest"],"g_bomb_throw":["earth_forest"],"g_wildfire":["fire"],"g_summon_throw":["earth_forest"],"g_boomerang":["earth_forest"],"g_domingo_support":["earth_forest"],"g_paralyze_bullet":["earth_forest"],"l_beast_josh":["earth_forest"],"l_beast_jones":["earth_forest"],"l_beast_obi":["earth_forest"],"l_clown":["earth_forest"],"l_beast_calm":["earth_forest"],"l_great_harvest":["earth_forest"],"l_mass_move":["earth_forest"],"l_bandwagon":["earth_forest"],"l_dawn_archangel":["earth_forest"],"l_valkyrie_captain":["earth_forest"],"d_witch_lilisin_meria":["vampire"],"d_witch_inferia":["vampire"],"d_witch_zena":["vampire"],"d_witch_stephanie":["vampire"],"d_witch_barba":["vampire"],"d_apprentice_chichi":["earth_forest"],"d_dark_altar":["undead"],"d_summon_swap":["undead"],"d_nymph_temptation":["undead"],"d_to_grave":["undead"],"m_tara_grand_magister":["earth_forest"],"m_imen_archmage":["earth_forest"],"m_starfall_sage":["earth_forest"],"m_crystal_matron":["earth_forest"],"m_spellblade_dancer":["earth_forest"],"m_arcanist_apprentice":["earth_forest"],"m_mana_knight":["earth_forest"],"m_mana_spring_wisp":["earth_forest"],"m_crystal_beetle":["earth_forest"],"m_rune_hunter":["earth_forest"],"n_worldtree_guardian":["earth_forest"],"n_forest_queen":["earth_forest"],"n_ancient_ent_elder":["earth_forest"],"n_white_wolf_alpha":["earth_forest"],"n_hawk_scout":["earth_forest"],"n_spore_shaman":["earth_forest"],"n_thornback_boar":["earth_forest"],"n_forest_wisp":["earth_forest"],"n_wolf_caller":["earth_forest"],"n_sprout_cub":["earth_forest"],"g_cheek_slap":["earth_forest"],"g_anesthesia_bomb":["earth_forest"],"g_mushroom_burst":["earth_forest"],"g_goblin_megaphone":["earth_forest"],"g_mercenary_warlord":["earth_forest"],"g_karu_caravan_master":["earth_forest"],"g_treasure_goblin_chief":["earth_forest"],"g_caravan_guard":["earth_forest"],"g_mercenary_contract":["earth_forest"],"g_goblin_errand":["earth_forest"],"d_witch_jen":["vampire"],"d_apprentice_susu":["vampire"],"d_grave_press":["undead"],"d_memory_erase_ray":["undead"],"d_undying_totem":["undead"],"d_ancient_curse":["undead"],"d_death_revenge":["undead"],"d_unlucky_number":["undead"],"d_death_wave":["undead"],"d_aging":["undead"],"l_radiant_seraph":["earth_forest"],"l_oath_paladin":["earth_forest"],"l_light_arbiter":["earth_forest"],"l_temple_warden":["earth_forest"],"l_sun_priestess":["earth_forest"],"l_bell_keeper":["earth_forest"],"l_blessing_ritual":["earth_forest"],"l_shrine_acolyte":["earth_forest"],"l_town_militia":["earth_forest"],"l_candle_wisp":["earth_forest"],"m_astral_archmage":["earth_forest"],"m_imen_swordmaster":["earth_forest"],"m_crystal_colossus":["earth_forest"],"m_star_oracle":["earth_forest"],"m_rune_aegis_knight":["earth_forest"],"m_manawell_healer":["earth_forest"],"m_mana_convergence":["earth_forest"],"m_starlight_moth":["earth_forest"],"m_mana_drop_sprite":["earth_forest"],"m_arcane_cat":["earth_forest"],"n_filia_great_spirit":["earth_forest"],"n_thunder_griffin":["earth_forest"],"n_elder_treant_priest":["earth_forest"],"n_filia_beast_lord":["earth_forest"],"n_stalker_panther":["earth_forest"],"n_elf_marksman":["elf","earth_forest"],"n_briar_horror":["earth_forest"],"n_grove_revival":["earth_forest"],"n_herb_deer":["earth_forest"],"n_acorn_squirrel":["earth_forest"]},
     token_tags: {"tok_youngtrent":["earth_forest"],"tok_wolf2":["earth_forest"],"tok_wolf3":["earth_forest"],"tok_wolf4":["earth_forest"],"tok_frog":["earth_forest"],"tok_skeleton":["undead"],"tok_skeleton2":["undead"],"tok_wraith":["undead"],"tok_slime":["earth_forest"],"tok_vine":["earth_forest"],"tok_elf_archer":["elf","earth_forest"],"tok_elf":["elf","earth_forest"],"tok_bear":["earth_forest"],"tok_tarlach_bear":["earth_forest"],"tok_undead1":["undead"],"tok_undead2":["undead"],"tok_undead3":["undead"],"tok_millennium_dragon":["dragon","fire","earth_forest"]},
     elem_affinity: {"water":{"tag":"aquatic","mul":0.0,"label":"면역(피해 0)","elemName":"물","icon":"💧","target":"수생·물고기류"},"earth":{"tag":"earth_forest","mul":0.5,"label":"50% 경감","elemName":"대지","icon":"🪨","target":"숲·대지 계열"},"fire":{"tag":"fire","mul":0.5,"label":"50% 경감","elemName":"화염","icon":"🔥","target":"화염·용 계열"}}
   };

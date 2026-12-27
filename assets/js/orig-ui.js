@@ -19,7 +19,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v96';
+  O.VERSION = 'v97';
 
   /* ---------------- v47: 원작 요일 효과 옵션 토글 (기본 OFF · 스토리/PvP 제외) ---------------- */
   O.DAY_KEY = 'md_orig_dayeffect';
@@ -252,7 +252,7 @@
         row('market', IC.market, '거래소', '') +
         row('craft', IC.craft, '카드 조합소', '✦ ' + fmt(w.starlight)) +
       '</div>' +
-      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v96<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
+      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v97<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
   };
 
   function handleSheetAction(act) {
@@ -948,7 +948,7 @@
      ============================================================ */
   O.AutoContinue = (function () {
     const KEY = 'md_gm_auto_continue';
-    const st = { timer: null, tick: null, barEl: null, deadline: 0, active: false, run: null, mode: '', label: '' };
+    const st = { timer: null, tick: null, barEl: null, deadline: 0, active: false, run: null, mode: '', label: '', paused: false, pausedRemain: 0 };
     function isOwner() { try { return !!(MD.Core && MD.Core.isOwner && MD.Core.isOwner()); } catch (e) { return false; } }
     function gmOn() { try { return !!(MD.Core && MD.Core.gmAutoBattleEnabled && MD.Core.gmAutoBattleEnabled()); } catch (e) { return false; } }
     function prefOn() { try { return (MD.Store && MD.Store.get) ? (String(MD.Store.get(KEY, '1')) !== '0') : true; } catch (e) { return true; } }
@@ -961,7 +961,7 @@
       if (st.timer) { clearTimeout(st.timer); st.timer = null; }
       if (st.tick) { clearInterval(st.tick); st.tick = null; }
       const wasActive = st.active;
-      st.active = false; st.run = null; st.deadline = 0;
+      st.active = false; st.run = null; st.deadline = 0; st.paused = false; st.pausedRemain = 0;
       removeBar();
       if (wasActive) emitChange({ on: isOn(), stopped: true, reason: reason || '' });
       return wasActive;
@@ -976,6 +976,39 @@
       return isOn();
     }
     function fmtSec(ms) { return (Math.max(0, ms) / 1000).toFixed(1); }
+    /* v97: 카운트다운 발동(fire)을 분리 — 타이머 만료 · 백그라운드 복귀(resumeIfDue) · PiP ▶ 재개(resumeFromPiP)가 같은 경로를 쓴다 */
+    function fire() {
+      if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+      if (st.tick) { clearInterval(st.tick); st.tick = null; }
+      const run = st.run; const wasActive = st.active;
+      st.active = false; st.run = null; st.deadline = 0; st.paused = false; st.pausedRemain = 0;
+      removeBar();
+      if (wasActive) emitChange({ on: isOn(), fired: true, mode: st.mode });
+      /* v96 근본 수정: run() 직전에 이전 결과 오버레이(VICTORY/DEFEAT · z-index 240)를 반드시 닫는다.
+         이 오버레이가 남아 있으면 새 전투가 뒤에서 시작돼도 GM 자동 전투 루프(gmAutoModalOpen→Packs.resultOpen)가
+         '결과창 열림'으로 보고 첫 행동을 시작하지 않아 탑에서 자동으로 안 넘어가는 것처럼 멈춘다. */
+      try { if (MD.Packs && MD.Packs.hideResult && MD.Packs.resultOpen && MD.Packs.resultOpen()) MD.Packs.hideResult(); } catch (e0) { }
+      if (!run) return;
+      let res;
+      try { res = run(); } catch (e) { console.error('AutoContinue run error', e); res = false; }
+      /* v96: 다음 단계 시작이 실패하면 남아 있을 수 있는 결과 오버레이를 안전하게 정리 */
+      if (res === false) {
+        try { if (MD.Packs && MD.Packs.hideResult && MD.Packs.resultOpen && MD.Packs.resultOpen()) MD.Packs.hideResult(); } catch (e1) { }
+        try { if (MD.UI && MD.UI.toast) MD.UI.toast('⏸ 연속 자동 정지 — 다음 단계로 진행할 수 없습니다', 3000); } catch (e2) { }
+      }
+    }
+    function arm(delay) {
+      if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+      if (st.tick) { clearInterval(st.tick); st.tick = null; }
+      const wait = Math.max(0, Number(delay) || 0);
+      st.deadline = Date.now() + wait;
+      if (st.barEl) st.barEl.dataset.deadline = String(st.deadline);
+      const secEl = st.barEl ? st.barEl.querySelector('.gac-sec') : null;
+      const refresh = function () { const rem = Math.max(0, st.deadline - Date.now()); if (secEl) secEl.textContent = fmtSec(rem); };
+      refresh();
+      st.tick = setInterval(refresh, 100);
+      st.timer = setTimeout(fire, wait);
+    }
     /* 예약: opts { mode, label, delay, host, run } — host(없으면 #result-overlay) 안에 카운트다운 바를 띄운다 */
     function schedule(opts) {
       opts = opts || {};
@@ -995,31 +1028,9 @@
       barEl.innerHTML = '<span class="gac-ico">🔁</span><span class="gac-txt">연속 자동 — <b class="gac-sec">1.5</b>초 후 ' + esc(st.label) + '</span><button type="button" class="gac-stop" id="gm-auto-continue-stop">⏸ 자동 정지</button>';
       host.appendChild(barEl);
       st.barEl = barEl;
-      st.deadline = Date.now() + delay;
       st.active = true;
-      const secEl = barEl.querySelector('.gac-sec');
-      const refresh = function () { const rem = Math.max(0, st.deadline - Date.now()); if (secEl) secEl.textContent = fmtSec(rem); };
-      refresh();
-      st.tick = setInterval(refresh, 100);
-      st.timer = setTimeout(function () {
-        if (st.tick) { clearInterval(st.tick); st.tick = null; }
-        st.timer = null;
-        const run = st.run; st.active = false; st.run = null;
-        removeBar();
-        emitChange({ on: isOn(), fired: true, mode: st.mode });
-        /* v96 근본 수정: run() 직전에 이전 결과 오버레이(VICTORY/DEFEAT · z-index 240)를 반드시 닫는다.
-           이 오버레이가 남아 있으면 새 전투가 뒤에서 시작돼도 GM 자동 전투 루프(gmAutoModalOpen→Packs.resultOpen)가
-           '결과창 열림'으로 보고 첫 행동을 시작하지 않아 탑에서 자동으로 안 넘어가는 것처럼 멈춘다. */
-        try { if (MD.Packs && MD.Packs.hideResult && MD.Packs.resultOpen && MD.Packs.resultOpen()) MD.Packs.hideResult(); } catch (e0) { }
-        if (!run) return;
-        let res;
-        try { res = run(); } catch (e) { console.error('AutoContinue run error', e); res = false; }
-        /* v96: 다음 단계 시작이 실패하면 남아 있을 수 있는 결과 오버레이를 안전하게 정리 */
-        if (res === false) {
-          try { if (MD.Packs && MD.Packs.hideResult && MD.Packs.resultOpen && MD.Packs.resultOpen()) MD.Packs.hideResult(); } catch (e1) { }
-          try { if (MD.UI && MD.UI.toast) MD.UI.toast('⏸ 연속 자동 정지 — 다음 단계로 진행할 수 없습니다', 3000); } catch (e2) { }
-        }
-      }, delay);
+      st.paused = false; st.pausedRemain = 0;
+      arm(delay);
       /* ⏸ 자동 정지 — 누르는 즉시 타이머 취소 */
       const stopBtn = barEl.querySelector('.gac-stop');
       if (stopBtn) stopBtn.onclick = function (ev) {
@@ -1037,10 +1048,657 @@
       if (show && msg) { try { if (MD.UI && MD.UI.toast) MD.UI.toast(msg, 3600); } catch (e) { } }
       return true;
     }
+    /* v97: 백그라운드 복귀 안전장치 — 탭이 숨겨진 동안 타이머가 지연·정지돼 마감(deadline)이 지났으면 복귀 즉시 실행 */
+    function resumeIfDue() {
+      if (!st.active || !st.run) return false;
+      if (st.paused) return false;                 /* PiP ⏸ 는 사용자가 의도적으로 멈춘 것 — 건드리지 않는다 */
+      if (st.deadline && st.deadline <= Date.now()) { fire(); return true; }
+      return false;
+    }
+    /* v97: 📺 PiP 창의 ⏸ 버튼 — 연속 자동 카운트다운을 잠깐 멈추고 남은 시간을 기억 */
+    function pauseForPiP() {
+      if (!st.active || !st.timer) return false;
+      st.pausedRemain = Math.max(0, st.deadline - Date.now());
+      if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+      if (st.tick) { clearInterval(st.tick); st.tick = null; }
+      st.paused = true;
+      if (st.barEl) { st.barEl.classList.add('paused'); const secEl = st.barEl.querySelector('.gac-sec'); if (secEl) secEl.textContent = fmtSec(st.pausedRemain); }
+      return true;
+    }
+    /* v97: 📺 PiP 창의 ▶ 버튼 — 남은 시간이 있으면 이어서, 이미 지났으면 즉시 실행 */
+    function resumeFromPiP() {
+      if (!st.paused) return false;
+      st.paused = false;
+      if (!st.active || !st.run) { st.pausedRemain = 0; return false; }
+      if (st.barEl) st.barEl.classList.remove('paused');
+      const remain = Math.max(0, Number(st.pausedRemain) || 0);
+      st.pausedRemain = 0;
+      if (remain <= 0) { fire(); return true; }
+      arm(remain);
+      return true;
+    }
     return {
       KEY: KEY, isOwner: isOwner, isAvailable: isAvailable, isOn: isOn, prefOn: prefOn, setPref: setPref,
-      toggle: toggle, cancel: cancel, schedule: schedule, stopWithToast: stopWithToast,
-      status: function () { return { active: st.active, mode: st.mode, deadline: st.deadline, on: isOn(), hasBar: !!st.barEl }; }
+      toggle: toggle, cancel: cancel, schedule: schedule, stopWithToast: stopWithToast, fire: fire,
+      resumeIfDue: resumeIfDue, pauseForPiP: pauseForPiP, resumeFromPiP: resumeFromPiP,
+      status: function () { return { active: st.active, mode: st.mode, label: st.label, deadline: st.deadline, on: isOn(), hasBar: !!st.barEl, paused: st.paused }; }
+    };
+  })();
+
+  /* v97: 백그라운드/홈 복귀 안전장치 — 탭이 다시 보일 때 연속 자동 카운트다운이 마감을 지났으면 즉시 실행 + PiP 프레임 복구 */
+  try {
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState !== 'visible') return;
+        try { O.AutoContinue.resumeIfDue(); } catch (e) { }
+        try { if (O.BattlePiP && O.BattlePiP.onVisible) O.BattlePiP.onVisible(); } catch (e2) { }
+      });
+    }
+  } catch (e) { }
+
+  /* ============================================================
+     v97: 📺 전투 PiP 미니 창 모드 (MD.Orig.BattlePiP) — 아이폰 Safari 16.4+ · 갤럭시 폴드8 Chrome
+     · 전투 상단 📺 PiP 버튼(battle.js #battle-pip-toggle) → 480×270 캔버스에 모드/층/단계 · 내 HP vs 상대 HP ·
+       턴 수 · 누구 턴 · 최근 승패 · 연속 자동 카운트다운 · 연승/골드 요약을 초당 4회 실시간 렌더
+     · canvas.captureStream(10) → 숨긴 <video muted playsinline autoplay> → 홈 화면에서도 작은 창(PiP)으로 표시
+     · 실행 경로: 표준 Chrome/Android(Fold 8) video.requestPictureInPicture() ·
+       iOS Safari 16.4+ video.webkitSupportsPresentationMode('picture-in-picture') → video.webkitSetPresentationMode('picture-in-picture')
+       (둘 다 사용자 탭 제스처 안에서 즉시 호출)
+     · 미지원/거부 시: "갤럭시 폴드8은 브라우저 팝업 보기를, 아이폰은 iOS 16.4+ Safari/홈 화면 추가 후 이용해 주세요" 토스트만
+     · PiP 창의 ⏸ → GM 자동 전투 · 연속 자동 카운트다운 일시정지 / ▶ → 재개 (video pause/play 이벤트 연동)
+     · 다른 화면으로 직접 나가면 자동 닫기 · 결과/다음 전투 자동 진행(연속 자동 카운트다운) 중에는 유지
+     ============================================================ */
+  O.BattlePiP = (function () {
+    const W = 480, H = 270;
+    const RFONT = '"Noto Sans CJK KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif';
+    const VIDEO_ID = 'orig-battle-pip-video';
+    const FALLBACK_MSG = '📺 PiP 미니 창을 띄울 수 없어요 — 갤럭시 폴드8은 브라우저 팝업 보기를, 아이폰은 iOS 16.4+ Safari/홈 화면 추가 후 이용해 주세요';
+    const st = {
+      active: false, canvas: null, ctx: null, video: null, stream: null, tick: null,
+      lastSig: '', lastAt: 0, frames: 0,
+      wins: 0, losses: 0, streak: 0, startGold: 0, counted: null, countedList: [], lastResult: '',
+      paused: false, kind: '', startedAt: 0, lastError: '', seq: 0
+    };
+
+    function emit() { try { window.dispatchEvent(new CustomEvent('md-battle-pip-change', { detail: { active: st.active, paused: st.paused, kind: st.kind } })); } catch (e) { } }
+    function toast(msg, ms) { try { if (MD.UI && MD.UI.toast) MD.UI.toast(msg, ms || 3200); } catch (e) { } }
+    function walletGold() { try { return (MD.Core && MD.Core.wallet) ? (Number(MD.Core.wallet.gold) || 0) : 0; } catch (e) { return 0; } }
+    function goldDelta() { if (!st.active) return 0; return Math.round(walletGold() - st.startGold); }
+    function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
+
+    /* ---------- 전투 상태 → 표시 모델 ---------- */
+    function modeInfo() {
+      const B = MD.Battle || {};
+      const s = B.state;
+      const out = { title: '⚔️ 전투 준비 중', detail: '' };
+      if (!s) return out;
+      const meta = Object.assign({}, (B.meta || {}), (s.meta || {}));
+      const mode = B.mode || s.mode || '';
+      const stageNo = (meta.stage && typeof meta.stage === 'object') ? meta.stage.no : (typeof meta.stage === 'number' ? meta.stage : null);
+      if (meta.tower) {
+        out.title = '🗼 무한의 탑 ' + (meta.tower.floor || 1) + '층';
+        out.detail = (meta.tower.ruleIcon || '🗼') + ' ' + (meta.tower.ruleName || '일반층');
+      } else if (meta.expedition) {
+        out.title = '⚔️ 원정 ' + (meta.expedition.stage || 1) + '/' + (meta.expedition.maxStage || 10) + '전' + (meta.expedition.final ? ' · 최종 보스' : (meta.expedition.boss ? ' · 중간 보스' : ''));
+        out.detail = '유물 ' + (Number(meta.expedition.relicCount) || 0) + '개';
+      } else if (meta.raid) {
+        const rd = meta.raid;
+        const maxT = Math.max(1, Math.floor(Number(rd.maxTurns) || 10));
+        const left = Math.max(0, maxT - Math.max(0, Math.floor(Number(rd.myTurns) || 0)));
+        out.title = '👹 거대 보스' + (rd.bossName ? ' · ' + rd.bossName : '');
+        out.detail = '누적 ' + Math.max(0, Math.floor(Number(rd.dmg) || 0)) + '딜 · 남은 ' + left + '턴';
+      } else if (meta.challenge) {
+        out.title = '🏆 제약 챌린지 ' + (meta.challenge.stage || 1) + '/' + (meta.challenge.stages || 3);
+        out.detail = (meta.challenge.themeIcon || '') + ' ' + (meta.challenge.themeName || '');
+      } else if (meta.draft) {
+        out.title = '🎲 랜덤 드래프트 ' + ((Number(meta.stage) || 0) + 1) + '/' + (meta.stages || 2);
+      } else if (meta.daily) {
+        out.title = '📅 오늘의 미션 ' + ((Number(meta.stage) || 0) + 1) + '/' + (meta.stages || 2);
+        out.detail = meta.themeName || '';
+      } else if (meta.g1) {
+        out.title = '📖 G1 ' + (meta.epNo || 1) + '화';
+        out.detail = (meta.stage && meta.stage.title) || '';
+      } else if (meta.g2) {
+        out.title = '📜 G2 ' + (meta.epNo || 1) + '화';
+        out.detail = (meta.stage && meta.stage.title) || '';
+      } else if (meta.g34) {
+        out.title = '⚡ G3·G4 ' + (meta.epNo || 1) + '/6';
+        out.detail = (meta.stage && meta.stage.title) || '';
+      } else if (meta.origArena && meta.training) {
+        out.title = (meta.training === 'ghost' ? '🪞 거울유령 특훈' : '🐱 고양이 상인 특훈');
+      } else if (meta.origArena) {
+        out.title = '🏆 ' + (meta.arenaName || '아레나') + (meta.streak ? ' · ' + meta.streak + '연승' : '');
+      } else if (meta.arena) {
+        out.title = '🏆 클래식 아레나';
+      } else if (mode === 'quick') {
+        out.title = '⚡ ' + (meta.modeName || '') + ' 빠른 대전' + (meta.deckRef === 'rental' ? ' · 렌탈' : '');
+      } else if (mode === 'story') {
+        out.title = '📚 스토리 ' + (stageNo || 1) + '장' + (meta.hard ? ' 🔥 최고 난이도' : '');
+      } else if (mode === 'pvp') {
+        out.title = '🤝 친구 대전';
+      } else {
+        out.title = '⚔️ ' + (mode || '전투');
+      }
+      return out;
+    }
+
+    function battleInfo() {
+      const B = MD.Battle || {};
+      const s = B.state;
+      const mi = modeInfo();
+      const empty = { has: false, myIdx: 0, title: mi.title, detail: mi.detail, badges: [], me: { name: '나', hp: 0, maxHp: 1, lv: 1, hand: 0, board: 0 }, foe: { name: '상대', hp: 0, maxHp: 1, lv: 1, hand: 0, board: 0 }, turn: 0, isMyTurn: false, winner: null, winnerTxt: '', activeTxt: '대기', autoOn: false, contOn: false, ac: null, paused: st.paused, wins: st.wins, losses: st.losses, streak: st.streak, gold: goldDelta(), lastResult: st.lastResult, line1: '전투를 기다리는 중…', line2: '' };
+      if (!s || !s.players || !s.players.length) return empty;
+      const my = (typeof B.myIdx === 'number') ? B.myIdx : 0;
+      const me = s.players[my] || s.players[0] || {};
+      const foe = s.players[1 - my] || s.players[1] || {};
+      const isOwner = !!(MD.Core && MD.Core.isOwner && MD.Core.isOwner());
+      const autoOn = !!(isOwner && MD.Core.gmAutoBattleEnabled && MD.Core.gmAutoBattleEnabled());
+      let ac = null; try { ac = O.AutoContinue ? O.AutoContinue.status() : null; } catch (e) { ac = null; }
+      const contOn = !!(O.AutoContinue && O.AutoContinue.isOn && O.AutoContinue.isOn());
+      const badges = [];
+      if (autoOn) badges.push({ t: '🤖 자동 ON', k: 'auto' });
+      if (contOn) badges.push({ t: '🔁 연속 ON', k: 'cont' });
+      const turn = Math.max(0, Math.floor(Number(s.turn) || 0));
+      const isMyTurn = s.active === my;
+      const winner = (s.winner != null) ? s.winner : null;
+      const boardCount = function (p) { return (p && p.lanes) ? p.lanes.filter(Boolean).length : 0; };
+      const view = {
+        has: true, myIdx: my, title: mi.title, detail: mi.detail, badges,
+        me: { name: String(me.name || '나'), hp: Math.max(0, Math.floor(Number(me.hp) || 0)), maxHp: Math.max(1, Math.floor(Number(me.maxHp) || 1)), lv: Number(me.lv) || 1, hand: (me.hand || []).length, board: boardCount(me) },
+        foe: { name: String(foe.name || '상대'), hp: Math.max(0, Math.floor(Number(foe.hp) || 0)), maxHp: Math.max(1, Math.floor(Number(foe.maxHp) || 1)), lv: Number(foe.lv) || 1, hand: (foe.hand || []).length, board: boardCount(foe) },
+        turn, isMyTurn, winner,
+        winnerTxt: winner == null ? '' : (winner === my ? '🏆 승리! VICTORY' : '💀 패배… DEFEAT'),
+        activeTxt: winner != null ? '전투 종료' : (isMyTurn ? ('내 턴 · 행동 ' + Math.max(0, Number(me.actionsLeft) || 0)) : '적 턴…'),
+        autoOn, contOn, ac: ac || null, paused: st.paused,
+        wins: st.wins, losses: st.losses, streak: st.streak, gold: goldDelta(), lastResult: st.lastResult,
+        contText: '', contSec: 0
+      };
+      /* 하단 1줄: 일시정지 > 연속 자동 카운트다운 > 최근 승패/모드 상세 */
+      if (st.paused) {
+        view.line1 = '⏸ 일시정지 — PiP ▶ 로 자동 진행 재개';
+      } else if (ac && ac.active && ac.deadline) {
+        const sec = Math.max(0, (ac.deadline - Date.now()) / 1000);
+        view.contSec = sec;
+        view.contText = '🔁 ' + sec.toFixed(1) + '초 후 ' + (ac.label || '다음 단계 자동 진행');
+        view.line1 = view.contText;
+      } else if (winner != null) {
+        view.line1 = view.winnerTxt + (contOn ? ' · 연속 자동 대기 중…' : ' · 결과 화면');
+      } else {
+        view.line1 = mi.detail || (isMyTurn ? '내 턴 진행 중' : '상대 턴 진행 중');
+      }
+      const parts = [];
+      if (st.streak > 0) parts.push('연승 ' + st.streak);
+      parts.push('골드 ' + (view.gold >= 0 ? '+' : '') + view.gold);
+      parts.push(st.wins + '승 ' + st.losses + '패');
+      view.line2 = parts.join(' · ');
+      return view;
+    }
+
+    function countResult(s, my) {
+      if (!st.active || !s || s.winner == null) return;
+      let seen = false;
+      if (st.counted && st.counted.has) { if (st.counted.has(s)) seen = true; }
+      if (!seen && st.countedList && st.countedList.indexOf(s) >= 0) seen = true;
+      if (seen) return;
+      try { if (st.counted && st.counted.add) st.counted.add(s); else if (st.countedList) st.countedList.push(s); } catch (e) { }
+      const win = s.winner === my;
+      if (win) { st.wins++; st.streak++; st.lastResult = '승리'; }
+      else { st.losses++; st.streak = 0; st.lastResult = '패배'; }
+    }
+
+    /* ---------- 캔버스 그리기 (480×270 · 고대비 다크 에린 테마) ---------- */
+    function rr(g, x, y, w, h, r) {
+      const rad = Math.max(0, Math.min(r, w / 2, h / 2));
+      g.beginPath();
+      g.moveTo(x + rad, y);
+      g.lineTo(x + w - rad, y); g.quadraticCurveTo(x + w, y, x + w, y + rad);
+      g.lineTo(x + w, y + h - rad); g.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+      g.lineTo(x + rad, y + h); g.quadraticCurveTo(x, y + h, x, y + h - rad);
+      g.lineTo(x, y + rad); g.quadraticCurveTo(x, y, x + rad, y);
+      g.closePath();
+    }
+    function fit(g, txt, maxW) {
+      const s = String(txt == null ? '' : txt);
+      if (g.measureText(s).width <= maxW) return s;
+      let t = s;
+      while (t.length > 1 && g.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+      return t + '…';
+    }
+    function drawPill(g, x, y, h, txt, bg, bd, fg, font, padX) {
+      g.font = font;
+      const tw = g.measureText(txt).width;
+      const w = Math.ceil(tw + padX * 2);
+      rr(g, x, y, w, h, h / 2);
+      g.fillStyle = bg; g.fill();
+      if (bd) { g.lineWidth = 1.3; g.strokeStyle = bd; g.stroke(); }
+      g.fillStyle = fg; g.textAlign = 'left'; g.textBaseline = 'middle';
+      g.fillText(txt, x + padX, y + h / 2 + 0.5);
+      return w;
+    }
+    function drawSide(g, x, y, w, h, side, isMe) {
+      rr(g, x, y, w, h, 12);
+      g.fillStyle = isMe ? 'rgba(16,46,36,.66)' : 'rgba(54,18,26,.66)'; g.fill();
+      g.lineWidth = 1.6; g.strokeStyle = isMe ? 'rgba(124,240,176,.62)' : 'rgba(255,124,136,.62)'; g.stroke();
+      /* 태그 (나/적) */
+      const tagTxt = isMe ? '나' : '적';
+      g.font = 'bold 12px ' + RFONT;
+      const tagW = Math.ceil(g.measureText(tagTxt).width + 14);
+      rr(g, x + 10, y + 8, tagW, 20, 10);
+      g.fillStyle = isMe ? 'rgba(46,140,94,.95)' : 'rgba(168,44,62,.95)'; g.fill();
+      g.fillStyle = '#f6fff9'; g.textAlign = 'left'; g.textBaseline = 'middle';
+      g.fillText(tagTxt, x + 17, y + 19);
+      /* HP 수치 (오른쪽 정렬 큰 숫자 + /최대) */
+      const hpTxt = String(side.hp), maxTxt = '/' + side.maxHp;
+      g.font = 'bold 12px ' + RFONT; g.textAlign = 'right'; g.textBaseline = 'alphabetic';
+      const maxW = g.measureText(maxTxt).width;
+      g.fillStyle = '#a9bcd8'; g.fillText(maxTxt, x + w - 10, y + 27);
+      g.font = 'bold 24px ' + RFONT;
+      const hpW = g.measureText(hpTxt).width;
+      g.fillStyle = isMe ? '#dfffec' : '#ffd9de';
+      g.fillText(hpTxt, x + w - 10 - maxW - 1, y + 28);
+      const numW = hpW + maxW + 2;
+      /* 이름 */
+      const nameX = x + 10 + tagW + 6;
+      const nameMaxW = Math.max(36, (x + w - 10 - numW - 8) - nameX);
+      g.font = 'bold 16px ' + RFONT; g.textAlign = 'left';
+      g.fillStyle = '#f2f7ff';
+      g.fillText(fit(g, side.name, nameMaxW), nameX, y + 28);
+      /* HP 바 */
+      const bx = x + 10, by = y + 40, bw = w - 20, bh = 24;
+      const pct = clamp(side.hp / Math.max(1, side.maxHp), 0, 1);
+      rr(g, bx, by, bw, bh, bh / 2);
+      g.fillStyle = 'rgba(0,0,0,.62)'; g.fill();
+      g.lineWidth = 1.4; g.strokeStyle = isMe ? 'rgba(140,240,190,.5)' : 'rgba(255,140,150,.5)'; g.stroke();
+      if (pct > 0) {
+        g.save();
+        rr(g, bx, by, bw, bh, bh / 2); g.clip();
+        const grd = g.createLinearGradient(bx, by, bx + bw, by);
+        if (isMe) {
+          if (pct > 0.5) { grd.addColorStop(0, '#22b86a'); grd.addColorStop(0.55, '#6fe898'); grd.addColorStop(1, '#d6ffae'); }
+          else if (pct > 0.25) { grd.addColorStop(0, '#e07a22'); grd.addColorStop(1, '#ffe07a'); }
+          else { grd.addColorStop(0, '#d52e46'); grd.addColorStop(1, '#ff9aa4'); }
+        } else {
+          if (pct > 0.5) { grd.addColorStop(0, '#b92a44'); grd.addColorStop(1, '#ff7c8c'); }
+          else if (pct > 0.25) { grd.addColorStop(0, '#c84e1c'); grd.addColorStop(1, '#ffb05a'); }
+          else { grd.addColorStop(0, '#8e1b30'); grd.addColorStop(1, '#ff5d6e'); }
+        }
+        const fw = Math.max(bh, Math.round(bw * pct));
+        g.fillStyle = grd; g.fillRect(bx, by, fw, bh);
+        g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(bx, by + 1, fw, 6);
+        g.restore();
+      }
+      /* 하단 정보 줄 — Lv · 손패 · 크리처 / HP 퍼센트 */
+      g.font = 'bold 12px ' + RFONT; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      g.fillStyle = '#cfd6e6';
+      g.fillText('Lv.' + side.lv + ' · 손패 ' + side.hand + ' · 크리처 ' + side.board, x + 10, y + 88);
+      g.textAlign = 'right'; g.fillStyle = isMe ? '#9df0b8' : '#ffb0ba';
+      g.fillText(Math.round(pct * 100) + '%', x + w - 10, y + 88);
+    }
+    function draw(v) {
+      ensureCanvas();
+      const g = st.ctx; if (!g) return;
+      const w = W, h = H;
+      /* 배경 — 고대비 다크 에린 테마 */
+      const bg = g.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#14233f'); bg.addColorStop(0.5, '#0b1528'); bg.addColorStop(1, '#060a14');
+      g.fillStyle = bg; g.fillRect(0, 0, w, h);
+      const glow = g.createRadialGradient(w * 0.5, -20, 10, w * 0.5, 40, 380);
+      glow.addColorStop(0, 'rgba(255,214,120,.22)'); glow.addColorStop(0.45, 'rgba(96,150,255,.08)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = glow; g.fillRect(0, 0, w, h);
+      /* 외곽 금테 + 모서리 장식 */
+      g.strokeStyle = 'rgba(216,178,90,.9)'; g.lineWidth = 2; g.strokeRect(1, 1, w - 2, h - 2);
+      g.strokeStyle = 'rgba(255,236,170,.9)'; g.lineWidth = 2;
+      const cn = 12;
+      [[4, 4, 1, 1], [w - 4, 4, -1, 1], [4, h - 4, 1, -1], [w - 4, h - 4, -1, -1]].forEach(function (c) {
+        g.beginPath(); g.moveTo(c[0] + cn * c[2], c[1]); g.lineTo(c[0], c[1]); g.lineTo(c[0], c[1] + cn * c[3]); g.stroke();
+      });
+      /* ── 상단: 모드/층/단계 + 🤖 자동 ON / 🔁 연속 ON 배지 */
+      const badges = v.badges || [];
+      let bx = w - 12;
+      g.textBaseline = 'middle';
+      for (let i = badges.length - 1; i >= 0; i--) {
+        const b = badges[i];
+        const isAuto = b.k === 'auto';
+        g.font = 'bold 12px ' + RFONT;
+        const bw = Math.ceil(g.measureText(b.t).width + 16);
+        const x0 = bx - bw;
+        rr(g, x0, 12, bw, 22, 11);
+        g.fillStyle = isAuto ? 'rgba(18,72,50,.95)' : 'rgba(72,54,16,.95)'; g.fill();
+        g.lineWidth = 1.4; g.strokeStyle = isAuto ? '#7fe0b0' : '#ffd36a'; g.stroke();
+        g.fillStyle = isAuto ? '#dfffec' : '#fff3c4'; g.textAlign = 'center';
+        g.fillText(b.t, x0 + bw / 2, 23.5);
+        bx = x0 - 6;
+      }
+      g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      const titleMax = Math.max(120, bx - 16);
+      g.font = 'bold 21px ' + RFONT;
+      g.fillStyle = 'rgba(0,0,0,.6)'; g.fillText(fit(g, v.title, titleMax), 15, 32);
+      g.fillStyle = '#ffe9b0'; g.fillText(fit(g, v.title, titleMax), 14, 31);
+      const ln = g.createLinearGradient(14, 0, w - 14, 0);
+      ln.addColorStop(0, 'rgba(255,214,120,0)'); ln.addColorStop(0.2, 'rgba(255,214,120,.8)'); ln.addColorStop(0.8, 'rgba(255,214,120,.8)'); ln.addColorStop(1, 'rgba(255,214,120,0)');
+      g.fillStyle = ln; g.fillRect(14, 44, w - 28, 1.5);
+      /* ── 중앙: 내 HP vs 상대(보스) HP */
+      drawSide(g, 12, 52, 220, 110, v.me, true);
+      drawSide(g, 248, 52, 220, 110, v.foe, false);
+      g.beginPath(); g.arc(240, 108, 15, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(8,12,24,.95)'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#ffd36a'; g.stroke();
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 13px ' + RFONT; g.fillStyle = '#ffe9b0';
+      g.fillText('VS', 240, 109);
+      /* ── 하단 Row A: 턴 수 · 누구 턴(또는 승패) · 전적 */
+      g.textBaseline = 'middle';
+      let px = 14;
+      px += drawPill(g, px, 170, 26, '턴 ' + v.turn, 'rgba(64,50,16,.95)', '#ffd36a', '#ffe9b0', 'bold 13px ' + RFONT, 10) + 6;
+      const actTxt = v.winnerTxt || v.activeTxt;
+      const actBg = v.winner != null ? (v.winner === v.myIdx ? 'rgba(20,74,48,.95)' : 'rgba(86,20,32,.95)') : (v.isMyTurn ? 'rgba(18,70,48,.95)' : 'rgba(84,22,34,.95)');
+      const actBd = v.winner != null ? (v.winner === v.myIdx ? '#7fe0b0' : '#ff9aa4') : (v.isMyTurn ? '#7fe0b0' : '#ff9aa4');
+      const actFg = (v.winner != null ? (v.winner === v.myIdx) : v.isMyTurn) ? '#e8fff2' : '#ffe2e6';
+      drawPill(g, px, 170, 26, actTxt, actBg, actBd, actFg, 'bold 13px ' + RFONT, 11);
+      g.textAlign = 'right'; g.textBaseline = 'middle'; g.font = 'bold 12px ' + RFONT; g.fillStyle = '#cfd6e6';
+      g.fillText(v.wins + '승 ' + v.losses + '패', w - 14, 183.5);
+      /* ── 하단 Line 1: 최근 승패 / 연속 자동 카운트다운 / 일시정지 */
+      g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      const l1Col = v.paused ? '#ffd36a' : ((v.ac && v.ac.active) ? '#fff3c4' : (v.winner != null ? (v.winner === v.myIdx ? '#9df0b8' : '#ffb0ba') : '#dfe8f7'));
+      g.font = 'bold 15px ' + RFONT; g.fillStyle = l1Col;
+      g.fillText(fit(g, v.line1 || '', w - 28), 14, 222);
+      /* ── 하단 Line 2: 누적 연승 / 골드 / 전적 요약 */
+      g.font = 'bold 12px ' + RFONT; g.fillStyle = '#9fb4d8';
+      g.fillText(fit(g, v.line2 || '', w - 28), 14, 246);
+      if (st.paused) { g.textAlign = 'right'; g.fillStyle = '#ffd36a'; g.fillText('⏸ PAUSED', w - 14, 246); }
+    }
+
+    /* ---------- 캔버스 · 숨긴 비디오 ---------- */
+    function ensureCanvas() {
+      if (st.canvas && st.ctx) return st.canvas;
+      const c = document.createElement('canvas');
+      c.id = 'orig-battle-pip-canvas';
+      c.width = W; c.height = H;
+      let g = null;
+      try { g = c.getContext('2d', { alpha: false }); } catch (e) { g = null; }
+      if (!g) { try { g = c.getContext('2d'); } catch (e2) { g = null; } }
+      st.canvas = c; st.ctx = g;
+      return c;
+    }
+    function bindVideo() {
+      const v = st.video; if (!v || v.__mdPipBound) return;
+      v.__mdPipBound = 1;
+      v.addEventListener('leavepictureinpicture', function () { onPiPClosed('leave'); });
+      v.addEventListener('webkitpresentationmodechanged', function () {
+        try { if (v.webkitPresentationMode !== 'picture-in-picture') onPiPClosed('webkit-leave'); } catch (e) { }
+      });
+      v.addEventListener('pause', function () { if (st.active) onPaused(); });
+      v.addEventListener('play', function () { if (st.active && st.paused) onResumed(); });
+    }
+    function ensureVideo() {
+      if (st.video && st.video.isConnected) { bindVideo(); return st.video; }
+      let v = document.getElementById(VIDEO_ID);
+      if (!v) {
+        v = document.createElement('video');
+        v.id = VIDEO_ID;
+        v.muted = true; v.defaultMuted = true; v.setAttribute('muted', '');
+        v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+        v.autoplay = true; v.setAttribute('autoplay', '');
+        v.setAttribute('aria-hidden', 'true'); v.tabIndex = -1;
+        v.style.cssText = 'position:fixed; left:0; top:0; width:1px; height:1px; opacity:0; pointer-events:none; z-index:-1;';
+        (document.body || document.documentElement).appendChild(v);
+      }
+      st.video = v; bindVideo();
+      return v;
+    }
+    function isSupported() {
+      try {
+        if (typeof document === 'undefined') return false;
+        let v = (st.video && st.video.isConnected) ? st.video : null;
+        if (!v && document.body) { try { v = ensureVideo(); } catch (e0) { v = null; } }
+        const proto = (typeof HTMLVideoElement !== 'undefined') ? HTMLVideoElement.prototype : null;
+        const hasStd = document.pictureInPictureEnabled === true && !!(proto && typeof proto.requestPictureInPicture === 'function');
+        if (hasStd) return true;
+        const hasWk = !!(v && typeof v.webkitSetPresentationMode === 'function') || !!(proto && typeof proto.webkitSetPresentationMode === 'function');
+        if (!hasWk) return false;
+        if (v && typeof v.webkitSupportsPresentationMode === 'function') {
+          try { return !!v.webkitSupportsPresentationMode('picture-in-picture'); } catch (e) { return true; }
+        }
+        return true;
+      } catch (e) { return false; }
+    }
+    function requestStandardPiP() {
+      const v = st.video;
+      try {
+        if (v && typeof v.requestPictureInPicture === 'function') {
+          const p = v.requestPictureInPicture();
+          if (p && typeof p.then === 'function') {
+            return p.then(function () { st.kind = 'standard'; return { ok: true, kind: 'standard' }; })
+              .catch(function (err) { return { ok: false, kind: 'standard', error: String((err && err.name) || err || 'rejected') }; });
+          }
+          st.kind = 'standard';
+          return Promise.resolve({ ok: true, kind: 'standard' });
+        }
+      } catch (e) { return Promise.resolve({ ok: false, kind: 'standard', error: String((e && e.message) || e) }); }
+      return Promise.resolve({ ok: false, kind: 'standard', error: 'no_api' });
+    }
+    function requestWebkitPiP() {
+      const v = st.video;
+      try {
+        if (v && typeof v.webkitSetPresentationMode === 'function' && (typeof v.webkitSupportsPresentationMode !== 'function' || v.webkitSupportsPresentationMode('picture-in-picture'))) {
+          v.webkitSetPresentationMode('picture-in-picture');
+          st.kind = 'webkit';
+          return Promise.resolve({ ok: true, kind: 'webkit' });
+        }
+      } catch (e) { return Promise.resolve({ ok: false, kind: 'webkit', error: String((e && e.message) || e) }); }
+      return Promise.resolve({ ok: false, kind: 'webkit', error: 'unsupported' });
+    }
+    function requestPiP() {
+      const v = st.video;
+      const hasStd = !!(v && typeof v.requestPictureInPicture === 'function' && document.pictureInPictureEnabled === true);
+      if (hasStd) {
+        return requestStandardPiP().then(function (res) {
+          if (res && res.ok) return res;
+          /* 표준 API 실패(준비 전 등) → 웹킷 API 가 있으면 대체 시도 */
+          return requestWebkitPiP().then(function (r2) { return (r2 && r2.ok) ? r2 : res; });
+        });
+      }
+      return requestWebkitPiP().then(function (r2) {
+        if (r2 && r2.ok) return r2;
+        return { ok: false, kind: 'none', error: r2 ? r2.error : 'unsupported' };
+      });
+    }
+    function waitReady(ms) {
+      return new Promise(function (resolve) {
+        const v = st.video;
+        if (!v || v.readyState >= 2) { resolve(true); return; }
+        let done = false;
+        const finish = function (ok) {
+          if (done) return; done = true;
+          try { v.removeEventListener('loadedmetadata', onEv); v.removeEventListener('canplay', onEv); v.removeEventListener('playing', onEv); } catch (e) { }
+          resolve(ok);
+        };
+        const onEv = function () { finish(true); };
+        try { v.addEventListener('loadedmetadata', onEv); v.addEventListener('canplay', onEv); v.addEventListener('playing', onEv); } catch (e) { }
+        setTimeout(function () { finish(v.readyState >= 2); }, ms || 900);
+      });
+    }
+
+    /* ---------- 프레임 렌더 · 티커 ---------- */
+    function sigOf(v) {
+      return [v.has, v.title, v.detail, v.me.name, v.me.hp, v.me.maxHp, v.me.lv, v.me.hand, v.me.board,
+        v.foe.name, v.foe.hp, v.foe.maxHp, v.foe.lv, v.foe.hand, v.foe.board,
+        v.turn, v.isMyTurn ? 1 : 0, v.winner, v.activeTxt, v.line1, v.line2, v.paused ? 1 : 0,
+        (v.badges || []).map(function (b) { return b.t; }).join(',')].join('|');
+    }
+    function renderFrame(force) {
+      ensureCanvas();
+      const B = MD.Battle || {};
+      const s = B.state;
+      if (s && s.players) { try { countResult(s, (typeof B.myIdx === 'number') ? B.myIdx : 0); } catch (e) { } }
+      const v = battleInfo();
+      const sig = sigOf(v);
+      if (!force && sig === st.lastSig) return false;
+      st.lastSig = sig; st.lastAt = Date.now();
+      try { draw(v); st.frames++; } catch (e) { st.lastError = 'draw:' + String((e && e.message) || e); }
+      return true;
+    }
+    function startTicker() {
+      if (st.tick) { clearInterval(st.tick); st.tick = null; }
+      st.tick = setInterval(function () {
+        if (!st.active) return;
+        try { renderFrame(false); } catch (e) { }
+      }, 250);
+    }
+
+    /* ---------- PiP 열기/닫기 · 일시정지/재개 ---------- */
+    function fallbackToast() { toast(FALLBACK_MSG, 4200); }
+    function onPiPClosed(reason) {
+      if (!st.active) return;
+      /* 사용자가 PiP 창의 ✕ 로 닫음 — 미니 창 모드 종료 (토스트 없이 조용히) */
+      stopInternal(true);
+    }
+    function onPaused() {
+      if (!st.active || st.paused) return;
+      st.paused = true;
+      try { if (O.AutoContinue && O.AutoContinue.pauseForPiP) O.AutoContinue.pauseForPiP(); } catch (e) { }
+      try { if (MD.Battle && MD.Battle.cancelAuto) MD.Battle.cancelAuto(); } catch (e2) { }
+      try { renderFrame(true); } catch (e3) { }
+      toast('⏸ PiP 일시정지 — PiP 창의 ▶ 를 누르면 자동 전투·연속 자동이 재개됩니다', 2600);
+      emit();
+    }
+    function onResumed() {
+      if (!st.active || !st.paused) return;
+      st.paused = false;
+      try { if (O.AutoContinue && O.AutoContinue.resumeFromPiP) O.AutoContinue.resumeFromPiP(); } catch (e) { }
+      try {
+        const B = MD.Battle;
+        if (B && B.state && B.state.winner == null && B.isActive && B.isActive() && B.scheduleAutoTurn && !B.busy && !B.autoTimer && !B.autoActive
+          && MD.Core && MD.Core.isOwner && MD.Core.isOwner() && MD.Core.gmAutoBattleEnabled && MD.Core.gmAutoBattleEnabled() && B.state.active === B.myIdx) {
+          B.scheduleAutoTurn(200);
+        }
+      } catch (e2) { }
+      try { renderFrame(true); } catch (e3) { }
+      toast('▶ PiP 재생 — 자동 전투·연속 자동을 재개했습니다', 2200);
+      emit();
+    }
+    function stopInternal(silent) {
+      st.seq++;
+      const was = st.active;
+      st.active = false; st.paused = false; st.kind = '';
+      if (st.tick) { clearInterval(st.tick); st.tick = null; }
+      const v = st.video;
+      if (v) {
+        try { if (document.pictureInPictureElement === v && typeof document.exitPictureInPicture === 'function') { const ep = document.exitPictureInPicture(); if (ep && typeof ep.catch === 'function') ep.catch(function () { }); } } catch (e) { }
+        try { if (typeof v.webkitSetPresentationMode === 'function' && v.webkitPresentationMode === 'picture-in-picture') v.webkitSetPresentationMode('inline'); } catch (e2) { }
+        try { v.pause(); } catch (e3) { }
+        try { v.srcObject = null; } catch (e4) { }
+      }
+      try { if (st.stream) { st.stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e0) { } }); } st.stream = null; } catch (e5) { }
+      emit();
+      if (was && !silent) toast('📺 PiP 미니 창을 닫았습니다', 1800);
+      return was;
+    }
+    function stop(opts) { opts = opts || {}; if (!st.active) return false; return stopInternal(!!opts.silent); }
+    function start(opts) {
+      opts = opts || {};
+      if (st.active) return Promise.resolve({ ok: true, kind: st.kind, already: true });
+      ensureCanvas();
+      ensureVideo();
+      if (!isSupported()) {
+        st.lastError = 'unsupported';
+        fallbackToast();
+        emit();
+        return Promise.resolve({ ok: false, kind: 'none', error: 'unsupported' });
+      }
+      const mySeq = ++st.seq;
+      st.active = true; st.paused = false; st.kind = '';
+      st.startedAt = Date.now();
+      st.wins = 0; st.losses = 0; st.streak = 0; st.lastResult = '';
+      st.counted = (typeof WeakSet === 'function') ? new WeakSet() : null; st.countedList = [];
+      st.startGold = walletGold();
+      st.lastSig = ''; st.frames = 0;
+      /* 1) 첫 프레임 즉시 렌더 (탭 제스처 안 · PiP 요청 전에 캔버스에 그림이 있어야 함) */
+      try { renderFrame(true); } catch (e) { }
+      /* 2) canvas.captureStream(10) → 숨긴 <video muted playsinline autoplay> 재생 */
+      try {
+        if (st.stream) { try { st.stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e0) { } }); } catch (e1) { } }
+        const v = st.video;
+        if (typeof st.canvas.captureStream === 'function') st.stream = st.canvas.captureStream(10);
+        v.muted = true; v.playsInline = true;
+        try { v.srcObject = st.stream; } catch (e2) { }
+        try { const pp = v.play(); if (pp && typeof pp.catch === 'function') pp.catch(function () { }); } catch (e3) { }
+      } catch (e) { st.lastError = String((e && e.message) || e); }
+      startTicker();
+      emit();
+      /* 3) PiP 진입 요청 — 사용자 탭 제스처 안에서 즉시 호출 */
+      let pr;
+      try { pr = requestPiP(); } catch (e) { pr = Promise.resolve({ ok: false, error: String((e && e.message) || e) }); }
+      return Promise.resolve(pr).then(function (res) {
+        if (mySeq !== st.seq || !st.active) return { ok: false, aborted: true };
+        if (res && res.ok) { emit(); return res; }
+        /* 비디오 준비 전(readyState < 2) 실패라면 메타데이터 로드 후 1회 재시도 (Chrome/Android) */
+        if (st.video && st.video.readyState < 2 && !opts._retried) {
+          return waitReady(900).then(function () {
+            if (mySeq !== st.seq || !st.active) return { ok: false, aborted: true };
+            return Promise.resolve(requestPiP()).then(function (r2) {
+              if (mySeq !== st.seq || !st.active) return { ok: false, aborted: true };
+              if (r2 && r2.ok) { emit(); return r2; }
+              st.lastError = (r2 && r2.error) || 'failed';
+              stopInternal(true);
+              fallbackToast();
+              return { ok: false, kind: r2 && r2.kind, error: st.lastError };
+            });
+          });
+        }
+        st.lastError = (res && res.error) || 'failed';
+        stopInternal(true);
+        fallbackToast();
+        return { ok: false, kind: res && res.kind, error: st.lastError };
+      }).catch(function (err) {
+        if (mySeq === st.seq && st.active) { st.lastError = String((err && err.message) || err); stopInternal(true); fallbackToast(); }
+        return { ok: false, error: st.lastError };
+      });
+    }
+    function toggle(force) {
+      const want = (force == null) ? !st.active : !!force;
+      if (!want) { if (st.active) stop(); return Promise.resolve({ ok: true, active: false }); }
+      return Promise.resolve(start()).then(function (r) { return Object.assign({ active: st.active }, r || {}); });
+    }
+    /* v97: 사용자가 전투 화면을 벗어날 때 — 결과/다음 전투 자동 진행(연속 자동 카운트다운) 중에는 유지, 직접 나가면 자동 닫기 */
+    function onLeaveBattle(id, keepPip) {
+      if (!st.active) return false;
+      let auto = !!keepPip;
+      if (!auto) { try { const ac = O.AutoContinue ? O.AutoContinue.status() : null; auto = !!(ac && ac.active); } catch (e) { } }
+      if (auto) return false;
+      stopInternal(true);
+      return true;
+    }
+    function onBattleRender() { if (!st.active) return false; try { return renderFrame(true); } catch (e) { return false; } }
+    function onVisible() {
+      if (!st.active) return;
+      try {
+        const v = st.video;
+        if (v && !st.paused && v.paused) { const pp = v.play(); if (pp && typeof pp.catch === 'function') pp.catch(function () { }); }
+      } catch (e) { }
+      try { renderFrame(true); } catch (e2) { }
+    }
+    function state() {
+      const v = st.video;
+      return {
+        active: st.active, supported: isSupported(), paused: st.paused, kind: st.kind,
+        frames: st.frames, startedAt: st.startedAt, lastError: st.lastError,
+        wins: st.wins, losses: st.losses, streak: st.streak, goldDelta: goldDelta(), lastResult: st.lastResult,
+        hasCanvas: !!st.canvas, hasVideo: !!v, hasStream: !!st.stream,
+        canvasW: st.canvas ? st.canvas.width : 0, canvasH: st.canvas ? st.canvas.height : 0,
+        videoW: v ? v.videoWidth : 0, videoH: v ? v.videoHeight : 0,
+        videoPlaying: !!(v && !v.paused && !v.ended), videoMuted: !!(v && v.muted), videoInline: !!(v && v.playsInline),
+        videoReady: v ? v.readyState : 0, videoSrcStream: !!(v && v.srcObject),
+        videoOpacity: v && v.style ? v.style.opacity : '', videoPointer: v && v.style ? v.style.pointerEvents : '',
+        pipActive: !!(v && document.pictureInPictureElement === v), videoId: v ? v.id : '', persistedInDom: !!(v && v.isConnected)
+      };
+    }
+
+    return {
+      W: W, H: H, FALLBACK_MSG: FALLBACK_MSG,
+      isSupported: isSupported, renderFrame: renderFrame, start: start, stop: stop, toggle: toggle,
+      state: state, model: function () { return battleInfo(); },
+      canvas: function () { return st.canvas; }, video: function () { return st.video; },
+      isPaused: function () { return !!st.paused; },
+      onBattleRender: onBattleRender, onLeaveBattle: onLeaveBattle, onVisible: onVisible
     };
   })();
 })(window.MD);

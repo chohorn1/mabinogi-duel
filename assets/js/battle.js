@@ -38,6 +38,7 @@
   function autoStillOn(token) {
     if (token !== B.autoToken) return false;
     if (!gmAutoOn()) return false;
+    if (MD.Orig && MD.Orig.BattlePiP && MD.Orig.BattlePiP.isPaused && MD.Orig.BattlePiP.isPaused()) return false;   /* v97: 📺 PiP ⏸ 일시정지 */
     if (!B.state || B.state.winner != null || B.resultShown) return false;
     if (!B.isActive || !B.isActive()) return false;
     try { if (MD.UI && MD.UI.current && MD.UI.current !== 'battle') return false; } catch (e) { }
@@ -51,6 +52,7 @@
   };
   function scheduleAutoTurn(waitMs) {
     if (!gmAutoOn()) return false;
+    if (MD.Orig && MD.Orig.BattlePiP && MD.Orig.BattlePiP.isPaused && MD.Orig.BattlePiP.isPaused()) return false;   /* v97: 📺 PiP ⏸ 일시정지 중에는 새 자동 턴 예약 안 함 */
     if (!B.state || B.state.winner != null || B.resultShown) return false;
     if (B.mode === 'pvp') return false;                 /* 친구 대전(PvP)은 상대와 동기화되므로 자동 전투 대상에서 제외 */
     if (B.state.active !== B.myIdx) return false;
@@ -138,6 +140,37 @@
     return `<button type="button" id="battle-gm-auto-toggle" class="gm-auto-mini ${on ? 'on' : ''} ${running ? 'running' : ''}" data-gm-auto-toggle data-gm-auto-running="${running ? '1' : '0'}" role="switch" aria-checked="${on ? 'true' : 'false'}" title="관리자 자동 전투 ${on ? '켜짐' : '꺼짐'} — 눌러서 ${on ? '끄기(즉시 정지)' : '켜기'}"><span class="gtxt">${txt}</span><span class="gsw"><i></i></span></button>` +
       `<button type="button" id="battle-gm-cont-toggle" class="gm-auto-mini gm-cont-mini ${contOn ? 'on' : ''}" data-gm-cont-toggle="1" data-gm-cont-on="${contOn ? '1' : '0'}" role="switch" aria-checked="${contOn ? 'true' : 'false'}" title="관리자 연속 자동 ${contOn ? '켜짐 — 승리 시 다음 단계로 자동 진행 (누르면 즉시 정지)' : '꺼짐 — 누르면 승리 시 다음 단계로 자동 진행'}"><span class="gctxt">${contTxt}</span></button>`;
   }
+  /* ---------- v97: 📺 전투 PiP 미니 창 버튼 (일반 유저 포함 모든 플레이어 · 전투 상단 상태줄) ---------- */
+  function pipState() {
+    try { return (MD.Orig && MD.Orig.BattlePiP) ? MD.Orig.BattlePiP.state() : null; } catch (e) { return null; }
+  }
+  function battlePiPButtonHTML() {
+    const ps = pipState();
+    const on = !!(ps && ps.active);
+    const title = on ? '📺 PiP 미니 창 닫기' : '📺 PiP 미니 창 — 홈으로 나가도 층·HP·턴·승패를 작은 창으로 봅니다';
+    return `<button type="button" id="battle-pip-toggle" class="battle-pip-btn ${on ? 'on' : ''}" data-pip-on="${on ? '1' : '0'}" data-pip-supported="${ps && ps.supported ? '1' : '0'}" aria-pressed="${on ? 'true' : 'false'}" title="${title}"><span class="pbtxt">${on ? '📺 닫기' : '📺 PiP'}</span></button>`;
+  }
+  function syncPiPButtonDom() {
+    try {
+      const btn = document.getElementById('battle-pip-toggle'); if (!btn) return;
+      const ps = pipState(); const on = !!(ps && ps.active);
+      btn.classList.toggle('on', on);
+      btn.setAttribute('data-pip-on', on ? '1' : '0');
+      btn.setAttribute('data-pip-supported', ps && ps.supported ? '1' : '0');
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const t = btn.querySelector('.pbtxt'); if (t) t.textContent = on ? '📺 닫기' : '📺 PiP';
+      btn.title = on ? '📺 PiP 미니 창 닫기' : '📺 PiP 미니 창 — 홈으로 나가도 층·HP·턴·승패를 작은 창으로 봅니다';
+    } catch (e) { }
+  }
+  function toggleBattlePiPFromBattle() {
+    const P = (MD.Orig && MD.Orig.BattlePiP) ? MD.Orig.BattlePiP : null; if (!P) return;
+    try { if (AU.click) AU.click(); } catch (e) { }
+    if (P.state().active) { P.stop(); syncPiPButtonDom(); return; }
+    /* 사용자 탭 제스처 안에서 즉시 start() → canvas.captureStream → video.play → requestPictureInPicture / webkitSetPresentationMode */
+    const pr = P.toggle();
+    syncPiPButtonDom();
+    if (pr && typeof pr.then === 'function') pr.then(function () { try { syncPiPButtonDom(); } catch (e) { } });
+  }
   function syncGmAutoDom() {
     const on = gmAutoOn();
     try {
@@ -199,6 +232,22 @@
     window.addEventListener('md-gm-auto-continue-change', function () {
       try { syncGmAutoDom(); if (B.isActive && B.isActive() && B.state && B.state.winner == null && !B.busy) render(); } catch (e) { }
     });
+    /* v97: 📺 PiP 미니 창 상태 변경 → 전투 상단 버튼 동기화 */
+    window.addEventListener('md-battle-pip-change', function () { try { syncPiPButtonDom(); } catch (e) { } });
+  } catch (e) { }
+  /* v97: 백그라운드/홈 복귀 — GM 자동 전투가 숨김 동안 멈춰 있으면 즉시 재개 + PiP 프레임 갱신 */
+  try {
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState !== 'visible') return;
+      try { if (MD.Orig && MD.Orig.BattlePiP && MD.Orig.BattlePiP.onBattleRender) MD.Orig.BattlePiP.onBattleRender(); } catch (e) { }
+      try {
+        if (gmAutoOn() && B.isActive && B.isActive() && B.state && B.state.winner == null && !B.resultShown && !gmAutoModalOpen()
+          && B.state.active === B.myIdx && !B.busy && !B.autoActive && !B.autoTimer
+          && !(MD.Orig && MD.Orig.BattlePiP && MD.Orig.BattlePiP.isPaused && MD.Orig.BattlePiP.isPaused())) {
+          scheduleAutoTurn(150);
+        }
+      } catch (e2) { }
+    });
   } catch (e) { }
 
   B.start = function (config) {
@@ -248,7 +297,8 @@
       try {
         const s = B.state;
         if (s && B.wdSeq !== s.seq) { B.wdSeq = s.seq; B.wdSeqAt = Date.now(); }
-        const gmReady = !!(gmAutoOn() && B.mode !== 'pvp' && B.isActive && B.isActive() && s && s.winner == null && !B.resultShown && !gmAutoModalOpen());
+        const pipPaused = !!(MD.Orig && MD.Orig.BattlePiP && MD.Orig.BattlePiP.isPaused && MD.Orig.BattlePiP.isPaused());   /* v97: 📺 PiP ⏸ 일시정지 */
+        const gmReady = !!(gmAutoOn() && B.mode !== 'pvp' && B.isActive && B.isActive() && s && s.winner == null && !B.resultShown && !gmAutoModalOpen() && !pipPaused);
         if (!gmReady) { B.autoStallTicks = 0; return; }
         /* v31: B.busy 가 30초 넘게 상태 변화 없이 고착되면(=예외로 풀리지 않는 상황) 해제해 자동 복구가 이어지게 한다 */
         if (B.busy && (Date.now() - (B.wdSeqAt || Date.now())) > (Number(B.GM_AUTO_BUSY_STUCK_MS) || 30000)) {
@@ -679,6 +729,7 @@
               return `<span class="chip diff-lv-chip battle-diff-badge" id="battle-diff-badge" title="스토리 난이도 Lv.${dl} · 배율 ×${dm.toFixed(2)}">🎚️ 난이도 Lv.${dl} ×${dm.toFixed(2)}</span>`;
             } catch (e) { return ''; }
           })()}${gmAutoMiniHTML()}</div>` +
+          battlePiPButtonHTML() +   /* v97: 📺 PiP 미니 창 버튼 — 일반 유저 포함 전투 중 언제든 */
           dayEffectBadgeHTML(s) +
           fieldAuraBadgeHTML(s) +
           towerRuleBadgeHTML(s) +
@@ -747,6 +798,11 @@
     bind('battle-gm-cont-toggle', (e) => {
       if (e) { e.stopPropagation(); }
       toggleAutoContinueFromBattle();
+    });
+    /* v97: 📺 PiP 미니 창 버튼 — 켜기/끄기 (사용자 탭 제스처 안에서 PiP 요청) */
+    bind('battle-pip-toggle', (e) => {
+      if (e) { e.stopPropagation(); }
+      toggleBattlePiPFromBattle();
     });
     /* v94: 🧬 종족 시너지 배지 — 탭하면 기본 패시브 + 복합 패시브 효과 토스트 */
     bind('orig-synergy-badge', (e) => {
@@ -848,6 +904,8 @@
         try { const cur = st(); if (cur && cur.winner != null && !B.resultShown && !B.busy) finish(); } catch (e) { }
       }, 80);
     }
+    /* v97: 📺 PiP 미니 창이 켜져 있으면 상태 변경(HP·턴·배지·카운트다운)을 즉시 캔버스에 반영 */
+    try { if (MD.Orig && MD.Orig.BattlePiP && MD.Orig.BattlePiP.onBattleRender) MD.Orig.BattlePiP.onBattleRender(); } catch (e) { }
   }
   B.render = render;
 

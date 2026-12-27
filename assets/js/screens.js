@@ -20,7 +20,13 @@
     try { if (AU && AU.onScreen) AU.onScreen(id); } catch (e) { }
     if (id !== 'battle') { if (MD.Battle && MD.Battle.pvpTimer) { clearInterval(MD.Battle.pvpTimer); MD.Battle.pvpTimer = null; } if (MD.Battle && MD.Battle.cancelAuto) { try { MD.Battle.cancelAuto(); } catch (e) { } } }   /* v30: 전투 화면을 떠나면 GM 자동 전투 루프도 중단 */
     /* v94: 🔁 GM 연속 자동 — 전투 화면을 떠나면 예약된 연속 자동 타이머도 반드시 정리 */
-    if (id !== 'battle') { try { if (MD.Orig && MD.Orig.AutoContinue) MD.Orig.AutoContinue.cancel('screen'); } catch (e) { } }
+    /* v97: 📺 전투 PiP — 결과/다음 전투 자동 진행(연속 자동 카운트다운) 중이면 유지, 사용자가 직접 다른 화면으로 나가면 자동 닫기 */
+    if (id !== 'battle') {
+      let keepPip = false;
+      try { const ac = (MD.Orig && MD.Orig.AutoContinue) ? MD.Orig.AutoContinue.status() : null; keepPip = !!(ac && ac.active); } catch (e0) { }
+      try { if (MD.Orig && MD.Orig.AutoContinue) MD.Orig.AutoContinue.cancel('screen'); } catch (e) { }
+      try { if (MD.Orig && MD.Orig.BattlePiP && MD.Orig.BattlePiP.onLeaveBattle) MD.Orig.BattlePiP.onLeaveBattle(id, keepPip); } catch (e) { }
+    }
     if (renderers[id]) renderers[id]();
     UI.closeModal();
     /* v46: 원작풍 하단 5탭·햄버거 시트 크롬 동기화 (전투 화면에서는 5탭 자동 숨김) */

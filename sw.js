@@ -1,4 +1,4 @@
-/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v96)
+/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v97)
    · 페이지 이동(navigate)과 .html · .js · .css · .webmanifest: 네트워크 우선.
      fetch(req, { cache: 'no-cache' }) 로 서버에 재확인 → 성공 시 캐시 갱신, 오프라인 실패 시에만 캐시 폴백.
    · 이미지(.webp · .png · .jpg · .jpeg · .svg): 캐시 우선(빠른 로딩 · 용량 절약).
@@ -48,10 +48,11 @@
    · v94: 🧬 종족·속성 이중 시너지 + 분석 도감 + 🤖 GM 연속 자동(data.js TRIBES/COMBO_SYNERGIES/CARD_TRIBE 878장 · engine.js 종족/복합 패시브 훅 · battle.js #orig-synergy-badge · orig-quest.js #orig-synergy-codex 도감 · screens2.js 덱 편성 칩/프로필 연속 자동 · orig-endgame.js/orig-quest.js/screens.js 연속 자동 · orig-ui.js AutoContinue · orig-theme.css v94 · index.html · app.py) — 10대 종족 패시브 + 속성×종족 복합 15종 · 카드 878장 유지 · 새 파일 0 · 미니 78파일(≤80) · CACHE 이름만 v94 로 올림(정책 변화 없음).
    · v95: 🔧 변종 카드 종족 시너지 누락 + 덱 빌더 상단 헤더 겹침 핫픽스(data.js MD.resolveCardDef·MD.cardAttrOf·MD.deckSynergy 변종 안전 집계+outliers · core.js/deckAttrSet · engine.js/deckAttrs · dom.js cardEl/showCardDetail · screens2.js 덱 칩 비종족 카드 안내·sub-head-main · screens.js subHead · orig-theme.css v95 헤더 줄바꿈/불투명 배경 · index.html · app.py variant_synergy_fix_v95) — 카드 878장 유지 · 새 파일 0 · 미니 78파일(≤80) · CACHE 이름만 v95 로 올림(정책 변화 없음).
    · v96: 🔁 GM 연속 자동 전체 PvE 확대 + 탑 자동 진행 멈춤 버그 근본 수정(orig-ui.js AutoContinue 타이머 run() 직전 Packs.hideResult() 강제 · battle.js B.start() 안전 닫기 · orig-endgame.js gotoView()/raidFinish · orig-arena.js 아레나·특훈 · screens.js 빠른 대전(렌탈)·클래식 아레나·클래식 스토리 보상 팩 자동 개봉 · orig-quest.js 드래프트·오늘의 미션 · screens2.js GM 패널 전체 모드 안내 · orig-theme.css v96 · orig-arena/orig-endgame/orig-forge/orig-quest/orig-social/orig-ui O.VERSION v96 · index.html · app.py auto_continue_all_v96) — 카드 878장 유지 · 새 파일 0 · 미니 78파일(≤80) · CACHE 이름만 v96 로 올림(정책 변화 없음).
+   · v97: 📺 전투 PiP 미니 창 모드(battle.js #battle-pip-toggle · orig-ui.js O.BattlePiP · orig-theme.css v97 · screens.js UI.show 이탈 훅 · index.html · app.py battle_pip_v97) — 전투 중 480×270 캔버스(모드/층/단계 · 내 HP vs 상대 HP · 턴 · 누구 턴 · 승패 · 연속 자동 카운트다운 · 연승/골드)를 초당 4회 렌더 → canvas.captureStream(10) → 숨긴 <video> → 홈 화면에서도 PiP 미니 창(Chrome/Android requestPictureInPicture · iOS Safari 16.4+ webkitSetPresentationMode) · 미지원/거부 시 안내 토스트 · PiP ⏸/▶ 로 GM 자동·연속 자동 일시정지/재개 · 백그라운드 복귀 시 AutoContinue 마감 즉시 실행 — 카드 878장 유지 · 새 파일 0 · 미니 78파일(≤80) · CACHE 이름만 v97 로 올림(정책 변화 없음).
    · install: addAll 에 cache:'reload'(HTTP 캐시 우회) + skipWaiting() / activate: 구버전 mabinogi-duel-* 캐시 전부 삭제 + clients.claim()
    · /api/* 는 페이지 안의 web-api.js(fetch 가로채기)가 처리하므로 여기까지 오지 않는다.
    · 파일을 고쳐 다시 배포할 때는 아래 CACHE 이름의 버전을 올려 주세요. */
-const CACHE = 'mabinogi-duel-v96';
+const CACHE = 'mabinogi-duel-v97';
 const CACHE_PREFIX = 'mabinogi-duel-';
 const CORE = [
   './',

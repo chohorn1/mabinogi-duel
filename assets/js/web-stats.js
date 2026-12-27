@@ -5,14 +5,18 @@
    · playerId = md_ + localStorage['md_stats_pid'] (기기별 랜덤 ID)
    · worldId = 'erin_arena' (한 사람 = 한 행), worldTitle = 현재 최고 연대기 장
    · ua = app=md|lv=..|st=..|bt=..|rf=..|dev=.. (160자 제한)
-   · 이벤트: visit(앱 로드) · battle(전투 종료) · story(스토리 클리어) · pack(카드팩 개봉)
+   · 이벤트: visit(접속·체류 갱신) · battle(전투 종료) · story(스토리 클리어) · pack(카드팩 개봉)
+   · v102: visit 를 '하루 한 번' 게이트로 묶지 않는다 — 앱을 열 때마다 · 다른 앱에서 돌아올 때마다
+     (visibilitychange) · 앱을 보는 동안 2분마다(하트비트) · 앱을 떠날 때(hidden/pagehide) 보내
+     UsageLogs updatedAt(=관리자 '최근 접속')이 실제 마지막 사용 시각을 반영하게 한다.
    · 전송 실패·차단은 게임 동작에 아무 영향을 주지 않는다(에러도 남기지 않음).
    ============================================================ */
 (function (MD) {
   'use strict';
   var ENDPOINT = 'https://script.google.com/macros/s/AKfycbzWZlNqOqDPqt3GKF6Xr4hf9We1c5xZWTXER7AArmwE7S8RGSfpEuqgvpDqvThjXZke/exec';
   var K = { pid: 'md_stats_pid', ref: 'md_stats_ref', day: 'md_stats_day', sess: 'md_stats_sess' };
-  var MIN_GAP = { battle: 1200, story: 1000, pack: 900 };
+  var MIN_GAP = { battle: 1200, story: 1000, pack: 900, visit: 20000 };   /* v102: visit 20초 안 중복 호출만 묶는다 */
+  var VISIT_HEARTBEAT_MS = 120000;   /* v102: 앱을 보는 동안 2분마다 접속 시각 갱신(Apps Script 호출 부담을 줄인 주기) */
   var lastSent = {};
   var timers = {};
   var sentLog = [];   /* 최근 전송 기록(콘솔 확인용, 최대 20건) */
@@ -372,20 +376,17 @@
   }
 
   var Stats = {
-    /* 앱 첫 진입 — 같은 탭 세션·같은 날에는 한 번만.
-       visit(true) 는 세션·일자 중복 게이트를 건너뛰고 지금 상태로 즉시 다시 보낸다(v20 닉네임 입력·변경 직후). */
+    /* v102: 접속(체류) 시각 갱신 — 예전(v16~v101)은 같은 탭 세션 1번 + '같은 날' 1번만 보내서
+       그날 두 번째로 앱을 열거나 백그라운드에서 돌아와도 관리자 '최근 접속'이 하루 첫 접속 시각에 멈췄다.
+       이제 앱을 열 때마다 · 돌아올 때마다 · 보는 동안 2분마다 · 떠날 때 보낸다(20초 안 중복만 묶음).
+       visit(true) 는 20초 중복 제한까지 건너뛰고 지금 상태로 즉시 보낸다(v20 닉네임 입력·변경 직후). */
     visit: function (force) {
       try {
-        if (!force) {
-          if (rd(window.sessionStorage, K.sess) === '1') return;
-          wr(window.sessionStorage, K.sess, '1');
-          if (rd(window.localStorage, K.day) === dayKey()) return;
-          wr(window.localStorage, K.day, dayKey());
-        } else {
-          wr(window.sessionStorage, K.sess, '1');
-          wr(window.localStorage, K.day, dayKey());
-        }
-        lastSent.visit = Date.now();
+        var now = Date.now();
+        if (!force && lastSent.visit && (now - lastSent.visit) < MIN_GAP.visit) return;
+        wr(window.sessionStorage, K.sess, '1');
+        wr(window.localStorage, K.day, dayKey());
+        lastSent.visit = now;
         send('visit');
       } catch (e) { }
     },
@@ -422,10 +423,23 @@
   MD.Stats = Stats;
 
   /* 앱 로드 시 visit — screens2.js 부트(Core.boot) 뒤에 실행되도록 한 박자 늦춘다 */
+  var heartbeatTimer = null;
   function bootVisit() {
     setTimeout(function () { try { Stats.visit(); } catch (e) { } }, 350);
     /* v33: 부팅 직후 원격 난이도 설정을 한 번 확인 (쿨다운 무시) */
     setTimeout(function () { try { pollRemoteDiff(true); } catch (e) { } }, 650);
+    /* v102: 접속 시각 갱신 훅 — 포그라운드 복귀 · 화면 이탈 · 오프라인 복원 · 2분 하트비트.
+       홈 화면 바로가기(PWA)는 페이지를 새로 불러오지 않고 백그라운드에서 돌아오므로 visibilitychange 가 핵심이다. */
+    try {
+      document.addEventListener('visibilitychange', function () {
+        try { Stats.visit(); } catch (e) { }   /* visible 복귀 = 지금 접속 시각, hidden 이탈 = 마지막 사용 시각 */
+      });
+      window.addEventListener('pagehide', function () { try { Stats.visit(); } catch (e) { } });
+      window.addEventListener('pageshow', function (ev) { try { if (ev && ev.persisted) Stats.visit(); } catch (e) { } });
+      if (!heartbeatTimer) heartbeatTimer = setInterval(function () {
+        try { if (document.visibilityState !== 'hidden') Stats.visit(); } catch (e) { }
+      }, VISIT_HEARTBEAT_MS);
+    } catch (e) { }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootVisit);
   else bootVisit();

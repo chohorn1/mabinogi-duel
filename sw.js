@@ -1,4 +1,4 @@
-/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v101)
+/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v102)
    · 페이지 이동(navigate)과 .html · .js · .css · .webmanifest: 네트워크 우선.
      fetch(req, { cache: 'no-cache' }) 로 서버에 재확인 → 성공 시 캐시 갱신, 오프라인 실패 시에만 캐시 폴백.
    · 이미지(.webp · .png · .jpg · .jpeg · .svg): 캐시 우선(빠른 로딩 · 용량 절약).
@@ -53,10 +53,11 @@
    · v99: 🎫 내 덱 도전 4종 일일 도전 횟수 제한 + 💎 다이아 충전권 + 👑 GM 무제한(orig-endgame.js EG.DailyLimit · orig-quest.js 허브 배지 · orig-theme.css v99 · index.html · app.py daily_limit_v99) — KST 매일 00:00 자동 충전(탑 10 · 원정 3 · 거대 보스 3 · 제약 챌린지 5) · 충전권(탑 +5/💎30 · 원정 +1/💎40 · 보스 +1/💎30 · 챌린지 +2/💎25) · 0회 도전 시 충전 확인 모달 · 다이아 부족 안내 · GM ∞ 무제한 · AutoContinue 0회 안전 정지 — CACHE 이름만 v99 로 올림(정책 변화 없음).
    · v100: 🏆 아레나 연속 자동 전면 해제(orig-arena.js · orig-ui.js/battle.js/screens2.js GM 패널 문구 · orig-theme.css v100 · index.html · app.py arena_auto_v100) — 뉴비·루키·베테랑·드래프트·PvP 아레나(고스트 AI) 5종 연속 자동(승리 1.5초 후 다음 상대) · 관리자(GM · Core.isOwner) 일일 횟수·스태미나 ∞ 무제한('👑 ∞ 무제한' 배지 · used 불변) · 패배해도 1.8초 후 자동 재도전(autoContinue · 결과 오버레이 자동 닫힘) · 일반 유저는 잔여 횟수·스태미나·입장 골드 부족 시 안전 정지 · ⏸ 자동 정지 유지 — 카드 878장 유지 · 새 파일 0 · 미니 78파일(≤80) · CACHE 이름만 v100 로 올림(정책 변화 없음).
    · v101: 🃏 전투 손패 살짝 겹침(-16px)(orig-theme.css v101 · index.html · app.py hand_slight_overlap_v101) — v98(gap 6px · 겹침 0)을 이어받아 gap 0 + 5장 이상 인접 카드 margin-left -16px(카드 폭 85.02px · 한 칸 69.02px · 가시 폭 69.02px ≈ 81.2%) · 5장은 가로 스크롤 없이 5장이 꽉 차게 · 6~12장은 가로 스크롤(한 화면에 5장 온전히 + 다음 카드 일부) · 1~4장은 겹침 0 · gap 4px 중앙 정렬 · 선택 카드 v98 강조(1.08× · z-index 5 최상단 · 잘림 0 · scrollLeft 보존) 유지 — 카드 878장 유지 · 새 파일 0 · 미니 78파일(≤80) · CACHE 이름만 v101 로 올림(정책 변화 없음).
+   · v102: ⏱️ 이용현황 접속 시간 실시간 반영(web-stats.js · index.html · app.py usage_heartbeat_v102) — visit 를 하루 1회 게이트(sessionStorage+localStorage day)로 묶던 것을 풀어 앱을 열 때마다 · 포그라운드 복귀(visibilitychange) · 화면 이탈(hidden/pagehide) · 보는 동안 2분 하트비트마다 UsageLogs updatedAt(최근 접속)을 갱신 — 카드 878장 유지 · 새 파일 0 · 미니 78파일(≤80) · CACHE 이름만 v102 로 올림(정책 변화 없음).
    · install: addAll 에 cache:'reload'(HTTP 캐시 우회) + skipWaiting() / activate: 구버전 mabinogi-duel-* 캐시 전부 삭제 + clients.claim()
    · /api/* 는 페이지 안의 web-api.js(fetch 가로채기)가 처리하므로 여기까지 오지 않는다.
    · 파일을 고쳐 다시 배포할 때는 아래 CACHE 이름의 버전을 올려 주세요. */
-const CACHE = 'mabinogi-duel-v101';
+const CACHE = 'mabinogi-duel-v102';
 const CACHE_PREFIX = 'mabinogi-duel-';
 const CORE = [
   './',

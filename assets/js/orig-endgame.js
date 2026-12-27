@@ -48,7 +48,7 @@
   'use strict';
   const O = MD.Orig = MD.Orig || {};
   const EG = O.Endgame = O.Endgame || {};
-  EG.VERSION = 'v101';
+  EG.VERSION = 'v102';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;

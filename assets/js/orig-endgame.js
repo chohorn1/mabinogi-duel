@@ -42,7 +42,7 @@
   'use strict';
   const O = MD.Orig = MD.Orig || {};
   const EG = O.Endgame = O.Endgame || {};
-  EG.VERSION = 'v95';
+  EG.VERSION = 'v96';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -486,6 +486,8 @@
      2. 전투 시작 · 승패 처리
      ============================================================ */
   function gotoView(view) {
+    /* v96: 결과창에서 연속 자동으로 화면을 옮길 때 이전 결과 오버레이가 남지 않게 */
+    try { if (MD.Packs && MD.Packs.resultOpen && MD.Packs.resultOpen() && MD.Packs.hideResult) MD.Packs.hideResult(); } catch (e) { }
     const Q = O.Quest;
     if (Q && Q.setView) Q.setView(view || 'hub');
     try { UI().show('story'); } catch (e) { }
@@ -2061,6 +2063,14 @@
       buttons.push({ label: '👹 주간 거대 보스로', cls: '', onClick: function () { gotoView('raid'); } });
       buttons.push({ label: '퀘스트 허브', cls: 'ghost', onClick: function () { gotoView('hub'); } });
       Packs().showResult({ win: (cleared || s.winner === 0), title: title, sub: sub, rewards: rewards, buttons: buttons });
+      /* v96: 🔁 GM 연속 자동 — 주간 거대 보스 — 400 HP 격파(완주) 또는 패배 시 정지 · 10턴 결산 후에는 다시 도전 자동 시작 */
+      if (cleared) {
+        autoStop('🔁 연속 자동 정지 — 👹 주간 거대 보스 「' + bossName + '」 격파! ' + fmt(score) + '딜');
+      } else if (!win) {
+        autoStop('🔁 연속 자동 정지 — 👹 주간 거대 보스 「' + bossName + '」 패배 (' + fmt(dmg) + '딜)');
+      } else {
+        autoContinue({ mode: 'raid', label: '👹 주간 거대 보스 다시 도전 (이번 주 최고 ' + fmt(raidWeekRec().best) + '딜)', delay: 1500, run: function () { return raidStart(); } });
+      }
     } catch (e) {
       console.error('finishRaidBattle error', e);
       try {

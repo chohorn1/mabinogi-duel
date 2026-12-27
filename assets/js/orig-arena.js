@@ -27,7 +27,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v95';
+  O.VERSION = 'v96';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -39,6 +39,10 @@
   function toast(msg, ms) { try { if (MD.UI && MD.UI.toast) MD.UI.toast(msg, ms); } catch (e) { } }
   function rnd(n) { return Math.floor(Math.random() * n); }
   function Packs() { return MD.Packs; }
+  /* v96: 🔁 GM 연속 자동 헬퍼 — 승리 시 다음 경기 자동 시작 / 패배·완주·횟수 소진 시 정지 (PvP 아레나 제외) */
+  function AC() { return (MD.Orig && MD.Orig.AutoContinue) ? MD.Orig.AutoContinue : null; }
+  function autoContinue(opts) { const a = AC(); if (!a) return false; return a.schedule(opts); }
+  function autoStop(msg) { const a = AC(); if (a) a.stopWithToast(msg); }
 
   /* ============================================================
      0. 상수 · 모드 정의 (원작 아레나 5종 + 특훈 2종 + 클래식)
@@ -1016,6 +1020,11 @@
             (m.penalty && nextHp < START_HP ? ' (−' + (START_HP - nextHp) + ')' : '') + (canMore ? '' : ' · 오늘 도전 횟수 완료!'),
           rewards: rewards, buttons: btns
         });
+        /* v96: 🔁 GM 연속 자동 — AI 아레나(뉴비·루키·베테랑·드래프트) 승리 시 다음 상대 자동 도전 · 횟수 소진 시 정지 (PvP 아레나 제외) */
+        if (modeId !== 'pvp') {
+          if (canMore) autoContinue({ mode: 'arena', label: '🏆 ' + m.name + ' ' + (run.streak + 1) + '연승 다음 상대 자동 도전', delay: 1500, run: function () { return startBattle(modeId); } });
+          else autoStop('🔁 연속 자동 정지 — 🏆 ' + m.name + ' 오늘 도전 횟수 완료 (' + sm.used + '/' + m.dailyLimit + ')');
+        }
       } else {
         run.losses += 1;
         if (run.streak > sm.bestStreak) sm.bestStreak = run.streak;
@@ -1035,6 +1044,8 @@
             { label: '아레나 허브', cls: 'ghost', onClick: function () { arenaView = 'hub'; UI().show('arena'); } }
           ]
         });
+        /* v96: 🔁 GM 연속 자동 — AI 아레나 패배 시 정지 (PvP 아레나 제외) */
+        if (modeId !== 'pvp') autoStop('🔁 연속 자동 정지 — 🏆 ' + m.name + ' 패배 (' + run.streak + '연승에서 도전 종료)');
       }
     } catch (e) {
       console.error('orig arena finishBattle error', e);
@@ -1078,6 +1089,12 @@
         { label: '아레나 허브', cls: 'ghost', onClick: function () { arenaView = 'hub'; UI().show('arena'); } }
       ]
     });
+    /* v96: 🔁 GM 연속 자동 — 최대 연승 완주/정산 시 정지 (수동 정산 클릭은 타이머만 정리) */
+    const aoS = AC();
+    if (aoS) {
+      if (opts.maxed || opts.auto) aoS.stopWithToast('🔁 연속 자동 정지 — 🏆 ' + m.name + ' 최대 ' + summary.streak + '연승 완주! (' + fmt(summary.score) + '점 · 등급 ' + grade.name + ')');
+      else aoS.cancel('finish');
+    }
     return summary;
   }
 
@@ -1130,6 +1147,9 @@
         { label: '아레나 허브', cls: 'ghost', onClick: function () { arenaView = 'hub'; UI().show('arena'); } }
       ]
     });
+    /* v96: 🔁 GM 연속 자동 — 특훈 승리 시 같은 특훈 자동 재도전 · 패배 시 정지 */
+    if (win) autoContinue({ mode: 'arena-training', label: (tr.icon || '🐱') + ' ' + tr.name + ' 특훈 자동 재도전', delay: 1500, run: function () { return startTraining(kind); } });
+    else autoStop('🔁 연속 자동 정지 — ' + (tr.icon || '🐱') + ' ' + tr.name + ' 특훈 패배');
   }
 
   /* ============================================================

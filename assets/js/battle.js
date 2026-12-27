@@ -168,7 +168,7 @@
       const profCont = document.getElementById('gm-auto-continue-toggle');
       if (profCont) { profCont.classList.toggle('on', contOn); profCont.setAttribute('aria-checked', contOn ? 'true' : 'false'); }
       const profContSt = document.getElementById('gm-auto-continue-state');
-      if (profContSt) { profContSt.setAttribute('data-gm-cont-on', contOn ? '1' : '0'); profContSt.style.color = contOn ? '#9df0b8' : 'var(--dim)'; profContSt.textContent = contOn ? '● 현재 ON — 무한의 탑·원정·제약 챌린지·G1~G4·클래식 스토리에서 승리 시 다음 단계로 자동 진행합니다.' : '○ 현재 OFF — 승리 결과 화면에서 멈춥니다.'; }
+      if (profContSt) { profContSt.setAttribute('data-gm-cont-on', contOn ? '1' : '0'); profContSt.style.color = contOn ? '#9df0b8' : 'var(--dim)'; profContSt.textContent = contOn ? '● 현재 ON — 무한의 탑·원정·제약 챌린지·거대 보스·G1~G4·클래식 스토리·빠른 대전·아레나·드래프트·오늘의 미션·특훈에서 승리 시 다음 단계로 자동 진행합니다. (PvP 제외)' : '○ 현재 OFF — 승리 결과 화면에서 멈춥니다.'; }
     } catch (e) { }
   }
   function toggleAutoContinueFromBattle() {
@@ -176,7 +176,7 @@
     const AC = (MD.Orig && MD.Orig.AutoContinue) ? MD.Orig.AutoContinue : null; if (!AC) return;
     const on = AC.toggle();
     try { if (AU.click) AU.click(); } catch (e) { }
-    try { UI.toast(on ? '🔁 연속 자동 ON — 승리 시 다음 단계로 자동 진행합니다' : '⏸ 연속 자동 정지 — 예약된 자동 진행을 취소했습니다', 2400); } catch (e) { }
+    try { UI.toast(on ? '🔁 연속 자동 ON — 승리 시 다음 단계로 자동 진행합니다 (전체 PvE 모드 · PvP 제외)' : '⏸ 연속 자동 정지 — 예약된 자동 진행을 취소했습니다', 2400); } catch (e) { }
     syncGmAutoDom();
     try { if (B.isActive && B.isActive()) render(); } catch (e) { }
   }
@@ -213,6 +213,9 @@
     if (B.autoTimer) { clearTimeout(B.autoTimer); B.autoTimer = null; }
     try { if (MD.Orig && MD.Orig.AutoContinue) MD.Orig.AutoContinue.cancel('battle-start'); } catch (e) { }   /* v94: 새 전투 시작 — 이전 연속 자동 예약 정리 */
     if (config.pvp) { B.pvpVersion = config.pvp.version || 0; B.pvpCode = config.pvp.code; }
+    /* v96: 새 전투를 시작할 때 혹시 열려 있는 이전 결과 오버레이(#result-overlay.show)를 반드시 닫는다.
+       (연속 자동·결과 버튼 등 어떤 경로로 시작해도 이전 VICTORY/DEFEAT 화면이 새 전투 위에 남지 않게 — 근본 안전망) */
+    try { if (MD.Packs && MD.Packs.resultOpen && MD.Packs.resultOpen() && MD.Packs.hideResult) MD.Packs.hideResult(); } catch (e) { }
     UI.show('battle');
     /* v18: 상황별 BGM — 일반 전투 / 최고 난이도·보스전(템포·화음 강화) */
     try {

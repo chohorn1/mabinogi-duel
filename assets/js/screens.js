@@ -750,7 +750,16 @@
         const AO = MD.Orig && MD.Orig.AutoContinue;
         if (AO) {
           if (next && unlockedNext && !hiddenJustUnlocked && !season6JustUnlocked && !pendingHiddenOpen) {
-            AO.schedule({ mode: 'classic', label: next.sub + ' 「' + next.title + '」 자동 도전', delay: 1500, run: function () { S.startStoryBattle(next.no, false); return MD.UI.current === 'battle'; } });
+            /* v96: 자동 진행 시 '🎁 보상 팩 열기' 버튼을 건너뛰므로 첫 클리어 보상 팩은 여기서 자동 개봉해 카드가 누락되지 않게 한다 */
+            if (first && rw.pack && AO.isOn()) {
+              try {
+                const rolled = Core.rollPack(rw.pack);
+                const got = Core.grantPackCards(rolled);
+                Core.missionEvent('pack', 1); Core.stats.packs = (Core.stats.packs || 0) + 1; Core.saveStats();
+                UI.toast('🎁 🔁 연속 자동 — 첫 클리어 보상 팩 자동 개봉! ' + got.map(function (g) { const c = MD.CARD[g.id]; return (c ? c.name : g.id) + (g.isNew ? ' (NEW!)' : ' → ✨+' + g.starlight); }).join(' · '), 3600);
+              } catch (eP) { console.error('classic auto pack', eP); }
+            }
+            AO.schedule({ mode: 'classic', label: next.sub + ' 「' + next.title + '」 자동 도전', delay: 1500, run: function () { S.startStoryBattle(next.no, false); return !!(MD.Battle.state && MD.Battle.state.winner == null && MD.UI.current === 'battle'); } });
           } else if (!next) {
             AO.stopWithToast('🔁 연속 자동 정지 — 📚 클래식 스토리 ' + no + '장 완주!');
           } else {
@@ -923,6 +932,22 @@
           { label: '로비', cls: 'ghost', onClick: () => UI.show('lobby') }
         ]
       });
+      /* v96: 🔁 GM 연속 자동 — ⚡ 빠른 대전(렌탈 랜덤덱 포함) 승리 시 약 1.5초 후 다음 빠른 대전 자동 시작 · 패배 시 정지 */
+      try {
+        const AO = MD.Orig && MD.Orig.AutoContinue;
+        if (AO) {
+          if (win) {
+            const isRental = extra.deckRef === 'rental';
+            AO.schedule({ mode: 'quick', label: (isRental ? '렌탈 ' : '') + extra.modeName + ' 다음 대전 자동 시작', delay: 1500, run: function () {
+              if (isRental && MD.Orig.startRentalBattle) MD.Orig.startRentalBattle((extra.deckCards || []).slice(), extra.diffId);
+              else S.startQuickBattle(extra.diffId);
+              return !!(MD.Battle.state && MD.Battle.state.winner == null && MD.UI.current === 'battle');
+            } });
+          } else {
+            AO.stopWithToast('🔁 연속 자동 정지 — ⚡ ' + extra.modeName + ' 패배');
+          }
+        }
+      } catch (e) { }
     }
   };
 
@@ -1080,6 +1105,14 @@
         { label: '아레나 화면', cls: 'ghost', onClick: () => UI.show('arena') }
       ]
     });
+    /* v96: 🔁 GM 연속 자동 — 🏆 클래식 아레나(7승 3패 드래프트) 승리 시 다음 상대 자동 도전 · 패배 시 정지 (최대 승수 도달 시 S.arenaEnd가 정지 안내) */
+    try {
+      const AO = MD.Orig && MD.Orig.AutoContinue;
+      if (AO) {
+        if (win) AO.schedule({ mode: 'arena-classic', label: '🏆 클래식 아레나 다음 상대 자동 도전 (' + run.wins + '승 ' + run.losses + '패)', delay: 1500, run: function () { S.startArenaBattle(); return !!(MD.Battle.state && MD.Battle.state.winner == null && MD.UI.current === 'battle'); } });
+        else AO.stopWithToast('🔁 연속 자동 정지 — 🏆 클래식 아레나 패배 (' + run.wins + '승 ' + run.losses + '패)');
+      }
+    } catch (e) { }
   };
   S.arenaEnd = function (winArg, matchRewards) {
     const run = Core.arena.run; if (!run) { UI.show('arena'); return; }
@@ -1095,5 +1128,7 @@
       rewards: (matchRewards || []).concat([{ txt: '💰 +' + fmt(tier.gold) + ' G (아레나 보상)' }, { txt: '💎 +' + tier.gems }, { txt: '🏆 최고 기록 ' + Core.arena.best + '승' }]),
       buttons: [{ label: '다시 도전', cls: 'lg', onClick: () => { Core.arena.run = { cards: [], wins: 0, losses: 0, seed: rndInt(1e6) + 1, phase: 'draft' }; Core.saveArena(); UI.show('arena'); } }, { label: '로비', cls: 'ghost', onClick: () => UI.show('lobby') }]
     });
+    /* v96: 🔁 GM 연속 자동 — 클래식 아레나 최대 승수 완주/최대 패배 도전 종료 시 정지 */
+    try { const AO = MD.Orig && MD.Orig.AutoContinue; if (AO) AO.stopWithToast('🔁 연속 자동 정지 — 🏆 클래식 아레나 도전 종료 (' + record + ' · ' + tier.label + ')'); } catch (e) { }
   };
 })(window.MD);

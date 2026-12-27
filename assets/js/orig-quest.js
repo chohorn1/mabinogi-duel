@@ -18,7 +18,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v95';
+  O.VERSION = 'v96';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -1861,6 +1861,8 @@
                 { label: '그만두기', cls: 'ghost', onClick: function () { S.stage = 0; S.charged = false; questView = 'draft'; UI().show('story'); } }
               ]
             });
+            /* v96: 🔁 GM 연속 자동 — 랜덤 드래프트 챌린지 승리 시 다음 스테이지 자동 도전 */
+            autoContinue({ mode: 'draft', label: '🎲 드래프트 ' + def.name + ' ' + (nextStage + 1) + '/' + def.stages + ' 스테이지 자동 도전', delay: 1500, run: function () { S.stage = nextStage; return Draft.battleAt(S.stage); } });
             return;
           }
           const rewards = [];
@@ -1880,6 +1882,8 @@
               { label: '퀘스트 허브', cls: 'ghost', onClick: function () { questView = 'hub'; UI().show('story'); } }
             ]
           });
+          /* v96: 🔁 GM 연속 자동 — 랜덤 드래프트 챌린지 완주 시 정지 */
+          autoStop('🔁 연속 자동 정지 — 🎲 랜덤 드래프트 챌린지 ' + def.name + ' 완주! (' + def.stages + '연전 돌파)');
         } else {
           Packs().showResult({
             win: false, title: 'DEFEAT',
@@ -1890,6 +1894,8 @@
               { label: '드래프트로 돌아가기', cls: 'ghost', onClick: function () { S.charged = false; S.stage = 0; questView = 'draft'; UI().show('story'); } }
             ]
           });
+          /* v96: 🔁 GM 연속 자동 — 패배 시 정지 */
+          autoStop('🔁 연속 자동 정지 — 🎲 드래프트 챌린지 ' + def.name + ' ' + (S.stage + 1) + '/' + def.stages + ' 패배');
         }
       } catch (e) {
         console.error('finishDraft error', e);
@@ -2029,6 +2035,8 @@
                 { label: '그만두기', cls: 'ghost', onClick: function () { S.charged = false; S.stage = 0; questView = 'daily'; UI().show('story'); } }
               ]
             });
+            /* v96: 🔁 GM 연속 자동 — 오늘의 미션 승리 시 다음 스테이지 자동 도전 */
+            autoContinue({ mode: 'daily', label: '📅 오늘의 미션 ' + def.name + ' ' + (nextStage + 1) + '/' + def.stages + ' 스테이지 자동 도전', delay: 1500, run: function () { S.stage = nextStage; return Daily.battleAt(S.stage); } });
             return;
           }
           const rewards = []; const already = this.isCleared(S.diff);
@@ -2055,6 +2063,8 @@
               { label: '퀘스트 허브', cls: 'ghost', onClick: function () { questView = 'hub'; UI().show('story'); } }
             ]
           });
+          /* v96: 🔁 GM 연속 자동 — 오늘의 미션 완주 시 정지 */
+          autoStop('🔁 연속 자동 정지 — 📅 오늘의 미션 ' + def.name + ' 완주! (' + def.stages + '연전 돌파)');
         } else {
           Packs().showResult({
             win: false, title: 'DEFEAT',
@@ -2065,6 +2075,8 @@
               { label: '오늘의 미션으로', cls: 'ghost', onClick: function () { S.charged = false; S.stage = 0; questView = 'daily'; UI().show('story'); } }
             ]
           });
+          /* v96: 🔁 GM 연속 자동 — 패배 시 정지 */
+          autoStop('🔁 연속 자동 정지 — 📅 오늘의 미션 ' + def.name + ' ' + (S.stage + 1) + '/' + def.stages + ' 패배');
         }
       } catch (e) {
         console.error('finishDaily error', e);

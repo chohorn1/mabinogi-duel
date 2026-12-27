@@ -19,7 +19,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v95';
+  O.VERSION = 'v96';
 
   /* ---------------- v47: 원작 요일 효과 옵션 토글 (기본 OFF · 스토리/PvP 제외) ---------------- */
   O.DAY_KEY = 'md_orig_dayeffect';
@@ -252,7 +252,7 @@
         row('market', IC.market, '거래소', '') +
         row('craft', IC.craft, '카드 조합소', '✦ ' + fmt(w.starlight)) +
       '</div>' +
-      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v95<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
+      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v96<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
   };
 
   function handleSheetAction(act) {
@@ -936,10 +936,15 @@
 
   /* ============================================================
      v94: 🤖 GM 연속 자동 (MD.Orig.AutoContinue) — 승리 시 다음 단계로 자동 진행
-     · 대상: 🗼 무한의 탑 · ⚔️ 에린 로그라이크 원정 · 🏆 주간 제약 챌린지 · G1/G2/G3·G4 · 클래식 스토리 (PvP 제외)
+     v96: 전체 PvE 모드 확대 적용 + 결과 오버레이 잔존 버그 근본 수정
+     · 대상(전체 PvE): 🗼 무한의 탑 · ⚔️ 에린 로그라이크 원정 · 🏆 주간 제약 챌린지 · 👹 주간 거대 보스 ·
+       G1/G2/G3·G4 · 클래식 스토리 · ⚡ 빠른 대전(렌탈 포함) · 🏆 아레나(뉴비·루키·베테랑·드래프트·클래식·특훈) ·
+       🎲 랜덤 드래프트 챌린지 · 📅 오늘의 미션 (PvP — 친구 대전·소울링크·PvP 아레나 — 는 제외)
      · 관리자(owner) && GM 자동 전투 ON && 연속 자동 설정(localStorage md_gm_auto_continue, 기본 '1') 일 때만 예약
      · 예약 시 결과 오버레이/유물 모달 안에 카운트다운 바(#gm-auto-continue-bar) + ⏸ 자동 정지 버튼(#gm-auto-continue-stop)
      · ⏸ 누르거나 결과 버튼을 직접 누르거나 화면을 이탈하면 즉시 타이머 취소
+     · v96 근본 수정: 타이머가 발동해 run() 을 실행하기 직전에 반드시 Packs.hideResult() 로 이전 결과 오버레이를 닫는다.
+       (v94는 다음 전투를 시작해도 #result-overlay 가 그대로 남아 GM 자동 전투 루프가 '결과창 열림'으로 판단해 멈췄음)
      ============================================================ */
   O.AutoContinue = (function () {
     const KEY = 'md_gm_auto_continue';
@@ -1002,10 +1007,16 @@
         const run = st.run; st.active = false; st.run = null;
         removeBar();
         emitChange({ on: isOn(), fired: true, mode: st.mode });
+        /* v96 근본 수정: run() 직전에 이전 결과 오버레이(VICTORY/DEFEAT · z-index 240)를 반드시 닫는다.
+           이 오버레이가 남아 있으면 새 전투가 뒤에서 시작돼도 GM 자동 전투 루프(gmAutoModalOpen→Packs.resultOpen)가
+           '결과창 열림'으로 보고 첫 행동을 시작하지 않아 탑에서 자동으로 안 넘어가는 것처럼 멈춘다. */
+        try { if (MD.Packs && MD.Packs.hideResult && MD.Packs.resultOpen && MD.Packs.resultOpen()) MD.Packs.hideResult(); } catch (e0) { }
         if (!run) return;
         let res;
         try { res = run(); } catch (e) { console.error('AutoContinue run error', e); res = false; }
+        /* v96: 다음 단계 시작이 실패하면 남아 있을 수 있는 결과 오버레이를 안전하게 정리 */
         if (res === false) {
+          try { if (MD.Packs && MD.Packs.hideResult && MD.Packs.resultOpen && MD.Packs.resultOpen()) MD.Packs.hideResult(); } catch (e1) { }
           try { if (MD.UI && MD.UI.toast) MD.UI.toast('⏸ 연속 자동 정지 — 다음 단계로 진행할 수 없습니다', 3000); } catch (e2) { }
         }
       }, delay);

@@ -3284,3 +3284,15 @@ button.orig-stamina:active{transform:translateY(1px);}
 :is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .deck-synergy-box .ds-combos{color:#6a5a3c;}
 :is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .deck-synergy-box b{color:#15522f;}
 :is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .deck-synergy-box.active.combo b{color:#5c3a04;}
+
+/* ============================================================
+   v96 🔁 GM 연속 자동 전체 PvE 모드 확대 + 탑 자동 진행 멈춤 버그 근본 수정
+   · AutoContinue 타이머 발동 시 run() 직전 Packs.hideResult() 강제 · Battle.start()에서도 열린 결과 오버레이 안전 닫기
+   · 대상 확대(기존: 탑·원정·제약 챌린지·G1/G2/G3·G4·클래식 → 추가): 빠른 대전(렌탈 포함)·아레나(뉴비/루키/베테랑/드래프트/클래식/특훈)·
+     주간 거대 보스 · 랜덤 드래프트 챌린지 · 오늘의 미션 (PvP — 친구 대전·소울링크·PvP 아레나 — 제외)
+   · 프로필 GM 패널 연속 자동 안내 문구 가독성 (#gm-auto-continue-panel · #gm-auto-continue-state) · 결과창 카운트다운 바 줄바꿈
+   ============================================================ */
+#gm-auto-continue-panel > div{min-width:0;}
+#gm-auto-continue-state{line-height:1.45; word-break:keep-all;}
+.gm-ac-bar .gac-txt{line-height:1.35; word-break:keep-all;}
+@media (max-width:400px){ .gm-ac-bar{max-width:100%;} }

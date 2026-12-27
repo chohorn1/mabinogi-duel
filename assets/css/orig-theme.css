@@ -3429,3 +3429,11 @@ button.orig-stamina:active{transform:translateY(1px);}
   .orig-dl-recharge{font-size:11px; padding:6px 9px;}
   .odm-title{font-size:17px !important;} .odm-actions .btn{font-size:12px; padding:8px 10px;}
 }
+
+/* ============================================================
+   v100 — 🏆 아레나 연속 자동 전면 해제 · GM ∞ 무제한 · 패배 후 자동 재도전
+   · 아레나 허브 카드 GM 무제한 칩(.oac-chip.gm) · 모드 상세 「오늘 도전」 GM 값(#orig-arena-used.gm)
+   · 결과 오버레이 카운트다운 바(#gm-auto-continue-bar)는 v94/v96 스타일 그대로 재사용 (새 규칙 0)
+   ============================================================ */
+.oac-chip.gm{color:#4a2378; background:#efe0ff; border-color:#a97ae6;}
+#orig-arena-used.gm{color:#5b2a9a;}

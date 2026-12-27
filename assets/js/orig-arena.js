@@ -1,5 +1,8 @@
 /* ============================================================
    마비노기 듀얼: 에린 아레나 — v71 주간 서버 전체 랭킹 · 주간 특별 보상 (orig-arena.js · MD.Orig.Arena)
+   · v100 🏆 아레나 연속 자동 전면 해제 — 뉴비·루키·베테랑·드래프트·PvP 아레나(고스트 AI) 5종 연속 자동 ·
+     관리자(GM · Core.isOwner) 일일 횟수·스태미나 ∞ 무제한('👑 ∞ 무제한' 배지) · 패배해도 1.8초 후 자동 재도전
+     (일반 유저는 잔여 횟수·스태미나·입장 골드가 부족하면 안전 정지 · 사람과의 PvP는 그대로 제외)
    · v49 원작 아레나 허브(뉴비·루키·베테랑·드래프트·PvP·특훈·클래식)
    · v71 🏆 주간 전체 랭킹(매주 월 00:00 KST 시즌 · 전체 서버 공유) + 지난주 순위 특별 보상(1위 한정 신화 l_arena_champion · 칭호)
    ------------------------------------------------------------
@@ -27,7 +30,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v99';
+  O.VERSION = 'v100';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -899,6 +902,40 @@
   }
 
   /* ============================================================
+     v100: 🏆 아레나 연속 자동 · GM ∞ 무제한 판정 헬퍼
+     ------------------------------------------------------------
+     · arenaIsGm()            — 관리자(Core.isOwner) 여부 (원격 서브 관리자 포함)
+     · arenaContinueState()   — 연속 자동 가능 여부 { ok, reason, ... }
+         GM → 항상 ok(무제한 ∞) · 일반 유저 → 일일 횟수 · 스태미나 · (새 도전) 입장 골드 확인
+     · arenaStopReason()      — 안전 정지 사유 문구 (일일 횟수 완료 · 스태미나 부족 · 입장 골드 부족)
+     ============================================================ */
+  function arenaIsGm() { try { return !!(Core() && Core().isOwner && Core().isOwner()); } catch (e) { return false; } }
+  function arenaContinueState(m, sm, opts) {
+    opts = opts || {};
+    const C = Core();
+    const isGM = !!(C && C.isOwner && C.isOwner());
+    if (isGM) return { ok: true, reason: 'gm', isGM: true };
+    if (m.dailyLimit != null && (Number(sm.used) || 0) >= m.dailyLimit) return { ok: false, reason: 'daily', isGM: false };
+    const cost = m.stamina || 0;
+    if (cost > 0) {
+      let st = null;
+      try { st = (O.Stamina && O.Stamina.info) ? O.Stamina.info() : null; } catch (e) { st = null; }
+      if (st && !st.unlimited && (Number(st.cur) || 0) < cost) return { ok: false, reason: 'stamina', cost: cost, isGM: false };
+    }
+    if (opts.newRun && m.entryGold) {
+      const gold = (C && C.wallet) ? (Number(C.wallet.gold) || 0) : 0;
+      if (gold < m.entryGold) return { ok: false, reason: 'gold', need: m.entryGold, isGM: false };
+    }
+    return { ok: true, reason: (m.dailyLimit == null ? 'free' : 'remaining'), isGM: false };
+  }
+  function arenaStopReason(st) {
+    if (st.reason === 'daily') return '오늘 도전 횟수 완료';
+    if (st.reason === 'stamina') return '스태미나 부족 (필요 ⚡' + st.cost + ')';
+    if (st.reason === 'gold') return '입장 골드 부족 (' + fmt(st.need) + 'G 필요)';
+    return '진행할 수 없습니다';
+  }
+
+  /* ============================================================
      2. 전투 진입 — 아레나 · 혼자서 특훈
      ============================================================ */
   function startBattle(modeId, opts) {
@@ -913,8 +950,8 @@
     if (m.levelMax && C.level() >= m.levelMax && !isGM) {
       toast('뉴비 아레나는 Lv.' + m.levelMax + ' 미만만 입장할 수 있습니다'); return false;
     }
-    /* 일일 도전 횟수 */
-    if (m.dailyLimit != null && sm.used >= m.dailyLimit) {
+    /* 일일 도전 횟수 (v100: GM ∞ 무제한 — 검사 건너뜀) */
+    if (m.dailyLimit != null && !isGM && sm.used >= m.dailyLimit) {
       toast(m.name + ' 오늘 도전 횟수를 모두 사용했습니다 (' + sm.used + '/' + m.dailyLimit + ')'); return false;
     }
     /* 도전(런) 시작 — 슬롯 덱 등록 · 베테랑 입장 골드 */
@@ -940,9 +977,9 @@
     }
     /* 드래프트 아레나 — 매 전투 무작위 덱 재배정 */
     if (m.randomDeck) run.deckCards = randomDeck();
-    /* 스태미나 연동 (GM ∞ · 0이면 무료) */
+    /* 스태미나 연동 (v100: GM ∞ 무제한 · 0이면 무료) */
     const cost = m.stamina || 0;
-    if (cost > 0) {
+    if (cost > 0 && !isGM) {
       const sp = (O.Stamina && O.Stamina.spend) ? O.Stamina.spend(cost) : { ok: true };
       if (!sp.ok) {
         toast('스태미나가 부족합니다 (필요 ⚡' + cost + ' — 현재 ' + sp.cur + ')');
@@ -950,8 +987,8 @@
         return false;
       }
     }
-    /* 도전 횟수 소모 */
-    sm.used = (Number(sm.used) || 0) + 1;
+    /* 도전 횟수 소모 (v100: GM ∞ 무제한 — 차감 없음) */
+    if (!isGM) sm.used = (Number(sm.used) || 0) + 1;
     run.battles = (Number(run.battles) || 0) + 1;
 
     const aiB = aiBuffFor(modeId, run.streak);
@@ -988,6 +1025,7 @@
       const S = readState(); const sm = S.modes[modeId]; const run = sm.run;
       if (!run) { UI().show('arena'); return; }
       const C = Core();
+      const isGM = !!(C && C.isOwner && C.isOwner());
       run.battles = (Number(run.battles) || 0) + 1;
       const rewards = [];
       if (win) {
@@ -1009,7 +1047,8 @@
         }
         saveState(S);
         const nextHp = startHpFor(modeId, run.streak);
-        const canMore = (m.dailyLimit == null || sm.used < m.dailyLimit);
+        const canMore = isGM || m.dailyLimit == null || sm.used < m.dailyLimit;
+        const cont = arenaContinueState(m, sm, { newRun: false });
         const btns = [];
         if (canMore) btns.push({ label: '⚔ 다음 상대 (HP ' + nextHp + ')', cls: 'lg', onClick: function () { startBattle(modeId); } });
         btns.push({ label: '🏳 여기서 정산 — ' + fmt(run.score) + '점 확정', cls: canMore ? '' : 'lg', onClick: function () { settle(modeId); } });
@@ -1020,11 +1059,10 @@
             (m.penalty && nextHp < START_HP ? ' (−' + (START_HP - nextHp) + ')' : '') + (canMore ? '' : ' · 오늘 도전 횟수 완료!'),
           rewards: rewards, buttons: btns
         });
-        /* v96: 🔁 GM 연속 자동 — AI 아레나(뉴비·루키·베테랑·드래프트) 승리 시 다음 상대 자동 도전 · 횟수 소진 시 정지 (PvP 아레나 제외) */
-        if (modeId !== 'pvp') {
-          if (canMore) autoContinue({ mode: 'arena', label: '🏆 ' + m.name + ' ' + (run.streak + 1) + '연승 다음 상대 자동 도전', delay: 1500, run: function () { return startBattle(modeId); } });
-          else autoStop('🔁 연속 자동 정지 — 🏆 ' + m.name + ' 오늘 도전 횟수 완료 (' + sm.used + '/' + m.dailyLimit + ')');
-        }
+        /* v100: 🏆 아레나 5종(뉴비·루키·베테랑·드래프트·PvP 고스트 AI 포함) 연속 자동 — 승리 시 1.5초 후 다음 상대 자동 도전
+           · GM ∞ 무제한 · 일반 유저는 잔여 횟수/스태미나가 없으면 안전 정지 (사람과의 PvP는 이 파일 대상이 아님) */
+        if (cont.ok) autoContinue({ mode: 'arena', label: '🏆 ' + m.name + ' ' + (run.streak + 1) + '연승 다음 상대 자동 도전', delay: 1500, run: function () { return startBattle(modeId); } });
+        else autoStop('🔁 연속 자동 정지 — 🏆 ' + m.name + ' ' + arenaStopReason(cont));
       } else {
         run.losses += 1;
         if (run.streak > sm.bestStreak) sm.bestStreak = run.streak;
@@ -1044,8 +1082,10 @@
             { label: '아레나 허브', cls: 'ghost', onClick: function () { arenaView = 'hub'; UI().show('arena'); } }
           ]
         });
-        /* v96: 🔁 GM 연속 자동 — AI 아레나 패배 시 정지 (PvP 아레나 제외) */
-        if (modeId !== 'pvp') autoStop('🔁 연속 자동 정지 — 🏆 ' + m.name + ' 패배 (' + run.streak + '연승에서 도전 종료)');
+        /* v100: 🏆 패배해도 자동 재도전 — 1.8초 후 같은 아레나 다시 도전 (GM ∞ 무제한 · 일반 유저는 잔여 횟수·스태미나·입장 골드 충분할 때만 · 부족하면 안전 정지) */
+        const retry = arenaContinueState(m, sm, { newRun: true });
+        if (retry.ok) autoContinue({ mode: 'arena', label: '🏆 ' + m.name + ' 패배 후 자동 재도전', delay: 1800, run: function () { return startBattle(modeId); } });
+        else autoStop('🔁 연속 자동 정지 — 🏆 ' + m.name + ' 패배 (' + run.streak + '연승에서 도전 종료) · ' + arenaStopReason(retry));
       }
     } catch (e) {
       console.error('orig arena finishBattle error', e);
@@ -1190,14 +1230,15 @@
     const C = Core();
     const isGM = !!(C.isOwner && C.isOwner());
     const locked = !!(m.levelMax && C.level() >= m.levelMax && !isGM);
-    const usedTxt = m.dailyLimit != null ? ('오늘 ' + sm.used + '/' + m.dailyLimit) : ('횟수 무제한' + (m.stamina ? (' · ⚡' + m.stamina) : ''));
+    /* v100: GM 은 오늘 N/M 대신 👑 ∞ 무제한 (아레나 5종 전부) */
+    const usedTxt = isGM ? '👑 ∞ 무제한' : (m.dailyLimit != null ? ('오늘 ' + sm.used + '/' + m.dailyLimit) : ('횟수 무제한' + (m.stamina ? (' · ⚡' + m.stamina) : '')));
     const maxTxt = m.maxStreak ? ('최대 ' + m.maxStreak + '연승') : '최대 연승 무제한';
     const penTxt = m.penalty ? '연승 체력 −1' : '체력 패널티 없음';
     const run = sm.run;
-    return '<button type="button" class="orig-arena-card' + (locked ? ' locked' : '') + (run ? ' running' : '') + '" id="orig-arena-card-' + m.id + '" data-arena-mode="' + m.id + '" data-locked="' + (locked ? '1' : '0') + '" data-status="' + (locked ? 'locked' : (run ? 'running' : 'open')) + '">' +
+    return '<button type="button" class="orig-arena-card' + (locked ? ' locked' : '') + (run ? ' running' : '') + '" id="orig-arena-card-' + m.id + '" data-arena-mode="' + m.id + '" data-locked="' + (locked ? '1' : '0') + '" data-gm="' + (isGM ? '1' : '0') + '" data-status="' + (locked ? 'locked' : (run ? 'running' : 'open')) + '">' +
       '<span class="oac-top"><span class="oac-ico">' + m.icon + '</span><span class="oac-name">' + esc(m.name) + '</span><span class="oac-tag">' + esc(m.tag) + '</span></span>' +
       '<span class="oac-desc">' + esc(m.short) + '</span>' +
-      '<span class="oac-chips"><span class="oac-chip">' + esc(usedTxt) + '</span><span class="oac-chip">' + esc(maxTxt) + '</span><span class="oac-chip' + (m.penalty ? ' pen' : ' good') + '">' + esc(penTxt) + '</span></span>' +
+      '<span class="oac-chips"><span class="oac-chip' + (isGM ? ' gm' : '') + '" id="orig-arena-chip-' + m.id + '">' + esc(usedTxt) + '</span><span class="oac-chip">' + esc(maxTxt) + '</span><span class="oac-chip' + (m.penalty ? ' pen' : ' good') + '">' + esc(penTxt) + '</span></span>' +
       '<span class="oac-record">' + (locked ? ('🔒 Lv.' + m.levelMax + ' 이상 입장 불가 (GM 가능)') : (run ? ('🔥 도전 중 · ' + run.streak + '연승 · ' + fmt(run.score) + '점') : esc(modeRecordText(m.id, sm)))) + '</span>' +
       '</button>';
   }
@@ -1268,9 +1309,10 @@
     const streak = run ? run.streak : 0;
     const nextHp = startHpFor(modeId, streak);
     const aiB = aiBuffFor(modeId, streak);
-    const usedTxt = m.dailyLimit != null ? (sm.used + ' / ' + m.dailyLimit) : '무제한';
-    const canMore = (m.dailyLimit == null || sm.used < m.dailyLimit);
-    const exhausted = (m.dailyLimit != null && sm.used >= m.dailyLimit);
+    /* v100: GM ∞ 무제한 — 오늘 도전 값 · 잔여 판정 · 소진 판정 모두 GM 예외 */
+    const usedTxt = isGM ? '👑 ∞ 무제한' : (m.dailyLimit != null ? (sm.used + ' / ' + m.dailyLimit) : '무제한');
+    const canMore = isGM || (m.dailyLimit == null || sm.used < m.dailyLimit);
+    const exhausted = !isGM && (m.dailyLimit != null && sm.used >= m.dailyLimit);
     const curGrade = gradeFor(modeId, run ? run.score : sm.bestScore);
     const gradesHtml = gradeList(modeId).map(function (g) {
       const on = g.id === curGrade.id;
@@ -1315,7 +1357,7 @@
     }
 
     el.innerHTML =
-      '<div class="orig-arena" id="orig-arena-mode" data-view="mode" data-mode="' + modeId + '" data-streak="' + streak + '" data-score="' + (run ? run.score : 0) + '" data-used="' + sm.used + '" data-next-hp="' + nextHp + '">' +
+      '<div class="orig-arena" id="orig-arena-mode" data-view="mode" data-mode="' + modeId + '" data-streak="' + streak + '" data-score="' + (run ? run.score : 0) + '" data-used="' + sm.used + '" data-gm="' + (isGM ? '1' : '0') + '" data-next-hp="' + nextHp + '">' +
         '<header class="orig-q-head orig-q-subhead">' +
           '<button type="button" class="orig-q-back" data-aback="hub" aria-label="아레나 허브로">◀</button>' +
           '<div class="orig-q-head-txt"><div class="orig-q-eyebrow">ARENA · ' + esc(m.name) + '</div><h1 class="orig-q-title">' + m.icon + ' ' + esc(m.name) + '</h1></div>' +
@@ -1323,7 +1365,7 @@
         '</header>' +
         '<div class="orig-arena-info" id="orig-arena-info"><span class="oai-tag">' + esc(m.tag) + '</span> <span class="oai-desc">' + esc(m.desc) + '</span></div>' +
         '<div class="orig-arena-rule" id="orig-arena-rule">' +
-          '<div class="oarow"><span>오늘 도전</span> <b id="orig-arena-used">' + esc(usedTxt) + '</b></div>' +
+          '<div class="oarow"><span>오늘 도전</span> <b id="orig-arena-used"' + (isGM ? ' class="gm"' : '') + '>' + esc(usedTxt) + '</b></div>' +
           '<div class="oarow"><span>최대 연승</span> <b>' + (m.maxStreak ? (m.maxStreak + '연승') : '무제한') + '</b></div>' +
           '<div class="oarow"><span>연승 체력 패널티</span> <b>' + (m.penalty ? '연승 1회마다 내 시작 HP −1 (최소 ' + PENALTY_FLOOR + ')' : '없음') + '</b></div>' +
           '<div class="oarow"><span>다음 도전 시작 HP</span> <b id="orig-arena-starthp">' + nextHp + '</b></div>' +
@@ -1403,6 +1445,9 @@
     startTraining: startTraining,
     randomDeck: randomDeck,
     activeTitle: activeTitle,
+    /* v100: 🏆 아레나 연속 자동 · GM ∞ 무제한 판정 헬퍼 공개 */
+    isGM: arenaIsGm,
+    continueState: arenaContinueState,
     /* v71: 🏆 주간 서버 전체 랭킹 · 주간 특별 보상 공개 API */
     weekly: {
       KEY: WEEKLY_KEY, CLAIM_KEY: WEEKLY_CLAIM_KEY, TITLES_KEY: TITLES_KEY, CHAMPION_CARD: CHAMPION_CARD,

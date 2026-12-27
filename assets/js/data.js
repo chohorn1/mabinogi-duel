@@ -8881,6 +8881,28 @@ window.MD = window.MD || {};
     return MD.CARD_TRIBE[bid] || MD.TOKEN_TRIBE[bid] || MD.CARD_TRIBE[id] || MD.TOKEN_TRIBE[id] || null;
   };
   MD.tribeInfo = function (tribeId) { return MD.TRIBES[tribeId] || null; };
+  /* v95: 변종 ID 안전 해석 — '기본ID#태그'(+1 · −1 · 속성 변종)를 Proxy 지원 여부와 무관하게 카드 정의로 푼다.
+     · MD.CARD[id] 가 변종을 돌려주지 못하는 환경(구형 WebView 등)에서도 종족·속성 집계에서 변종 카드가 빠지지 않는다.
+     · +1/−1 변종은 기본 카드와 같은 종족·속성, 속성 변종(#G/#M/#L/#D/#N)은 바뀐 속성을 쓴다. */
+  MD.resolveCardDef = function (id) {
+    if (id == null) return null;
+    var direct = MD.CARD[id];
+    if (direct) return direct;
+    var sp = (MD.splitVariantId ? MD.splitVariantId(id) : null) || { baseId: id, tag: null };
+    var base = MD.CARD[sp.baseId];
+    if (!base) return null;
+    if (sp.tag && MD.variantDef && MD.variantKind && MD.variantKind(sp.tag)) return MD.variantDef(sp.baseId, sp.tag) || base;
+    return base;
+  };
+  /* v95: 변종(속성 변종 포함)을 반영한 카드 속성 — '기본ID#G' → 'G', +1/−1 변종 → 기본 속성 */
+  MD.cardAttrOf = function (id) {
+    var sp = (MD.splitVariantId ? MD.splitVariantId(id) : null) || { baseId: id, tag: null };
+    if (sp.tag && MD.VARIANT_ATTRS && MD.VARIANT_ATTRS.indexOf(sp.tag) >= 0) return sp.tag;
+    var c = MD.resolveCardDef(id);
+    if (c && c.attr) return c.attr;
+    var b = MD.CARD[sp.baseId];
+    return (b && b.attr) || null;
+  };
   MD.mergeSynergyEffects = function (list) {
     var out = { startRes: {}, perTurnRes: {}, startEnemyDmg: 0, onSummonEnemyDmg: 0, perTurnHeroHeal: 0, perTurnHealAll: 0, atkAll: 0, hpAll: 0, rebornAll: 0, vampAll: false, guardAll: false };
     (list || []).forEach(function (e) {
@@ -8894,17 +8916,29 @@ window.MD = window.MD || {};
     });
     return out;
   };
-  /* 덱 12장 종족·속성 분석 — 활성 종족 패시브/복합 시너지/부족 장수/후보 조합 */
+  /* 덱 12장 종족·속성 분석 — 활성 종족 패시브/복합 시너지/부족 장수/후보 조합 · v95: 변종 카드 포함 집계 + 비종족 카드(outliers)
+     (v94 버그: MD.CARD[id] 가 변종 ID에 undefined 를 돌려주는 환경에서 `if (!c) return;` 이 변종 카드를 통째로 건너뛰어 '인간 11/12' 처럼 1장 부족하게 집계됨) */
   MD.deckSynergy = function (cards) {
     var list = Array.isArray(cards) ? cards.slice() : [];
-    var n = list.length, counts = {}, attrs = {};
+    var n = list.length, counts = {}, attrs = {}, entries = [];
     list.forEach(function (id) {
-      var c = MD.CARD[id]; if (!c) return;
+      var c = MD.resolveCardDef(id); if (!c) return;
       var t = MD.tribeOf(id); if (t) counts[t] = (counts[t] || 0) + 1;
-      if (c.attr) attrs[c.attr] = (attrs[c.attr] || 0) + 1;
+      var at = (MD.cardAttrOf ? MD.cardAttrOf(id) : null) || c.attr;
+      if (at) attrs[at] = (attrs[at] || 0) + 1;
+      entries.push({ id: id, name: c.name || String(id), tribe: t || '', attr: at || '' });
     });
     var topTribe = null, topCount = 0;
     MD.TRIBE_ORDER.forEach(function (t) { if ((counts[t] || 0) > topCount) { topCount = counts[t] || 0; topTribe = t; } });
+    /* v95: 최다 종족(topTribe)이 아닌 카드 목록 — 12/12 인데 발동하지 않을 때 어떤 카드가 종족을 깨는지 바로 보여 준다 */
+    var outliers = [];
+    if (topTribe) {
+      entries.forEach(function (e) {
+        if (e.tribe === topTribe) return;
+        var td = e.tribe ? MD.TRIBES[e.tribe] : null;
+        outliers.push({ id: e.id, name: e.name, tribe: e.tribe || '', tribeName: td ? td.name : '종족 미상', tribeIcon: td ? td.icon : '❓', attr: e.attr || '' });
+      });
+    }
     var attrKeys = Object.keys(attrs).filter(function (a) { return attrs[a] > 0; }).sort(function (a, b) { return MD.ATTR_ORDER.indexOf(a) - MD.ATTR_ORDER.indexOf(b); });
     var single = !!(n === MD.SYNERGY_DECK_SIZE && topTribe && topCount === MD.SYNERGY_DECK_SIZE);
     var combos = [], candidates = [];
@@ -8920,7 +8954,7 @@ window.MD = window.MD || {};
     var combo = combos[0] || null;
     var effects = MD.mergeSynergyEffects(single ? [tribeDef && tribeDef.passive, combo && combo.effects] : []);
     return {
-      total: n, counts: counts, attrs: attrKeys, attrCounts: attrs,
+      total: n, counts: counts, attrs: attrKeys, attrCounts: attrs, entries: entries, outliers: outliers,
       topTribe: topTribe, topTribeName: tribeDef ? tribeDef.name : '', topTribeIcon: tribeDef ? tribeDef.icon : '', topCount: topCount,
       need: topTribe ? Math.max(0, MD.SYNERGY_DECK_SIZE - topCount) : MD.SYNERGY_DECK_SIZE,
       full: n === MD.SYNERGY_DECK_SIZE, active: single,

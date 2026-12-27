@@ -3256,3 +3256,31 @@ button.orig-stamina:active{transform:translateY(1px);}
 }
 .orig-q-codex .orig-q-codex-badge{background:linear-gradient(180deg,#1f4a3c,#0d2a22); border-color:rgba(130,240,190,.7); color:#c8ffe0;}
 .orig-q-codex{border-color:rgba(130,240,190,.55);}
+
+/* ============================================================
+   v95 🔧 변종 카드 종족 시너지 누락 + 덱 빌더 상단 헤더 겹침 핫픽스
+   · 상단 헤더(.sub-head): 좁은 폭에서 부제(.sub-sub)가 2줄로 눌려 제목·덱 이름 입력줄과 겹치던 문제 수정
+     → .sub-head 줄바꿈 허용 + .sub-head-main(제목/부제 최소 폭 190px) + .sub-head-chips 우측 정렬(안 맞으면 다음 줄)
+   · 양피지 테마 헤더(:is(#screen-deck,...) > .sub-head) 배경을 끝까지 불투명하게 → 스크롤된 덱 탭·덱 이름 입력줄이
+     투명한 헤더 아래로 비쳐 부제와 겹쳐 보이던 문제 수정
+   · 덱 편성 종족 시너지 칩 비종족 카드 안내: .deck-synergy-box .ds-outliers(#deck-synergy-outliers)
+   ============================================================ */
+.sub-head{flex-wrap:wrap; row-gap:6px;}
+.sub-head > .sub-head-main{flex:1 1 190px; min-width:0;}
+.sub-head > .sub-head-main .sub-title{line-height:1.2;}
+.sub-head > .sub-head-main .sub-sub{margin-top:1px; line-height:1.35; word-break:keep-all;}
+.sub-head > .sub-head-chips{margin-left:auto;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) > .sub-head{
+  background:#efe8db !important;
+  background:linear-gradient(180deg,#f3ede1 0%,#ebe4d5 100%) !important;
+  box-shadow:0 1px 0 rgba(185,155,85,.55);
+}
+.deck-synergy-box .ds-outliers{flex:1 1 100%; font-size:10.5px; font-weight:700; color:#b4530c; line-height:1.4;}
+/* v95: 양피지 화면의 덱 종족 시너지 칩 — 밝은 배경에서도 글자가 또렷하게 (v94 활성/부분 색이 밝은 계열이라 대비가 낮았음) */
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .deck-synergy-box{color:#3a2c14;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .deck-synergy-box.active{color:#15522f; border-color:rgba(46,150,92,.8); background:linear-gradient(180deg, rgba(198,236,208,.92), rgba(228,244,228,.92));}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .deck-synergy-box.active.combo{color:#5c3a04; border-color:rgba(196,146,26,.85); background:linear-gradient(180deg, rgba(255,238,190,.95), rgba(250,244,224,.95));}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .deck-synergy-box .ds-need{color:#9a4a04;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .deck-synergy-box .ds-combos{color:#6a5a3c;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .deck-synergy-box b{color:#15522f;}
+:is(#screen-deck,#screen-collection,#screen-shop,#screen-pvp,#screen-market,#screen-profile,#screen-missions) .deck-synergy-box.active.combo b{color:#5c3a04;}

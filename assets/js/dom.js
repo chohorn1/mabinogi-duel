@@ -87,7 +87,8 @@
 
   UI.cardEl = function (id, opt) {
     opt = opt || {};
-    const def = MD.CARD[id];
+    /* v95: 변종 ID는 MD.resolveCardDef 로 해석(Proxy 미지원 환경에서도 변종 카드 일러스트·능력치 정상 표시) */
+    const def = (MD.resolveCardDef ? MD.resolveCardDef(id) : null) || MD.CARD[id];
     const t = def ? null : MD.TOKENS[id];
     /* v23: hiddenUntilOwned 카드 — 미보유 일반 유저에게는 ??? 어두운 실루엣으로 가린다 */
     const isMasked = !!(def && MD.Core && MD.Core.isCardMasked && MD.Core.isCardMasked(id, def) && !opt.unmask);
@@ -293,7 +294,7 @@
   /* ---------- 카드 상세 팝업 (v12: Lv 탭 전환 + 큰 카드 1장 확대) ---------- */
   UI.showCardDetail = function (id, opt) {
     opt = opt || {};
-    const def = MD.CARD[id];
+    const def = (MD.resolveCardDef ? MD.resolveCardDef(id) : null) || MD.CARD[id];
     if (!def) return;
     const Core = MD.Core;
     /* v23: 숨은 보상 한정 카드 — 미보유 일반 유저에게는 정체·일러스트·능력치를 모두 ??? 로 가린 상세 */

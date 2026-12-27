@@ -29,7 +29,7 @@
   UI.refresh = function () { if (UI.current && renderers[UI.current]) renderers[UI.current](); };
 
   function subHead(title, sub, right) {
-    return `<div class="sub-head"><button class="back-btn" data-back>◀</button><div style="flex:1;min-width:0"><div class="sub-title">${UI.esc(title)}</div><div class="sub-sub">${UI.esc(sub || '')}</div></div>${right || ''}</div>`;
+    return `<div class="sub-head"><button class="back-btn" data-back>◀</button><div class="sub-head-main"><div class="sub-title">${UI.esc(title)}</div><div class="sub-sub">${UI.esc(sub || '')}</div></div>${right || ''}</div>`;
   }
   function bindBack(root) {
     (root || document).querySelectorAll('[data-back]').forEach(b => { b.onclick = () => { AU.click(); UI.show('lobby'); }; });

@@ -1559,7 +1559,8 @@
   };
   Core.deckAttrSet = function (cards) {
     const s = new Set();
-    (cards || []).forEach(id => { const c = MD.CARD[id]; if (c) s.add(c.attr); });
+    /* v95: 변종 카드(속성 변종 포함)도 속성 집합에 포함 — MD.cardAttrOf 가 기본/변종 속성을 Proxy 없이도 해석 */
+    (cards || []).forEach(id => { const a = (MD.cardAttrOf ? MD.cardAttrOf(id) : null) || ((MD.CARD[id] || {}).attr); if (a) s.add(a); });
     return s;
   };
   Core.validateDeck = function (cards) {

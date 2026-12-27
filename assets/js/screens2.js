@@ -9,7 +9,7 @@
   const rndInt = (n) => Math.floor(Math.random() * n);
 
   function subHead(title, sub, right) {
-    return `<div class="sub-head"><button class="back-btn" data-back>◀</button><div style="flex:1;min-width:0"><div class="sub-title">${UI.esc(title)}</div><div class="sub-sub">${UI.esc(sub || '')}</div></div>${right || ''}</div>`;
+    return `<div class="sub-head"><button class="back-btn" data-back>◀</button><div class="sub-head-main"><div class="sub-title">${UI.esc(title)}</div><div class="sub-sub">${UI.esc(sub || '')}</div></div>${right || ''}</div>`;
   }
   function bindBack(el) { el.querySelectorAll('[data-back]').forEach(b => { b.onclick = () => { AU.click(); UI.show('lobby'); }; }); }
   function attrDots(cards) { return S.attrDots(cards); }
@@ -551,10 +551,19 @@
         const attrInfo = (syn.candidateCombos || []).length
           ? (' · 복합 조건: ' + syn.candidateCombos.map(function (cb) { return cb.icon + ' ' + MD.comboAttrText(cb.attrs) + ' × ' + syn.topTribeName; }).join(' / '))
           : '';
-        const needTxt = syn.need > 0 ? (syn.need + '장 더 넣으면 패시브 발동!') : '속성 1가지만 남기면 발동!';
-        synergyDeckHTML = `<div class="variant-penalty-box deck-synergy-box${syn.full ? ' partial' : ''}" id="deck-synergy" data-tribe="${UI.esc(syn.topTribe)}" data-count="${syn.topCount}" data-full="${syn.full ? '1' : '0'}" data-active="0" data-combo="">` +
+        const needTxt = syn.need > 0 ? (syn.full ? (syn.need + '장만 교체하면 패시브 발동!') : (syn.need + '장 더 넣으면 패시브 발동!')) : '속성 1가지만 남기면 발동!';
+        /* v95: 12/12 인데 발동하지 않을 때 — 최다 종족이 아닌 카드가 무엇인지 바로 보여 준다 (예: 🩸 뱀파이어로 분류된 카드) */
+        const outAll = syn.outliers || [];
+        const outShow = outAll.slice(0, 3);
+        const outInfo = outAll.length
+          ? `<span class="ds-outliers" id="deck-synergy-outliers" data-outliers="${outAll.length}">🔍 ${UI.esc(syn.topTribeName)}이 아닌 카드 ${outAll.length}장: ` +
+            outShow.map(function (o) { return UI.esc(o.name) + ' (' + o.tribeIcon + ' ' + UI.esc(o.tribeName) + ')'; }).join(', ') +
+            (outAll.length > outShow.length ? ' 외 ' + (outAll.length - outShow.length) + '장' : '') + `</span>`
+          : '';
+        synergyDeckHTML = `<div class="variant-penalty-box deck-synergy-box${syn.full ? ' partial' : ''}" id="deck-synergy" data-tribe="${UI.esc(syn.topTribe)}" data-count="${syn.topCount}" data-full="${syn.full ? '1' : '0'}" data-active="0" data-combo="" data-outliers="${outAll.length}">` +
           `🧬 <b>종족 시너지</b> ${syn.topTribeIcon} ${UI.esc(syn.topTribeName)} ${syn.topCount}/12 · <span class="ds-need">${UI.esc(needTxt)}</span>` +
           (attrInfo ? `<span class="ds-combos">${UI.esc(attrInfo)}</span>` : '') +
+          outInfo +
           `</div>`;
       } else {
         synergyDeckHTML = `<div class="variant-penalty-box deck-synergy-box" id="deck-synergy" data-tribe="" data-count="0" data-full="0" data-active="0" data-combo="">🧬 <b>종족 시너지</b> 12장 전원 같은 종족이면 종족 패시브 발동 · 속성까지 맞추면 복합 패시브 중첩!</div>`;
@@ -2166,7 +2175,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v94' : 'app v94'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v95' : 'app v95'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */

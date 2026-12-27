@@ -49,7 +49,8 @@
   E.totalRes = totalRes;
   function deckAttrs(deck) {
     const s = new Set();
-    (deck || []).forEach(id => { const d = MD.CARD[id]; if (d) s.add(d.attr); });
+    /* v95: 변종 카드(속성 변종 포함)도 덱 속성 집합에 포함 — Proxy 없이도 MD.cardAttrOf 가 해석 */
+    (deck || []).forEach(id => { const a = (MD.cardAttrOf ? MD.cardAttrOf(id) : null) || ((MD.CARD[id] || {}).attr); if (a) s.add(a); });
     return ATTRS.filter(a => s.has(a));
   }
   E.deckAttrs = deckAttrs;

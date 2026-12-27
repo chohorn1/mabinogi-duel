@@ -3314,3 +3314,72 @@ button.orig-stamina:active{transform:translateY(1px);}
 #orig-battle-pip-video{position:fixed !important; left:0 !important; top:0 !important; width:1px !important; height:1px !important; opacity:0 !important; pointer-events:none !important; z-index:-1 !important;}
 .gm-ac-bar.paused{border-color:#ffd36a; box-shadow:0 4px 14px rgba(0,0,0,.4), 0 0 16px rgba(255,205,100,.3);}
 @media (max-width:380px){ #battle-pip-toggle.battle-pip-btn{font-size:10.5px; padding:0 6px;} }
+
+/* ============================================================
+   v98 ↔️ 전투 손패 겹침 최소화 — 카드 크기 유지 + 가로 스크롤 (제보: "대전할때 카드가 너무 겹쳐보여")
+   · v78 겹침(--hm -20~-60px) · 부채꼴 회전(--fan ±3.5~4.2deg) 제거 → 카드 사이 gap 6px · 수평 정렬(--fan 0deg · --fy 0px)
+   · 카드 폭(--w)은 장수와 무관하게 clamp(78px, 21.8vw, 108px)(390≈85px · 393≈85.7px) — 8~12장이어도 줄거나 찌그러지지 않는다
+     (4장 × 85px + 3 × 6px = 358px ≤ 362px = 390 content box → 4장 이하는 가로 스크롤 없이 safe center 중앙 정렬)
+   · 5장 이상은 가로 스크롤(overflow-x:auto · touch-action:pan-x · scroll-snap none · 스크롤바 숨김)
+   · .hand-zone.scroll-l / .scroll-r (battle.js syncHandScrollHints) → 좌우 끝 페이드 + ◀ ▶ 힌트(pointer-events:none)
+   · .card.selected 는 v78 유지(translateY(-13px) scale(1.08) rotate(0)) — 위/아래 잘림 0 · .sel-bar 겹침 0
+   ============================================================ */
+#screen-battle.orig-battle .hand-strip{
+  gap:6px;
+  justify-content:safe center;
+  overflow-x:auto; overflow-y:hidden;
+  -webkit-overflow-scrolling:touch; touch-action:pan-x; overscroll-behavior-x:contain;
+  scrollbar-width:none; -ms-overflow-style:none;
+}
+#screen-battle.orig-battle .hand-strip::-webkit-scrollbar{display:none; width:0; height:0;}
+#screen-battle.orig-battle .hand-strip .card,
+#screen-battle.orig-battle .hand-strip.hand-n6 .card,
+#screen-battle.orig-battle .hand-strip.hand-n7 .card,
+#screen-battle.orig-battle .hand-strip.hand-n8 .card{
+  --w:clamp(78px, 21.8vw, 108px);
+  --hm:0px;
+  margin-left:var(--hm);
+  transform:translateY(var(--fy,0px)) rotate(var(--fan,0deg));
+  transform-origin:50% 50%;
+}
+#screen-battle.orig-battle .hand-strip .card:first-child{margin-left:0;}
+#screen-battle.orig-battle .hand-strip .card:nth-child(n){--fan:0deg; --fy:0px;}
+/* 선택 카드 강조(v78 그대로) — 위 .hand-n6/7/8 .card 규칙(특이도 동일)보다 뒤에 와야 이긴다 */
+#screen-battle.orig-battle .hand-strip .card.selected,
+#screen-battle.orig-battle .hand-strip.hand-n6 .card.selected,
+#screen-battle.orig-battle .hand-strip.hand-n7 .card.selected,
+#screen-battle.orig-battle .hand-strip.hand-n8 .card.selected{
+  --fy:0px;
+  transform-origin:50% 50%;
+  transform:translateY(-13px) scale(1.08) rotate(0deg);
+  z-index:5;
+  filter:drop-shadow(0 0 9px rgba(255,214,120,.85)) drop-shadow(0 2px 5px rgba(0,0,0,.55));
+  box-shadow:0 0 0 2px rgba(255,233,170,.92), 0 0 14px rgba(255,206,110,.5);
+}
+@media (max-width:380px){
+  #screen-battle.orig-battle .hand-strip .card,
+  #screen-battle.orig-battle .hand-strip.hand-n6 .card,
+  #screen-battle.orig-battle .hand-strip.hand-n7 .card,
+  #screen-battle.orig-battle .hand-strip.hand-n8 .card{--w:clamp(68px, 21vw, 92px);}
+}
+@media (min-width:600px){
+  #screen-battle.orig-battle .hand-strip .card,
+  #screen-battle.orig-battle .hand-strip.hand-n6 .card,
+  #screen-battle.orig-battle .hand-strip.hand-n7 .card,
+  #screen-battle.orig-battle .hand-strip.hand-n8 .card{--w:clamp(96px, 21.8vw, 128px);}
+}
+/* 좌우 스크롤 힌트 — 남은 카드가 있는 쪽에만 페이드 + ◀/▶ (터치·클릭 통과: pointer-events none) */
+#screen-battle.orig-battle .hand-zone::before,
+#screen-battle.orig-battle .hand-zone::after{
+  content:''; position:absolute; top:54px; bottom:0; width:30px; z-index:24;
+  display:flex; align-items:center; justify-content:center; padding-top:16px; box-sizing:border-box;
+  pointer-events:none; opacity:0; transition:opacity .18s ease;
+  font-family:var(--f-body); font-size:11px; font-weight:900; line-height:1;
+  color:#ffe9a8; text-shadow:0 1px 3px #000, 0 0 8px rgba(255,205,100,.7);
+}
+#screen-battle.orig-battle .hand-zone::before{content:'◀'; left:0; border-radius:10px 0 0 10px;
+  background:linear-gradient(90deg, rgba(4,6,14,.94) 0%, rgba(4,6,14,.66) 44%, rgba(4,6,14,0) 100%);}
+#screen-battle.orig-battle .hand-zone::after{content:'▶'; right:0; border-radius:0 10px 10px 0;
+  background:linear-gradient(270deg, rgba(4,6,14,.94) 0%, rgba(4,6,14,.66) 44%, rgba(4,6,14,0) 100%);}
+#screen-battle.orig-battle .hand-zone.scroll-l::before,
+#screen-battle.orig-battle .hand-zone.scroll-r::after{opacity:1;}

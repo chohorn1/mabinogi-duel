@@ -235,6 +235,8 @@
     /* v97: 📺 PiP 미니 창 상태 변경 → 전투 상단 버튼 동기화 */
     window.addEventListener('md-battle-pip-change', function () { try { syncPiPButtonDom(); } catch (e) { } });
   } catch (e) { }
+  /* v98: 화면 폭·방향이 바뀌어도 손패 가로 스크롤 힌트(◀/▶)를 맞춘다 */
+  try { window.addEventListener('resize', function () { try { syncHandScrollHints(); } catch (e) { } }); } catch (e) { }
   /* v97: 백그라운드/홈 복귀 — GM 자동 전투가 숨김 동안 멈춰 있으면 즉시 재개 + PiP 프레임 갱신 */
   try {
     document.addEventListener('visibilitychange', function () {
@@ -623,6 +625,22 @@
     return rows;
   }
 
+  /* ---------- v98: 손패 가로 스크롤 힌트 ----------
+     카드가 화면보다 많을 때만(5장 이상) 남은 카드가 있는 쪽에 페이드 + ◀/▶ 힌트를 켠다(.hand-zone.scroll-l/.scroll-r).
+     · 카드 크기는 v78 수준 유지 · 겹침 0(gap 6px) · 4장 이하 중앙 정렬은 CSS(safe center)가 처리
+     · 힌트 오버레이는 pointer-events:none → 터치 스크롤·카드 탭을 가로채지 않는다 */
+  function syncHandScrollHints() {
+    const hs = document.getElementById('hand-strip');
+    const hz = hs ? hs.closest('.hand-zone') : (document.querySelector('#screen-battle .hand-zone'));
+    if (!hs || !hz) return;
+    const max = Math.max(0, hs.scrollWidth - hs.clientWidth);
+    const sl = Math.max(0, hs.scrollLeft);
+    const more = max > 1;
+    hz.classList.toggle('hand-scrollable', more);
+    hz.classList.toggle('scroll-l', more && sl > 1);
+    hz.classList.toggle('scroll-r', more && sl < max - 1);
+  }
+
   function render() {
     const s = st(); const my = B.myIdx, en = 1 - my;
     const me = P(my), op = P(en);
@@ -785,6 +803,14 @@
 
     /* v74: 재렌더 직후 이전 손패 스크롤 위치 복원 */
     if (prevHandScroll) { const nh = document.getElementById('hand-strip'); if (nh) nh.scrollLeft = prevHandScroll; }
+    /* v98: 손패 가로 스크롤 힌트(◀/▶ 페이드) 동기화 + 스크롤할 때마다 갱신 */
+    syncHandScrollHints();
+    const handStripEl = document.getElementById('hand-strip');
+    if (handStripEl) {
+      handStripEl.onscroll = syncHandScrollHints;
+      /* 손패 장수가 바뀌거나 화면 폭이 달라져도 힌트가 맞도록 — 레이아웃 직후 한 번 더 */
+      if (window.requestAnimationFrame) window.requestAnimationFrame(syncHandScrollHints);
+    }
 
     // bindings
     const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
@@ -908,6 +934,7 @@
     try { if (MD.Orig && MD.Orig.BattlePiP && MD.Orig.BattlePiP.onBattleRender) MD.Orig.BattlePiP.onBattleRender(); } catch (e) { }
   }
   B.render = render;
+  B.syncHandScrollHints = syncHandScrollHints;   /* v98: 손패 가로 스크롤 힌트 재계산(테스트·외부 호출용) */
 
   /* ---------------- interactions ---------------- */
   function onHandCard(iid) {

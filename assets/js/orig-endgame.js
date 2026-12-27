@@ -33,6 +33,12 @@
      - 저장 키: md_tower_card_v93 · md_expedition_card_v93 · md_raid_card_v93 · md_challenge_card_v93
    · v94 🤖 GM 연속 자동 — 승리 시 약 1.5초 카운트다운 후 다음 단계로 자동 진행 (MD.Orig.AutoContinue)
      - 🗼 무한의 탑 다음 층 자동 도전 · ⚔️ 원정 유물 3택 1 자동 선택→다음 전 · 🏆 제약 챌린지 다음 단계 자동 도전 · 패배/완주 시 정지 + 최종 결과 토스트
+   · v99 🎫 내 덱 도전 4종 일일 도전 횟수 제한 + 💎 다이아 충전권 + 👑 GM 무제한 (EG.DailyLimit)
+     - KST 매일 00:00 자동 충전: 🗼 무한의 탑 10회(전투 진입 시 1) · ⚔️ 원정 3회(새 런 시작 시 1 · 진행 중 런의 다음 전투는 추가 차감 없음) · 👹 거대 보스 3회(보스전 시작 시 1) · 🏆 제약 챌린지 5회(도전 전투 시작 시 1)
+     - 💎 충전권: 탑 +5회 30 · 원정 +1회 40 · 거대 보스 +1회 30 · 제약 챌린지 +2회 25 (0회일 때 도전/충전 버튼 → 확인 모달 → 다이아 즉시 차감 · 횟수 즉시 +N)
+     - 저장 키: md_eg_daily { date:'YYYY-MM-DD'(KST), used:{tower,expedition,raid,challenge}, bonus:{...} } — 날짜가 바뀌면 used·bonus 모두 0 리셋
+     - 👑 관리자(GM · isOwner)는 4종 모두 횟수 차감 없이 무제한 (∞ 무제한 · 👑 GM 무제한 도전 배지)
+     - AutoContinue 연속 자동 중 일반 유저가 0회가 되면 자동 정지 + "오늘 도전 횟수를 모두 사용했어요 · 💎 충전권으로 이어하기" 안내
    ------------------------------------------------------------
    · data.js · core.js 는 수정하지 않는다 (v89~v92). engine.js 는 state.meta.tower / state.meta.expedition / state.meta.raid 훅만 추가(v89 · v90 · v91).
    · v93: data.js(전용 카드 4장 추가) · core.js/dom.js/screens*.js/orig-*.js/web-api.js(endgameOnly 제외 필터 · 셀/배지) 만 추가 — engine.js 무변경.
@@ -42,7 +48,7 @@
   'use strict';
   const O = MD.Orig = MD.Orig || {};
   const EG = O.Endgame = O.Endgame || {};
-  EG.VERSION = 'v98';
+  EG.VERSION = 'v99';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -58,6 +64,188 @@
   function AC() { return (MD.Orig && MD.Orig.AutoContinue) ? MD.Orig.AutoContinue : null; }
   function autoContinue(opts) { const a = AC(); if (!a) return false; return a.schedule(opts); }
   function autoStop(msg) { const a = AC(); if (a) a.stopWithToast(msg); }
+
+  /* ============================================================
+     v99 — 🎫 내 덱 도전 4종 일일 도전 횟수 제한 + 💎 다이아 충전권 + 👑 GM 무제한 (EG.DailyLimit)
+     · KST 매일 00:00 자동 충전 — 🗼 탑 10 · ⚔️ 원정 3 · 👹 거대 보스 3 · 🏆 제약 챌린지 5
+     · 저장 키 md_eg_daily: { date:'YYYY-MM-DD'(KST), used:{tower,expedition,raid,challenge}, bonus:{...} }
+       — 날짜(KST)가 바뀌면 used·bonus 모두 0 으로 리셋(당일 충전분은 그날까지만 유효)
+     · 💎 충전권: 탑 +5회/30 · 원정 +1회/40 · 거대 보스 +1회/30 · 제약 챌린지 +2회/25 (다이아 즉시 차감 · 횟수 즉시 +N)
+     · 👑 GM(isOwner)은 4종 모두 횟수 차감 없이 무제한 (∞ 무제한 · 👑 GM 무제한 도전 배지)
+     ============================================================ */
+  const DAILY = {
+    KEY: 'md_eg_daily',
+    MODES: ['tower', 'expedition', 'raid', 'challenge'],
+    LIMITS: { tower: 10, expedition: 3, raid: 3, challenge: 5 },
+    PACKS: {
+      tower: { n: 5, gems: 30, icon: '🗼', name: '무한의 탑' },
+      expedition: { n: 1, gems: 40, icon: '⚔️', name: '에린 로그라이크 원정' },
+      raid: { n: 1, gems: 30, icon: '👹', name: '주간 거대 보스' },
+      challenge: { n: 2, gems: 25, icon: '🏆', name: '주간 제약 챌린지' }
+    },
+    KST_OFF: 9 * 3600 * 1000, DAY_MS: 86400000,
+    MSG_EMPTY: '오늘 도전 횟수를 모두 사용했어요 · 💎 충전권으로 이어하기'
+  };
+  function dlIsGm() { try { return !!(MD.Core && MD.Core.isOwner && MD.Core.isOwner()); } catch (e) { return false; } }
+  function dlKstDate(ms) { const t = (ms == null ? Date.now() : Number(ms)); return new Date(t + DAILY.KST_OFF).toISOString().slice(0, 10); }
+  function dlNextResetAt(ms) { const t = (ms == null ? Date.now() : Number(ms)); return (Math.floor((t + DAILY.KST_OFF) / DAILY.DAY_MS) + 1) * DAILY.DAY_MS - DAILY.KST_OFF; }
+  function dlFmtReset(ms) {
+    const rem = Math.max(0, dlNextResetAt(ms) - Date.now());
+    const h = Math.floor(rem / 3600000), m = Math.floor((rem % 3600000) / 60000);
+    if (h > 0) return h + '시간 ' + m + '분 후 자동 충전';
+    return Math.max(1, m) + '분 후 자동 충전';
+  }
+  function dlZeroCounts() { return { tower: 0, expedition: 0, raid: 0, challenge: 0 }; }
+  function dlNorm(raw) {
+    const today = dlKstDate();
+    const out = { date: today, used: dlZeroCounts(), bonus: dlZeroCounts() };
+    if (raw && typeof raw === 'object' && String(raw.date) === today) {
+      DAILY.MODES.forEach(function (m) {
+        out.used[m] = Math.max(0, toInt(raw.used && raw.used[m], 0));
+        out.bonus[m] = Math.max(0, toInt(raw.bonus && raw.bonus[m], 0));
+      });
+    }
+    return out;
+  }
+  function dlRaw() { return tGet(DAILY.KEY, null); }
+  /* 날짜(KST)가 바뀌었으면 used·bonus 0 리셋 후 저장 — 매일 00:00 자동 충전 */
+  function dlLoadAndSync() {
+    const raw = dlRaw(); const st = dlNorm(raw);
+    if (!raw || typeof raw !== 'object' || String(raw.date) !== st.date || !raw.used || !raw.bonus) dlSave(st);
+    return st;
+  }
+  function dlSave(st) { tSet(DAILY.KEY, st); return st; }
+  function dlStatus(mode) {
+    const lim = DAILY.LIMITS[mode] || 0; const pack = DAILY.PACKS[mode] || { n: 0, gems: 0 };
+    const st = dlLoadAndSync();
+    const gm = dlIsGm();
+    const used = Math.max(0, toInt(st.used[mode], 0)), bonus = Math.max(0, toInt(st.bonus[mode], 0));
+    const total = lim + bonus;
+    const remaining = Math.max(0, total - used);
+    const reset = dlNextResetAt();
+    return { mode: mode, date: st.date, limit: lim, bonus: bonus, total: total, used: used, remaining: remaining,
+      gm: gm, unlimited: gm, price: pack.gems, packN: pack.n, exhausted: remaining <= 0,
+      nextResetAt: reset, remainingMs: Math.max(0, reset - Date.now()) };
+  }
+  function dlSummary() {
+    const out = {};
+    DAILY.MODES.forEach(function (m) { out[m] = dlStatus(m); });
+    return out;
+  }
+  function dlCan(mode) { if (dlIsGm()) return true; return dlStatus(mode).remaining > 0; }
+  function dlConsume(mode) {
+    if (!DAILY.LIMITS[mode]) return { ok: false, reason: 'bad_mode' };
+    if (dlIsGm()) return { ok: true, gm: true, consumed: false, remaining: Infinity };
+    const st = dlLoadAndSync();
+    const total = DAILY.LIMITS[mode] + Math.max(0, toInt(st.bonus[mode], 0));
+    const used = Math.max(0, toInt(st.used[mode], 0));
+    if (used >= total) return { ok: false, reason: 'limit', remaining: 0, status: dlStatus(mode) };
+    st.used[mode] = used + 1;
+    dlSave(st);
+    const status = dlStatus(mode);
+    return { ok: true, gm: false, consumed: true, remaining: status.remaining, status: status };
+  }
+  /* 💎 충전권 — 다이아 즉시 차감 후 오늘 보너스 횟수 +N (부족하면 거절) */
+  function dlRecharge(mode) {
+    const pack = DAILY.PACKS[mode];
+    if (!pack || !DAILY.LIMITS[mode]) return { ok: false, reason: 'bad_mode' };
+    const C = Core(); if (!C) return { ok: false, reason: 'no_core' };
+    const gems = (C.wallet && Number(C.wallet.gems)) || 0;
+    if (gems < pack.gems) return { ok: false, reason: 'gems', need: pack.gems, have: gems, short: pack.gems - gems, status: dlStatus(mode) };
+    if (C.addGems) C.addGems(-pack.gems); else { C.wallet.gems = gems - pack.gems; if (C.saveWallet) C.saveWallet(); }
+    const st = dlLoadAndSync();
+    st.bonus[mode] = Math.max(0, toInt(st.bonus[mode], 0)) + pack.n;
+    dlSave(st);
+    const status = dlStatus(mode);
+    return { ok: true, mode: mode, n: pack.n, gems: pack.gems, gemsBefore: gems, gemsAfter: gems - pack.gems, remaining: status.remaining, status: status };
+  }
+  /* 퀘스트 허브 컴팩트 배지 — 일반 🎫 N/M(0회면 붉게) · GM ∞ 무제한 */
+  function dlBadgeHTML(mode) {
+    const s = dlStatus(mode);
+    if (s.gm) return '<span class="orig-dl-badge gm" id="orig-hub-daily-' + mode + '" data-mode="' + mode + '" data-gm="1" data-remaining="inf" data-limit="' + s.limit + '">👑 ∞ 무제한</span>';
+    return '<span class="orig-dl-badge' + (s.exhausted ? ' zero' : '') + '" id="orig-hub-daily-' + mode + '" data-mode="' + mode + '" data-gm="0" data-remaining="' + s.remaining + '" data-limit="' + s.total + '" data-used="' + s.used + '" data-bonus="' + s.bonus + '">🎫 ' + s.remaining + '/' + s.total + '</span>';
+  }
+  /* 각 모드 상세 화면 상단 — 오늘 남은 도전 N/M회 + 자정 충전 안내 + 💎 +K회 충전 버튼 (GM: 👑 GM 무제한 도전) */
+  function dlHeadHTML(mode) {
+    const s = dlStatus(mode); const pack = DAILY.PACKS[mode];
+    if (s.gm) {
+      return '<section class="orig-dl-head gm" id="orig-dl-head-' + mode + '" data-mode="' + mode + '" data-gm="1" data-remaining="inf">' +
+        '<div class="odh-top"><span class="odh-gm" id="orig-dl-gm-' + mode + '">👑 GM 무제한 도전</span>' +
+        '<span class="odh-sub">' + esc(pack.icon + ' ' + pack.name) + ' — 관리자 계정은 횟수 차감 없이 무제한 도전</span></div>' +
+      '</section>';
+    }
+    return '<section class="orig-dl-head' + (s.exhausted ? ' zero' : '') + '" id="orig-dl-head-' + mode + '" data-mode="' + mode + '" data-gm="0" data-remaining="' + s.remaining + '" data-limit="' + s.total + '" data-used="' + s.used + '" data-bonus="' + s.bonus + '">' +
+      '<div class="odh-top">' +
+        '<span class="odh-lb">🎫 오늘 남은 도전</span>' +
+        '<span class="odh-count" id="orig-dl-count-' + mode + '">남은 <b>' + s.remaining + '</b> / ' + s.total + '회</span>' +
+        (s.bonus > 0 ? '<span class="odh-bonus" id="orig-dl-bonus-' + mode + '">충전 +' + s.bonus + '회 포함</span>' : '') +
+        '<button type="button" class="orig-dl-recharge" data-dl-recharge="' + mode + '" id="orig-dl-recharge-' + mode + '">💎 +' + pack.n + '회 충전</button>' +
+      '</div>' +
+      '<div class="odh-sub" id="orig-dl-sub-' + mode + '">매일 00:00(KST) 자동 충전 · ' + esc(dlFmtReset()) + ' · 💎 ' + pack.gems + '로 ' + esc(pack.icon + ' ' + pack.name) + ' +' + pack.n + '회</div>' +
+    '</section>';
+  }
+  function dlRefreshView(mode) {
+    try {
+      if (UI().current !== 'story') return false;
+      if (O.Quest && O.Quest.setView) O.Quest.setView(mode);
+      UI().show('story');
+      return true;
+    } catch (e) { return false; }
+  }
+  /* 충전 확인 모달 — 0회 도전 버튼 · 💎 충전 버튼 · 다이아 부족 안내(상점/보유량) */
+  function dlRechargeModal(mode, opts) {
+    opts = opts || {};
+    const pack = DAILY.PACKS[mode];
+    if (!pack || !UI() || !UI().modal) return false;
+    const s = dlStatus(mode);
+    const C = Core();
+    const gems = (C && C.wallet) ? (Number(C.wallet.gems) || 0) : 0;
+    const enough = gems >= pack.gems;
+    const empty = s.remaining <= 0;
+    const afterRemain = s.remaining + pack.n;
+    const title = enough ? (empty ? '🎫 오늘 남은 횟수가 없어요' : ('💎 ' + pack.icon + ' ' + pack.name + ' 충전')) : '💎 다이아가 부족해요';
+    const sub = enough
+      ? ('💎 ' + pack.gems + '로 ' + pack.icon + ' ' + pack.name + ' +' + pack.n + '회를 충전할까요?')
+      : ('💎 ' + pack.gems + '로 +' + pack.n + '회를 충전하려면 다이아가 ' + (pack.gems - gems) + '개 더 필요해요. 상점에서 다이아를 충전해 주세요.');
+    const wallet = enough
+      ? ('보유 💎 <b>' + fmt(gems) + '</b> → 충전 후 <b>' + fmt(gems - pack.gems) + '</b> · 남은 횟수 <b>' + s.remaining + ' → ' + afterRemain + '</b>회')
+      : ('보유 💎 <b class="odm-have">' + fmt(gems) + '</b> · 필요 💎 <b>' + fmt(pack.gems) + '</b> (' + (pack.gems - gems) + ' 부족)');
+    const actions = enough
+      ? '<button type="button" class="btn ghost orig-dl-close" id="orig-dl-modal-close">닫기</button>' +
+        '<button type="button" class="btn orig-dl-buy" id="orig-dl-buy">💎 ' + pack.gems + ' ' + (empty ? '충전하고 도전 ▶' : '충전하기 ▶') + '</button>'
+      : '<button type="button" class="btn ghost orig-dl-close" id="orig-dl-modal-close">닫기</button>' +
+        '<button type="button" class="btn orig-dl-shop" id="orig-dl-shop">🛍 상점으로</button>';
+    const html =
+      '<div class="orig-dl-modal" id="orig-dl-recharge-modal" data-mode="' + esc(mode) + '" data-price="' + pack.gems + '" data-pack="' + pack.n + '" data-gems="' + gems + '" data-enough="' + (enough ? '1' : '0') + '" data-remaining="' + s.remaining + '" data-exhausted="' + (empty ? '1' : '0') + '">' +
+        '<div class="odm-head"><span class="odm-eyebrow">DAILY LIMIT · 충전권</span>' +
+          '<h3 class="odm-title" id="orig-dl-modal-title">' + esc(title) + '</h3>' +
+          '<div class="odm-sub" id="orig-dl-modal-sub">' + esc(sub) + '</div></div>' +
+        '<div class="odm-plan"><span class="odm-ico">' + esc(pack.icon) + '</span>' +
+          '<span class="odm-body"><b>' + esc(pack.name + ' +' + pack.n + '회 충전권') + '</b>' +
+          '<span>오늘 남은 도전 ' + s.remaining + ' / ' + s.total + '회 → 충전 후 ' + afterRemain + ' / ' + (s.total + pack.n) + '회</span></span>' +
+          '<span class="odm-price">💎 ' + pack.gems + '</span></div>' +
+        '<div class="odm-wallet' + (enough ? '' : ' short') + '" id="orig-dl-modal-wallet">' + wallet + '</div>' +
+        '<div class="odm-actions">' + actions + '</div>' +
+        '<div class="odm-note">충전한 횟수는 오늘(' + esc(dlKstDate()) + ', KST)까지만 유효 · 매일 00:00(KST) 기본 횟수 자동 충전</div>' +
+      '</div>';
+    UI().modal(html, { cls: 'orig-dl-modal-wrap', onMount: function (m) {
+      const closeB = m.querySelector('#orig-dl-modal-close');
+      if (closeB) closeB.onclick = function () { clickSfx(); UI().closeModal(); };
+      const shopB = m.querySelector('#orig-dl-shop');
+      if (shopB) shopB.onclick = function () { clickSfx(); UI().closeModal(); try { UI().show('shop'); } catch (e) { } };
+      const buyB = m.querySelector('#orig-dl-buy');
+      if (buyB) buyB.onclick = function () {
+        clickSfx();
+        const res = dlRecharge(mode);
+        if (!res.ok) { toast(res.reason === 'gems' ? '💎 다이아가 부족해요' : '충전할 수 없어요', 2600); return; }
+        UI().closeModal();
+        toast('💎 ' + res.gems + '로 ' + pack.icon + ' ' + pack.name + ' +' + res.n + '회 충전 완료! (오늘 남은 ' + res.remaining + '회)', 3200);
+        if (typeof opts.afterBuy === 'function') { try { opts.afterBuy(res); } catch (e) { } }
+        else dlRefreshView(mode);
+      };
+    } });
+    return true;
+  }
 
   /* ============================================================
      v93 — 🏆 내 덱 도전 4종 모드 전용 신화 카드 4장 (endgameOnly · hiddenUntilOwned)
@@ -493,7 +681,8 @@
     try { UI().show('story'); } catch (e) { }
   }
 
-  function towerStart() {
+  function towerStart(opts) {
+    opts = opts || {};
     const C = Core(), E2 = E();
     if (!C || !E2) return false;
     const f = towerFloor();
@@ -503,6 +692,11 @@
     const unknown = (deck.cards || []).filter(function (id) { return !MD.CARD[id]; });
     if (errs.length || unknown.length) {
       toast('내 덱 오류 — ' + (errs[0] || '알 수 없는 카드가 포함되어 있습니다'));
+      return false;
+    }
+    /* v99: 🎫 일일 도전 횟수 — 탑 전투 진입 시 1회 차감 (GM 은 무제한) */
+    if (!dlCan('tower')) {
+      if (!opts.auto) dlRechargeModal('tower', { afterBuy: function () { return towerStart(); } });
       return false;
     }
     const info = towerEnemyInfo(f);
@@ -527,6 +721,12 @@
     } catch (e) {
       console.error('tower newGame', e);
       toast('전투를 시작할 수 없습니다');
+      return false;
+    }
+    /* v99: 전투 생성 성공 후 1회 차감 (GM 은 차감 없음) */
+    const dres = dlConsume('tower');
+    if (!dres.ok) {
+      if (!opts.auto) dlRechargeModal('tower', { afterBuy: function () { return towerStart(); } });
       return false;
     }
     MD.Battle.start({
@@ -582,8 +782,13 @@
             + (msReady ? ' · 🎁 ' + f + '층 마일스톤을 받으세요!' : ' · 🔓 ' + next + '층 해금!'),
           rewards: rewards, buttons: buttons
         });
-        /* v94: 🔁 GM 연속 자동 — 승리 시 약 1.5초 카운트다운 후 다음 층 자동 도전 */
-        autoContinue({ mode: 'tower', label: '무한의 탑 ' + next + '층 ' + nextRule.icon + ' ' + nextRule.name + ' 자동 도전', delay: 1500, run: function () { return towerStart(); } });
+        /* v94: 🔁 GM 연속 자동 — 승리 시 약 1.5초 카운트다운 후 다음 층 자동 도전
+           v99: 일반 유저가 오늘 도전 횟수를 모두 사용했으면 자동 정지 + 충전권 안내 (GM 은 무제한) */
+        if (dlCan('tower')) {
+          autoContinue({ mode: 'tower', label: '무한의 탑 ' + next + '층 ' + nextRule.icon + ' ' + nextRule.name + ' 자동 도전', delay: 1500, run: function () { return towerStart({ auto: true }); } });
+        } else {
+          autoStop('🔁 연속 자동 정지 — 🗼 무한의 탑 ' + DAILY.MSG_EMPTY);
+        }
       } else {
         const hints = {
           boss: '👑 보스 강화 — 적이 매 턴 랜덤 자원 +1을 얻는다. 빠르게 압박하거나 덱을 바꿔 보자.',
@@ -702,6 +907,7 @@
           '<button type="button" class="orig-q-back" data-qback="hub" aria-label="퀘스트 허브로">◀</button>' +
           '<div class="orig-q-head-txt"><div class="orig-q-eyebrow">ENDGAME · 내 덱 도전</div><h1 class="orig-q-title">🗼 무한의 탑</h1></div>' +
         '</header>' +
+        dlHeadHTML('tower') +
 
         '<section class="orig-tower-hero" id="orig-tower-hero" data-floor="' + f + '" data-best="' + best + '">' +
           '<div class="orig-tower-stats">' +
@@ -752,10 +958,11 @@
       '</div>';
 
     el.onclick = function (e) {
-      const t = e.target.closest ? e.target.closest('[data-qback],[data-ms-claim],#orig-tower-card-backfill,#orig-tower-start,#orig-tower-change-deck') : null;
+      const t = e.target.closest ? e.target.closest('[data-qback],[data-ms-claim],#orig-tower-card-backfill,#orig-tower-start,#orig-tower-change-deck,[data-dl-recharge]') : null;
       if (!t) return;
       clickSfx();
       if (t.dataset.qback === 'hub') { gotoView('hub'); return; }
+      if (t.getAttribute('data-dl-recharge')) { dlRechargeModal(t.getAttribute('data-dl-recharge')); return; }
       if (t.id === 'orig-tower-change-deck') { try { UI().show('deck'); } catch (e2) { } return; }
       if (t.id === 'orig-tower-start') {
         if (t.disabled || !deckOk) { toast('내 덱을 먼저 확인해 주세요'); return; }
@@ -1034,7 +1241,7 @@
           aoEx.schedule({
             mode: 'expedition', label: '추천 유물 「' + firstRelic.name + '」 자동 선택 → ' + (run.stage) + '/10전 자동 진입', delay: 1500,
             host: m.querySelector('#orig-expedition-relic-modal') || m,
-            run: function () { const rr = exPickRelic(firstRelic.id); if (!rr || !rr.ok) return false; return exStart() !== false; }
+            run: function () { const rr = exPickRelic(firstRelic.id); if (!rr || !rr.ok) return false; return exStart({ auto: true }) !== false; }
           });
         }
       }
@@ -1063,7 +1270,8 @@
   }
 
   /* ---------- 원정 생성 · 출발 · 전투 ---------- */
-  function exNewRun(deckArg) {
+  function exNewRun(deckArg, opts) {
+    opts = opts || {};
     const C = Core();
     const deck = deckArg || (C && C.activeDeck ? C.activeDeck() : null);
     if (!deck || !deck.cards) { toast('내 덱을 불러올 수 없습니다'); return null; }
@@ -1071,24 +1279,35 @@
     const errs = (C.validateDeck ? C.validateDeck(cards) : []) || [];
     const unknown = cards.filter(function (id) { return !MD.CARD[id]; });
     if (errs.length || unknown.length) { toast('내 덱 오류 — ' + (errs[0] || '알 수 없는 카드가 포함되어 있습니다')); return null; }
+    /* v99: 🎫 일일 도전 횟수 — 새 원정 런 시작 시 1회 차감 (진행 중인 런의 다음 전투는 추가 차감 없음 · GM 무제한) */
+    if (!dlCan('expedition')) {
+      if (!opts.auto) dlRechargeModal('expedition', { afterBuy: function () { return exNewRunAndBattle(); } });
+      return null;
+    }
     const now = Date.now();
     const run = {
       id: 'ex' + now.toString(36) + '_' + rnd(1e6), stage: 1, cleared: 0, hp: EXP.BASE_HP, maxHp: EXP.BASE_HP,
       relics: [], deck: cards, deckName: deck.name || '내 덱', deckKey: deck.key || '',
       seed: 1 + rnd(999983), pending: null, startedAt: now
     };
+    const dres = dlConsume('expedition');
+    if (!dres.ok) {
+      if (!opts.auto) dlRechargeModal('expedition', { afterBuy: function () { return exNewRunAndBattle(); } });
+      return null;
+    }
     exSaveRun(run);
     return exRun();
   }
-  function exStart() {
+  function exStart(opts) {
+    opts = opts || {};
     if (!Core() || !E()) return false;
     let run = exRun();
-    if (!run) { run = exNewRun(); if (!run) return false; }
+    if (!run) { run = exNewRun(null, opts); if (!run) return false; }
     if (run.pending && run.pending.length) { exOpenRelicModal(); return false; }
     return exBattleStart(run);
   }
-  function exNewRunAndBattle() {
-    const run = exNewRun();
+  function exNewRunAndBattle(opts) {
+    const run = exNewRun(null, opts);
     if (!run) return false;
     return exBattleStart(run);
   }
@@ -1439,6 +1658,7 @@
           '<button type="button" class="orig-q-back" data-qback="hub" aria-label="퀘스트 허브로">◀</button>' +
           '<div class="orig-q-head-txt"><div class="orig-q-eyebrow">ENDGAME · 내 덱 도전</div><h1 class="orig-q-title">⚔️ 에린 로그라이크 원정</h1></div>' +
         '</header>' +
+        dlHeadHTML('expedition') +
 
         '<section class="orig-exp-hero" id="orig-exp-hero" data-stage="' + stage + '" data-best="' + best + '">' +
           '<div class="orig-exp-stats">' +
@@ -1476,10 +1696,11 @@
       '</div>';
 
     el.onclick = function (e) {
-      const t = e.target.closest ? e.target.closest('[data-qback],#orig-exp-start,#orig-exp-abandon,#orig-exp-change-deck,#orig-exp-pickrelic,#orig-exp-card-backfill') : null;
+      const t = e.target.closest ? e.target.closest('[data-qback],#orig-exp-start,#orig-exp-abandon,#orig-exp-change-deck,#orig-exp-pickrelic,#orig-exp-card-backfill,[data-dl-recharge]') : null;
       if (!t) return;
       clickSfx();
       if (t.dataset.qback === 'hub') { gotoView('hub'); return; }
+      if (t.getAttribute('data-dl-recharge')) { dlRechargeModal(t.getAttribute('data-dl-recharge')); return; }
       if (t.id === 'orig-exp-change-deck') { try { UI().show('deck'); } catch (e2) { } return; }
       if (t.id === 'orig-exp-pickrelic') { exOpenRelicModal(); return; }
       if (t.id === 'orig-exp-card-backfill') { exClaimCardBackfillAndShow(); return; }
@@ -1953,7 +2174,8 @@
   }
 
   /* ---------- 전투 시작 · 10턴 결산 ---------- */
-  function raidStart() {
+  function raidStart(opts) {
+    opts = opts || {};
     const C = Core(), E2 = E();
     if (!C || !E2) return false;
     const deck = C.activeDeck ? C.activeDeck() : null;
@@ -1962,6 +2184,11 @@
     const errs = (C.validateDeck ? C.validateDeck(cards) : []) || [];
     const unknown = cards.filter(function (id) { return !MD.CARD[id]; });
     if (errs.length || unknown.length) { toast('내 덱 오류 — ' + (errs[0] || '알 수 없는 카드가 포함되어 있습니다')); return false; }
+    /* v99: 🎫 일일 도전 횟수 — 거대 보스전 시작 시 1회 차감 (GM 무제한) */
+    if (!dlCan('raid')) {
+      if (!opts.auto) dlRechargeModal('raid', { afterBuy: function () { return raidStart(); } });
+      return false;
+    }
     raidEnsureWeek();
     const weekId = raidWeekId();
     const boss = raidBossForWeek(weekId);
@@ -1981,6 +2208,12 @@
     } catch (e) {
       console.error('raid newGame', e);
       toast('전투를 시작할 수 없습니다');
+      return false;
+    }
+    /* v99: 보스전 생성 성공 후 1회 차감 (GM 은 차감 없음) */
+    const dres = dlConsume('raid');
+    if (!dres.ok) {
+      if (!opts.auto) dlRechargeModal('raid', { afterBuy: function () { return raidStart(); } });
       return false;
     }
     MD.Battle.start({
@@ -2068,8 +2301,10 @@
         autoStop('🔁 연속 자동 정지 — 👹 주간 거대 보스 「' + bossName + '」 격파! ' + fmt(score) + '딜');
       } else if (!win) {
         autoStop('🔁 연속 자동 정지 — 👹 주간 거대 보스 「' + bossName + '」 패배 (' + fmt(dmg) + '딜)');
+      } else if (dlCan('raid')) {
+        autoContinue({ mode: 'raid', label: '👹 주간 거대 보스 다시 도전 (이번 주 최고 ' + fmt(raidWeekRec().best) + '딜)', delay: 1500, run: function () { return raidStart({ auto: true }); } });
       } else {
-        autoContinue({ mode: 'raid', label: '👹 주간 거대 보스 다시 도전 (이번 주 최고 ' + fmt(raidWeekRec().best) + '딜)', delay: 1500, run: function () { return raidStart(); } });
+        autoStop('🔁 연속 자동 정지 — 👹 주간 거대 보스 ' + DAILY.MSG_EMPTY);
       }
     } catch (e) {
       console.error('finishRaidBattle error', e);
@@ -2211,6 +2446,7 @@
           '<button type="button" class="orig-q-back" data-qback="hub" aria-label="퀘스트 허브로">◀</button>' +
           '<div class="orig-q-head-txt"><div class="orig-q-eyebrow">ENDGAME · 내 덱 도전</div><h1 class="orig-q-title">👹 주간 거대 보스</h1></div>' +
         '</header>' +
+        dlHeadHTML('raid') +
 
         '<section class="orig-raid-hero" id="orig-raid-hero" data-week="' + esc(weekId) + '" data-boss="' + esc(boss.id) + '" data-boss-hp="' + RAID.BOSS_HP + '">' +
           '<img class="ora-portrait" src="' + MD.Art.url(boss.img) + '" data-art-path="' + esc(boss.img) + '" alt="' + esc(boss.name) + '">' +
@@ -2275,14 +2511,15 @@
           '<div class="orig-raid-ranksub">' + esc(weekId) + ' 시즌 서버 전체 최고 딜 — 자동 제출 · 최고 기록 갱신 시 반영</div>' +
           '<div class="orig-raid-ranks" id="orig-raid-ranks">' + rankHTML + '</div>' +
         '</section>' +
-        '<div class="orig-q-foot">매주 월요일 00:00(KST) 새 시즌 — 거대 보스 로테이션 · 내 덱 12장으로 ' + RAID.MAX_TURNS + '턴 최대 딜 도전 · 도전 횟수 무제한(스태미나 0) · 첫 도전 참가 보상 💰 ' + fmt(RAID.PARTICIPATION_GOLD) + ' G</div>' +
+        '<div class="orig-q-foot">매주 월요일 00:00(KST) 새 시즌 — 거대 보스 로테이션 · 내 덱 12장으로 ' + RAID.MAX_TURNS + '턴 최대 딜 도전 · 🎫 하루 3회 도전(00:00 KST 자동 충전 · 💎 ' + DAILY.PACKS.raid.gems + '로 +' + DAILY.PACKS.raid.n + '회) · 첫 도전 참가 보상 💰 ' + fmt(RAID.PARTICIPATION_GOLD) + ' G</div>' +
       '</div>';
 
     el.onclick = function (e) {
-      const t = e.target.closest ? e.target.closest('[data-qback],[data-raid-claim],#orig-raid-card-backfill,#orig-raid-start,#orig-raid-change-deck') : null;
+      const t = e.target.closest ? e.target.closest('[data-qback],[data-raid-claim],#orig-raid-card-backfill,#orig-raid-start,#orig-raid-change-deck,[data-dl-recharge]') : null;
       if (!t) return;
       clickSfx();
       if (t.dataset.qback === 'hub') { stopRaidTimer(); gotoView('hub'); return; }
+      if (t.getAttribute('data-dl-recharge')) { dlRechargeModal(t.getAttribute('data-dl-recharge')); return; }
       if (t.id === 'orig-raid-change-deck') { try { UI().show('deck'); } catch (e2) { } return; }
       if (t.id === 'orig-raid-start') {
         if (t.disabled || !deckOk) { toast('내 덱을 먼저 확인해 주세요'); return; }
@@ -2739,7 +2976,8 @@
   }
 
   /* ---------- 전투 시작 · 승패 처리 ---------- */
-  function chalStart(stageArg) {
+  function chalStart(stageArg, opts) {
+    opts = opts || {};
     const C = Core(), E2 = E();
     if (!C || !E2) return false;
     const deck = C.activeDeck ? C.activeDeck() : null;
@@ -2764,6 +3002,11 @@
       toast('🔒 ' + (st - 1) + '전 ' + CHAL_STAGES[st - 2].tier + '을(를) 먼저 격파하세요');
       return false;
     }
+    /* v99: 🎫 일일 도전 횟수 — 도전 전투 시작 시 1회 차감 (GM 무제한) */
+    if (!dlCan('challenge')) {
+      if (!opts.auto) dlRechargeModal('challenge', { afterBuy: function () { return chalStart(stageArg); } });
+      return false;
+    }
     const info = chalEnemyInfo(weekId, theme, st);
     const meta = {
       challenge: {
@@ -2783,6 +3026,12 @@
     } catch (e) {
       console.error('challenge newGame', e);
       toast('전투를 시작할 수 없습니다');
+      return false;
+    }
+    /* v99: 도전 전투 생성 성공 후 1회 차감 (GM 은 차감 없음) */
+    const dres = dlConsume('challenge');
+    if (!dres.ok) {
+      if (!opts.auto) dlRechargeModal('challenge', { afterBuy: function () { return chalStart(stageArg); } });
       return false;
     }
     MD.Battle.start({
@@ -2852,9 +3101,14 @@
         buttons.push({ label: '🏆 제약 챌린지로', cls: '', onClick: function () { gotoView('challenge'); } });
         buttons.push({ label: '퀘스트 허브', cls: 'ghost', onClick: function () { gotoView('hub'); } });
         Packs().showResult({ win: true, title: title, sub: sub, rewards: rewards, buttons: buttons });
-        /* v94: 🔁 GM 연속 자동 — 승리 시 다음 단계 자동 도전 (3/3 완주 시 정지) */
+        /* v94: 🔁 GM 연속 자동 — 승리 시 다음 단계 자동 도전 (3/3 완주 시 정지)
+           v99: 일반 유저가 오늘 도전 횟수를 모두 사용했으면 자동 정지 + 충전권 안내 (GM 은 무제한) */
         if (sameWeek && st < CHAL.STAGES) {
-          autoContinue({ mode: 'challenge', label: '🏆 ' + (st + 1) + '전 ' + CHAL_STAGES[st].tier + ' 자동 도전', delay: 1500, run: function () { return chalStart(st + 1); } });
+          if (dlCan('challenge')) {
+            autoContinue({ mode: 'challenge', label: '🏆 ' + (st + 1) + '전 ' + CHAL_STAGES[st].tier + ' 자동 도전', delay: 1500, run: function () { return chalStart(st + 1, { auto: true }); } });
+          } else {
+            autoStop('🔁 연속 자동 정지 — 🏆 주간 제약 챌린지 ' + DAILY.MSG_EMPTY);
+          }
         } else if (st >= CHAL.STAGES) {
           autoStop('🔁 연속 자동 정지 — 🏆 주간 제약 챌린지 3/3 상급 완주!');
         }
@@ -2992,6 +3246,7 @@
           '<button type="button" class="orig-q-back" data-qback="hub" aria-label="퀘스트 허브로">◀</button>' +
           '<div class="orig-q-head-txt"><div class="orig-q-eyebrow">ENDGAME · 내 덱 도전</div><h1 class="orig-q-title">🏆 주간 제약 챌린지</h1></div>' +
         '</header>' +
+        dlHeadHTML('challenge') +
 
         '<section class="orig-chal-hero" id="orig-chal-hero" data-week="' + esc(weekId) + '" data-theme="' + esc(theme.id) + '">' +
           '<div class="orig-chal-topline">' +
@@ -3042,14 +3297,15 @@
         '</section>' +
         chalCardHTML +
         titlesHTML +
-        '<div class="orig-q-foot">매주 월요일 00:00(KST) 새 시즌 — 제약 테마 6종 로테이션 · 내 덱 12장이 이번 주 제약을 만족해야 도전 가능 · AI 3연전(초급 HP 20 → 중급 HP 26 → 상급 HP 34) · 보상은 주간 1회</div>' +
+        '<div class="orig-q-foot">매주 월요일 00:00(KST) 새 시즌 — 제약 테마 6종 로테이션 · 내 덱 12장이 이번 주 제약을 만족해야 도전 가능 · AI 3연전(초급 HP 20 → 중급 HP 26 → 상급 HP 34) · 보상은 주간 1회 · 🎫 하루 5회 도전(00:00 KST 자동 충전 · 💎 25로 +2회)</div>' +
       '</div>';
 
     el.onclick = function (e) {
-      const t = e.target.closest ? e.target.closest('[data-qback],[data-chal-claim],[data-chal-go],#orig-chal-card-backfill,#orig-chal-start,#orig-chal-change-deck') : null;
+      const t = e.target.closest ? e.target.closest('[data-qback],[data-chal-claim],[data-chal-go],#orig-chal-card-backfill,#orig-chal-start,#orig-chal-change-deck,[data-dl-recharge]') : null;
       if (!t) return;
       clickSfx();
       if (t.dataset.qback === 'hub') { stopChalTimer(); gotoView('hub'); return; }
+      if (t.getAttribute('data-dl-recharge')) { dlRechargeModal(t.getAttribute('data-dl-recharge')); return; }
       if (t.id === 'orig-chal-change-deck') { try { UI().show('deck'); } catch (e2) { } return; }
       if (t.id === 'orig-chal-start') {
         if (t.disabled || !chalOk) { toast('🏆 덱 제약 조건을 먼저 확인해 주세요'); return; }
@@ -3106,5 +3362,15 @@
   EG.EXP_CARD_KEY = EXP.CARD_KEY;
   EG.RAID_CARD_KEY = RAID.CARD_KEY;
   EG.CHAL_CARD_KEY = CHAL.CARD_KEY;
+
+  /* ---------- v99 공개 API — 🎫 일일 도전 횟수 제한 · 💎 충전권 · 👑 GM 무제한 ---------- */
+  EG.DailyLimit = {
+    KEY: DAILY.KEY, MODES: DAILY.MODES.slice(), LIMITS: DAILY.LIMITS, PACKS: DAILY.PACKS,
+    KST_OFF: DAILY.KST_OFF, DAY_MS: DAILY.DAY_MS, MSG_EMPTY: DAILY.MSG_EMPTY,
+    kstDate: dlKstDate, nextResetAt: dlNextResetAt, fmtReset: dlFmtReset,
+    isGm: dlIsGm, norm: dlNorm, load: dlLoadAndSync, status: dlStatus, summary: dlSummary,
+    can: dlCan, consume: dlConsume, recharge: dlRecharge,
+    badgeHTML: dlBadgeHTML, headHTML: dlHeadHTML, rechargeModal: dlRechargeModal, refreshView: dlRefreshView
+  };
 
 })(window.MD);

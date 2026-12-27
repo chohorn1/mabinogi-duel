@@ -3383,3 +3383,49 @@ button.orig-stamina:active{transform:translateY(1px);}
   background:linear-gradient(270deg, rgba(4,6,14,.94) 0%, rgba(4,6,14,.66) 44%, rgba(4,6,14,0) 100%);}
 #screen-battle.orig-battle .hand-zone.scroll-l::before,
 #screen-battle.orig-battle .hand-zone.scroll-r::after{opacity:1;}
+
+/* ============================================================
+   v99 — 🎫 내 덱 도전 4종 일일 도전 횟수 제한 · 💎 다이아 충전권 · 👑 GM 무제한
+   · 퀘스트 허브 4종 카드 부제 배지(.orig-dl-badge) · 모드 상세 상단(.orig-dl-head) · 충전 확인 모달(.orig-dl-modal)
+   ============================================================ */
+.orig-dl-badge{display:inline-block; margin-right:2px; padding:0 5px; border-radius:99px; font-family:var(--f-num); font-size:9.5px; font-weight:800; line-height:1.5; vertical-align:1px; color:#ffe7a0; background:rgba(255,214,110,.18); border:1px solid rgba(255,214,110,.6); white-space:nowrap;}
+.orig-dl-badge.zero{color:#ffe0e0; background:rgba(255,86,86,.3); border-color:rgba(255,130,130,.85);}
+.orig-dl-badge.gm{color:#f3d6ff; background:rgba(170,110,255,.28); border-color:rgba(205,158,255,.85);}
+.orig-dl-head{display:flex; flex-direction:column; gap:4px; padding:8px 10px; border-radius:12px; background:linear-gradient(180deg, rgba(40,32,14,.94), rgba(16,13,8,.94)); border:1px solid rgba(255,214,110,.5); box-shadow:0 2px 8px rgba(0,0,0,.35);}
+.orig-dl-head.zero{border-color:rgba(255,110,110,.75); background:linear-gradient(180deg, rgba(48,16,16,.95), rgba(18,8,8,.95));}
+.orig-dl-head.gm{border-color:rgba(196,150,255,.8); background:linear-gradient(180deg, rgba(38,22,62,.95), rgba(14,9,24,.95));}
+.odh-top{display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px; min-width:0;}
+.odh-lb{font-size:11px; font-weight:800; color:#ffe7a0; white-space:nowrap;}
+.odh-count{font-size:11.5px; color:#f3ead6; white-space:nowrap;}
+.odh-count b{font-family:var(--f-num); font-size:15px; color:#ffd76a;}
+.orig-dl-head.zero .odh-count b{color:#ff8a8a;}
+.odh-bonus{font-family:var(--f-num); font-size:9.5px; font-weight:800; padding:1px 5px; border-radius:99px; color:#9fe0ff; background:rgba(110,190,255,.16); border:1px solid rgba(120,200,255,.55); white-space:nowrap;}
+.orig-dl-recharge{margin-left:auto; flex:0 0 auto; min-height:44px; padding:6px 12px; border-radius:99px; font-size:12px; font-weight:800; color:#221605; background:linear-gradient(180deg,#ffe7a0,#f4c964 42%,#b9852a); border:1px solid #7c5a18; box-shadow:0 2px 0 #4a3410; white-space:nowrap; cursor:pointer;}
+.orig-dl-recharge:active{transform:translateY(1px); box-shadow:0 1px 0 #4a3410;}
+.odh-sub{font-size:10px; line-height:1.4; color:#d9cfb8; word-break:keep-all;}
+.odh-gm{font-family:var(--f-head); font-size:13px; color:#f3d6ff; text-shadow:0 1px 2px #000; white-space:nowrap;}
+.modal.orig-dl-modal-wrap{max-width:420px; border:1px solid rgba(255,214,110,.6); background:linear-gradient(180deg,#1f180d,#0d0a06);}
+.orig-dl-modal{display:flex; flex-direction:column; gap:9px; min-width:0;}
+.odm-eyebrow{display:block; font-family:var(--f-num); font-size:9.5px; letter-spacing:.08em; color:#c9b483;}
+.odm-title{margin:2px 0 0 !important; font-size:19px !important; line-height:1.25; padding-right:34px;}
+.odm-sub{font-size:12.5px; line-height:1.5; color:#efe4cc; word-break:keep-all;}
+.odm-plan{display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:12px; background:rgba(255,255,255,.05); border:1px solid rgba(255,214,110,.35);}
+.odm-ico{flex:0 0 auto; font-size:22px;}
+.odm-body{display:flex; flex-direction:column; gap:1px; min-width:0; flex:1 1 auto; text-align:left;}
+.odm-body b{font-size:13px; color:#fff0c8;}
+.odm-body span{font-size:10.5px; color:#cfc6b2; line-height:1.4;}
+.odm-price{flex:0 0 auto; font-family:var(--f-num); font-size:15px; font-weight:800; color:#9fe0ff; white-space:nowrap;}
+.odm-wallet{font-size:11.5px; line-height:1.5; color:#e2dac8; text-align:center; word-break:keep-all;}
+.odm-wallet b{font-family:var(--f-num); color:#9fe0ff;}
+.odm-wallet.short b.odm-have{color:#ff9a9a;}
+.odm-actions{display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:2px;}
+.odm-actions .btn{min-height:44px; font-size:13px; font-weight:800; padding:8px 14px; white-space:nowrap;}
+.odm-actions .orig-dl-buy{flex:1 1 auto; background:linear-gradient(180deg,#ffe7a0,#f4c964 42%,#b9852a); color:#221605; border:1px solid #7c5a18; box-shadow:0 2px 0 #4a3410;}
+.odm-actions .orig-dl-close{flex:0 0 auto;}
+.odm-actions .orig-dl-shop{flex:1 1 auto;}
+.odm-note{font-size:10px; line-height:1.45; color:#a99f8a; text-align:center; word-break:keep-all;}
+@media (max-width:380px){
+  .odh-lb{font-size:10px;} .odh-count{font-size:10.5px;} .odh-count b{font-size:13.5px;}
+  .orig-dl-recharge{font-size:11px; padding:6px 9px;}
+  .odm-title{font-size:17px !important;} .odm-actions .btn{font-size:12px; padding:8px 10px;}
+}

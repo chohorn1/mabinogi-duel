@@ -18,7 +18,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v98';
+  O.VERSION = 'v99';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -2143,6 +2143,13 @@
       } catch (e) { return ''; }
     };
     const twCardTag = egCardTag('tower');
+    /* v99: 🎫 내 덱 도전 4종 일일 도전 횟수 컴팩트 배지 — 일반 🎫 N/M(0회 붉게) · GM ∞ 무제한 */
+    const dlBadge = function (mode) {
+      try {
+        const dl = (MD.Orig && MD.Orig.Endgame && MD.Orig.Endgame.DailyLimit) ? MD.Orig.Endgame.DailyLimit : null;
+        return (dl && dl.badgeHTML) ? dl.badgeHTML(mode) : '';
+      } catch (e) { return ''; }
+    };
     const twSub = twCardTag + '최고 ' + twSum.best + '층 · 도전 ' + twSum.floor + '층 · ' + twRule.icon + ' ' + twRule.name;
     /* v90: ⚔️ 에린 로그라이크 원정 — 허브 슬림 카드 요약 (무한의 탑 바로 아래) */
     const exMod = (MD.Orig && MD.Orig.Endgame && MD.Orig.Endgame.Expedition) ? MD.Orig.Endgame.Expedition : null;
@@ -2228,7 +2235,7 @@
             '<span class="orig-q-tower-body">' +
               '<span class="orig-q-tag">내 덱 전용 · 무한 층 등반</span>' +
               '<span class="orig-q-tower-title">무한의 탑</span>' +
-              '<span class="orig-q-tower-sub">' + esc(twSub) + '</span>' +
+              '<span class="orig-q-tower-sub">' + dlBadge('tower') + ' ' + esc(twSub) + '</span>' +
             '</span>' +
             '<img class="orig-q-tower-art" src="' + twHero + '" data-art-path="' + esc(twHeroPath) + '" alt="">' +
             '<span class="orig-q-go">입장 ▶</span>' +
@@ -2238,7 +2245,7 @@
             '<span class="orig-q-tower-body">' +
               '<span class="orig-q-tag">내 덱 전용 · 로그라이크 10연전</span>' +
               '<span class="orig-q-tower-title">에린 로그라이크 원정</span>' +
-              '<span class="orig-q-tower-sub">' + esc(exSub) + '</span>' +
+              '<span class="orig-q-tower-sub">' + dlBadge('expedition') + ' ' + esc(exSub) + '</span>' +
             '</span>' +
             '<img class="orig-q-tower-art" src="' + exHero + '" data-art-path="' + esc(exHeroPath) + '" alt="">' +
             '<span class="orig-q-go">입장 ▶</span>' +
@@ -2248,7 +2255,7 @@
             '<span class="orig-q-tower-body">' +
               '<span class="orig-q-tag">내 덱 전용 · 주간 월드 보스 레이드</span>' +
               '<span class="orig-q-tower-title">주간 거대 보스</span>' +
-              '<span class="orig-q-tower-sub">' + esc(rdSub) + '</span>' +
+              '<span class="orig-q-tower-sub">' + dlBadge('raid') + ' ' + esc(rdSub) + '</span>' +
             '</span>' +
             '<img class="orig-q-tower-art" src="' + rdHero + '" data-art-path="' + esc(rdHeroPath) + '" alt="">' +
             '<span class="orig-q-go">입장 ▶</span>' +
@@ -2258,7 +2265,7 @@
             '<span class="orig-q-tower-body">' +
               '<span class="orig-q-tag">내 덱 전용 · 주간 제약 3연전</span>' +
               '<span class="orig-q-tower-title">주간 제약 챌린지</span>' +
-              '<span class="orig-q-tower-sub">' + esc(chSub) + '</span>' +
+              '<span class="orig-q-tower-sub">' + dlBadge('challenge') + ' ' + esc(chSub) + '</span>' +
             '</span>' +
             '<img class="orig-q-tower-art" src="' + chHero + '" data-art-path="' + esc(chHeroPath) + '" alt="">' +
             '<span class="orig-q-go">입장 ▶</span>' +

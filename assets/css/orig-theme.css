@@ -3437,3 +3437,32 @@ button.orig-stamina:active{transform:translateY(1px);}
    ============================================================ */
 .oac-chip.gm{color:#4a2378; background:#efe0ff; border-color:#a97ae6;}
 #orig-arena-used.gm{color:#5b2a9a;}
+
+/* ============================================================
+   v101 — 🃏 전투 손패 살짝 겹침 (-16px) — "대전중에 내 카드가 하나도 안겹치는데 살짝만 겹치게해줘"
+   · v98(gap 6px · 겹침 0)을 이어받아 gap 0 + 인접 카드 margin-left -16px 로 살짝 겹친다
+   · 5장 이상(hand-n5~8): --hm -16px → 390px 기준 카드 폭 85.02px · 한 칸 69.02px(겹침 16px · 가시 폭 69.02px ≈ 81.2%)
+     · 5장 = 5×85.02 - 4×16 = 361.1px ≤ 362px(strip content box) → 가로 스크롤 없이 5장이 꽉 차게 보인다
+     · 6~12장 = 가로 스크롤 · 한 화면(390px)에 5장 온전히 + 다음 카드 일부(약 23px) 보임
+   · 1~4장(hand-n1~4): 겹침 0 · gap 4px · safe center 중앙 정렬 (가로 스크롤 없음)
+   · 카드 폭(--w)은 v98 그대로 clamp(78px, 21.8vw, 108px)(≤380px clamp(68px,21vw,92px) · ≥600px clamp(96px,21.8vw,128px))
+   · 선택 카드(.selected)는 v98 강조 규칙 그대로(translateY(-13px) scale(1.08) · z-index 5 최상단) + --hm 유지 → 선택해도 자리 안 튐
+   · 가로 스크롤 · 좌우 ◀/▶ 페이드 힌트(.hand-zone.scroll-l/.scroll-r · syncHandScrollHints) · scrollLeft 보존(v74) 그대로
+   ============================================================ */
+#screen-battle.orig-battle .hand-strip{gap:0;}
+#screen-battle.orig-battle .hand-strip.hand-n1,
+#screen-battle.orig-battle .hand-strip.hand-n2,
+#screen-battle.orig-battle .hand-strip.hand-n3,
+#screen-battle.orig-battle .hand-strip.hand-n4{gap:4px;}
+#screen-battle.orig-battle .hand-strip.hand-n5 .card,
+#screen-battle.orig-battle .hand-strip.hand-n6 .card,
+#screen-battle.orig-battle .hand-strip.hand-n7 .card,
+#screen-battle.orig-battle .hand-strip.hand-n8 .card{--hm:-16px;}
+/* 선택 카드 강조는 v98 규칙 그대로 — v101 의 --hm/-16px 위에서 z-index 5 로 최상단에 올라온다 */
+#screen-battle.orig-battle .hand-strip.hand-n5 .card.selected{
+  --fy:0px;
+  transform:translateY(-13px) scale(1.08) rotate(0deg);
+  z-index:5;
+  filter:drop-shadow(0 0 9px rgba(255,214,120,.85)) drop-shadow(0 2px 5px rgba(0,0,0,.55));
+  box-shadow:0 0 0 2px rgba(255,233,170,.92), 0 0 14px rgba(255,206,110,.5);
+}

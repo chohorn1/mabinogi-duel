@@ -1,4 +1,4 @@
-/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v100)
+/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v101)
    · 페이지 이동(navigate)과 .html · .js · .css · .webmanifest: 네트워크 우선.
      fetch(req, { cache: 'no-cache' }) 로 서버에 재확인 → 성공 시 캐시 갱신, 오프라인 실패 시에만 캐시 폴백.
    · 이미지(.webp · .png · .jpg · .jpeg · .svg): 캐시 우선(빠른 로딩 · 용량 절약).
@@ -52,10 +52,11 @@
    · v98: ↔️ 전투 손패 겹침 최소화(orig-theme.css v98 블록 · battle.js syncHandScrollHints) — v78 겹침(--hm -20~-60px)·부채꼴 회전(--fan) 제거 → gap 6px 수평 정렬 · 카드 폭 clamp(78px, 21.8vw, 108px)(390≈85px · 393≈85.7px · 8~12장도 줄지 않음) · 4장 이하는 safe center 중앙 정렬(4×85+3×6=358≤362) · 5장 이상 가로 스크롤(overflow-x auto · touch-action pan-x · 스크롤바 숨김) · 좌우 끝 페이드 + ◀/▶ 힌트(.hand-zone.scroll-l/.scroll-r · pointer-events none) · 선택 카드 v78 그대로(translateY(-13px) scale(1.08) · 잘림 0 · scrollLeft 보존) · index.html · app.py hand_scroll_v98 — 카드 878장 유지 · 새 파일 0 · 미니 78파일(≤80) · CACHE 이름만 v98 로 올림(정책 변화 없음).
    · v99: 🎫 내 덱 도전 4종 일일 도전 횟수 제한 + 💎 다이아 충전권 + 👑 GM 무제한(orig-endgame.js EG.DailyLimit · orig-quest.js 허브 배지 · orig-theme.css v99 · index.html · app.py daily_limit_v99) — KST 매일 00:00 자동 충전(탑 10 · 원정 3 · 거대 보스 3 · 제약 챌린지 5) · 충전권(탑 +5/💎30 · 원정 +1/💎40 · 보스 +1/💎30 · 챌린지 +2/💎25) · 0회 도전 시 충전 확인 모달 · 다이아 부족 안내 · GM ∞ 무제한 · AutoContinue 0회 안전 정지 — CACHE 이름만 v99 로 올림(정책 변화 없음).
    · v100: 🏆 아레나 연속 자동 전면 해제(orig-arena.js · orig-ui.js/battle.js/screens2.js GM 패널 문구 · orig-theme.css v100 · index.html · app.py arena_auto_v100) — 뉴비·루키·베테랑·드래프트·PvP 아레나(고스트 AI) 5종 연속 자동(승리 1.5초 후 다음 상대) · 관리자(GM · Core.isOwner) 일일 횟수·스태미나 ∞ 무제한('👑 ∞ 무제한' 배지 · used 불변) · 패배해도 1.8초 후 자동 재도전(autoContinue · 결과 오버레이 자동 닫힘) · 일반 유저는 잔여 횟수·스태미나·입장 골드 부족 시 안전 정지 · ⏸ 자동 정지 유지 — 카드 878장 유지 · 새 파일 0 · 미니 78파일(≤80) · CACHE 이름만 v100 로 올림(정책 변화 없음).
+   · v101: 🃏 전투 손패 살짝 겹침(-16px)(orig-theme.css v101 · index.html · app.py hand_slight_overlap_v101) — v98(gap 6px · 겹침 0)을 이어받아 gap 0 + 5장 이상 인접 카드 margin-left -16px(카드 폭 85.02px · 한 칸 69.02px · 가시 폭 69.02px ≈ 81.2%) · 5장은 가로 스크롤 없이 5장이 꽉 차게 · 6~12장은 가로 스크롤(한 화면에 5장 온전히 + 다음 카드 일부) · 1~4장은 겹침 0 · gap 4px 중앙 정렬 · 선택 카드 v98 강조(1.08× · z-index 5 최상단 · 잘림 0 · scrollLeft 보존) 유지 — 카드 878장 유지 · 새 파일 0 · 미니 78파일(≤80) · CACHE 이름만 v101 로 올림(정책 변화 없음).
    · install: addAll 에 cache:'reload'(HTTP 캐시 우회) + skipWaiting() / activate: 구버전 mabinogi-duel-* 캐시 전부 삭제 + clients.claim()
    · /api/* 는 페이지 안의 web-api.js(fetch 가로채기)가 처리하므로 여기까지 오지 않는다.
    · 파일을 고쳐 다시 배포할 때는 아래 CACHE 이름의 버전을 올려 주세요. */
-const CACHE = 'mabinogi-duel-v100';
+const CACHE = 'mabinogi-duel-v101';
 const CACHE_PREFIX = 'mabinogi-duel-';
 const CORE = [
   './',

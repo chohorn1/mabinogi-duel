@@ -19,7 +19,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v93';
+  O.VERSION = 'v94';
 
   /* ---------------- v47: 원작 요일 효과 옵션 토글 (기본 OFF · 스토리/PvP 제외) ---------------- */
   O.DAY_KEY = 'md_orig_dayeffect';
@@ -252,7 +252,7 @@
         row('market', IC.market, '거래소', '') +
         row('craft', IC.craft, '카드 조합소', '✦ ' + fmt(w.starlight)) +
       '</div>' +
-      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v93<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
+      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v94<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
   };
 
   function handleSheetAction(act) {
@@ -933,4 +933,103 @@
       onForfeit: function () { }
     });
   };
+
+  /* ============================================================
+     v94: 🤖 GM 연속 자동 (MD.Orig.AutoContinue) — 승리 시 다음 단계로 자동 진행
+     · 대상: 🗼 무한의 탑 · ⚔️ 에린 로그라이크 원정 · 🏆 주간 제약 챌린지 · G1/G2/G3·G4 · 클래식 스토리 (PvP 제외)
+     · 관리자(owner) && GM 자동 전투 ON && 연속 자동 설정(localStorage md_gm_auto_continue, 기본 '1') 일 때만 예약
+     · 예약 시 결과 오버레이/유물 모달 안에 카운트다운 바(#gm-auto-continue-bar) + ⏸ 자동 정지 버튼(#gm-auto-continue-stop)
+     · ⏸ 누르거나 결과 버튼을 직접 누르거나 화면을 이탈하면 즉시 타이머 취소
+     ============================================================ */
+  O.AutoContinue = (function () {
+    const KEY = 'md_gm_auto_continue';
+    const st = { timer: null, tick: null, barEl: null, deadline: 0, active: false, run: null, mode: '', label: '' };
+    function isOwner() { try { return !!(MD.Core && MD.Core.isOwner && MD.Core.isOwner()); } catch (e) { return false; } }
+    function gmOn() { try { return !!(MD.Core && MD.Core.gmAutoBattleEnabled && MD.Core.gmAutoBattleEnabled()); } catch (e) { return false; } }
+    function prefOn() { try { return (MD.Store && MD.Store.get) ? (String(MD.Store.get(KEY, '1')) !== '0') : true; } catch (e) { return true; } }
+    function setPref(on) { try { if (MD.Store && MD.Store.set) MD.Store.set(KEY, on ? '1' : '0'); } catch (e) { } }
+    function isAvailable() { return isOwner() && gmOn(); }
+    function isOn() { return isAvailable() && prefOn(); }
+    function emitChange(detail) { try { window.dispatchEvent(new CustomEvent('md-gm-auto-continue-change', { detail: detail || { on: isOn() } })); } catch (e) { } }
+    function removeBar() { if (st.barEl && st.barEl.parentNode) st.barEl.parentNode.removeChild(st.barEl); st.barEl = null; }
+    function cancel(reason) {
+      if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+      if (st.tick) { clearInterval(st.tick); st.tick = null; }
+      const wasActive = st.active;
+      st.active = false; st.run = null; st.deadline = 0;
+      removeBar();
+      if (wasActive) emitChange({ on: isOn(), stopped: true, reason: reason || '' });
+      return wasActive;
+    }
+    function toggle(force) {
+      if (!isOwner()) return false;
+      const on = (force == null) ? !isOn() : !!force;
+      if (on && !gmOn()) { try { MD.Core.setGmAutoBattle(true); } catch (e) { } }
+      setPref(on);
+      if (!on) cancel('user');
+      emitChange({ on: isOn() });
+      return isOn();
+    }
+    function fmtSec(ms) { return (Math.max(0, ms) / 1000).toFixed(1); }
+    /* 예약: opts { mode, label, delay, host, run } — host(없으면 #result-overlay) 안에 카운트다운 바를 띄운다 */
+    function schedule(opts) {
+      opts = opts || {};
+      if (!isOn()) return false;
+      cancel('replace');
+      const host = opts.host || document.getElementById('result-overlay');
+      if (!host) return false;
+      st.mode = opts.mode || '';
+      st.label = opts.label || '다음 단계 진행';
+      st.run = (typeof opts.run === 'function') ? opts.run : null;
+      const delay = Math.max(200, Number(opts.delay) || 1500);
+      const barEl = document.createElement('div');
+      barEl.className = 'gm-ac-bar active';
+      barEl.id = 'gm-auto-continue-bar';
+      barEl.dataset.active = '1'; barEl.dataset.mode = st.mode;
+      barEl.dataset.deadline = String(Date.now() + delay);
+      barEl.innerHTML = '<span class="gac-ico">🔁</span><span class="gac-txt">연속 자동 — <b class="gac-sec">1.5</b>초 후 ' + esc(st.label) + '</span><button type="button" class="gac-stop" id="gm-auto-continue-stop">⏸ 자동 정지</button>';
+      host.appendChild(barEl);
+      st.barEl = barEl;
+      st.deadline = Date.now() + delay;
+      st.active = true;
+      const secEl = barEl.querySelector('.gac-sec');
+      const refresh = function () { const rem = Math.max(0, st.deadline - Date.now()); if (secEl) secEl.textContent = fmtSec(rem); };
+      refresh();
+      st.tick = setInterval(refresh, 100);
+      st.timer = setTimeout(function () {
+        if (st.tick) { clearInterval(st.tick); st.tick = null; }
+        st.timer = null;
+        const run = st.run; st.active = false; st.run = null;
+        removeBar();
+        emitChange({ on: isOn(), fired: true, mode: st.mode });
+        if (!run) return;
+        let res;
+        try { res = run(); } catch (e) { console.error('AutoContinue run error', e); res = false; }
+        if (res === false) {
+          try { if (MD.UI && MD.UI.toast) MD.UI.toast('⏸ 연속 자동 정지 — 다음 단계로 진행할 수 없습니다', 3000); } catch (e2) { }
+        }
+      }, delay);
+      /* ⏸ 자동 정지 — 누르는 즉시 타이머 취소 */
+      const stopBtn = barEl.querySelector('.gac-stop');
+      if (stopBtn) stopBtn.onclick = function (ev) {
+        if (ev) ev.stopPropagation();
+        try { if (MD.Audio && MD.Audio.click) MD.Audio.click(); } catch (e) { }
+        toggle(false);
+        try { if (MD.UI && MD.UI.toast) MD.UI.toast('⏸ 연속 자동 정지 — 예약된 자동 진행을 취소했습니다', 2600); } catch (e) { }
+      };
+      return true;
+    }
+    /* 패배/완주로 더 진행할 단계가 없을 때 — 예약 취소 + 최종 결과 안내 토스트 */
+    function stopWithToast(msg) {
+      const show = isOn();
+      cancel('finish');
+      if (show && msg) { try { if (MD.UI && MD.UI.toast) MD.UI.toast(msg, 3600); } catch (e) { } }
+      return true;
+    }
+    return {
+      KEY: KEY, isOwner: isOwner, isAvailable: isAvailable, isOn: isOn, prefOn: prefOn, setPref: setPref,
+      toggle: toggle, cancel: cancel, schedule: schedule, stopWithToast: stopWithToast,
+      status: function () { return { active: st.active, mode: st.mode, deadline: st.deadline, on: isOn(), hasBar: !!st.barEl }; }
+    };
+  })();
 })(window.MD);

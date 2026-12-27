@@ -1,5 +1,5 @@
 /* ============================================================
-   마비노기 듀얼: 에린 아레나 — v89~v93 「내 덱 도전」 엔드게임 (orig-endgame.js · MD.Orig.Endgame)
+   마비노기 듀얼: 에린 아레나 — v89~v94 「내 덱 도전」 엔드게임 (orig-endgame.js · MD.Orig.Endgame)
    ------------------------------------------------------------
    · v89 🗼 무한의 탑 (Infinite Tower) — 내 덱(Core.activeDeck()) 전용 끝없는 층별 PvE
      - 층별 결정적 시드(floor * 7919 + 104729 + 89)로 874장 카탈로그에서 AI 덱 생성
@@ -31,6 +31,8 @@
      - 🏆 주간 제약 챌린지 3/3 상급 완주 → eg_challenge_breaker 「제약의 파훼자: 발타르」 (어둠 · 3/3/4코 · 10/18 · 13/23 · 16/29 · 관통 · 부활 1 · 등장 무작위 적 1명 파괴 + 모든 적 독 1/2 + 상대 자원 -1(Lv.2+) + 전체 2 피해(Lv.3))
      - 이미 보유 중이면 💎 +100 대체 지급 (중복 카드 0장) · v92 이전에 이미 조건을 달성·수령한 사용자는 각 모드 화면에서 1회 소급 수령
      - 저장 키: md_tower_card_v93 · md_expedition_card_v93 · md_raid_card_v93 · md_challenge_card_v93
+   · v94 🤖 GM 연속 자동 — 승리 시 약 1.5초 카운트다운 후 다음 단계로 자동 진행 (MD.Orig.AutoContinue)
+     - 🗼 무한의 탑 다음 층 자동 도전 · ⚔️ 원정 유물 3택 1 자동 선택→다음 전 · 🏆 제약 챌린지 다음 단계 자동 도전 · 패배/완주 시 정지 + 최종 결과 토스트
    ------------------------------------------------------------
    · data.js · core.js 는 수정하지 않는다 (v89~v92). engine.js 는 state.meta.tower / state.meta.expedition / state.meta.raid 훅만 추가(v89 · v90 · v91).
    · v93: data.js(전용 카드 4장 추가) · core.js/dom.js/screens*.js/orig-*.js/web-api.js(endgameOnly 제외 필터 · 셀/배지) 만 추가 — engine.js 무변경.
@@ -40,7 +42,7 @@
   'use strict';
   const O = MD.Orig = MD.Orig || {};
   const EG = O.Endgame = O.Endgame || {};
-  EG.VERSION = 'v93';
+  EG.VERSION = 'v94';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -52,6 +54,10 @@
   function clickSfx() { try { const a = MD.Audio; if (a) { if (a.unlock) a.unlock(); if (a.click) a.click(); } } catch (e) { } }
   function toast(msg, ms) { try { if (MD.UI && MD.UI.toast) MD.UI.toast(msg, ms); } catch (e) { } }
   function rnd(n) { return Math.floor(Math.random() * n); }
+  /* v94: 🤖 GM 연속 자동 헬퍼 — 승리 시 다음 단계 자동 진행 / 패배·완주 시 정지 안내 */
+  function AC() { return (MD.Orig && MD.Orig.AutoContinue) ? MD.Orig.AutoContinue : null; }
+  function autoContinue(opts) { const a = AC(); if (!a) return false; return a.schedule(opts); }
+  function autoStop(msg) { const a = AC(); if (a) a.stopWithToast(msg); }
 
   /* ============================================================
      v93 — 🏆 내 덱 도전 4종 모드 전용 신화 카드 4장 (endgameOnly · hiddenUntilOwned)
@@ -574,6 +580,8 @@
             + (msReady ? ' · 🎁 ' + f + '층 마일스톤을 받으세요!' : ' · 🔓 ' + next + '층 해금!'),
           rewards: rewards, buttons: buttons
         });
+        /* v94: 🔁 GM 연속 자동 — 승리 시 약 1.5초 카운트다운 후 다음 층 자동 도전 */
+        autoContinue({ mode: 'tower', label: '무한의 탑 ' + next + '층 ' + nextRule.icon + ' ' + nextRule.name + ' 자동 도전', delay: 1500, run: function () { return towerStart(); } });
       } else {
         const hints = {
           boss: '👑 보스 강화 — 적이 매 턴 랜덤 자원 +1을 얻는다. 빠르게 압박하거나 덱을 바꿔 보자.',
@@ -591,6 +599,8 @@
             { label: '퀘스트 허브', cls: 'ghost', onClick: function () { gotoView('hub'); } }
           ]
         });
+        /* v94: 🔁 GM 연속 자동 — 패배 시 정지 + 최종 도달 층 안내 */
+        autoStop('🔁 연속 자동 정지 — 🗼 무한의 탑 최종 도달 ' + f + '층 (' + info.name + '에게 패배)');
       }
     } catch (e) {
       console.error('finishTowerBattle error', e);
@@ -1015,12 +1025,24 @@
         m.querySelectorAll('.orig-ex-reliccard').forEach(function (b) {
           b.onclick = function () { clickSfx(); exPickRelic(b.dataset.relic); };
         });
+        /* v94: 🔁 GM 연속 자동 — 유물 3택 1 모달에서도 카운트다운 후 첫 추천 유물 자동 선택 → 다음 전 자동 진입 */
+        const aoEx = AC();
+        if (aoEx && aoEx.isOn() && offers.length) {
+          const firstRelic = offers[0];
+          aoEx.schedule({
+            mode: 'expedition', label: '추천 유물 「' + firstRelic.name + '」 자동 선택 → ' + (run.stage) + '/10전 자동 진입', delay: 1500,
+            host: m.querySelector('#orig-expedition-relic-modal') || m,
+            run: function () { const rr = exPickRelic(firstRelic.id); if (!rr || !rr.ok) return false; return exStart() !== false; }
+          });
+        }
       }
     });
     return true;
   }
 
   function exPickRelic(id) {
+    /* v94: 사용자가 직접 유물을 고르면 예약된 GM 연속 자동 타이머를 즉시 취소 */
+    const aoPick = AC(); if (aoPick) aoPick.cancel('manual');
     const run = exRun();
     if (!run || !run.pending || !run.pending.length) return { ok: false, reason: 'no_pending' };
     if (run.pending.indexOf(id) < 0) return { ok: false, reason: 'not_offered', relic: id };
@@ -1209,6 +1231,8 @@
               { label: '퀘스트 허브', cls: 'ghost', onClick: function () { gotoView('hub'); } }
             ]
           });
+          /* v94: 🔁 GM 연속 자동 — 10/10전 완주 시 정지 */
+          autoStop('🔁 연속 자동 정지 — ⚔️ 에린 로그라이크 원정 10/10전 완주!');
           return;
         }
 
@@ -1226,6 +1250,8 @@
             { label: '퀘스트 허브', cls: 'ghost', onClick: function () { gotoView('hub'); } }
           ]
         });
+        /* v94: 🔁 GM 연속 자동 — 승리 시 약 1.4초 후 유물 3택 1 모달 자동 오픈(모달에서 추천 유물 자동 선택) */
+        autoContinue({ mode: 'expedition', label: '유물 3택 1 자동 선택', delay: 1400, run: function () { return exOpenRelicModal(); } });
       } else {
         /* 패배(HP 0) — 도달 기록 + 부분 보상(stage*100 G) 정산 후 원정 종료 */
         const cleared = Math.max(0, st - 1);
@@ -1248,6 +1274,8 @@
             { label: '퀘스트 허브', cls: 'ghost', onClick: function () { gotoView('hub'); } }
           ]
         });
+        /* v94: 🔁 GM 연속 자동 — 패배 시 정지 + 도달 기록 안내 */
+        autoStop('🔁 연속 자동 정지 — ⚔️ 에린 로그라이크 원정 ' + cleared + '/10전 도달');
       }
     } catch (e) {
       console.error('finishExpeditionBattle error', e);
@@ -2814,6 +2842,12 @@
         buttons.push({ label: '🏆 제약 챌린지로', cls: '', onClick: function () { gotoView('challenge'); } });
         buttons.push({ label: '퀘스트 허브', cls: 'ghost', onClick: function () { gotoView('hub'); } });
         Packs().showResult({ win: true, title: title, sub: sub, rewards: rewards, buttons: buttons });
+        /* v94: 🔁 GM 연속 자동 — 승리 시 다음 단계 자동 도전 (3/3 완주 시 정지) */
+        if (sameWeek && st < CHAL.STAGES) {
+          autoContinue({ mode: 'challenge', label: '🏆 ' + (st + 1) + '전 ' + CHAL_STAGES[st].tier + ' 자동 도전', delay: 1500, run: function () { return chalStart(st + 1); } });
+        } else if (st >= CHAL.STAGES) {
+          autoStop('🔁 연속 자동 정지 — 🏆 주간 제약 챌린지 3/3 상급 완주!');
+        }
       } else {
         rewards.push({ txt: '💬 ' + theme.icon + ' ' + theme.name + ' — ' + theme.short });
         rewards.push({ txt: '💬 조건을 지킨 내 덱으로 다시 도전해 보자 (단계 기록 유지)' });
@@ -2828,6 +2862,8 @@
             { label: '퀘스트 허브', cls: 'ghost', onClick: function () { gotoView('hub'); } }
           ]
         });
+        /* v94: 🔁 GM 연속 자동 — 패배 시 정지 */
+        autoStop('🔁 연속 자동 정지 — 🏆 주간 제약 챌린지 ' + st + '/3 패배');
       }
     } catch (e) {
       console.error('finishChallengeBattle error', e);

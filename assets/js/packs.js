@@ -253,7 +253,12 @@
       <div class="res-actions">${buttonsHtml}</div>`;
     if (opts.cardShow) UI.bindTilt(ov);
     ov.querySelectorAll('.res-actions button').forEach(b => {
-      b.onclick = () => { AU.click(); const o = opts.buttons[+b.dataset.i]; Packs.hideResult(); if (o && o.onClick) o.onClick(); };
+      b.onclick = () => {
+        AU.click();
+        /* v94: 결과 화면 버튼을 직접 누르면 예약된 GM 연속 자동 타이머를 즉시 취소 (사용자 개입 = 정지) */
+        try { if (MD.Orig && MD.Orig.AutoContinue) MD.Orig.AutoContinue.cancel('manual'); } catch (e) { }
+        const o = opts.buttons[+b.dataset.i]; Packs.hideResult(); if (o && o.onClick) o.onClick();
+      };
     });
     if (opts.onMount) opts.onMount(ov);
     // celebration particles

@@ -17,6 +17,9 @@
   function forgeBarHTML() { return (MD.Orig && MD.Orig.Forge && MD.Orig.Forge.barHTML) ? MD.Orig.Forge.barHTML() : ''; }
   /* v61: 덱 · 도감 상단 우측 컴팩트 ⚗️ 공방 칩 (기존 큰 배너 대체) */
   function forgeChipHTML() { return (MD.Orig && MD.Orig.Forge && MD.Orig.Forge.chipHTML) ? MD.Orig.Forge.chipHTML() : ''; }
+  /* v94: 🧬 종족·속성 조합 도감 상단 칩 (덱 편성 · 도감) */
+  function codexChipHTML() { return (MD.Orig && MD.Orig.Quest && MD.Orig.Quest.codexChipHTML) ? MD.Orig.Quest.codexChipHTML() : ''; }
+  function subHeadChips() { return '<div class="sub-head-chips">' + forgeChipHTML() + codexChipHTML() + '</div>'; }
   function forgeMiniBadge(id) { return (MD.Orig && MD.Orig.Forge && MD.Orig.Forge.cardBadges) ? MD.Orig.Forge.cardBadges(id) : ''; }
 
   /* ============================================================
@@ -467,7 +470,7 @@
   function renderPresetView(el) {
     const p = MD.PRESETS.find(x => x.id === DK.viewingPreset) || MD.PRESETS[0];
     const st = Core.getPresetStats(p.id);
-    el.innerHTML = subHead('🃏 추천 덱 미리보기', p.name + ' · ' + p.desc, forgeChipHTML()) + `<div class="sub-body">
+    el.innerHTML = subHead('🃏 추천 덱 미리보기', p.name + ' · ' + p.desc, subHeadChips()) + `<div class="sub-body">
       <div class="glass deck-panel">
         <div class="deck-head"><div style="font-family:var(--f-serif);font-weight:800;font-size:18px;color:#ffe9b0">${UI.esc(p.name)} ${attrDots(p.cards)}</div>
         <div class="deck-status">${st.w + st.l ? `<span class="chip">전적 ${st.w}승 ${st.l}패 · 승률 ${Math.round(st.w / (st.w + st.l) * 100)}%</span>` : '<span class="chip">아직 전적 없음</span>'}</div></div>
@@ -532,11 +535,36 @@
       ` <span>시작 HP <span class="vp-n">25</span>${vp.count ? `<span class="vp-arrow"> → </span><span class="vp-n">${vp.startHp}</span> <span class="vp-warn">(-${vp.startHpPenalty})</span>` : ''}</span>` +
       ` · <span>레벨업 회복 <span class="vp-n">+25%</span>${vp.count ? `<span class="vp-arrow"> → </span><span class="vp-n">+${vpPct}%</span> <span class="vp-warn">(-${vpPenPct}%p)</span>` : ''}</span>` +
       `</div>`;
+    /* v94: 🧬 종족·속성 이중 시너지 실시간 칩 — 현재 덱의 종족 구성(고블린 9/12 · 3장 더 넣으면 패시브 발동!)과 복합 시너지 조건 충족 여부 */
+    const syn = (MD.deckSynergy ? MD.deckSynergy(cards) : null);
+    let synergyDeckHTML = '';
+    if (syn) {
+      if (syn.active) {
+        const compTxt = syn.combo
+          ? (' · ' + syn.comboIcon + ' ' + UI.esc(syn.comboName) + ' 복합 패시브 발동!')
+          : ' · 기본 종족 패시브 발동!';
+        synergyDeckHTML = `<div class="variant-penalty-box deck-synergy-box active${syn.combo ? ' combo' : ''}" id="deck-synergy" data-tribe="${UI.esc(syn.tribe || '')}" data-count="${syn.topCount}" data-full="1" data-active="1" data-combo="${UI.esc(syn.comboId || '')}">` +
+          `🧬 <b>${syn.tribeIcon} ${UI.esc(syn.tribeName)} 12/12${compTxt}</b>` +
+          (syn.combo ? `<span> ${UI.esc(syn.comboDesc)}</span>` : `<span> ${UI.esc(syn.passiveName)} — ${UI.esc(syn.passiveText)}</span>`) +
+          `</div>`;
+      } else if (syn.topTribe) {
+        const attrInfo = (syn.candidateCombos || []).length
+          ? (' · 복합 조건: ' + syn.candidateCombos.map(function (cb) { return cb.icon + ' ' + MD.comboAttrText(cb.attrs) + ' × ' + syn.topTribeName; }).join(' / '))
+          : '';
+        const needTxt = syn.need > 0 ? (syn.need + '장 더 넣으면 패시브 발동!') : '속성 1가지만 남기면 발동!';
+        synergyDeckHTML = `<div class="variant-penalty-box deck-synergy-box${syn.full ? ' partial' : ''}" id="deck-synergy" data-tribe="${UI.esc(syn.topTribe)}" data-count="${syn.topCount}" data-full="${syn.full ? '1' : '0'}" data-active="0" data-combo="">` +
+          `🧬 <b>종족 시너지</b> ${syn.topTribeIcon} ${UI.esc(syn.topTribeName)} ${syn.topCount}/12 · <span class="ds-need">${UI.esc(needTxt)}</span>` +
+          (attrInfo ? `<span class="ds-combos">${UI.esc(attrInfo)}</span>` : '') +
+          `</div>`;
+      } else {
+        synergyDeckHTML = `<div class="variant-penalty-box deck-synergy-box" id="deck-synergy" data-tribe="" data-count="0" data-full="0" data-active="0" data-combo="">🧬 <b>종족 시너지</b> 12장 전원 같은 종족이면 종족 패시브 발동 · 속성까지 맞추면 복합 패시브 중첩!</div>`;
+      }
+    }
 
     // filters & grid (v9: 기본 등급순 정렬 · v45: LIKE 부분 일치 검색 AND 결합)
     const gridCards = deckFilteredCards();
 
-    el.innerHTML = subHead('🃏 덱 빌더', `5슬롯 저장 · 12장 · 최대 3속성 · 카드 보호(HOLD)`, forgeChipHTML()) +
+    el.innerHTML = subHead('🃏 덱 빌더', `5슬롯 저장 · 12장 · 최대 3속성 · 카드 보호(HOLD)`, subHeadChips()) +
       `<div class="sub-body">
         <div class="deck-tabs">${slots.map((s, i) => `<button class="deck-tab ${i === DK.editing ? 'active' : ''}" data-tab="${i}">슬롯 ${i + 1} · ${UI.esc(s.name)}${Core.decks.activeKey === 'slot:' + s.id ? ' ⭐' : ''}</button>`).join('')}</div>
         <div class="glass deck-panel">
@@ -562,6 +590,7 @@
             </div>`;
           }).join('')}${cards.length < 12 ? Array.from({ length: 12 - cards.length }).map(() => '<div class="empty-slot">＋</div>').join('') : ''}</div>
           ${variantPenaltyHTML}
+          ${synergyDeckHTML}
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="btn ${cards.length < 12 ? '' : 'ghost'} sm" id="deck-smart">🧠 스마트 채우기</button>
             <button class="btn ghost sm" id="deck-copy">📋 덱 복사</button>
@@ -1306,7 +1335,7 @@
     /* v13·v19: 등급별 카운터 — 👑 보스 N/12 별도 강조 */
     const byRarity = RARITY_FILTER.map(r => ({ r, n: MD.CARDS.filter(c => c.rarity === r && Core.hasCard(c.id)).length, t: MD.CARDS.filter(c => c.rarity === r).length }));
     const bossR = byRarity.find(x => x.r === 'boss');
-    el.innerHTML = subHead('📚 카드 도감', `수집 진행률 ${owned}/${total} (${pct}%) · 카드 가치 · 주문 8종 분류`, forgeChipHTML()) +
+    el.innerHTML = subHead('📚 카드 도감', `수집 진행률 ${owned}/${total} (${pct}%) · 카드 가치 · 주문 8종 분류`, subHeadChips()) +
       `<div class="sub-body">
         <div class="glass" style="padding:12px;display:flex;flex-direction:column;gap:8px">
           <div style="display:flex;align-items:center;gap:10px"><b style="font-family:var(--f-head);font-size:20px;color:#ffe9b0">${pct}%</b>
@@ -1911,6 +1940,8 @@
     /* v30: 🤖 운영자(GM) 전용 자동 전투(오토) 설정 상태 */
     const gmAutoOn = Core.gmAutoBattleEnabled();
     const gmAutoSpeed = Core.gmAutoSpeed();
+    /* v94: 🔁 GM 연속 자동 상태 (프로필 GM 패널) */
+    const gmContOn = !!(MD.Orig && MD.Orig.AutoContinue && MD.Orig.AutoContinue.isOn());
     /* v34: 📦 데이터 백업 · 복원 (기기 이동) — 현재 이 기기 저장 요약 */
     const bkNow = Core.summarizeSaveData(Core.collectSaveData());
     const bkGmOn = isOwner || bkNow.gm;
@@ -2082,6 +2113,14 @@
               <span id="gm-auto-speed-state" data-gm-auto-speed="${gmAutoSpeed}" style="font-size:11px;color:var(--dim)">현재 ${gmAutoSpeed}× — 전투 진행 딜레이만 조절</span>
             </div>
             <div id="gm-auto-state" data-gm-auto-on="${gmAutoOn ? '1' : '0'}" style="font-size:11px;color:${gmAutoOn ? '#9df0b8' : 'var(--dim)'}">${gmAutoOn ? '● 현재 ON — 다음 전투(빠른 대전·스토리·아레나)에서 내 턴을 AI가 대신 플레이합니다.' : '○ 현재 OFF — 수동 조작입니다.'}</div>
+            <div id="gm-auto-continue-panel" data-on="${gmContOn ? '1' : '0'}" style="display:flex;align-items:center;gap:12px;border-top:1px dashed rgba(120,240,180,.35);padding-top:8px">
+              <div style="flex:1;min-width:0">
+                <b style="font-family:var(--f-head);font-size:15px;color:#bdf5d2">🔁 연속 자동 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">(승리 시 다음 단계 자동 진행)</span></b>
+                <div style="font-size:11.5px;color:var(--dim);line-height:1.5;margin-top:2px">🗼 무한의 탑 다음 층 · ⚔️ 원정 유물 자동 선택→다음 전 · 🏆 제약 챌린지 다음 단계 · G1/G2/G3·G4·클래식 스토리 다음 화로 약 <b>1.5초 카운트다운</b> 후 자동 진행합니다. 패배·완주 시 정지하며, 결과창·전투 상단의 <b>⏸ 자동 정지</b>로 언제든 즉시 멈출 수 있습니다. (GM 자동 전투 ON일 때 함께 동작 · 관리자 전용)</div>
+              </div>
+              <button type="button" id="gm-auto-continue-toggle" class="scene-switch gm-auto-switch ${gmContOn ? 'on' : ''}" data-gm-cont-toggle role="switch" aria-checked="${gmContOn ? 'true' : 'false'}" aria-label="연속 자동 ${gmContOn ? '켜짐' : '꺼짐'}"><i class="knob"></i></button>
+            </div>
+            <div id="gm-auto-continue-state" data-gm-cont-on="${gmContOn ? '1' : '0'}" style="font-size:11px;color:${gmContOn ? '#9df0b8' : 'var(--dim)'}">${gmContOn ? '● 현재 ON — 무한의 탑·원정·제약 챌린지·G1~G4·클래식 스토리에서 승리 시 다음 단계로 자동 진행합니다.' : '○ 현재 OFF — 승리 결과 화면에서 멈춥니다.'}</div>
           </div>
           ${window.IS_WEB_BUILD ? `<div id="gm-gift-gen" style="margin-top:4px;padding:12px;border-radius:12px;background:rgba(255,220,140,.07);border:1px solid rgba(255,220,140,.3);display:flex;flex-direction:column;gap:8px">
             <b style="font-family:var(--f-head);font-size:16px;color:#ffe9b0">🎁 선물 코드·링크 자동 생성기</b>
@@ -2127,7 +2166,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v93' : 'app v93'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v94' : 'app v94'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */
@@ -2272,6 +2311,14 @@
         const on = Core.setGmAutoBattle(!Core.gmAutoBattleEnabled());
         try { AU.click(); } catch (e) { }
         UI.toast(on ? '🤖 자동 전투 ON — 이제 내 턴을 AI가 대신 플레이합니다' : '⏸ 자동 전투 OFF — 수동 조작으로 돌아왔습니다', 2800);
+        S.renderProfile();
+      });
+      /* v94: 🔁 연속 자동 ON/OFF (GM 전용 — 켜면 GM 자동 전투도 함께 ON) */
+      g('#gm-auto-continue-toggle', () => {
+        const AC = MD.Orig && MD.Orig.AutoContinue; if (!AC) return;
+        const on = AC.toggle();
+        try { AU.click(); } catch (e) { }
+        UI.toast(on ? '🔁 연속 자동 ON — 승리 시 다음 단계로 자동 진행합니다' : '⏸ 연속 자동 정지 — 예약된 자동 진행을 취소했습니다', 2800);
         S.renderProfile();
       });
       g('#gm-auto-speed-1', () => { Core.setGmAutoSpeed(1); try { AU.click(); } catch (e) { } UI.toast('⏩ 자동 전투 속도 1× (기본)'); S.renderProfile(); });

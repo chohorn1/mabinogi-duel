@@ -400,6 +400,10 @@
       `</div>` : ''));
     const bossTitleTag = def.rarity === 'mythic' ? '✦ 초월 ✦' : (def.rarity === 'boss' ? '👑 보스 👑' : (def.rarity === 'primordial' ? '✦ 태초 ✦' : '★'.repeat(rar.stars) + ' ' + UI.esc(rar.name)));
     const curTagText = isVar ? (MD.variantTagText(vSp.tag) + ' 변종') : '';
+    /* v94: 🧬 종족 배지 — 카드 상세 모달에 작은 종족 칩 (12장 단일 종족 패시브 + 속성 조합 안내) */
+    const trId = (MD.tribeOf ? MD.tribeOf(id) : null);
+    const trDef = (trId && MD.TRIBES) ? MD.TRIBES[trId] : null;
+    const tribeChip = trDef ? `<span class="chip tribe-chip" id="orig-cd-tribe" data-tribe="${UI.esc(trId)}" title="${UI.esc('종족: ' + trDef.name + ' — 12장 전원 이 종족이면 「' + trDef.passiveName + '」 발동: ' + trDef.passiveText)}">${trDef.icon} ${UI.esc(trDef.name)}</span>` : '';
     const variantBox = (MD.Core && MD.Core.createVariant) ? UI.variantBoxHTML(id, vSp.baseId || id, isVar ? vSp.tag : null) : '';
     const actions = (opt.actions || []).map((a, i) => `<button class="btn ${a.cls || ''}" data-act="${i}">${UI.esc(a.label)}</button>`).join('');
     const html =
@@ -412,6 +416,7 @@
       `<div class="detail-info">` +
         `<div class="detail-name">${UI.esc(def.name)} ${isVar && MD.ATTRS[vSp.tag] ? `<span class="chip attr-${vSp.tag}">${MD.ATTRS[vSp.tag].name}${vSp.tag}</span>` : `<span class="chip attr-${def.attr}">${MD.ATTRS[def.attr].name}${def.attr}</span>`} <span class="chip">${def.type === 'creature' ? '크리처' : '주문'}</span>` +
           (isVar ? ` <span class="variant-chip vb-${UI.esc(MD.variantKind(vSp.tag))}">🧬 ${UI.esc(curTagText)}</span>` : '') +
+          tribeChip +
           (def.attendanceOnly ? ` <span class="att-badge sm">📅 출석 한정</span>` : '') +
           (def.storyOnly ? ` <span class="boss-excl-badge sm">👑 보스 한정</span>` : '') +
           (def.forgeOnly ? ` <span class="forge-only-badge sm" data-forge-kind="${UI.esc(def.forgeKind || '')}">⚗️ 공방 전용 · ${forgeKindLbl}</span>` : '') +

@@ -19,6 +19,8 @@
     /* v18: 화면 전환에 맞춰 BGM 자동 전환 (로비·상점·덱·스토리 → lobby, 전투는 Battle.start 가 battle/boss 결정) */
     try { if (AU && AU.onScreen) AU.onScreen(id); } catch (e) { }
     if (id !== 'battle') { if (MD.Battle && MD.Battle.pvpTimer) { clearInterval(MD.Battle.pvpTimer); MD.Battle.pvpTimer = null; } if (MD.Battle && MD.Battle.cancelAuto) { try { MD.Battle.cancelAuto(); } catch (e) { } } }   /* v30: 전투 화면을 떠나면 GM 자동 전투 루프도 중단 */
+    /* v94: 🔁 GM 연속 자동 — 전투 화면을 떠나면 예약된 연속 자동 타이머도 반드시 정리 */
+    if (id !== 'battle') { try { if (MD.Orig && MD.Orig.AutoContinue) MD.Orig.AutoContinue.cancel('screen'); } catch (e) { } }
     if (renderers[id]) renderers[id]();
     UI.closeModal();
     /* v46: 원작풍 하단 5탭·햄버거 시트 크롬 동기화 (전투 화면에서는 5탭 자동 숨김) */
@@ -743,6 +745,19 @@
       if (seasonDone) { setTimeout(() => { try { if (AU.celebrate) AU.celebrate(); } catch (e) { } }, 700); setTimeout(() => UI.toast('🎉 ' + sn.name + ' 시즌 완주! 시즌 완주 보너스를 받을 수 있습니다!', 3600), 400); }
       else if (first && next && !hiddenJustUnlocked && !season6JustUnlocked) setTimeout(() => UI.toast('🔓 ' + next.sub + ' 「' + next.title + '」가 해금되었습니다!', 3200), 400);
       if (newBoss && !mysteryOn) setTimeout(() => UI.toast('👑 최고 난이도 보스 한정 카드 「' + bossReward.card.name + '」 획득!', 3600), 600);
+      /* v94: 🔁 GM 연속 자동 — 승리 시 다음 장 자동 진입 (마지막 장·해금 연출·숨은 보상 개봉 시 정지) */
+      try {
+        const AO = MD.Orig && MD.Orig.AutoContinue;
+        if (AO) {
+          if (next && unlockedNext && !hiddenJustUnlocked && !season6JustUnlocked && !pendingHiddenOpen) {
+            AO.schedule({ mode: 'classic', label: next.sub + ' 「' + next.title + '」 자동 도전', delay: 1500, run: function () { S.startStoryBattle(next.no, false); return MD.UI.current === 'battle'; } });
+          } else if (!next) {
+            AO.stopWithToast('🔁 연속 자동 정지 — 📚 클래식 스토리 ' + no + '장 완주!');
+          } else {
+            AO.stopWithToast('🔁 연속 자동 정지 — 📚 ' + (hiddenJustUnlocked ? '히든 시즌 해금 연출' : (season6JustUnlocked ? '히든 시즌 6 해금 연출' : '해금 연출·보상 확인이 필요합니다')));
+          }
+        }
+      } catch (e) { }
     } else {
       Core.addGold(20); Core.addStarlight(5);
       Packs.showResult({
@@ -754,6 +769,8 @@
           { label: '스토리 목록', cls: 'ghost', onClick: () => UI.show('story') }
         ]
       });
+      /* v94: 🔁 GM 연속 자동 — 패배 시 정지 */
+      try { if (MD.Orig && MD.Orig.AutoContinue) MD.Orig.AutoContinue.stopWithToast('🔁 연속 자동 정지 — 📚 클래식 ' + no + '장 패배'); } catch (e) { }
     }
     } catch (e) {
       console.error('finishStoryBattle error', e);

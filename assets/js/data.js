@@ -8759,6 +8759,218 @@ window.MD = window.MD || {};
     });
   })();
 
+  /* ============================================================
+     v94: 🧬 종족 · 속성 이중 시너지 (10대 종족 + 속성×종족 복합 패시브 + 분석 도감)
+     · MD.TRIBES — 10대 종족 기본 종족 패시브 (내 덱 12장 전원 같은 종족이면 전투 시작 시 발동)
+     · MD.COMBO_SYNERGIES — 속성 × 종족 복합 추가 패시브 15종(대표 10 + 크로스 속성 5)
+       → 12장 전원 같은 종족 + 덱 속성이 조합의 속성과 정확히 일치하면 기본 패시브에 중첩 발동
+     · MD.CARD_TRIBE — 878장 전 카드의 종족 결정적 매핑
+       (기존 TAG_MAP.card_tags elf · undead · vampire · dragon · aquatic 은 100% 보존 —
+        이름 → 화염(G) → 기존 태그 순으로 결정적으로 분류하고, 주문 카드까지 빠짐없이 매핑)
+     · MD.deckSynergy(cards) · MD.tribeStats(tribeId, isOwnedFn) — 엔진 · 배틀 배지 · 덱 편성 칩 · 조합 도감 공용
+     ============================================================ */
+  MD.TRIBE_ORDER = ['elf', 'undead', 'vampire', 'dragon', 'aquatic', 'human', 'goblin', 'beast', 'golem', 'fairy'];
+  MD.SYNERGY_DECK_SIZE = 12;
+  MD.TRIBES = {
+    elf: { id: 'elf', icon: '🏹', name: '엘프', color: '#6fe08a', attr: 'N',
+      passiveName: '숲의 가호', passiveText: '전투 시작 시 자연 +1 · 매 내 턴 시작 시 아군 크리처 전체 HP +1 · 아군 크리처 공격 +1',
+      desc: '세계수의 축복을 받은 숲의 사수. 자연 자원과 원거리 사격으로 전장을 지배한다.',
+      passive: { startRes: { N: 1 }, perTurnHealAll: 1, atkAll: 1 } },
+    undead: { id: 'undead', icon: '💀', name: '언데드', color: '#b9a8ff', attr: 'D',
+      passiveName: '불멸의 맹세', passiveText: '아군 크리처 전체에 부활 1 부여',
+      desc: '묘지에서 다시 일어난 망자들의 군단. 쓰러져도 한 번은 다시 일어난다.',
+      passive: { rebornAll: 1 } },
+    vampire: { id: 'vampire', icon: '🩸', name: '뱀파이어', color: '#ff6b8b', attr: 'D',
+      passiveName: '혈족의 갈증', passiveText: '아군 크리처 전체 공격 +1 · 흡혈 부여 (공격 시 내 영웅 HP 회복)',
+      desc: '밤의 귀족과 혈족. 적의 피를 마시며 스스로를 치유한다.',
+      passive: { atkAll: 1, vampAll: true } },
+    dragon: { id: 'dragon', icon: '🐉', name: '드래곤', color: '#ff9a4d', attr: 'G',
+      passiveName: '용의 위엄', passiveText: '아군 크리처 전체 공격 +2 · 최대 HP +2',
+      desc: '비늘과 불꽃의 지배자. 압도적인 공격력과 체력으로 전장을 태운다.',
+      passive: { atkAll: 2, hpAll: 2 } },
+    aquatic: { id: 'aquatic', icon: '💧', name: '수생', color: '#5ec8ff', attr: 'M',
+      passiveName: '심해의 숨결', passiveText: '매 내 턴 시작 시 마나 +1 · 아군 크리처 전체 최대 HP +3',
+      desc: '심해와 바다의 존재들. 풍부한 마력과 두꺼운 몸집으로 버틴다.',
+      passive: { perTurnRes: { M: 1 }, hpAll: 3 } },
+    human: { id: 'human', icon: '🛡️', name: '인간', color: '#ffe08a', attr: 'L',
+      passiveName: '연합의 결속', passiveText: '아군 크리처 전체 최대 HP +2 · 공격 +1 · 전투 시작 시 골드 +1 · 빛 +1',
+      desc: '에린에서 가장 많은 이들. 기사·성직자·상인·모험가가 힘을 합친다.',
+      passive: { hpAll: 2, atkAll: 1, startRes: { G: 1, L: 1 } } },
+    goblin: { id: 'goblin', icon: '💣', name: '고블린', color: '#ffd24d', attr: 'G',
+      passiveName: '약탈의 본능', passiveText: '매 내 턴 시작 시 골드 +1 · 전투 시작 시 상대 영웅에게 2 피해',
+      desc: '폭탄과 약탈을 좋아하는 수다쟁이들. 머드·오거·오크까지 한 패거리.',
+      passive: { perTurnRes: { G: 1 }, startEnemyDmg: 2 } },
+    beast: { id: 'beast', icon: '🐺', name: '야수', color: '#a8e063', attr: 'N',
+      passiveName: '야생의 본능', passiveText: '아군 크리처 전체 공격 +2 · 전투 시작 시 자연 +1',
+      desc: '숲과 들판의 짐승·곤충·새. 무리지어 달려들어 찢어 발긴다.',
+      passive: { atkAll: 2, startRes: { N: 1 } } },
+    golem: { id: 'golem', icon: '🪨', name: '골렘', color: '#c9b48a', attr: 'M',
+      passiveName: '철벽의 룬', passiveText: '아군 크리처 전체 최대 HP +4 · 수호 부여',
+      desc: '돌과 쇠, 룬으로 빚은 인공 존재. 굳건한 벽이 되어 아군을 지킨다.',
+      passive: { hpAll: 4, guardAll: true } },
+    fairy: { id: 'fairy', icon: '✨', name: '요정', color: '#ffb3f0', attr: 'M',
+      passiveName: '별빛의 가호', passiveText: '매 내 턴 시작 시 마나 +1 · 영웅 HP +1 회복 · 전투 시작 시 마나 +1',
+      desc: '별빛과 숲의 작은 정령들. 마력과 치유로 아군을 감싼다.',
+      passive: { perTurnRes: { M: 1 }, perTurnHeroHeal: 1, startRes: { M: 1 } } }
+  };
+  /* 속성 × 종족 복합 추가 패시브 — 기본 종족 패시브에 중첩 */
+  MD.COMBO_SYNERGIES = [
+    { id: 'goblin_gold', tribe: 'goblin', attrs: ['G'], icon: '💰', name: '황금 약탈단', desc: '매 내 턴 시작 시 골드 +1 · 전투 시작 시 상대 영웅에게 3 피해', effects: { perTurnRes: { G: 1 }, startEnemyDmg: 3 } },
+    { id: 'human_light', tribe: 'human', attrs: ['L'], icon: '🛡️', name: '성광 기사단', desc: '아군 크리처 최대 HP +2 · 매 내 턴 시작 시 빛 +1', effects: { hpAll: 2, perTurnRes: { L: 1 } } },
+    { id: 'elf_nature', tribe: 'elf', attrs: ['N'], icon: '🌳', name: '세계수 파수꾼', desc: '매 내 턴 시작 시 아군 크리처 전체 HP +1 · 자연 +1', effects: { perTurnHealAll: 1, perTurnRes: { N: 1 } } },
+    { id: 'undead_dark', tribe: 'undead', attrs: ['D'], icon: '💀', name: '불멸의 군단', desc: '내 크리처를 소환할 때마다 상대 영웅에게 1 피해 · 매 내 턴 시작 시 어둠 +1', effects: { onSummonEnemyDmg: 1, perTurnRes: { D: 1 } } },
+    { id: 'vampire_dark', tribe: 'vampire', attrs: ['D'], icon: '🩸', name: '혈월의 귀족', desc: '아군 크리처 공격 +1 · 매 내 턴 시작 시 영웅 HP +2 회복', effects: { atkAll: 1, perTurnHeroHeal: 2 } },
+    { id: 'dragon_gold', tribe: 'dragon', attrs: ['G'], icon: '🐉', name: '화염 제국', desc: '아군 크리처 공격 +2 · 전투 시작 시 상대 영웅에게 2 피해', effects: { atkAll: 2, startEnemyDmg: 2 } },
+    { id: 'aquatic_mana', tribe: 'aquatic', attrs: ['M'], icon: '🌊', name: '심해의 해일', desc: '매 내 턴 시작 시 마나 +1 · 아군 크리처 최대 HP +2', effects: { perTurnRes: { M: 1 }, hpAll: 2 } },
+    { id: 'golem_mana', tribe: 'golem', attrs: ['M'], icon: '🪨', name: '룬 방벽', desc: '아군 크리처 최대 HP +3 · 전투 시작 시 마나 +1', effects: { hpAll: 3, startRes: { M: 1 } } },
+    { id: 'fairy_mana', tribe: 'fairy', attrs: ['M'], icon: '✨', name: '별빛 가호', desc: '매 내 턴 시작 시 영웅 HP +2 회복 · 마나 +1', effects: { perTurnHeroHeal: 2, perTurnRes: { M: 1 } } },
+    { id: 'beast_nature', tribe: 'beast', attrs: ['N'], icon: '🐺', name: '대자연의 포효', desc: '아군 크리처 공격 +2 · 전투 시작 시 자연 +2', effects: { atkAll: 2, startRes: { N: 2 } } },
+    { id: 'dragon_gold_dark', tribe: 'dragon', attrs: ['G', 'D'], icon: '🔥', name: '쌍룡 제국', desc: '아군 크리처 공격 +2 · 전투 시작 시 상대 영웅에게 3 피해', effects: { atkAll: 2, startEnemyDmg: 3 } },
+    { id: 'human_gold_light', tribe: 'human', attrs: ['G', 'L'], icon: '👑', name: '황금 성기사단', desc: '매 내 턴 시작 시 골드 +1 · 빛 +1 · 아군 크리처 최대 HP +1', effects: { perTurnRes: { G: 1, L: 1 }, hpAll: 1 } },
+    { id: 'fairy_nature_mana', tribe: 'fairy', attrs: ['N', 'M'], icon: '🍄', name: '요정의 숲', desc: '매 내 턴 시작 시 마나 +1 · 아군 크리처 전체 HP +1', effects: { perTurnRes: { M: 1 }, perTurnHealAll: 1 } },
+    { id: 'golem_mana_light', tribe: 'golem', attrs: ['M', 'L'], icon: '⚙️', name: '성광의 골렘군', desc: '아군 크리처 최대 HP +3 · 전투 시작 시 빛 +1', effects: { hpAll: 3, startRes: { L: 1 } } },
+    { id: 'undead_dark_mana', tribe: 'undead', attrs: ['D', 'M'], icon: '📖', name: '죽음의 마도서', desc: '매 내 턴 시작 시 어둠 +1 · 마나 +1', effects: { perTurnRes: { D: 1, M: 1 } } }
+  ];
+  MD.COMBO_BY_ID = {};
+  MD.COMBO_SYNERGIES.forEach(function (cb) { MD.COMBO_BY_ID[cb.id] = cb; });
+  MD.comboAttrText = function (attrs) { return (attrs || []).map(function (a) { return ((MD.ATTRS[a] || {}).name || a) + ' ' + a; }).join(' + '); };
+
+  /* ---------- 878장 전 카드 종족 매핑 (결정적) ---------- */
+  MD.CARD_TRIBE = {}; MD.TOKEN_TRIBE = {}; MD.TRIBE_SOURCE = {};
+  (function () {
+    var TAG_PRIO = ['dragon', 'undead', 'vampire', 'aquatic', 'elf'];
+    var NAME_RULES = [
+      ['fairy', /페어리|요정|정령|영령|스프라이트|윌오위습|사역마|도깨비불|마법부엉이|별빛 나방|마나 방울|하수인/],
+      ['goblin', /고블린|머드|오거|오크|랫맨/],
+      ['dragon', /드래곤|용인|비룡|지룡|어린용|천년용|흑룡|그린드래곤|오로라룡|용의 |용의$|파멸기계:용/],
+      ['aquatic', /인어|고래|상어|돌고래|해파리|오징어|문어|해일|쓰나미|바다|파도|낚시꾼|물귀신|해저|물의 하수인/],
+      ['undead', /해골|스켈레톤|구울|좀비|망령|유령|원혼|망자|사신|시체|무덤|묘지|영혼|죽은|죽음|사령|공동묘지|유체이탈|비명/],
+      ['vampire', /뱀파이어|흡혈|피의|혈월|피빛|서큐버스|데몬|악마|데빌|마녀|만티코어|나이트메어|지옥|저주|타락|심연|암흑|어둠의|그림자/],
+      ['golem', /골렘|기계|오토마타|파멸기계|시계태엽|거신|공성탱크|공성추|과학생물|신체합성|신체분리|신체강탈/],
+      ['beast', /늑대|호랑이|곰|사자:|표범|여우|사냥개|독수리|매 정찰병|매의 환영|뱀|거미|멧돼지|돼지|코뿔소|하이에나|코끼리|하마|슬라임|벌|개미|쥐|다람쥐|고양이|박쥐|사슴|알파카|그리핀|키메라|야수|웜|나방|거북|물개|들소|까마귀|전서 부엉이|부엉이|매$|거대한 뱀|반시 뱀|천둥갈기|악토테리움|슈르카|투망거미|잠입거미|거대거미|숲멧돼지|약초 사슴|새싹 곰돌이|그림자 표범|도토리 다람쥐|무리위협|무리 사냥|야생의 포효|발톱|겨울잠|나눠먹기|지휘 사냥|포획|유인|펭귄/]
+    ];
+    var FIRE_RX = /화염|불꽃|이프리트|마그마|불사조|화산|이터널 파이어|화형식|산불/;
+    var HUMAN_RX = /기사|전사|대장|왕|여왕|제왕|성왕|영웅왕|시민|병사|무희|음유시인|광대|상인|해적|바바리안|방랑자|드워프|궁수|사냥꾼|교수|학자|나무꾼|화전민|낚시꾼|도둑|건달|경비병|용병|대장장이|연금술사|마법사|마술사|성직자|수녀|사제|주교|승려|여사제|성기사|팔라딘|발키리|천사|카메라걸|경호원|현상금|교역|신관|집사|기수|선원|농부|약초꾼|민병대/;
+    var ATTR_FALLBACK = { G: 'human', M: 'human', L: 'human', D: 'undead', N: 'beast' };
+    function classify(def, tags) {
+      if (!def) return null;
+      var i, j, nm = String(def.name || '');
+      for (i = 0; i < TAG_PRIO.length; i++) if ((tags || []).indexOf(TAG_PRIO[i]) >= 0) return { tribe: TAG_PRIO[i], src: 'tag' };
+      for (j = 0; j < NAME_RULES.length; j++) if (NAME_RULES[j][1].test(nm)) return { tribe: NAME_RULES[j][0], src: 'name' };
+      if (def.attr === 'G' && FIRE_RX.test(nm)) return { tribe: 'dragon', src: 'fire' };
+      if (HUMAN_RX.test(nm)) return { tribe: 'human', src: 'name' };
+      return { tribe: ATTR_FALLBACK[def.attr] || 'human', src: 'attr' };
+    }
+    (MD.CARDS || []).forEach(function (c) {
+      var tags = (MD.TAG_MAP && MD.TAG_MAP.card_tags && MD.TAG_MAP.card_tags[c.id]) || [];
+      var r = classify(c, tags); if (!r) return;
+      MD.CARD_TRIBE[c.id] = r.tribe; MD.TRIBE_SOURCE[c.id] = r.src;
+    });
+    Object.keys(MD.TOKENS || {}).forEach(function (tid) {
+      var t = MD.TOKENS[tid]; if (!t) return;
+      var tags = (MD.TAG_MAP && MD.TAG_MAP.token_tags && MD.TAG_MAP.token_tags[tid]) || [];
+      var r = classify(t, tags);
+      MD.TOKEN_TRIBE[tid] = r ? r.tribe : 'human';
+    });
+    MD.classifyTribe = classify;
+  })();
+  MD.tribeOf = function (id) {
+    if (!id) return null;
+    var sp = (MD.splitVariantId ? MD.splitVariantId(id) : null) || { baseId: id };
+    var bid = sp.baseId || id;
+    return MD.CARD_TRIBE[bid] || MD.TOKEN_TRIBE[bid] || MD.CARD_TRIBE[id] || MD.TOKEN_TRIBE[id] || null;
+  };
+  MD.tribeInfo = function (tribeId) { return MD.TRIBES[tribeId] || null; };
+  MD.mergeSynergyEffects = function (list) {
+    var out = { startRes: {}, perTurnRes: {}, startEnemyDmg: 0, onSummonEnemyDmg: 0, perTurnHeroHeal: 0, perTurnHealAll: 0, atkAll: 0, hpAll: 0, rebornAll: 0, vampAll: false, guardAll: false };
+    (list || []).forEach(function (e) {
+      if (!e) return;
+      ['startRes', 'perTurnRes'].forEach(function (k) {
+        if (e[k]) Object.keys(e[k]).forEach(function (a) { out[k][a] = (out[k][a] || 0) + (e[k][a] || 0); });
+      });
+      ['startEnemyDmg', 'onSummonEnemyDmg', 'perTurnHeroHeal', 'perTurnHealAll', 'atkAll', 'hpAll', 'rebornAll'].forEach(function (k) { if (e[k]) out[k] += e[k]; });
+      if (e.vampAll) out.vampAll = true;
+      if (e.guardAll) out.guardAll = true;
+    });
+    return out;
+  };
+  /* 덱 12장 종족·속성 분석 — 활성 종족 패시브/복합 시너지/부족 장수/후보 조합 */
+  MD.deckSynergy = function (cards) {
+    var list = Array.isArray(cards) ? cards.slice() : [];
+    var n = list.length, counts = {}, attrs = {};
+    list.forEach(function (id) {
+      var c = MD.CARD[id]; if (!c) return;
+      var t = MD.tribeOf(id); if (t) counts[t] = (counts[t] || 0) + 1;
+      if (c.attr) attrs[c.attr] = (attrs[c.attr] || 0) + 1;
+    });
+    var topTribe = null, topCount = 0;
+    MD.TRIBE_ORDER.forEach(function (t) { if ((counts[t] || 0) > topCount) { topCount = counts[t] || 0; topTribe = t; } });
+    var attrKeys = Object.keys(attrs).filter(function (a) { return attrs[a] > 0; }).sort(function (a, b) { return MD.ATTR_ORDER.indexOf(a) - MD.ATTR_ORDER.indexOf(b); });
+    var single = !!(n === MD.SYNERGY_DECK_SIZE && topTribe && topCount === MD.SYNERGY_DECK_SIZE);
+    var combos = [], candidates = [];
+    if (topTribe) {
+      MD.COMBO_SYNERGIES.forEach(function (cb) {
+        if (cb.tribe !== topTribe) return;
+        if (!attrKeys.every(function (a) { return cb.attrs.indexOf(a) >= 0; })) return;
+        candidates.push(cb);
+        if (single && cb.attrs.length === attrKeys.length) combos.push(cb);
+      });
+    }
+    var tribeDef = topTribe ? MD.TRIBES[topTribe] : null;
+    var combo = combos[0] || null;
+    var effects = MD.mergeSynergyEffects(single ? [tribeDef && tribeDef.passive, combo && combo.effects] : []);
+    return {
+      total: n, counts: counts, attrs: attrKeys, attrCounts: attrs,
+      topTribe: topTribe, topTribeName: tribeDef ? tribeDef.name : '', topTribeIcon: tribeDef ? tribeDef.icon : '', topCount: topCount,
+      need: topTribe ? Math.max(0, MD.SYNERGY_DECK_SIZE - topCount) : MD.SYNERGY_DECK_SIZE,
+      full: n === MD.SYNERGY_DECK_SIZE, active: single,
+      tribe: single ? topTribe : null, tribeName: single && tribeDef ? tribeDef.name : '', tribeIcon: single && tribeDef ? tribeDef.icon : '',
+      passiveName: single && tribeDef ? tribeDef.passiveName : '', passiveText: single && tribeDef ? tribeDef.passiveText : '',
+      combos: combos, combo: combo, candidateCombos: candidates,
+      comboId: combo ? combo.id : '', comboName: combo ? combo.name : '', comboIcon: combo ? combo.icon : '', comboDesc: combo ? combo.desc : '',
+      effects: effects
+    };
+  };
+  /* 종족 1종 분석(조합 도감) — 보유/전체, 12장 완성도, 속성·코스트·종류 분포, 핵심 키워드, 복합 시너지 보유 현황 */
+  MD.tribeStats = function (tribeId, isOwnedFn) {
+    var t = MD.TRIBES[tribeId]; if (!t) return null;
+    var ownFn = (typeof isOwnedFn === 'function') ? isOwnedFn : function () { return false; };
+    var all = [], attrMap = {}, costDist = { low: 0, mid: 0, high: 0 }, ownedCost = { low: 0, mid: 0, high: 0 };
+    var typeDist = { creature: 0, spell: 0 }, kwCounts = {}, ownedN = 0;
+    (MD.CARDS || []).forEach(function (c) {
+      if (MD.tribeOf(c.id) !== tribeId) return;
+      var owned = !!ownFn(c.id); if (owned) ownedN++;
+      all.push({ id: c.id, name: c.name, attr: c.attr, type: c.type, rarity: c.rarity, owned: owned });
+      var a = c.attr || '?';
+      if (!attrMap[a]) attrMap[a] = { n: 0, owned: 0 };
+      attrMap[a].n++; if (owned) attrMap[a].owned++;
+      var lv1 = (c.lv && c.lv[0]) || {}; var cost = Number(lv1.cost) || 0;
+      var bk = cost <= 2 ? 'low' : (cost <= 4 ? 'mid' : 'high');
+      costDist[bk]++; if (owned) ownedCost[bk]++;
+      typeDist[c.type === 'spell' ? 'spell' : 'creature']++;
+      ((lv1.kw && lv1.kw.length ? lv1.kw : (c.kw || []))).forEach(function (k) { var nm = String(k).split(':')[0]; kwCounts[nm] = (kwCounts[nm] || 0) + 1; });
+    });
+    var total = all.length;
+    var attrDist = MD.ATTR_ORDER.map(function (a) {
+      var o = attrMap[a] || { n: 0, owned: 0 };
+      return { attr: a, name: MD.ATTRS[a].name, n: o.n, owned: o.owned, pct: total ? Math.round(o.n / total * 100) : 0 };
+    });
+    var combos = MD.COMBO_SYNERGIES.filter(function (cb) { return cb.tribe === tribeId; }).map(function (cb) {
+      var pool = 0, ownedPool = 0;
+      all.forEach(function (c) { if (cb.attrs.indexOf(c.attr) >= 0) { pool++; if (c.owned) ownedPool++; } });
+      return { id: cb.id, tribe: cb.tribe, attrs: cb.attrs.slice(), icon: cb.icon, name: cb.name, desc: cb.desc, effects: cb.effects, pool: pool, ownedPool: ownedPool, need: Math.max(0, MD.SYNERGY_DECK_SIZE - ownedPool), ready: ownedPool >= MD.SYNERGY_DECK_SIZE };
+    });
+    return {
+      tribe: tribeId, def: t, total: total, owned: ownedN,
+      need: Math.max(0, MD.SYNERGY_DECK_SIZE - ownedN), ready: ownedN >= MD.SYNERGY_DECK_SIZE,
+      pct: Math.min(100, Math.round(ownedN / MD.SYNERGY_DECK_SIZE * 100)),
+      ownedPct: total ? Math.round(ownedN / total * 100) : 0,
+      attrDist: attrDist, costDist: costDist, ownedCost: ownedCost,
+      typeDist: { creature: typeDist.creature, spell: typeDist.spell, creaturePct: total ? Math.round(typeDist.creature / total * 100) : 0, spellPct: total ? Math.round(typeDist.spell / total * 100) : 0 },
+      kwCounts: kwCounts, combos: combos, cards: all
+    };
+  };
+
   /* ---------------- 기본 보유 & 경제 ---------------- */
   MD.START_GOLD = 500;
   MD.START_GEMS = 60;

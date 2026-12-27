@@ -131,7 +131,12 @@
     const on = gmAutoOn();
     const running = !!(on && B.autoActive);
     const txt = running ? '🤖 자동 진행 중' : '🤖 자동';
-    return `<button type="button" id="battle-gm-auto-toggle" class="gm-auto-mini ${on ? 'on' : ''} ${running ? 'running' : ''}" data-gm-auto-toggle data-gm-auto-running="${running ? '1' : '0'}" role="switch" aria-checked="${on ? 'true' : 'false'}" title="관리자 자동 전투 ${on ? '켜짐' : '꺼짐'} — 눌러서 ${on ? '끄기(즉시 정지)' : '켜기'}"><span class="gtxt">${txt}</span><span class="gsw"><i></i></span></button>`;
+    /* v94: 🔁 GM 연속 자동 — 승리 시 다음 단계(탑 층·원정 전·챌린지 단계·스토리 화)로 자동 진행 / ⏸ 누르면 즉시 정지 */
+    const AC = (MD.Orig && MD.Orig.AutoContinue) ? MD.Orig.AutoContinue : null;
+    const contOn = !!(AC && AC.isOn());
+    const contTxt = contOn ? '⏸ 자동 정지' : '🔁 연속 자동';
+    return `<button type="button" id="battle-gm-auto-toggle" class="gm-auto-mini ${on ? 'on' : ''} ${running ? 'running' : ''}" data-gm-auto-toggle data-gm-auto-running="${running ? '1' : '0'}" role="switch" aria-checked="${on ? 'true' : 'false'}" title="관리자 자동 전투 ${on ? '켜짐' : '꺼짐'} — 눌러서 ${on ? '끄기(즉시 정지)' : '켜기'}"><span class="gtxt">${txt}</span><span class="gsw"><i></i></span></button>` +
+      `<button type="button" id="battle-gm-cont-toggle" class="gm-auto-mini gm-cont-mini ${contOn ? 'on' : ''}" data-gm-cont-toggle="1" data-gm-cont-on="${contOn ? '1' : '0'}" role="switch" aria-checked="${contOn ? 'true' : 'false'}" title="관리자 연속 자동 ${contOn ? '켜짐 — 승리 시 다음 단계로 자동 진행 (누르면 즉시 정지)' : '꺼짐 — 누르면 승리 시 다음 단계로 자동 진행'}"><span class="gctxt">${contTxt}</span></button>`;
   }
   function syncGmAutoDom() {
     const on = gmAutoOn();
@@ -149,7 +154,31 @@
       if (profSw) { profSw.classList.toggle('on', on); profSw.setAttribute('aria-checked', on ? 'true' : 'false'); }
       const profSt = document.getElementById('gm-auto-state');
       if (profSt) { profSt.setAttribute('data-gm-auto-on', on ? '1' : '0'); profSt.style.color = on ? '#9df0b8' : 'var(--dim)'; profSt.textContent = on ? '● 현재 ON — 다음 전투(빠른 대전·스토리·아레나)에서 내 턴을 AI가 대신 플레이합니다.' : '○ 현재 OFF — 수동 조작입니다.'; }
+      /* v94: 🔁 연속 자동 토글 동기화 (전투 상단 배지 · 프로필 GM 패널) */
+      const ACs = (MD.Orig && MD.Orig.AutoContinue) ? MD.Orig.AutoContinue : null;
+      const contOn = !!(ACs && ACs.isOn());
+      const contBtn = document.getElementById('battle-gm-cont-toggle');
+      if (contBtn) {
+        contBtn.classList.toggle('on', contOn);
+        contBtn.setAttribute('data-gm-cont-on', contOn ? '1' : '0');
+        contBtn.setAttribute('aria-checked', contOn ? 'true' : 'false');
+        const ct = contBtn.querySelector('.gctxt'); if (ct) ct.textContent = contOn ? '⏸ 자동 정지' : '🔁 연속 자동';
+        contBtn.title = '관리자 연속 자동 ' + (contOn ? '켜짐 — 승리 시 다음 단계로 자동 진행 (누르면 즉시 정지)' : '꺼짐 — 누르면 승리 시 다음 단계로 자동 진행');
+      }
+      const profCont = document.getElementById('gm-auto-continue-toggle');
+      if (profCont) { profCont.classList.toggle('on', contOn); profCont.setAttribute('aria-checked', contOn ? 'true' : 'false'); }
+      const profContSt = document.getElementById('gm-auto-continue-state');
+      if (profContSt) { profContSt.setAttribute('data-gm-cont-on', contOn ? '1' : '0'); profContSt.style.color = contOn ? '#9df0b8' : 'var(--dim)'; profContSt.textContent = contOn ? '● 현재 ON — 무한의 탑·원정·제약 챌린지·G1~G4·클래식 스토리에서 승리 시 다음 단계로 자동 진행합니다.' : '○ 현재 OFF — 승리 결과 화면에서 멈춥니다.'; }
     } catch (e) { }
+  }
+  function toggleAutoContinueFromBattle() {
+    const C = MD.Core; if (!C || !C.isOwner || !C.isOwner()) return;
+    const AC = (MD.Orig && MD.Orig.AutoContinue) ? MD.Orig.AutoContinue : null; if (!AC) return;
+    const on = AC.toggle();
+    try { if (AU.click) AU.click(); } catch (e) { }
+    try { UI.toast(on ? '🔁 연속 자동 ON — 승리 시 다음 단계로 자동 진행합니다' : '⏸ 연속 자동 정지 — 예약된 자동 진행을 취소했습니다', 2400); } catch (e) { }
+    syncGmAutoDom();
+    try { if (B.isActive && B.isActive()) render(); } catch (e) { }
   }
   function toggleGmAutoFromBattle() {
     const C = MD.Core; if (!C || !C.isOwner || !C.isOwner()) return;
@@ -167,6 +196,9 @@
         else if (!B.busy && B.isActive && B.isActive()) render();
       } catch (e) { }
     });
+    window.addEventListener('md-gm-auto-continue-change', function () {
+      try { syncGmAutoDom(); if (B.isActive && B.isActive() && B.state && B.state.winner == null && !B.busy) render(); } catch (e) { }
+    });
   } catch (e) { }
 
   B.start = function (config) {
@@ -179,6 +211,7 @@
     B.lastSeq = B.state.seq || 0; B.tauntShown = false; B.resultShown = false;
     B.autoToken = (B.autoToken || 0) + 1; B.autoActive = false;   /* v30: 새 전투 — 이전 자동 루프 무효화 */
     if (B.autoTimer) { clearTimeout(B.autoTimer); B.autoTimer = null; }
+    try { if (MD.Orig && MD.Orig.AutoContinue) MD.Orig.AutoContinue.cancel('battle-start'); } catch (e) { }   /* v94: 새 전투 시작 — 이전 연속 자동 예약 정리 */
     if (config.pvp) { B.pvpVersion = config.pvp.version || 0; B.pvpCode = config.pvp.code; }
     UI.show('battle');
     /* v18: 상황별 BGM — 일반 전투 / 최고 난이도·보스전(템포·화음 강화) */
@@ -374,6 +407,15 @@
     const total = Math.max(1, Math.floor(Number(ch.stages) || 3));
     const nm = ch.themeName || ch.themeId || '제약';
     return `<span class="orig-challenge-badge${st >= total ? ' final' : ''}" id="orig-challenge-badge" data-stage="${st}" data-stages="${total}" data-theme="${UI.esc(ch.themeId || '')}" data-theme-name="${UI.esc(nm)}" data-week="${UI.esc(ch.weekId || '')}" data-hp="${Math.floor(Number(ch.hp) || 0)}" data-ai="${UI.esc(ch.ai || '')}" role="button" tabindex="0" title="${UI.esc('🏆 주간 제약 챌린지 ' + st + '/' + total + ' · ' + nm + ' — ' + (ch.themeRule || ''))}">🏆 제약 챌린지 ${st}/${total} · ${UI.esc(nm)}</span>`;
+  }
+  /* v94: 🧬 종족·속성 이중 시너지 배지 — 내 덱 12장이 단일 종족이면 상단에 표시(복합 시너지 포함, 탭하면 효과 토스트) */
+  function synergyBadgeHTML(s) {
+    const p = s && s.players ? s.players[B.myIdx] : null;
+    const sy = p && p.synergy;
+    if (!sy || !sy.active || !sy.tribe) return '';
+    const combo = sy.comboId || '';
+    const txt = sy.tribeIcon + ' ' + sy.tribeName + ' 12/12' + (combo ? (' · ' + sy.comboIcon + ' ' + sy.comboName) : '');
+    return `<span class="orig-synergy-badge${combo ? ' combo' : ''}" id="orig-synergy-badge" data-active="1" data-tribe="${UI.esc(sy.tribe)}" data-tribe-name="${UI.esc(sy.tribeName)}" data-combo="${UI.esc(combo)}" data-combo-name="${UI.esc(sy.comboName || '')}" role="button" tabindex="0" title="${UI.esc('🧬 종족 시너지 — ' + sy.passiveName + ': ' + sy.passiveText + (combo ? (' / 복합 패시브 ' + sy.comboName + ': ' + sy.comboDesc) : '') + ' (탭하면 설명)')}">🧬 ${UI.esc(txt)}</span>`;
   }
   function expRelicSubtitle(ev) {
     if (!ev) return '';
@@ -640,6 +682,7 @@
           expeditionBadgeHTML(s) +
           raidBadgeHTML(s) +
           challengeBadgeHTML(s) +
+          synergyBadgeHTML(s) +
         `</div>` +
         // ---- board (5×2) ----
         `<div class="battle-board">` +
@@ -696,6 +739,21 @@
     bind('battle-gm-auto-toggle', (e) => {
       if (e) { e.stopPropagation(); }
       toggleGmAutoFromBattle();
+    });
+    /* v94: 🔁 GM 연속 자동 버튼 — 누르는 즉시 예약 취소·정지 */
+    bind('battle-gm-cont-toggle', (e) => {
+      if (e) { e.stopPropagation(); }
+      toggleAutoContinueFromBattle();
+    });
+    /* v94: 🧬 종족 시너지 배지 — 탭하면 기본 패시브 + 복합 패시브 효과 토스트 */
+    bind('orig-synergy-badge', (e) => {
+      if (e) { e.stopPropagation(); }
+      try {
+        const sy = B.state && B.state.players ? B.state.players[B.myIdx].synergy : null; if (!sy || !sy.active) return;
+        const parts = ['🧬 ' + sy.tribeIcon + ' ' + sy.tribeName + ' 12/12 — ' + sy.passiveName + ': ' + sy.passiveText];
+        if (sy.comboId) parts.push(sy.comboIcon + ' ' + sy.comboName + ' (복합 패시브): ' + sy.comboDesc);
+        UI.toast(parts.join(' / '), 4200);
+      } catch (err) { }
     });
     /* v18: 전투 상단 바 작은 음소거 버튼(🔊/🔇) */
     bind('battle-mute', (e) => {

@@ -277,6 +277,15 @@
       c.maxHp += p.passive.boardBuff.hp || 0;
       c.hp += p.passive.boardBuff.hp || 0;
     }
+    /* v94: 🧬 종족 시너지 — 내 크리처 전체 스탯(+공격·최대 HP) · 키워드(부활·흡혈·수호) 부여 */
+    const synE = (p.synergy && p.synergy.active && p.synergy.effects) ? p.synergy.effects : null;
+    if (synE) {
+      if (synE.atkAll) c.atk += synE.atkAll;
+      if (synE.hpAll) { c.maxHp += synE.hpAll; c.hp += synE.hpAll; }
+      if (synE.rebornAll > 0) c.reborn = Math.max(c.reborn, synE.rebornAll);
+      if (synE.vampAll) c.kw.vamp = true;
+      if (synE.guardAll) c.kw.guard = true;
+    }
     return c;
   }
   function parseKw(c, k) {
@@ -301,7 +310,7 @@
     const vp = MD.variantPenaltyOf ? MD.variantPenaltyOf(o.deck || []) : { count: 0, startHp: START_HP, startHpPenalty: 0, levelupPct: LEVELUP_HP_PCT };
     const startHp = Math.max(1, START_HP - (vp.count || 0) * ((MD.VARIANT_PENALTY && MD.VARIANT_PENALTY.hpPerCard) || 1));
     const lvPct = Math.max((MD.VARIANT_PENALTY && MD.VARIANT_PENALTY.levelupMinPct) || 0.10, LEVELUP_HP_PCT - (vp.count || 0) * ((MD.VARIANT_PENALTY && MD.VARIANT_PENALTY.levelupPctPerCard) || 0.02));
-    return {
+    const pl = {
       idx: idx,
       uid: o.uid || ('p' + idx), name: o.name || ('플레이어 ' + (idx + 1)), heroName: o.heroName || hero.name,
       heroImg: o.heroImg || hero.img, isAI: !!o.isAI, aiLevel: o.ai || 'master',
@@ -315,6 +324,9 @@
       actionsLeft: 1, actionsMax: 1, acted: null,
       nextTurnRes: []
     };
+    /* v94: 🧬 종족·속성 이중 시너지 — 덱 12장 전원 같은 종족(+지정 속성)이면 p.synergy 활성(활성 시에만 effects 적용) */
+    pl.synergy = (MD.deckSynergy ? MD.deckSynergy(o.deck || []) : null);
+    return pl;
   }
 
   /* ---------- 자원 지급 (원작 규칙) ---------- */
@@ -684,6 +696,24 @@
       rdInit.cleared = !!rdInit.cleared;
       rdInit.settled = false;
     }
+    /* v94: 🧬 종족·속성 이중 시너지 — 전투 시작 효과 (시작 자원 · 전투 시작 상대 영웅 피해)
+       · 덱 12장 전원 같은 종족이면 기본 종족 패시브(+속성 조합 일치 시 복합 패시브 중첩) 발동 */
+    for (let i = 0; i < 2; i++) {
+      const ps = state.players[i], sy = ps.synergy;
+      if (!sy || !sy.active) continue;
+      const ef = sy.effects || {};
+      Object.keys(ef.startRes || {}).forEach(function (a) {
+        const dv = addRes(ps, a, ef.startRes[a]);
+        if (dv) emit(state, { t: 'synergyStart', p: i, kind: 'startRes', attr: a, v: dv, total: ps.res[a], tribe: sy.tribe, combo: sy.comboId || '' });
+      });
+      if (ef.startEnemyDmg > 0 && state.winner == null) {
+        const foeI = i ^ 1;
+        const dealtS = damageHero(state, foeI, ef.startEnemyDmg, { magic: true, noXp: true, synergy: true });
+        if (dealtS) emit(state, { t: 'synergyStart', p: i, kind: 'startEnemyDmg', target: foeI, amount: dealtS, hp: state.players[foeI].hp, tribe: sy.tribe, combo: sy.comboId || '' });
+      }
+      log(state, '🧬 종족 시너지 발동 — ' + ps.name + ': ' + sy.tribeIcon + ' ' + sy.tribeName + ' 12/12' + (sy.comboId ? (' + ' + sy.comboIcon + ' ' + sy.comboName) : ''));
+      emit(state, { t: 'synergyActive', p: i, tribe: sy.tribe, tribeName: sy.tribeName, icon: sy.tribeIcon, passiveName: sy.passiveName, passiveText: sy.passiveText, comboId: sy.comboId || '', comboName: sy.comboName || '', comboIcon: sy.comboIcon || '', comboDesc: sy.comboDesc || '', effects: ef });
+    }
     // 선공의 첫 턴은 자원 페이즈 생략
     applyTurnStart(state, state.active, true);
     log(state, '전투 시작! ' + P(state, 0).name + ' vs ' + P(state, 1).name);
@@ -812,6 +842,26 @@
         if (p.hp > before) emit(state, { t: 'heroHeal', p: idx, amount: p.hp - before, hp: p.hp, passive: true });
       }
     }
+    /* v94: 🧬 종족·속성 이중 시너지 — 매 내 턴 시작 효과 (자원 · 영웅 회복 · 아군 크리처 전체 HP 회복) */
+    if (p.synergy && p.synergy.active && state.winner == null) {
+      const efS = p.synergy.effects || {};
+      Object.keys(efS.perTurnRes || {}).forEach(function (a) {
+        const dS = addRes(p, a, efS.perTurnRes[a]);
+        if (dS) emit(state, { t: 'synergyTick', p: idx, kind: 'res', attr: a, v: dS, total: p.res[a], tribe: p.synergy.tribe, combo: p.synergy.comboId || '' });
+      });
+      if (efS.perTurnHeroHeal > 0 && p.hp > 0 && p.hp < p.maxHp) {
+        const hsS = healHero(state, idx, efS.perTurnHeroHeal);
+        if (hsS) emit(state, { t: 'synergyTick', p: idx, kind: 'heroHeal', amount: hsS, hp: p.hp, tribe: p.synergy.tribe });
+      }
+      if (efS.perTurnHealAll > 0) {
+        const nHA = efS.perTurnHealAll;
+        livingAllies(state, idx).forEach(function (l) {
+          const a = p.lanes[l]; if (!a || a.hp <= 0 || a.hp >= a.maxHp) return;
+          const bHA = a.hp; a.hp = Math.min(a.maxHp, a.hp + nHA);
+          if (a.hp > bHA) { emit(state, { t: 'heal', p: idx, lane: l, amount: a.hp - bHA, hp: a.hp, synergy: true }); applyHealBuff(state, idx, l); }
+        });
+      }
+    }
     /* v24: 🌟 원소의 수호자(속성 특화형) — 단일 속성 12장 덱이면 매 턴 시작 해당 속성 자원 +1 추가 */
     if (p.heroClass === 'guardian' && !skipRes) {
       const hAttrs = playerAttrs(p);
@@ -910,6 +960,8 @@
     return n > 0 ? n : 0;
   }
   E.expeditionRelic = exRelic;
+  /* v94: 🧬 종족·속성 이중 시너지 조회 (p.synergy — 활성 시에만 effects 적용) */
+  E.synergyOf = function (state, pIdx) { const p = state && state.players ? state.players[pIdx] : null; return (p && p.synergy) ? p.synergy : null; };
   function applyExpeditionStart(state, ex) {
     const p0 = P(state, 0), p1 = P(state, 1);
     if (!p0 || !p1 || state.winner != null) return;
@@ -2296,6 +2348,12 @@
           p.actionsLeft -= 1; p.acted = { type: 'play', id: card.id, lane: action.lane };
           emit(state, { t: 'summon', p: pIdx, lane: action.lane, iid: c.iid, cid: card.id, lv: p.lv, name: def.name, atk: c.atk, hp: c.hp, def: c.def, cost, attr: def.attr, variant: vSp.tag || null, left: p.actionsLeft });
           log(state, p.name + ': ' + def.name + vTagTxt + ' Lv.' + vEffLv + ' 소환 (' + (action.lane + 1) + '번 레인)');
+          /* v94: 🧬 종족 시너지 — 내 크리처 소환 시 상대 영웅 피해 (언데드 D 「불멸의 군단」) */
+          if (state.winner == null && p.synergy && p.synergy.active && p.synergy.effects && p.synergy.effects.onSummonEnemyDmg > 0) {
+            const sdN = p.synergy.effects.onSummonEnemyDmg;
+            const sdDealt = damageHero(state, foe(pIdx), sdN, { magic: true, noXp: true, synergy: true });
+            emit(state, { t: 'synergySummon', p: pIdx, kind: 'enemyDmg', amount: sdDealt, hp: P(state, foe(pIdx)).hp, combo: p.synergy.comboId || '' });
+          }
           gainXp(state, pIdx, 2, 'action');
           /* v47: 요일 효과 — 수(마나 추가 경험치) / 월(빛 소환수 방어 +1) / 목(자연 소환수 → 랜덤 최대 체력 +1) */
           if (state.dayEffect === 3 && def.attr === 'M') {

@@ -18,7 +18,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v93';
+  O.VERSION = 'v94';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -29,6 +29,10 @@
   function clickSfx() { try { const a = MD.Audio; if (a) { if (a.unlock) a.unlock(); if (a.click) a.click(); } } catch (e) { } }
   function toast(msg, ms) { try { if (MD.UI && MD.UI.toast) MD.UI.toast(msg, ms); } catch (e) { } }
   function rnd(n) { return Math.floor(Math.random() * n); }
+  /* v94: 🤖 GM 연속 자동 헬퍼 — 스토리(G1·G2·G3·G4) 승리 시 다음 화/전 자동 진입 / 패배·완주 시 정지 */
+  function AC() { return (MD.Orig && MD.Orig.AutoContinue) ? MD.Orig.AutoContinue : null; }
+  function autoContinue(opts) { const a = AC(); if (!a) return false; return a.schedule(opts); }
+  function autoStop(msg) { const a = AC(); if (a) a.stopWithToast(msg); }
 
   /* ============================================================
      1. 스태미나 (원작: 랭크마다 최대 +2 · 5분마다 +1 · 보석 7개 즉시 충전 · GM ∞)
@@ -1405,6 +1409,9 @@
           setTimeout(function () { toast('💬 ' + ch.name + ': ' + clearLn.text, 3200); }, 650);
         }
         if (first && next) setTimeout(function () { toast('🔓 ' + next.chapter + '-' + next.ep + ' 「' + next.title + '」 해금!', 3000); }, 420);
+        /* v94: 🔁 GM 연속 자동 — 승리 시 다음 화 자동 진입 (20화 완주 시 정지) */
+        if (next) autoContinue({ mode: 'g1', label: 'G1 ' + g1Label(next) + ' 「' + next.title + '」 자동 진입', delay: 1500, run: function () { return startG1Battle(next.no); } });
+        else autoStop('🔁 연속 자동 정지 — 📖 G1 파르카의 제왕 20화 완주!');
       } else {
         const objFail = ep.objective && s && (s.winReason === 'objectiveFail' || s.winReason === 'turnLimit');
         Packs().showResult({
@@ -1417,6 +1424,8 @@
             { label: '퀘스트 허브', cls: 'ghost', onClick: function () { questView = 'hub'; UI().show('story'); } }
           ]
         });
+        /* v94: 🔁 GM 연속 자동 — 패배 시 정지 */
+        autoStop('🔁 연속 자동 정지 — 📖 G1 ' + no + '화 패배');
       }
     } catch (e) {
       console.error('finishG1Battle error', e);
@@ -1560,6 +1569,9 @@
           setTimeout(function () { toast('💬 ' + ch.name + ': ' + clearLn.text, 3200); }, 650);
         }
         if (first && next) setTimeout(function () { toast('🔓 ' + next.chapter + '-' + next.ep + ' 「' + next.title + '」 해금!', 3000); }, 420);
+        /* v94: 🔁 GM 연속 자동 — 승리 시 다음 화 자동 진입 (20화 완주 시 정지) */
+        if (next) autoContinue({ mode: 'g2', label: 'G2 ' + g2Label(next) + ' 「' + next.title + '」 자동 진입', delay: 1500, run: function () { return startG2Battle(next.no); } });
+        else autoStop('🔁 연속 자동 정지 — 📖 G2 망각의 해안 20화 완주!');
       } else {
         const objFail = ep.objective && s && (s.winReason === 'objectiveFail' || s.winReason === 'turnLimit');
         Packs().showResult({
@@ -1572,6 +1584,8 @@
             { label: '퀘스트 허브', cls: 'ghost', onClick: function () { questView = 'hub'; UI().show('story'); } }
           ]
         });
+        /* v94: 🔁 GM 연속 자동 — 패배 시 정지 */
+        autoStop('🔁 연속 자동 정지 — 📖 G2 ' + no + '화 패배');
       }
     } catch (e) {
       console.error('finishG2Battle error', e);
@@ -2142,6 +2156,8 @@
     const chHeroPath = chArtCard ? (chArtCard.art || 'assets/cards/d_duel_master_nao.webp') : 'assets/cards/d_duel_master_nao.webp';
     const chSub = egCardTag('challenge') + '이번 주 ' + chTheme.icon + ' ' + chTheme.name + ' · ' + (chSum.clearedCount || 0) + '/3 클리어' + ((chSum.claimable || 0) > 0 ? (' · 🎁 ' + chSum.claimable) : '');
     const C = Core();
+    /* v94: 🧬 종족·속성 조합 도감 — 허브 진입 카드 요약 (10대 종족 · 복합 시너지 · 지금 12장 가능 종족 수) */
+    const cxSum = (O.Codex && O.Codex.summary) ? O.Codex.summary() : { readyCount: 0, comboCount: (MD.COMBO_SYNERGIES || []).length, tribeCount: (MD.TRIBE_ORDER || []).length };
     const classicCleared = (C && C.visibleStoryCleared) ? C.visibleStoryCleared() : ((C && C.story) ? C.story.cleared.length : 0);
     const classicTotal = (C && C.visibleStoryTotal) ? C.visibleStoryTotal() : (MD.STORY ? MD.STORY.length : 36);
     const today = Daily.dayEffect();
@@ -2237,6 +2253,17 @@
           '</button>' +
         '</section>' +
 
+        /* v94: 🧬 종족·속성 조합 도감 진입 카드 (내 덱 도전 4종 아래 · 랜덤 드래프트/오늘의 미션 위) */
+        '<button type="button" class="orig-q-card orig-q-g34 orig-q-codex" id="orig-hub-codex" data-go="codex" data-tribes="' + cxSum.tribeCount + '" data-combos="' + cxSum.comboCount + '" data-ready="' + cxSum.readyCount + '">' +
+          '<span class="orig-q-g34-badge orig-q-codex-badge">🧬<br>도감</span>' +
+          '<span class="orig-q-g34-body">' +
+            '<span class="orig-q-tag">분석 도감 · 종족 × 속성 이중 시너지</span>' +
+            '<span class="orig-q-g34-title">종족·속성 조합 도감</span>' +
+            '<span class="orig-q-g34-sub">10대 종족 패시브 · 복합 시너지 ' + cxSum.comboCount + '종 · 지금 12장 단일 종족 덱 가능 <b>' + cxSum.readyCount + '/' + cxSum.tribeCount + '</b>종</span>' +
+          '</span>' +
+          '<span class="orig-q-go">열기 ▶</span>' +
+        '</button>' +
+
         '<div class="orig-q-two">' +
           '<button type="button" class="orig-q-card orig-q-draft" id="orig-hub-draft" data-go="draft">' +
             '<span class="orig-q-ico">🎲</span>' +
@@ -2278,6 +2305,7 @@
       else if (go === 'expedition') { questView = 'expedition'; renderStoryTab(); }
       else if (go === 'raid') { questView = 'raid'; renderStoryTab(); }
       else if (go === 'challenge') { questView = 'challenge'; renderStoryTab(); }
+      else if (go === 'codex') { codexScrollTop = true; questView = 'codex'; renderStoryTab(); }
       else if (go === 'draft') { questView = 'draft'; Draft.ensureInit(); renderStoryTab(); }
       else if (go === 'daily') { questView = 'daily'; renderStoryTab(); }
       else if (go === 'classic') { questView = 'classic'; renderStoryTab(); }
@@ -2504,6 +2532,7 @@
       if (MD.Orig && MD.Orig.Endgame && MD.Orig.Endgame.Challenge && MD.Orig.Endgame.Challenge.render) { MD.Orig.Endgame.Challenge.render(el); return; }
       questView = 'hub';
     }
+    if (questView === 'codex') { renderCodex(el); return; }
     if (questView === 'draft') { renderDraftView(el); return; }
     if (questView === 'daily') { renderDailyView(el); return; }
     renderHub(el);
@@ -2724,6 +2753,9 @@
             + (!first ? ' · ✔ 재클리어' : ''),
           rewards: rewards, buttons: buttons
         });
+        /* v94: 🔁 GM 연속 자동 — 승리 시 다음 전 자동 도전 (6전 완주 시 정지) */
+        if (next) autoContinue({ mode: 'g34', label: 'G3·G4 ' + next.no + '/6 「' + next.title + '」 자동 도전', delay: 1500, run: function () { return startG34Battle(next.no); } });
+        else autoStop('🔁 연속 자동 정지 — ⚡ G3·G4 확장팩 챌린지 6전 완주!');
       } else {
         Packs().showResult({
           win: false, title: 'DEFEAT',
@@ -2735,6 +2767,8 @@
             { label: '퀘스트 허브', cls: 'ghost', onClick: function () { questView = 'hub'; UI().show('story'); } }
           ]
         });
+        /* v94: 🔁 GM 연속 자동 — 패배 시 정지 */
+        autoStop('🔁 연속 자동 정지 — ⚡ G3·G4 챌린지 ' + no + '/6 패배');
       }
     } catch (e) {
       console.error('finishG34Battle error', e);
@@ -2836,6 +2870,174 @@
     };
   }
 
+  /* ============================================================
+     v94: 🧬 분석형 종족·속성 조합 도감 (#orig-synergy-codex)
+     · 10대 종족 기본 패시브 + 속성×종족 복합 추가 패시브(15종)
+     · 보유 현황 & 12장 완성도 · 속성 분포 · 코스트 분포 · 크리처/주문 비율 · 핵심 키워드 요약
+     · 필터(전체 / ✅ 12장 가능 / 📊 완성도순) · 종족 카드 탭 펼침 · 원탭 「덱 편성으로 이동」
+     ============================================================ */
+  const CODEX_FILTERS = [['all', '전체'], ['ready', '✅ 12장 가능'], ['pct', '📊 완성도순']];
+  let codexFilter = 'all';
+  let codexOpen = {};
+  let codexScrollTop = false;   /* 도감을 새로 열 때 화면을 맨 위로 (탭 펼침/필터 변경 때는 스크롤 유지) */
+
+  function codexOwnedFn() { const C = Core(); return function (id) { return !!(C && C.hasCard && C.hasCard(id)); }; }
+  function codexSummary() {
+    const isOwned = codexOwnedFn();
+    const stats = MD.TRIBE_ORDER.map(function (t) { return MD.tribeStats(t, isOwned); }).filter(function (x) { return !!x; });
+    const byTribe = {};
+    stats.forEach(function (x) { byTribe[x.tribe] = x; });
+    let ownedTotal = 0;
+    (MD.CARDS || []).forEach(function (c) { if (isOwned(c.id)) ownedTotal++; });
+    return {
+      stats: stats, byTribe: byTribe,
+      readyCount: stats.filter(function (x) { return x.ready; }).length,
+      tribeCount: stats.length, comboCount: (MD.COMBO_SYNERGIES || []).length,
+      ownedTotal: ownedTotal, total: (MD.CARDS || []).length,
+      filter: codexFilter, filters: CODEX_FILTERS.map(function (f) { return { id: f[0], label: f[1] }; })
+    };
+  }
+  function codexOrderedStats(sm) {
+    const list = (sm ? sm.stats : codexSummary().stats).slice();
+    if (codexFilter === 'ready') return list.filter(function (x) { return x.ready; });
+    if (codexFilter === 'pct') list.sort(function (a, b) { return (b.pct - a.pct) || (b.owned - a.owned) || (MD.TRIBE_ORDER.indexOf(a.tribe) - MD.TRIBE_ORDER.indexOf(b.tribe)); });
+    return list;
+  }
+  function codexComboHTML(cb, st) {
+    const t = st.def;
+    const condTxt = '조건: ' + t.icon + ' ' + t.name + ' 12장 + 속성 ' + MD.comboAttrText(cb.attrs) + ' 전원';
+    const ownedTxt = '보유 ' + cb.ownedPool + '/' + cb.pool + '장 · ' + (cb.ready ? '✅ 12장 가능' : ('🔒 ' + cb.need + '장 부족'));
+    return '<div class="oct-combo ' + (cb.ready ? 'ready' : 'locked') + '" data-combo="' + esc(cb.id) + '" data-attrs="' + esc(cb.attrs.join(',')) + '" data-owned-pool="' + cb.ownedPool + '" data-pool="' + cb.pool + '" data-ready="' + (cb.ready ? '1' : '0') + '">' +
+      '<span class="occ-ico">' + esc(cb.icon) + '</span>' +
+      '<span class="occ-body">' +
+        '<b class="occ-name">' + esc(MD.comboAttrText(cb.attrs)) + ' × ' + esc(t.name) + ' — 「' + esc(cb.name) + '」</b>' +
+        '<span class="occ-desc">' + esc(cb.desc) + '</span>' +
+        '<span class="occ-cond">' + esc(condTxt) + ' · ' + esc(ownedTxt) + '</span>' +
+      '</span>' +
+    '</div>';
+  }
+  function codexTribeHTML(st) {
+    const t = st.def, tid = st.tribe;
+    const isOpen = !!codexOpen[tid];
+    const pctBar = '<span class="oct-bar"><i style="width:' + st.pct + '%"></i></span>';
+    const stateTxt = st.ready ? '✅ 12장 가능' : ('🔒 ' + st.need + '장 부족');
+    const attrsN = st.attrDist.filter(function (a) { return a.n > 0; });
+    const attrSegs = attrsN.map(function (a) {
+      return '<span class="oct-aseg attr-' + a.attr + '" data-attr="' + a.attr + '" style="width:' + a.pct + '%;background:' + MD.ATTRS[a.attr].color + '" title="' + esc(a.attr + ' ' + a.name + ' ' + a.n + '장 (' + a.pct + '%)') + '"></span>';
+    }).join('');
+    const attrChips = attrsN.map(function (a) {
+      return '<span class="oct-achip attr-' + a.attr + '" data-attr="' + a.attr + '"><b>' + esc(a.attr + ' ' + a.name) + '</b> ' + a.n + '장 (' + a.pct + '%) · 보유 ' + a.owned + '</span>';
+    }).join('');
+    const kwInfo = MD.KW_INFO || {};
+    const kwKeys = Object.keys(st.kwCounts).filter(function (k) { return st.kwCounts[k] > 0; }).sort(function (a, b) { return (st.kwCounts[b] - st.kwCounts[a]) || (a < b ? -1 : 1); });
+    const kwChips = kwKeys.map(function (k) {
+      return '<span class="oct-kw" data-kw="' + esc(k) + '">' + esc((kwInfo[k] && kwInfo[k].name) || k) + ' <b>' + st.kwCounts[k] + '</b></span>';
+    }).join('') || '<span class="oct-none">키워드 없음</span>';
+    const combosHTML = st.combos.length ? st.combos.map(function (cb) { return codexComboHTML(cb, st); }).join('') : '<div class="oct-none">이 종족 전용 복합 시너지는 아직 없습니다.</div>';
+    const cardsHTML = st.cards.map(function (c) {
+      const url = MD.Art.cardUrl(c.id);
+      return '<span class="oct-card ' + (c.owned ? 'owned' : 'locked') + '" data-card-id="' + esc(c.id) + '" data-owned="' + (c.owned ? '1' : '0') + '" data-attr="' + esc(c.attr) + '" data-type="' + esc(c.type) + '" title="' + esc(c.name + (c.owned ? ' · 보유' : ' · 미보유')) + '">' +
+        '<img src="' + url + '" data-art-path="' + esc(c.art || ('assets/cards/' + c.id + '.webp')) + '" alt="' + esc(c.name) + '" loading="lazy">' +
+        '<b class="oct-cname">' + esc(c.name) + '</b>' +
+        '<i class="oct-cown">' + (c.owned ? '보유' : '미보유') + '</i>' +
+      '</span>';
+    }).join('');
+    return '<article class="orig-codex-tribe' + (st.ready ? ' ready' : '') + (isOpen ? ' open' : '') + '" id="orig-codex-tribe-' + esc(tid) + '" data-tribe="' + esc(tid) + '" data-expanded="' + (isOpen ? '1' : '0') + '" data-owned="' + st.owned + '" data-total="' + st.total + '" data-ready="' + (st.ready ? '1' : '0') + '" data-pct="' + st.pct + '" data-combos="' + st.combos.length + '">' +
+      '<button type="button" class="oct-head" data-codex-toggle="' + esc(tid) + '" aria-expanded="' + (isOpen ? 'true' : 'false') + '">' +
+        '<span class="oct-ico" style="color:' + esc(t.color || '#ffe9b0') + '">' + esc(t.icon) + '</span>' +
+        '<span class="oct-main">' +
+          '<span class="oct-name">' + esc(t.name) + ' <em>' + st.owned + '/' + st.total + '장 보유</em></span>' +
+          '<span class="oct-pass">' + esc(t.passiveName) + ' — ' + esc(t.passiveText) + '</span>' +
+          '<span class="oct-prog">' + pctBar + '<span class="oct-pct">12장 완성도 ' + st.pct + '%</span><span class="oct-state ' + (st.ready ? 'ok' : 'no') + '">' + stateTxt + '</span></span>' +
+        '</span>' +
+        '<span class="oct-caret" aria-hidden="true">' + (isOpen ? '▴' : '▾') + '</span>' +
+      '</button>' +
+      (isOpen
+        ? '<div class="oct-body">' +
+            '<section class="oct-sec oct-passive-sec"><h4>🎁 기본 종족 패시브 (12장 전원 같은 종족)</h4><b>' + esc(t.icon + ' ' + t.passiveName) + '</b><span>' + esc(t.passiveText) + '</span><em>' + esc(t.desc || '') + '</em></section>' +
+            '<section class="oct-sec oct-combos-sec"><h4>🔗 속성 × 종족 복합 추가 패시브 <small>' + st.combos.length + '종</small></h4>' + combosHTML + '</section>' +
+            '<section class="oct-sec oct-own-sec"><h4>📦 보유 현황 & 12장 완성도</h4><div class="oct-ownline">보유 <b>' + st.owned + '</b> / 전체 <b>' + st.total + '</b>장 · 12장 완성도 <b>' + st.pct + '%</b> (' + stateTxt + ') · 수집률 ' + st.ownedPct + '%</div>' + pctBar + '</section>' +
+            '<section class="oct-sec oct-attr-sec"><h4>🎨 속성 분포</h4><div class="oct-abar" data-attr-dist="' + esc(attrsN.map(function (a) { return a.attr + ':' + a.n; }).join(',')) + '">' + attrSegs + '</div><div class="oct-alabels">' + attrChips + '</div></section>' +
+            '<section class="oct-sec oct-cost-sec"><h4>💠 코스트 분포</h4><div class="oct-costline" data-cost-dist="low:' + st.costDist.low + ',mid:' + st.costDist.mid + ',high:' + st.costDist.high + '">저코(1~2) <b>' + st.costDist.low + '</b> · 중코(3~4) <b>' + st.costDist.mid + '</b> · 고코(5+) <b>' + st.costDist.high + '</b></div></section>' +
+            '<section class="oct-sec oct-type-sec"><h4>🃏 크리처 vs 주문</h4><div class="oct-typeline" data-type-dist="creature:' + st.typeDist.creature + ',spell:' + st.typeDist.spell + '">크리처 <b>' + st.typeDist.creature + '</b>장 (' + st.typeDist.creaturePct + '%) · 주문 <b>' + st.typeDist.spell + '</b>장 (' + st.typeDist.spellPct + '%)</div><div class="oct-tbar"><i class="cre" style="width:' + st.typeDist.creaturePct + '%"></i><i class="spe" style="width:' + st.typeDist.spellPct + '%"></i></div></section>' +
+            '<section class="oct-sec oct-kw-sec"><h4>⚔ 핵심 키워드 요약</h4><div class="oct-kwchips" data-kw-dist="' + esc(kwKeys.map(function (k) { return k + ':' + st.kwCounts[k]; }).join(',')) + '">' + kwChips + '</div></section>' +
+            '<div class="oct-actions"><button type="button" class="btn sm oct-todeck" id="orig-codex-todeck-' + esc(tid) + '" data-codex-to-deck="' + esc(tid) + '">🃏 덱 편성으로 이동 ▶</button><span class="oct-hint">보유 ' + st.owned + '장 · 12장 덱 ' + (st.ready ? '편성 가능!' : (st.need + '장 더 필요')) + '</span></div>' +
+            '<section class="oct-sec oct-cards-sec"><h4>🃏 ' + esc(t.name) + ' 카드 목록 <small>보유 ' + st.owned + ' · 미보유 ' + (st.total - st.owned) + '</small></h4><div class="oct-cardgrid" data-codex-cards="' + esc(tid) + '">' + cardsHTML + '</div></section>' +
+          '</div>'
+        : '') +
+    '</article>';
+  }
+  function renderCodex(el) {
+    if (!el) return;
+    const sm = codexSummary();
+    const list = codexOrderedStats(sm);
+    const filtersHTML = CODEX_FILTERS.map(function (f) {
+      return '<button type="button" class="orig-codex-fchip' + (codexFilter === f[0] ? ' active' : '') + '" data-codex-filter="' + f[0] + '" aria-pressed="' + (codexFilter === f[0] ? 'true' : 'false') + '">' + esc(f[1]) + '</button>';
+    }).join('');
+    const listHTML = list.length ? list.map(codexTribeHTML).join('') : '<div class="orig-codex-empty">조건에 맞는 종족이 없습니다 — 보유 카드를 더 모으면 12장 단일 종족 덱을 짤 수 있습니다.</div>';
+    el.innerHTML =
+      '<div class="orig-quest orig-codex" id="orig-synergy-codex" data-view="codex" data-filter="' + esc(codexFilter) + '" data-tribes="' + sm.tribeCount + '" data-combos="' + sm.comboCount + '" data-ready="' + sm.readyCount + '" data-owned="' + sm.ownedTotal + '" data-total="' + sm.total + '">' +
+        '<header class="orig-q-head orig-q-subhead">' +
+          '<button type="button" class="orig-q-back" data-qback="hub" aria-label="퀘스트 허브로">◀</button>' +
+          '<div class="orig-q-head-txt"><div class="orig-q-eyebrow">SYNERGY CODEX · 분석 도감</div><h1 class="orig-q-title">🧬 종족·속성 조합 도감</h1></div>' +
+        '</header>' +
+        '<section class="orig-codex-summary" id="orig-codex-summary">' +
+          '<div class="ocs-row"><span class="ocs-big"><b>' + sm.tribeCount + '</b>대 종족</span><span class="ocs-big"><b>' + sm.comboCount + '</b>종 복합 시너지</span><span class="ocs-big"><b>' + sm.readyCount + '</b>/' + sm.tribeCount + ' 지금 12장 단일 종족 덱 가능</span></div>' +
+          '<div class="ocs-sub">보유 ' + sm.ownedTotal + '/' + sm.total + '장 · 12장 전원 같은 종족이면 <b>기본 종족 패시브</b>, 속성까지 조합과 정확히 일치하면 <b>복합 추가 패시브</b>가 중첩 발동합니다.</div>' +
+          '<div class="ocs-rule">🧬 덱 12장 전원 같은 종족 → 기본 패시브 · 🔗 + 속성 일치 → 복합 패시브 중첩 · 카드를 탭해 종족별 분석 펼치기</div>' +
+        '</section>' +
+        '<div class="orig-codex-filters" id="orig-codex-filters">' + filtersHTML + '</div>' +
+        '<div class="orig-codex-list" id="orig-codex-list">' + listHTML + '</div>' +
+        '<div class="orig-q-foot">🧬 10대 종족 — 🏹 엘프 · 💀 언데드 · 🩸 뱀파이어 · 🐉 드래곤 · 💧 수생 · 🛡️ 인간 · 💣 고블린 · 🐺 야수 · 🪨 골렘 · ✨ 요정 · 878장 전 카드 종족 매핑 · 덱 편성 화면에서도 실시간 종족 구성 칩을 확인할 수 있습니다.</div>' +
+      '</div>';
+
+    if (codexScrollTop) {
+      codexScrollTop = false;
+      try { el.scrollTop = 0; const sc = document.getElementById('screen-story'); if (sc) sc.scrollTop = 0; } catch (e0) { }
+    }
+    el.onclick = function (e) {
+      const t = e.target && e.target.closest ? e.target.closest('[data-qback],[data-codex-toggle],[data-codex-filter],[data-codex-to-deck],[data-card-id]') : null;
+      if (!t) return;
+      clickSfx();
+      if (t.dataset.qback === 'hub') { questView = 'hub'; renderStoryTab(); return; }
+      if (t.dataset.codexFilter) { codexFilter = t.dataset.codexFilter; renderStoryTab(); return; }
+      if (t.dataset.codexToggle) { const tid = t.dataset.codexToggle; codexOpen[tid] = !codexOpen[tid]; renderStoryTab(); return; }
+      if (t.dataset.codexToDeck) {
+        try { questView = 'hub'; MD.UI.closeModal(); MD.UI.show('deck'); MD.UI.toast('🃏 덱 편성으로 이동 — 「' + (MD.TRIBES[t.dataset.codexToDeck] || {}).name + '」 종족 카드로 12장 덱을 짜 보세요!', 3000); } catch (e2) { }
+        return;
+      }
+      if (t.dataset.cardId) { try { MD.UI.showCardDetail(t.dataset.cardId, { curLv: 1 }); } catch (e3) { } return; }
+    };
+  }
+  function openCodex(tribe) {
+    if (tribe && MD.TRIBES[tribe]) { codexOpen[tribe] = true; }
+    codexScrollTop = true;
+    questView = 'codex';
+    if (MD.UI && MD.UI.current === 'story' && MD.Orig && MD.Orig.Quest && MD.Orig.Quest.view && MD.Orig.Quest.view() === 'codex') renderStoryTab();
+    else if (MD.UI) MD.UI.show('story');
+  }
+  O.Codex = {
+    FILTERS: CODEX_FILTERS,
+    summary: codexSummary, ordered: function () { return codexOrderedStats(codexSummary()); },
+    open: openCodex, render: renderCodex,
+    getFilter: function () { return codexFilter; },
+    setFilter: function (f) { codexFilter = (f === 'ready' || f === 'pct') ? f : 'all'; return codexFilter; },
+    isOpen: function (tid) { return !!codexOpen[tid]; },
+    setOpen: function (tid, on) { codexOpen[tid] = !!on; return codexOpen[tid]; }
+  };
+  O.codexChipHTML = function () {
+    const sm = codexSummary();
+    return '<button type="button" class="orig-codex-chip" data-open-codex="1" aria-label="종족·속성 조합 도감 열기" title="🧬 종족·속성 조합 도감 — 10대 종족 패시브 · 복합 시너지 ' + sm.comboCount + '종 · 지금 12장 가능 ' + sm.readyCount + '/' + sm.tribeCount + '종"><span>🧬 조합 도감</span></button>';
+  };
+  /* 덱 편성·카드 도감 상단의 🧬 조합 도감 칩 → 도감 뷰 열기 */
+  try {
+    document.addEventListener('click', function (e) {
+      const b = (e.target && e.target.closest) ? e.target.closest('[data-open-codex]') : null;
+      if (!b) return;
+      e.preventDefault(); clickSfx(); openCodex();
+    });
+  } catch (e) { }
+
   /* ---------- 공개 API ---------- */
   const Quest = O.Quest = {
     renderStoryTab: renderStoryTab,
@@ -2846,6 +3048,10 @@
     startG1Battle: startG1Battle,
     openG2Episode: openG2Episode,
     startG2Battle: startG2Battle,
+    /* v94: 🧬 분석형 종족·속성 조합 도감 */
+    openCodex: openCodex,
+    codexSummary: codexSummary,
+    codexChipHTML: O.codexChipHTML,
     claimG2: claimG2AndShow,
     /* v82: ⚡ G3·G4 확장팩 챌린지(6전) */
     startG34Battle: startG34Battle,

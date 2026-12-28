@@ -18,7 +18,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v105';
+  O.VERSION = 'v106';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -1280,7 +1280,7 @@
   let dlg = null;   /* { no, step } */
   function openG1Episode(no) {
     const ep = g1ByNo(no); if (!ep) return false;
-    if (!g1Unlocked(no)) { toast('이전 화를 먼저 클리어해야 해금됩니다'); return false; }
+    if (!g1Unlocked(no) && !mapGM()) { toast('이전 화를 먼저 클리어해야 해금됩니다'); return false; }
     dlg = { no: ep.no, step: 0 };
     const lines = (ep.script && ep.script.intro) ? ep.script.intro : [];
     if (!lines.length) { dlg = null; return Quest.startG1Battle(no); }
@@ -1437,7 +1437,7 @@
   function openG2Episode(no) {
     const ep = g2ByNo(no); if (!ep) return false;
     if (!g2SeriesUnlocked()) { toast('G1 「파르카의 제왕」 20화를 완주하면 해금됩니다'); return false; }
-    if (!g2EpisodeUnlocked(no)) { toast('이전 화를 먼저 클리어해야 해금됩니다'); return false; }
+    if (!g2EpisodeUnlocked(no) && !mapGM()) { toast('이전 화를 먼저 클리어해야 해금됩니다'); return false; }
     dlg2 = { no: ep.no, step: 0 };
     const lines = (ep.script && ep.script.intro) ? ep.script.intro : [];
     if (!lines.length) { dlg2 = null; return Quest.startG2Battle(no); }
@@ -1640,7 +1640,8 @@
     const fr = G2_FINAL_REWARD;
     const frTxt = '💰 ' + fmt(fr.gold) + ' G · 💎 ' + fr.gems + ' · ' + fr.packs.map(function (p) { const pk = (MD.PACK_BY_ID && MD.PACK_BY_ID[p.id]) || {}; return (pk.short || p.id) + ' ×' + p.n; }).join(' · ');
     const chapters = [1, 2, 3, 4, 5];
-    let html = '<div class="orig-quest" id="orig-g2-list" data-view="g2" data-cleared="' + cleared + '" data-unlocked="' + (unlockedSeries ? '1' : '0') + '" data-claimed="' + (claimed ? '1' : '0') + '">' +
+    const mapView = unlockedSeries && mapMode('g2') === 'map';   /* v106: 기본값 🗺️ 지도 */
+    let html = '<div class="orig-quest' + (mapView ? ' orig-mapview' : '') + '" id="orig-g2-list" data-view="g2" data-mode="' + (!unlockedSeries ? 'locked' : (mapView ? 'map' : 'list')) + '" data-cleared="' + cleared + '" data-unlocked="' + (unlockedSeries ? '1' : '0') + '" data-claimed="' + (claimed ? '1' : '0') + '">' +
       '<header class="orig-q-head orig-q-subhead">' +
         '<button type="button" class="orig-q-back" data-qback="hub" aria-label="퀘스트 허브로">◀</button>' +
         '<div class="orig-q-head-txt"><div class="orig-q-eyebrow">STORY MODE · 원작 스토리 G2</div><h1 class="orig-q-title">G2 망각의 해안</h1></div>' +
@@ -1649,6 +1650,7 @@
     if (!unlockedSeries) {
       html += '<div class="orig-g2-lockbox" id="orig-g2-locked"><b>🔒 G1 「파르카의 제왕」 20화 완주 시 해금</b><span>현재 G1 ' + g1Cleared().length + '/20 클리어 — G2는 G1의 이야기를 이어갑니다.</span></div>';
     } else {
+      html += mapToggleHTML('g2');
       html += '<div class="orig-q-prog"><span>진행도 <b>' + cleared + '/20</b> 화</span><span class="orig-q-prog-bar"><i style="width:' + Math.round(cleared / 20 * 100) + '%"></i></span></div>';
       if (nextEp) {
         html += '<div class="orig-g2-next" id="orig-g2-next" data-g2-next="' + nextEp.no + '" role="button" tabindex="0">' +
@@ -1662,31 +1664,40 @@
         html += '<div class="orig-g2-final ready" id="orig-g2-final" data-claimed="0"><div class="orig-g2-final-txt"><span class="orig-g2-final-lb">🏆 G2 20화 완주 보상</span><b>' + esc(frTxt) + '</b></div><button type="button" class="orig-g2-claimbtn" id="orig-g2-claim">🏆 받기 ▶</button></div>';
       } else if (cleared >= 20 && claimed) {
         html += '<div class="orig-g2-final done" id="orig-g2-final" data-claimed="1"><div class="orig-g2-final-txt"><span class="orig-g2-final-lb">🏆 G2 20화 완주 보상</span><b>✔ 완주 보상 수령 완료</b></div></div>';
-      } else {
+      } else if (!mapView) {
         html += '<div class="orig-g2-final pending" id="orig-g2-final" data-claimed="0"><div class="orig-g2-final-txt"><span class="orig-g2-final-lb">🏆 G2 20화 완주 보상</span><b>' + esc(frTxt) + '</b><span>남은 화 ' + (20 - cleared) + ' — 20화 전 화 클리어 시 수령</span></div></div>';
       }
-      chapters.forEach(function (ch) {
-        const eps = G2_STORY.filter(function (e) { return e.chapter === ch; });
-        const cc = eps.filter(function (e) { return g2IsCleared(e.no); }).length;
-        html += '<section class="orig-g2-chapter" data-chapter="' + ch + '">' +
-          '<div class="orig-g2-ch-head"><b>' + esc(G2_CHAPTERS[ch]) + '</b><span>' + cc + '/' + eps.length + '</span></div>' +
-          '<div class="orig-g2-ep-list">' + eps.map(function (e) { return g2EpCardHTML(e, { isNext: nextEp && nextEp.no === e.no }); }).join('') + '</div>' +
-        '</section>';
-      });
+      if (mapView) {
+        html += mapBoxHTML('g2');
+      } else {
+        chapters.forEach(function (ch) {
+          const eps = G2_STORY.filter(function (e) { return e.chapter === ch; });
+          const cc = eps.filter(function (e) { return g2IsCleared(e.no); }).length;
+          html += '<section class="orig-g2-chapter" data-chapter="' + ch + '">' +
+            '<div class="orig-g2-ch-head"><b>' + esc(G2_CHAPTERS[ch]) + '</b><span>' + cc + '/' + eps.length + '</span></div>' +
+            '<div class="orig-g2-ep-list">' + eps.map(function (e) { return g2EpCardHTML(e, { isNext: nextEp && nextEp.no === e.no }); }).join('') + '</div>' +
+          '</section>';
+        });
+      }
     }
     html += '</div>';
     el.innerHTML = html;
+    if (mapView) mapMount(el, 'g2');
     el.onclick = function (e) {
-      const t = e.target.closest ? e.target.closest('[data-qback],[data-qstamina],[data-g2-no],#orig-g2-next,#orig-g2-claim') : null;
+      const t = e.target.closest ? e.target.closest('[data-qback],[data-qstamina],[data-map-mode],[data-g2-no],#orig-g2-next,#orig-g2-claim') : null;
       if (!t) return;
       clickSfx();
       if (t.dataset.qstamina) { openStaminaModal(); return; }
       if (t.dataset.qback === 'hub') { questView = 'hub'; renderStoryTab(); return; }
+      if (t.dataset.mapMode) { setMapMode('g2', t.dataset.mapMode); renderStoryTab(); return; }
       if (t.id === 'orig-g2-claim') { claimG2AndShow(); return; }
+      const isNode = !!(t.classList && t.classList.contains('map-node'));
       let no = null;
       if (t.getAttribute('data-g2-no')) no = Number(t.getAttribute('data-g2-no'));
       else if (t.id === 'orig-g2-next' && t.dataset.g2Next) no = Number(t.dataset.g2Next);
-      if (no) openG2Episode(no);
+      if (!no) return;
+      if (isNode || (unlockedSeries && mapMode('g2') === 'map' && t.id === 'orig-g2-next')) { mapWalkThen(el, 'g2', no, function () { openG2Episode(no); }); return; }
+      openG2Episode(no);
     };
   }
 
@@ -2355,12 +2366,14 @@
     const cleared = g1Cleared().length;
     const nextEp = g1Next();
     const chapters = [1, 2, 3, 4, 5];
-    let html = '<div class="orig-quest" id="orig-g1-list" data-view="g1" data-cleared="' + cleared + '">' +
+    const mapView = mapMode('g1') === 'map';   /* v106: 기본값 🗺️ 지도 */
+    let html = '<div class="orig-quest' + (mapView ? ' orig-mapview' : '') + '" id="orig-g1-list" data-view="g1" data-mode="' + (mapView ? 'map' : 'list') + '" data-cleared="' + cleared + '">' +
       '<header class="orig-q-head orig-q-subhead">' +
         '<button type="button" class="orig-q-back" data-qback="hub" aria-label="퀘스트 허브로">◀</button>' +
         '<div class="orig-q-head-txt"><div class="orig-q-eyebrow">STORY MODE · 원작 스토리</div><h1 class="orig-q-title">G1 파르카의 제왕</h1></div>' +
         hubStaminaHTML() +
       '</header>' +
+      mapToggleHTML('g1') +
       '<div class="orig-q-prog"><span>진행도 <b>' + cleared + '/20</b> 화</span><span class="orig-q-prog-bar"><i style="width:' + Math.round(cleared / 20 * 100) + '%"></i></span></div>';
     if (nextEp) {
       html += '<div class="orig-g1-next" id="orig-g1-next" data-g1-next="' + nextEp.no + '" role="button" tabindex="0">' +
@@ -2370,26 +2383,35 @@
     } else {
       html += '<div class="orig-g1-next done" id="orig-g1-next"><div class="orig-g1-next-txt"><span class="orig-g1-next-lb">🏆 G1 완주</span><b>파르카의 제왕 — 20화 클리어!</b><span>클래식 스토리와 오늘의 미션도 도전해 보세요.</span></div></div>';
     }
-    chapters.forEach(function (ch) {
-      const eps = G1_STORY.filter(function (e) { return e.chapter === ch; });
-      const cc = eps.filter(function (e) { return g1IsCleared(e.no); }).length;
-      html += '<section class="orig-g1-chapter" data-chapter="' + ch + '">' +
-        '<div class="orig-g1-ch-head"><b>' + esc(CHAPTER_TITLES[ch]) + '</b><span>' + cc + '/' + eps.length + '</span></div>' +
-        '<div class="orig-g1-ep-list">' + eps.map(function (e) { return g1EpCardHTML(e, { isNext: nextEp && nextEp.no === e.no }); }).join('') + '</div>' +
-      '</section>';
-    });
+    if (mapView) {
+      html += mapBoxHTML('g1');
+    } else {
+      chapters.forEach(function (ch) {
+        const eps = G1_STORY.filter(function (e) { return e.chapter === ch; });
+        const cc = eps.filter(function (e) { return g1IsCleared(e.no); }).length;
+        html += '<section class="orig-g1-chapter" data-chapter="' + ch + '">' +
+          '<div class="orig-g1-ch-head"><b>' + esc(CHAPTER_TITLES[ch]) + '</b><span>' + cc + '/' + eps.length + '</span></div>' +
+          '<div class="orig-g1-ep-list">' + eps.map(function (e) { return g1EpCardHTML(e, { isNext: nextEp && nextEp.no === e.no }); }).join('') + '</div>' +
+        '</section>';
+      });
+    }
     html += '</div>';
     el.innerHTML = html;
+    if (mapView) mapMount(el, 'g1');
     el.onclick = function (e) {
-      const t = e.target.closest ? e.target.closest('[data-qback],[data-qstamina],[data-g1-no],#orig-g1-next') : null;
+      const t = e.target.closest ? e.target.closest('[data-qback],[data-qstamina],[data-map-mode],[data-g1-no],#orig-g1-next') : null;
       if (!t) return;
       clickSfx();
       if (t.dataset.qstamina) { openStaminaModal(); return; }
       if (t.dataset.qback === 'hub') { questView = 'hub'; renderStoryTab(); return; }
+      if (t.dataset.mapMode) { setMapMode('g1', t.dataset.mapMode); renderStoryTab(); return; }
+      const isNode = !!(t.classList && t.classList.contains('map-node'));
       let no = null;
       if (t.getAttribute('data-g1-no')) no = Number(t.getAttribute('data-g1-no'));
       else if (t.id === 'orig-g1-next' && t.dataset.g1Next) no = Number(t.dataset.g1Next);
-      if (no) openG1Episode(no);
+      if (!no) return;
+      if (isNode || (mapMode('g1') === 'map' && t.id === 'orig-g1-next')) { mapWalkThen(el, 'g1', no, function () { openG1Episode(no); }); return; }
+      openG1Episode(no);
     };
   }
 
@@ -2715,7 +2737,7 @@
     const stg = g34ByNo(no); if (!stg) return false;
     const C = Core(), E2 = E();
     if (!C || !E2) return false;
-    if (!g34Unlocked(no)) { toast('🔒 이전 전을 클리어하면 해금됩니다'); return false; }
+    if (!g34Unlocked(no) && !mapGM()) { toast('🔒 이전 전을 클리어하면 해금됩니다'); return false; }
     const cost = stg.stamina || 5;
     const st = Stamina.spend(cost);
     if (!st.ok) { toast('스태미나가 부족합니다 (필요 ⚡' + cost + ' — 현재 ' + st.cur + ')'); openStaminaModal(); return false; }
@@ -2845,12 +2867,14 @@
     const claimed = g34Claimed();
     const fr = G34_FINAL_REWARD;
     const frTxt = '💰 ' + fmt(fr.gold) + ' G · 💎 ' + fr.gems + ' · ' + fr.packs.map(function (p) { const pk = (MD.PACK_BY_ID && MD.PACK_BY_ID[p.id]) || {}; return (pk.short || p.id) + ' ×' + p.n; }).join(' · ');
-    let html = '<div class="orig-quest" id="orig-g34-list" data-view="g34" data-cleared="' + cleared + '" data-claimed="' + (claimed ? '1' : '0') + '">' +
+    const mapView = mapMode('g34') === 'map';   /* v106: 기본값 🗺️ 지도 */
+    let html = '<div class="orig-quest' + (mapView ? ' orig-mapview' : '') + '" id="orig-g34-list" data-view="g34" data-mode="' + (mapView ? 'map' : 'list') + '" data-cleared="' + cleared + '" data-claimed="' + (claimed ? '1' : '0') + '">' +
       '<header class="orig-q-head orig-q-subhead">' +
         '<button type="button" class="orig-q-back" data-qback="hub" aria-label="퀘스트 허브로">◀</button>' +
         '<div class="orig-q-head-txt"><div class="orig-q-eyebrow">EXPANSION CHALLENGE · G3 · G4</div><h1 class="orig-q-title">⚡ G3·G4 확장팩 챌린지</h1></div>' +
         hubStaminaHTML() +
       '</header>' +
+      mapToggleHTML('g34') +
       '<div class="orig-q-prog"><span>진행도 <b>' + cleared + '/6</b> 전</span><span class="orig-q-prog-bar"><i style="width:' + Math.round(cleared / 6 * 100) + '%"></i></span></div>';
     if (nextEp) {
       html += '<div class="orig-g34-next" id="orig-g34-next" data-g34-next="' + nextEp.no + '" role="button" tabindex="0">' +
@@ -2864,28 +2888,35 @@
       html += '<div class="orig-g34-final ready" id="orig-g34-final" data-claimed="0"><div class="orig-g34-final-txt"><span class="orig-g34-final-lb">🏆 6전 완주 보상</span><b>' + esc(frTxt) + '</b></div><button type="button" class="orig-g34-claimbtn" id="orig-g34-claim">🏆 받기 ▶</button></div>';
     } else if (cleared >= 6 && claimed) {
       html += '<div class="orig-g34-final done" id="orig-g34-final" data-claimed="1"><div class="orig-g34-final-txt"><span class="orig-g34-final-lb">🏆 6전 완주 보상</span><b>✔ 완주 보상 수령 완료</b></div></div>';
-    } else {
+    } else if (!mapView) {
       html += '<div class="orig-g34-final pending" id="orig-g34-final" data-claimed="0"><div class="orig-g34-final-txt"><span class="orig-g34-final-lb">🏆 6전 완주 보상</span><b>' + esc(frTxt) + '</b><span>남은 전 ' + (6 - cleared) + ' — 6전 전부 클리어 시 수령</span></div></div>';
     }
-    html += '<div class="orig-g34-ep-list">' + G34_STAGES.map(function (e) { return g34EpCardHTML(e, { isNext: nextEp && nextEp.no === e.no }); }).join('') + '</div>';
+    if (mapView) {
+      html += mapBoxHTML('g34');
+    } else {
+      html += '<div class="orig-g34-ep-list">' + G34_STAGES.map(function (e) { return g34EpCardHTML(e, { isNext: nextEp && nextEp.no === e.no }); }).join('') + '</div>';
+    }
     html += '<div class="orig-g34-note">⚡ <b>매복</b> — 맞은편 레인이 비어 있으면 소환한 턴 즉시 기습 공격 · ✨ <b>성광의 결계</b> 아군 1 회복 · ⚡ <b>폭풍의 해역</b> 모든 크리처 1 피해 · 🌑 <b>심연의 안개</b> 어둠·마법 주문 피해 +1 (모두 3턴 지속)</div>';
     html += '<div class="orig-q-foot">원작 「마비노기 듀얼」 G3 「천년전쟁」 · G4 「빛과 어둠의 경계」 확장팩 체험전 — 6전 · 완주 보상 3,000 G · 💎100 · ⚡ G3·G4 확장팩 확정 팩 ×1</div>';
     html += '</div>';
     el.innerHTML = html;
+    if (mapView) mapMount(el, 'g34');
     el.onclick = function (e) {
-      const t = e.target.closest ? e.target.closest('[data-qback],[data-qstamina],[data-g34-no],#orig-g34-next,#orig-g34-claim') : null;
+      const t = e.target.closest ? e.target.closest('[data-qback],[data-qstamina],[data-map-mode],[data-g34-no],#orig-g34-next,#orig-g34-claim') : null;
       if (!t) return;
       clickSfx();
       if (t.dataset.qstamina) { openStaminaModal(); return; }
       if (t.dataset.qback === 'hub') { questView = 'hub'; renderStoryTab(); return; }
+      if (t.dataset.mapMode) { setMapMode('g34', t.dataset.mapMode); renderStoryTab(); return; }
       if (t.id === 'orig-g34-claim') { claimG34AndShow(); return; }
+      const isNode = !!(t.classList && t.classList.contains('map-node'));
       let no = null;
       if (t.getAttribute('data-g34-no')) no = Number(t.getAttribute('data-g34-no'));
       else if (t.id === 'orig-g34-next' && t.dataset.g34Next) no = Number(t.dataset.g34Next);
-      if (no) {
-        if (!g34Unlocked(no)) { toast('🔒 이전 전을 클리어하면 해금됩니다'); return; }
-        startG34Battle(no);
-      }
+      if (!no) return;
+      if (isNode || (mapMode('g34') === 'map' && t.id === 'orig-g34-next')) { mapWalkThen(el, 'g34', no, function () { startG34Battle(no); }); return; }
+      if (!g34Unlocked(no) && !mapGM()) { toast('🔒 이전 전을 클리어하면 해금됩니다'); return; }
+      startG34Battle(no);
     };
   }
 
@@ -3054,6 +3085,392 @@
       const b = (e.target && e.target.closest) ? e.target.closest('[data-open-codex]') : null;
       if (!b) return;
       e.preventDefault(); clickSfx(); openCodex();
+    });
+  } catch (e) { }
+
+  /* ============================================================
+     v106: 🗺️ 에린 월드맵 + 캐릭터 이동 (G1 · G2 · G3·G4 확장팩)
+     ------------------------------------------------------------
+     · MAP_DEFS — 시리즈별 거점(노드)·지역 테이블(좌표는 지도 박스 기준 %).
+       추후 G5 · G6 는 MAP_DEFS.g5 / MAP_DEFS.g6 를 같은 형식으로 추가하면 지도·경로·이동 연출이 그대로 붙는다.
+     · 지도 ↔ 목록 1탭 토글(기본값 🗺️ 지도) — 저장: md_story_map_mode
+     · 노드 상태: cleared(✓ 금빛 + 완료된 길 황금 실선) · next(맥동 금빛 테두리 + 「현재」) · locked(🔒 흐림)
+       · GM(Core.isOwner) 은 전체 해금 표시
+     · 캐릭터 마커(hero-map-pin)가 SVG 경로를 따라 통통 뛰며 이동(약 450~700ms) + 발자국/먼지 반짝임
+     · 마지막 위치 저장: md_story_map_last_ep — 전투 승리 후 지도로 복귀하면 직전 클리어 노드 → 다음 화 노드로 자동으로 걸어간다
+     · prefers-reduced-motion: reduce → 애니메이션 없이 즉시 이동
+     ============================================================ */
+  const MAP_BG = 'assets/bg/erinn_world_map.webp';
+  const MAP_VERSION = 'erinn_world_map_v106';
+  const MAP_MODE_KEY = 'md_story_map_mode';
+  const MAP_LAST_KEY = 'md_story_map_last_ep';
+  const MAP_ASPECT = 1365 / 1024;   /* 세로형 월드맵 1024×1365 */
+  const MAP_BASE_Y = [12.5, 31.2, 49.9, 68.6, 87.3];   /* 5챕터 밴드(y%) — 간격 18.7% */
+  const MAP_WAVE = [0, -0.4, 1.3, 0.6];                /* 밴드 안 구불거림(dy% · 핀·라벨 겹침 방지 하한 -0.4 / 상한 1.3) */
+  const MAP_X_LR = [12, 37.5, 63, 88];                /* 왼→오 */
+  const MAP_X_RL = [88, 63, 37.5, 12];                /* 오→왼 (지그재그) */
+  const MAP_PIN_LIFT = 0;                             /* 핀 끝(아래 꼭짓점)이 노드 중심에 닿게 선다 */
+  const MAP_MOVE_MS = 560;                            /* 기본 보행 연출(450~700ms 범위) */
+  const MAP_DONE_LEN = {};
+  let mapWalking = false;
+  let mapRenderSeq = 0;
+
+  function buildEpMapNodes(startRight) {
+    const out = [];
+    for (let ch = 1; ch <= 5; ch++) {
+      const base = MAP_BASE_Y[ch - 1];
+      const rev = startRight ? (ch % 2 === 1) : (ch % 2 === 0);
+      const xs = rev ? MAP_X_RL : MAP_X_LR;
+      for (let ep = 1; ep <= 4; ep++) {
+        out.push({ no: (ch - 1) * 4 + ep, ch: ch, ep: ep, x: xs[ep - 1], y: base + MAP_WAVE[ep - 1] });
+      }
+    }
+    return out;
+  }
+  function epMapRegions(names, startRight) {
+    return names.map(function (r, i) {
+      const ch = i + 1;
+      const rev = startRight ? (ch % 2 === 1) : (ch % 2 === 0);
+      return { key: String(ch), ch: ch, icon: r[0], name: r[1], side: rev ? 'right' : 'left', y: Math.round((MAP_BASE_Y[i] - 11.2) * 10) / 10 };
+    });
+  }
+
+  const MAP_DEFS = {
+    g1: {
+      id: 'g1', series: 'ep', theme: 'g1', title: 'G1 파르카의 제왕', sub: '20화 · 5챕터',
+      regions: epMapRegions([
+        ['🌾', '티르코네일 초원'], ['🌲', '두갈드 숲 · 마녀의 오두막'], ['🐉', '용의 무덤 협곡'],
+        ['🏰', '머드 습지 · 고블린 요새'], ['✨', '파르카의 성지']
+      ], false),
+      nodes: buildEpMapNodes(false),
+      code: function (n) { return n.ch + '-' + n.ep; }
+    },
+    g2: {
+      id: 'g2', series: 'ep', theme: 'g2', title: 'G2 망각의 해안', sub: '20화 · 5챕터',
+      regions: epMapRegions([
+        ['🌫️', '안개 낀 해안선'], ['🗼', '잃어버린 등대'], ['🏛️', '침몰한 유적'],
+        ['🌊', '기억의 파도 해협'], ['👑', '망각의 왕좌']
+      ], true),
+      nodes: buildEpMapNodes(true),
+      code: function (n) { return n.ch + '-' + n.ep; }
+    },
+    g34: {
+      id: 'g34', series: 'stage', theme: 'g34', title: 'G3·G4 확장팩 챌린지', sub: '6전',
+      regions: [
+        { key: 'G3', ch: 'G3', icon: '⚡', name: '천년전쟁 — 매복 거점', side: 'left', y: 22.5 },
+        { key: 'G4', ch: 'G4', icon: '✨', name: '빛과 어둠의 경계 — 결계 거점', side: 'right', y: 58.5 }
+      ],
+      nodes: [
+        { no: 1, ch: 'G3', ep: 1, x: 20, y: 39 },
+        { no: 2, ch: 'G3', ep: 2, x: 50, y: 34 },
+        { no: 3, ch: 'G3', ep: 3, x: 80, y: 39 },
+        { no: 4, ch: 'G4', ep: 1, x: 80, y: 75 },
+        { no: 5, ch: 'G4', ep: 2, x: 50, y: 79 },
+        { no: 6, ch: 'G4', ep: 3, x: 20, y: 75 }
+      ],
+      code: function (n) { return String(n.no); }
+    }
+  };
+
+  function mapAllModes() { const v = Store().get(MAP_MODE_KEY, null); return (v && typeof v === 'object') ? v : {}; }
+  function mapMode(id) { return mapAllModes()[id] === 'list' ? 'list' : 'map'; }
+  function setMapMode(id, mode) { const o = mapAllModes(); o[id] = (mode === 'list') ? 'list' : 'map'; Store().set(MAP_MODE_KEY, o); }
+  function mapAllLast() { const v = Store().get(MAP_LAST_KEY, null); return (v && typeof v === 'object') ? v : {}; }
+  function mapLastGet(id) { const n = Number(mapAllLast()[id]); return n > 0 ? n : 0; }
+  function mapLastSet(id, no) { const o = mapAllLast(); o[id] = Number(no) || 0; Store().set(MAP_LAST_KEY, o); }
+  function mapGM() { try { return !!(Core() && Core().isOwner && Core().isOwner()); } catch (e) { return false; } }
+
+  function mapState(id) {
+    const gm = mapGM();
+    if (id === 'g2') {
+      return { gm: gm, cleared: g2Cleared(), isCleared: g2IsCleared, isUnlocked: function (no) { return gm || g2EpisodeUnlocked(no); }, next: g2Next(), open: g2SeriesUnlocked(), byNo: g2ByNo };
+    }
+    if (id === 'g34') {
+      return { gm: gm, cleared: g34Cleared(), isCleared: g34IsCleared, isUnlocked: function (no) { return gm || g34Unlocked(no); }, next: g34Next(), open: true, byNo: g34ByNo };
+    }
+    return { gm: gm, cleared: g1Cleared(), isCleared: g1IsCleared, isUnlocked: function (no) { return gm || g1Unlocked(no); }, next: g1Next(), open: true, byNo: g1ByNo };
+  }
+
+  function mapR(v) { return Math.round(v * 10) / 10; }
+  /* 부드러운 Catmull-Rom → 3차 베지어 SVG 경로 */
+  function mapPathD(pts) {
+    if (!pts || !pts.length) return '';
+    let d = 'M' + mapR(pts[0].x) + ' ' + mapR(pts[0].y);
+    if (pts.length === 1) return d;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+      d += ' C' + mapR(p1.x + (p2.x - p0.x) / 6) + ' ' + mapR(p1.y + (p2.y - p0.y) / 6)
+        + ' ' + mapR(p2.x - (p3.x - p1.x) / 6) + ' ' + mapR(p2.y - (p3.y - p1.y) / 6)
+        + ' ' + mapR(p2.x) + ' ' + mapR(p2.y);
+    }
+    return d;
+  }
+  function mapReducedMotion() { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
+  function mapPinSet(pin, x, y) { if (!pin) return; pin.style.left = mapR(x) + 'px'; pin.style.top = mapR(y) + 'px'; }
+  function mapNodeState(id, no) {
+    const st = mapState(id);
+    if (st.isCleared(no)) return 'cleared';
+    if (st.next && Number(st.next.no) === Number(no)) return 'next';
+    return st.isUnlocked(no) ? 'open' : 'locked';
+  }
+
+  /* 지도 ↔ 목록 1탭 토글 칩 (기본값 🗺️ 지도) */
+  function mapToggleHTML(id) {
+    const mode = mapMode(id);
+    return '<div class="orig-map-toggle" id="orig-' + id + '-toggle" data-map-toggle="' + id + '" role="group" aria-label="지도와 목록 전환">' +
+      '<button type="button" class="orig-map-tab' + (mode === 'map' ? ' active' : '') + '" data-map-mode="map" data-map-for="' + id + '" aria-pressed="' + (mode === 'map' ? 'true' : 'false') + '">🗺️ 지도</button>' +
+      '<button type="button" class="orig-map-tab' + (mode === 'list' ? ' active' : '') + '" data-map-mode="list" data-map-for="' + id + '" aria-pressed="' + (mode === 'list' ? 'true' : 'false') + '">📋 목록</button>' +
+    '</div>';
+  }
+
+  function mapBoxHTML(id) {
+    const def = MAP_DEFS[id]; if (!def) return '';
+    const st = mapState(id);
+    const nextNo = st.next ? Number(st.next.no) : 0;
+    const cleared = {}; st.cleared.forEach(function (n) { cleared[Number(n)] = true; });
+    const has = function (n) { return def.nodes.some(function (x) { return x.no === n; }); };
+    let target = (nextNo && has(nextNo)) ? nextNo : 0;
+    if (!target) { for (let i = def.nodes.length - 1; i >= 0; i--) { if (cleared[def.nodes[i].no]) { target = def.nodes[i].no; break; } } }
+    if (!target) target = def.nodes[0].no;
+    let last = mapLastGet(id);
+    if (!has(last) || !(cleared[last] || st.isUnlocked(last))) last = target;
+    let doneIdx = -1;
+    for (let i = 0; i < def.nodes.length; i++) { if (cleared[def.nodes[i].no]) doneIdx = i; }
+    let pinSrc = '';
+    try { pinSrc = Core().avatarUrl(); } catch (e) { pinSrc = MD.Art.url('assets/bg/portraits/hero_player.webp'); }
+    const regions = def.regions.map(function (r) {
+      const side = r.side === 'right' ? 'right:3%;' : 'left:3%;';
+      return '<div class="map-region" data-region="' + esc(r.key) + '" style="' + side + ' top:' + r.y + '%;">' +
+        '<span class="map-region-ico">' + esc(r.icon) + '</span>' +
+        (def.series === 'ep' ? ('<b>제' + r.ch + '장</b> ') : ('<b>' + esc(r.ch) + '</b> ')) + esc(r.name) + '</div>';
+    }).join('');
+    const nodes = def.nodes.map(function (n) {
+      const isCleared = !!cleared[n.no];
+      const unlocked = st.isUnlocked(n.no);
+      const isNext = !isCleared && nextNo === n.no;
+      const state = isCleared ? 'cleared' : (isNext ? 'next' : (unlocked ? 'open' : 'locked'));
+      const rec = st.byNo ? st.byNo(n.no) : null;
+      const nm = rec && rec.title ? rec.title : '';
+      const code = def.code(n);
+      const glyph = isCleared ? '✓' : (isNext ? '▶' : (unlocked ? '•' : '🔒'));
+      const label = isNext ? ('<b>' + esc(code) + '</b><em class="map-node-now">현재</em>') : ('<b>' + esc(code) + '</b>');
+      const attr = id === 'g1' ? (' data-g1-no="' + n.no + '"') : (id === 'g2' ? (' data-g2-no="' + n.no + '"') : (' data-g34-no="' + n.no + '"'));
+      const aria = code + ' ' + nm + ' — ' + (isCleared ? '클리어' : (isNext ? '현재 진행' : (unlocked ? '도전 가능' : '잠김')));
+      return '<button type="button" class="map-node ' + state + '" data-map-no="' + n.no + '" data-state="' + state + '"' + attr +
+        ' style="left:' + n.x + '%; top:' + n.y + '%;" title="' + esc(aria) + '" aria-label="' + esc(aria) + '">' +
+        '<span class="map-node-disc">' + glyph + '</span>' +
+        '<span class="map-node-lb">' + label + '</span></button>';
+    }).join('');
+    return '<section class="orig-map-box" id="orig-' + id + '-map" data-map="' + id + '" data-theme="' + esc(def.theme) + '" data-gm="' + (st.gm ? '1' : '0') +
+        '" data-cleared="' + st.cleared.length + '" data-next="' + nextNo + '" data-target="' + target + '" data-pin-at="' + last + '" data-done-idx="' + doneIdx + '" data-move-ms="' + MAP_MOVE_MS + '">' +
+      '<div class="orig-map-stage">' +
+        '<img class="orig-map-bg" src="' + MD.Art.url(MAP_BG) + '" data-art-path="' + esc(MAP_BG) + '" alt="에린 월드맵" draggable="false">' +
+        '<div class="orig-map-veil"></div>' +
+        regions +
+        '<svg class="orig-map-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>' +
+        nodes +
+        '<div class="hero-map-pin" id="orig-' + id + '-map-pin" data-at="' + last + '"><span class="hero-map-pin-bob"><img src="' + pinSrc + '" alt=""></span><i class="hero-map-pin-pt"></i></div>' +
+      '</div>' +
+      '<div class="orig-map-legend"><span class="ml ok">✓ 클리어</span><span class="ml now">▶ 현재</span><span class="ml lk">🔒 잠김</span>' +
+        '<span class="ml tip">' + (st.gm ? '👑 GM — 전체 해금' : '거점을 탭하면 캐릭터가 걸어갑니다') + '</span></div>' +
+    '</section>';
+  }
+
+  /* 실제 픽셀 좌표로 경로·노드·핀 배치 (지도 박스가 DOM 에 붙은 직후 호출) */
+  function mapHydrate(mapEl) {
+    if (!mapEl) return null;
+    const id = mapEl.getAttribute('data-map');
+    const def = MAP_DEFS[id]; if (!def) return null;
+    const stage = mapEl.querySelector('.orig-map-stage');
+    const svg = mapEl.querySelector('.orig-map-svg');
+    if (!stage || !svg) return null;
+    const w = Math.max(240, Math.round(stage.clientWidth || mapEl.clientWidth || 366));
+    const h = Math.round(w * MAP_ASPECT);
+    stage.style.height = h + 'px';
+    svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    const px = function (n) { return { x: w * n.x / 100, y: h * n.y / 100 }; };
+    const pts = def.nodes.map(px);
+    const fullD = mapPathD(pts);
+    const doneIdx = Number(mapEl.getAttribute('data-done-idx'));
+    const doneD = doneIdx >= 1 ? mapPathD(pts.slice(0, doneIdx + 1)) : '';
+    svg.innerHTML =
+      '<path class="map-path-outline" d="' + fullD + '"></path>' +
+      '<path class="map-path-base" d="' + fullD + '"></path>' +
+      (doneD ? ('<path class="map-path-done-glow" d="' + doneD + '"></path><path class="map-path-done" d="' + doneD + '"></path>') : '') +
+      '<path class="map-walk-path" d="" fill="none" stroke="none"></path>';
+    def.nodes.forEach(function (n, i) {
+      const b = mapEl.querySelector('.map-node[data-map-no="' + n.no + '"]');
+      if (b) { b.style.left = mapR(pts[i].x) + 'px'; b.style.top = mapR(pts[i].y) + 'px'; }
+    });
+    const pin = mapEl.querySelector('.hero-map-pin');
+    const pinAt = Number(mapEl.getAttribute('data-pin-at')) || def.nodes[0].no;
+    const si = def.nodes.findIndex(function (n) { return n.no === pinAt; });
+    const sp = px(def.nodes[si >= 0 ? si : 0]);
+    mapPinSet(pin, sp.x, sp.y - MAP_PIN_LIFT);
+    /* 완료된 길(황금 실선) 성장 애니메이션 — 새로 클리어한 구간만 이어서 그린다 */
+    const doneEl = svg.querySelector('.map-path-done');
+    if (doneEl && doneEl.getTotalLength) {
+      try {
+        const len = doneEl.getTotalLength() || 0;
+        const prev = MAP_DONE_LEN[id] || 0;
+        if (len > prev + 1 && !mapReducedMotion()) {
+          doneEl.style.transition = 'none';
+          doneEl.style.strokeDasharray = len + 'px';
+          doneEl.style.strokeDashoffset = (len - prev) + 'px';
+          void doneEl.getBBox();
+          requestAnimationFrame(function () {
+            doneEl.style.transition = 'stroke-dashoffset .62s ease-out';
+            doneEl.style.strokeDashoffset = '0px';
+          });
+          setTimeout(function () { try { doneEl.style.strokeDasharray = ''; doneEl.style.transition = ''; doneEl.style.strokeDashoffset = ''; } catch (e) { } }, 780);
+        }
+        MAP_DONE_LEN[id] = len;
+      } catch (e) { }
+    }
+    mapEl.setAttribute('data-stage-w', String(w));
+    mapEl.setAttribute('data-stage-h', String(h));
+    return { w: w, h: h };
+  }
+
+  function mapDust(mapEl, x, y, star) {
+    const stage = mapEl.querySelector('.orig-map-stage'); if (!stage) return;
+    const el = document.createElement('i');
+    el.className = 'map-dust' + (star ? ' star' : '');
+    el.style.left = mapR(x + (Math.random() * 8 - 4)) + 'px';
+    el.style.top = mapR(y + 6 + (Math.random() * 4 - 2)) + 'px';
+    stage.appendChild(el);
+    setTimeout(function () { try { if (el.parentNode) el.parentNode.removeChild(el); } catch (e) { } }, 640);
+  }
+
+  /* 캐릭터 마커를 SVG 경로를 따라 걷게 한다 — 통통 뛰는 보행 + 발자국/먼지 반짝임 */
+  function walkPin(mapEl, fromNo, toNo, opts) {
+    opts = opts || {};
+    return new Promise(function (resolve) {
+      const id = mapEl.getAttribute('data-map');
+      const def = MAP_DEFS[id];
+      const pin = mapEl.querySelector('.hero-map-pin');
+      const svg = mapEl.querySelector('.orig-map-svg');
+      if (!def || !pin || !svg) { resolve(false); return; }
+      const w = Number(mapEl.getAttribute('data-stage-w')) || Math.round(mapEl.clientWidth || 366);
+      const h = Number(mapEl.getAttribute('data-stage-h')) || Math.round(w * MAP_ASPECT);
+      const iFrom = def.nodes.findIndex(function (n) { return n.no === Number(fromNo); });
+      const iTo = def.nodes.findIndex(function (n) { return n.no === Number(toNo); });
+      if (iFrom < 0 || iTo < 0) { resolve(false); return; }
+      const px = function (n) { return { x: w * n.x / 100, y: h * n.y / 100 }; };
+      const dest = px(def.nodes[iTo]);
+      pin.setAttribute('data-at', String(toNo));
+      mapEl.setAttribute('data-pin-at', String(toNo));
+      if (iFrom === iTo || mapReducedMotion()) {
+        mapPinSet(pin, dest.x, dest.y - MAP_PIN_LIFT);
+        mapEl.setAttribute('data-walk-ms', '0');
+        resolve(iFrom !== iTo); return;
+      }
+      const a = Math.min(iFrom, iTo), b = Math.max(iFrom, iTo);
+      const pts = def.nodes.slice(a, b + 1).map(px);
+      if (iFrom > iTo) pts.reverse();
+      const walkEl = svg.querySelector('.map-walk-path');
+      if (!walkEl) { mapPinSet(pin, dest.x, dest.y - MAP_PIN_LIFT); resolve(true); return; }
+      walkEl.setAttribute('d', mapPathD(pts));
+      let total = 1, lenOk = true;
+      try { total = walkEl.getTotalLength() || 1; } catch (e) { lenOk = false; }
+      const dur = Math.round(Math.max(450, Math.min(700, 420 + total * 0.55)));
+      mapEl.setAttribute('data-walk-ms', String(dur));
+      const t0 = (window.performance && performance.now) ? performance.now() : Date.now();
+      let lastDust = -999, stepN = 0;
+      pin.classList.remove('landed'); pin.classList.add('walking');
+      mapEl.setAttribute('data-walking', 'to:' + toNo);
+      function finish() {
+        pin.classList.remove('walking');
+        pin.classList.add('landed');
+        setTimeout(function () { try { pin.classList.remove('landed'); } catch (e) { } }, 360);
+        mapEl.removeAttribute('data-walking');
+        mapPinSet(pin, dest.x, dest.y - MAP_PIN_LIFT);
+        resolve(true);
+      }
+      if (!lenOk) { finish(); return; }
+      function frame(now) {
+        const t = Math.min(1, Math.max(0, (now - t0) / dur));
+        const e = 0.5 - 0.5 * Math.cos(Math.PI * t);
+        let pt;
+        try { pt = walkEl.getPointAtLength(total * e); } catch (err) { finish(); return; }
+        mapPinSet(pin, pt.x, pt.y - MAP_PIN_LIFT);
+        if (now - lastDust >= 62) { lastDust = now; mapDust(mapEl, pt.x, pt.y, (stepN++ % 2) === 1); }
+        if (t < 1) requestAnimationFrame(frame); else finish();
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+
+  /* 지도 박스 마운트 — 픽셀 배치 + (전투 후 복귀 시) 직전 클리어 노드 → 새 다음 화 노드 자동 보행 */
+  function mapMount(el, id) {
+    const mapEl = el.querySelector('#orig-' + id + '-map');
+    if (!mapEl) return null;
+    mapHydrate(mapEl);
+    const token = ++mapRenderSeq;
+    const pinAt = Number(mapEl.getAttribute('data-pin-at')) || 0;
+    const target = Number(mapEl.getAttribute('data-target')) || 0;
+    const def = MAP_DEFS[id]; const st = mapState(id);
+    const iFrom = def.nodes.findIndex(function (n) { return n.no === pinAt; });
+    const iTo = def.nodes.findIndex(function (n) { return n.no === target; });
+    if (pinAt && target && pinAt !== target && iFrom >= 0 && iTo > iFrom && st.isCleared(pinAt) && st.isUnlocked(target)) {
+      mapEl.setAttribute('data-autowalk', 'pending');
+      setTimeout(function () {
+        if (token !== mapRenderSeq) return;
+        if (!mapEl.parentNode || !document.body.contains(mapEl)) return;
+        if (questView !== id || mapMode(id) !== 'map') return;
+        mapEl.setAttribute('data-autowalk', 'walking');
+        walkPin(mapEl, pinAt, target, { auto: true }).then(function () {
+          mapEl.setAttribute('data-autowalk', 'done');
+          mapEl.setAttribute('data-last', String(target));
+          mapLastSet(id, target);
+        });
+      }, 440);
+    }
+    return mapEl;
+  }
+
+  /* 거점 탭 → 해금 확인 → 경로 따라 걷기 → 도착 후 브리핑/출전 */
+  function mapWalkThen(el, id, no, cb) {
+    const mapEl = el.querySelector('#orig-' + id + '-map');
+    if (!mapEl) { if (cb) cb(); return; }
+    if (mapWalking) return;
+    const st = mapState(id);
+    if (!st.isUnlocked(no)) {
+      toast('🔒 ' + (id === 'g34' ? '이전 전을 클리어하면 해금됩니다' : '이전 화를 먼저 클리어해야 해금됩니다'));
+      return;
+    }
+    const from = Number(mapEl.getAttribute('data-pin-at')) || mapLastGet(id) || no;
+    mapWalking = true;
+    walkPin(mapEl, from, no).then(function () {
+      mapWalking = false;
+      mapLastSet(id, no);
+      mapEl.setAttribute('data-last', String(no));
+      try { if (typeof cb === 'function') cb(); } catch (e) { console.error('mapWalkThen', e); }
+    });
+  }
+
+  O.WorldMap = {
+    KEY_MODE: MAP_MODE_KEY, KEY_LAST: MAP_LAST_KEY, BG: MAP_BG, VERSION: MAP_VERSION, MOVE_MS: MAP_MOVE_MS, ASPECT: MAP_ASPECT, PIN_LIFT: MAP_PIN_LIFT,
+    DEFS: MAP_DEFS,
+    mode: mapMode, setMode: setMapMode, last: mapLastGet, setLast: mapLastSet, state: mapState, nodeState: mapNodeState,
+    pathD: mapPathD, hydrate: mapHydrate, mount: mapMount, walk: walkPin, reducedMotion: mapReducedMotion,
+    isGM: mapGM, toggleHTML: mapToggleHTML, boxHTML: mapBoxHTML
+  };
+
+  /* 화면 회전·리사이즈 시 지도 픽셀 좌표 재계산 */
+  try {
+    let mapResizeT = null;
+    window.addEventListener('resize', function () {
+      if (mapResizeT) clearTimeout(mapResizeT);
+      mapResizeT = setTimeout(function () {
+        try {
+          if (!MD.UI || MD.UI.current !== 'story') return;
+          if (!MAP_DEFS[questView] || mapMode(questView) !== 'map') return;
+          if (questView === 'g2' && !g2SeriesUnlocked()) return;
+          renderStoryTab();
+        } catch (e) { }
+      }, 220);
     });
   } catch (e) { }
 

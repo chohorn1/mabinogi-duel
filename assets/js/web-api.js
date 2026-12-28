@@ -780,15 +780,17 @@
     arena_runnerup: { id: 'arena_runnerup', label: '🥈 주간 아레나 준우승' },
     arena_bronze: { id: 'arena_bronze', label: '🥉 주간 아레나 동메달' }
   };
-  /* 주간 특별 보상 티어 (Option 1 종합 보상) — orig-arena.js · app.py 와 동일 규칙 */
+  /* 주간 특별 보상 티어 (Option 1 종합 보상) — orig-arena.js · app.py 와 동일 규칙 · v105 1~3위 한정 카드 + 보상 상향 */
   var ARENA_REWARDS = [
-    { tier: 'champion', rankLabel: '1위', tierName: '🥇 챔피언', titleId: 'arena_champion', gems: 50, gold: 5000,
+    { tier: 'champion', rankLabel: '1위', tierName: '🥇 챔피언', titleId: 'arena_champion', gems: 80, gold: 8000,
       items: { protect_charm: 3, artisan_hammer: 2, rate_scroll: 3 }, card: ARENA_CHAMPION_CARD, cardFallbackGems: 30,
-      summary: '🃏 한정 신화 카드 1장 · 🏆 칭호 · 💎 50 · 💰 5,000 G · 🛡️×3 🔨×2 📜×3' },
-    { tier: 'runnerup', rankLabel: '2위', tierName: '🥈 준우승', titleId: 'arena_runnerup', gems: 30, gold: 3000,
-      items: { protect_charm: 2, artisan_hammer: 1, rate_scroll: 2 }, summary: '🥈 칭호 · 💎 30 · 💰 3,000 G · 🛡️×2 🔨×1 📜×2' },
-    { tier: 'bronze', rankLabel: '3위', tierName: '🥉 동메달', titleId: 'arena_bronze', gems: 20, gold: 2000,
-      items: { protect_charm: 1, artisan_hammer: 1, rate_scroll: 1 }, summary: '🥉 칭호 · 💎 20 · 💰 2,000 G · 🛡️×1 🔨×1 📜×1' },
+      summary: '🃏 한정 신화 카드 1장 · 🏆 칭호 · 💎 80 · 💰 8,000 G · 🛡️×3 🔨×2 📜×3' },
+    { tier: 'runnerup', rankLabel: '2위', tierName: '🥈 준우승', titleId: 'arena_runnerup', gems: 50, gold: 5000,
+      items: { protect_charm: 3, artisan_hammer: 2, rate_scroll: 3 }, card: ARENA_CHAMPION_CARD, cardFallbackGems: 30,
+      summary: '🃏 한정 신화 카드 1장 · 🥈 칭호 · 💎 50 · 💰 5,000 G · 🛡️×3 🔨×2 📜×3' },
+    { tier: 'bronze', rankLabel: '3위', tierName: '🥉 동메달', titleId: 'arena_bronze', gems: 35, gold: 3500,
+      items: { protect_charm: 2, artisan_hammer: 1, rate_scroll: 2 }, card: ARENA_CHAMPION_CARD, cardFallbackGems: 30,
+      summary: '🃏 한정 신화 카드 1장 · 🥉 칭호 · 💎 35 · 💰 3,500 G · 🛡️×2 🔨×1 📜×2' },
     { tier: 'top10', rankLabel: '4~10위', tierName: '🏅 TOP 10', gems: 10, gold: 1000,
       items: { rate_scroll: 1 }, summary: '💎 10 · 💰 1,000 G · 📜×1' },
     { tier: 'top50', rankLabel: '11~50위', tierName: '🎖 TOP 50', gems: 5, gold: 500,

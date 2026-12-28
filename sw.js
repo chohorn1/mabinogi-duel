@@ -1,4 +1,4 @@
-/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v104)
+/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v105)
    · 페이지 이동(navigate)과 .html · .js · .css · .webmanifest: 네트워크 우선.
      fetch(req, { cache: 'no-cache' }) 로 서버에 재확인 → 성공 시 캐시 갱신, 오프라인 실패 시에만 캐시 폴백.
    · 이미지(.webp · .png · .jpg · .jpeg · .svg): 캐시 우선(빠른 로딩 · 용량 절약).
@@ -56,10 +56,11 @@
    · v102: ⏱️ 이용현황 접속 시간 실시간 반영(web-stats.js · index.html · app.py usage_heartbeat_v102) — visit 를 하루 1회 게이트(sessionStorage+localStorage day)로 묶던 것을 풀어 앱을 열 때마다 · 포그라운드 복귀(visibilitychange) · 화면 이탈(hidden/pagehide) · 보는 동안 2분 하트비트마다 UsageLogs updatedAt(최근 접속)을 갱신 — 카드 878장 유지 · 새 파일 0 · 미니 78파일(≤80) · CACHE 이름만 v102 로 올림(정책 변화 없음).
    · v103: 🃏 일일 50장 추가(878→928장 · data.js · assets/cards/*.webp 50장 · 미니 cards-art-q.js 54→104키 확장 · index.html · app.py) — 미사용 원작 잔여 7장(전부 어둠 주문: 무덤봉인·응축 폭파·무거운 제물·암령의 회전·영혼을 팔다·죽음의 숫자·몽유병) + 오리지널 43장(G10·M10·L10·D3·N10) · 신규 주문 19종 SPELL_CAT_MAP/SPELL_TYPE_MAP 등록 · MD.TAG_MAP.card_tags 50키(480→530) · 미니 30MB 총량 확보를 위해 cards-art-a/b/c 135장 480×320→420×280 경량 재압축(3840KB 절감) · 미니 78파일(≤80) · CACHE 이름만 v103 로 올림(정책 변화 없음).
    · v104: ⚔️ 「아레나 제왕」 레벨별 효과 제왕급 상향(data.js l_arena_champion · battle.js creatureRes/turnRes 실제 수치 표시 · index.html · app.py arena_champ_scaling_v104) — Lv.1 관통·부활 1·빛 +1 · Lv.2 방어 2·부활 2·빛 +1 · Lv.3 방어 3·부활 2·빛 +2 · +1 변종 Lv.4 외삽 14/4/33·빛 +3 · 카드 928장 유지 · 새 파일 0 · 미니 78파일(≤80) · CACHE 이름만 v104 로 올림(정책 변화 없음).
+   · v105: 🎁 주간 아레나 1~3위 한정 신화 카드 「아레나 제왕」 확대 + 1~3위 보상 상향(orig-arena.js WEEKLY_REWARDS/rewardForRank/보상 표·수령 문구 · web-api.js ARENA_REWARDS · dom.js 획득처 문구 · data.js 주석 · orig-ui.js 이벤트 슬라이드 · index.html · app.py arena_top3_reward_v105) — 1위 💎80·8,000 G, 2위 💎50·5,000 G·한정 카드 1장, 3위 💎35·3,500 G·한정 카드 1장(중복 시 💎+30) · 카드 928장 유지 · 새 파일 0 · 미니 78파일 유지
    · install: addAll 에 cache:'reload'(HTTP 캐시 우회) + skipWaiting() / activate: 구버전 mabinogi-duel-* 캐시 전부 삭제 + clients.claim()
    · /api/* 는 페이지 안의 web-api.js(fetch 가로채기)가 처리하므로 여기까지 오지 않는다.
    · 파일을 고쳐 다시 배포할 때는 아래 CACHE 이름의 버전을 올려 주세요. */
-const CACHE = 'mabinogi-duel-v104';
+const CACHE = 'mabinogi-duel-v105';
 const CACHE_PREFIX = 'mabinogi-duel-';
 const CORE = [
   './',

@@ -1,10 +1,13 @@
 /* ============================================================
    마비노기 듀얼: 에린 아레나 — v71 주간 서버 전체 랭킹 · 주간 특별 보상 (orig-arena.js · MD.Orig.Arena)
+   · v105 🎁 주간 아레나 1~3위 한정 신화 카드 「아레나 제왕」(l_arena_champion) 확대 + 1~3위 보상 상향 —
+     1위 💎80 · 8,000 G · 🛡️×3 🔨×2 📜×3 / 2위 💎50 · 5,000 G · 🛡️×3 🔨×2 📜×3 / 3위 💎35 · 3,500 G · 🛡️×2 🔨×1 📜×2,
+     1~3위 모두 l_arena_champion 1장(중복 보유 시 💎 +30 대체) · 4~10위·11~50위·참여 보상 유지
    · v100 🏆 아레나 연속 자동 전면 해제 — 뉴비·루키·베테랑·드래프트·PvP 아레나(고스트 AI) 5종 연속 자동 ·
      관리자(GM · Core.isOwner) 일일 횟수·스태미나 ∞ 무제한('👑 ∞ 무제한' 배지) · 패배해도 1.8초 후 자동 재도전
      (일반 유저는 잔여 횟수·스태미나·입장 골드가 부족하면 안전 정지 · 사람과의 PvP는 그대로 제외)
    · v49 원작 아레나 허브(뉴비·루키·베테랑·드래프트·PvP·특훈·클래식)
-   · v71 🏆 주간 전체 랭킹(매주 월 00:00 KST 시즌 · 전체 서버 공유) + 지난주 순위 특별 보상(1위 한정 신화 l_arena_champion · 칭호)
+   · v71 🏆 주간 전체 랭킹(매주 월 00:00 KST 시즌 · 전체 서버 공유) + 지난주 순위 특별 보상(1~3위 한정 신화 l_arena_champion · 칭호)
    ------------------------------------------------------------
    Phase 4 — 원작 「마비노기 듀얼」(2015) 아레나 리뉴얼:
      1) 원작 아레나 허브 (양피지 · 남색 · 금박 원작 UI 통일)
@@ -30,7 +33,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v104';
+  O.VERSION = 'v105';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -162,17 +165,17 @@
     arena_runnerup: { id: 'arena_runnerup', icon: '🥈', name: '주간 아레나 준우승', label: '🥈 주간 아레나 준우승', prio: 2, desc: '아레나 주간 서버 전체 랭킹 2위' },
     arena_bronze: { id: 'arena_bronze', icon: '🥉', name: '주간 아레나 동메달', label: '🥉 주간 아레나 동메달', prio: 1, desc: '아레나 주간 서버 전체 랭킹 3위' }
   };
-  /* 주간 특별 보상 티어 (Option 1 — 종합 보상) · 서버(web-api.js · app.py)와 동일 규칙 */
+  /* 주간 특별 보상 티어 (Option 1 — 종합 보상) · 서버(web-api.js · app.py)와 동일 규칙 · v105 1~3위 한정 카드 + 보상 상향 */
   const WEEKLY_REWARDS = [
-    { tier: 'champion', rank: '1위', icon: '🥇', name: '챔피언', titleId: 'arena_champion', gems: 50, gold: 5000,
+    { tier: 'champion', rank: '1위', icon: '🥇', name: '챔피언', titleId: 'arena_champion', gems: 80, gold: 8000,
       items: { protect_charm: 3, artisan_hammer: 2, rate_scroll: 3 }, card: CHAMPION_CARD, cardFallbackGems: 30,
-      summary: '🃏 한정 신화 카드 1장 · 🏆 칭호 · 💎 50 · 💰 5,000 G · 🛡️×3 🔨×2 📜×3' },
-    { tier: 'runnerup', rank: '2위', icon: '🥈', name: '준우승', titleId: 'arena_runnerup', gems: 30, gold: 3000,
-      items: { protect_charm: 2, artisan_hammer: 1, rate_scroll: 2 },
-      summary: '🥈 칭호 · 💎 30 · 💰 3,000 G · 🛡️×2 🔨×1 📜×2' },
-    { tier: 'bronze', rank: '3위', icon: '🥉', name: '동메달', titleId: 'arena_bronze', gems: 20, gold: 2000,
-      items: { protect_charm: 1, artisan_hammer: 1, rate_scroll: 1 },
-      summary: '🥉 칭호 · 💎 20 · 💰 2,000 G · 🛡️×1 🔨×1 📜×1' },
+      summary: '🃏 한정 신화 카드 1장 · 🏆 칭호 · 💎 80 · 💰 8,000 G · 🛡️×3 🔨×2 📜×3' },
+    { tier: 'runnerup', rank: '2위', icon: '🥈', name: '준우승', titleId: 'arena_runnerup', gems: 50, gold: 5000,
+      items: { protect_charm: 3, artisan_hammer: 2, rate_scroll: 3 }, card: CHAMPION_CARD, cardFallbackGems: 30,
+      summary: '🃏 한정 신화 카드 1장 · 🥈 칭호 · 💎 50 · 💰 5,000 G · 🛡️×3 🔨×2 📜×3' },
+    { tier: 'bronze', rank: '3위', icon: '🥉', name: '동메달', titleId: 'arena_bronze', gems: 35, gold: 3500,
+      items: { protect_charm: 2, artisan_hammer: 1, rate_scroll: 2 }, card: CHAMPION_CARD, cardFallbackGems: 30,
+      summary: '🃏 한정 신화 카드 1장 · 🥉 칭호 · 💎 35 · 💰 3,500 G · 🛡️×2 🔨×1 📜×2' },
     { tier: 'top10', rank: '4~10위', icon: '🏅', name: 'TOP 10', gems: 10, gold: 1000,
       items: { rate_scroll: 1 }, summary: '💎 10 · 💰 1,000 G · 📜×1' },
     { tier: 'top50', rank: '11~50위', icon: '🎖', name: 'TOP 50', gems: 5, gold: 500,
@@ -498,7 +501,7 @@
       if (!reward.titleId) reward.titleId = tid;
       if (!reward.titleLabel) reward.titleLabel = TITLE_DEFS[tid].label;
     }
-    if (reward.tier === 'champion' && !reward.card) { reward.card = CHAMPION_CARD; reward.cardFallbackGems = 30; }
+    if ((reward.tier === 'champion' || reward.tier === 'runnerup' || reward.tier === 'bronze') && !reward.card) { reward.card = CHAMPION_CARD; reward.cardFallbackGems = 30; }
     return out;
   }
 
@@ -627,13 +630,13 @@
       return '<div class="ow-rw t-' + d.tier + '" data-tier="' + d.tier + '" data-gems="' + d.gems + '" data-gold="' + d.gold + '">' +
         '<span class="ow-rw-rank">' + d.icon + ' <b>' + esc(d.rank) + '</b></span>' +
         '<span class="ow-rw-body">' +
-          (card ? '<span class="ow-rw-card"><img src="' + MD.Art.cardUrl(d.card) + '" alt="' + esc(card.name) + '" data-art-path="' + esc(card.art || ('assets/cards/' + d.card + '.webp')) + '"><span class="ow-rw-card-txt"><b>🃏 ' + esc(card.name) + '</b><small>주간 1위 한정 신화 카드 1장 · 이미 보유 시 💎 +' + d.cardFallbackGems + ' 대체</small></span></span>' : '') +
+          (card ? '<span class="ow-rw-card"><img src="' + MD.Art.cardUrl(d.card) + '" alt="' + esc(card.name) + '" data-art-path="' + esc(card.art || ('assets/cards/' + d.card + '.webp')) + '"><span class="ow-rw-card-txt"><b>🃏 ' + esc(card.name) + '</b><small>주간 1~3위 한정 신화 카드 1장 · 이미 보유 시 💎 +' + d.cardFallbackGems + ' 대체</small></span></span>' : '') +
           (td ? '<span class="ow-rw-title">' + esc(td.label) + ' 칭호</span>' : '') +
           '<span class="ow-rw-chips">' + rewardChipsHTML({ gems: d.gems, gold: d.gold, items: d.items }) + '</span>' +
         '</span></div>';
     }).join('');
     return '<details class="orig-q-more ow-rewards" id="orig-weekly-rewards">' +
-      '<summary><span class="oqm-tag">보상</span><span class="oqm-txt">🎁 주간 보상 표 — 1위 ~ 참여 보상</span><span class="oqm-sub">매주 갱신</span></summary>' +
+      '<summary><span class="oqm-tag">보상</span><span class="oqm-txt">🎁 주간 보상 표 — 1~3위 한정 카드 · 1위 ~ 참여 보상</span><span class="oqm-sub">매주 갱신</span></summary>' +
       '<div class="ow-rw-list">' + rows + '</div>' +
       '</details>';
   }
@@ -654,14 +657,14 @@
     const card = rw.card && MD.CARD[rw.card] ? MD.CARD[rw.card] : null;
     const td = rw.titleId ? TITLE_DEFS[rw.titleId] : null;
     const chips = rewardChipsHTML({ gems: grant.gems, gold: grant.gold, items: grant.items });
-    const cardHtml = (grant.card || grant.cardReplaced) && card ? '<div class="ow-cm-card got"><img src="' + MD.Art.cardUrl(rw.card) + '" alt="' + esc(card.name) + '" data-art-path="' + esc(card.art || ('assets/cards/' + rw.card + '.webp')) + '"><span class="ow-cm-card-txt"><b>🃏 ' + esc(card.name) + '</b><small>' + (grant.cardReplaced ? ('이미 보유 중 → 💎 +' + grant.cardFallbackGems + ' 대체 지급') : '주간 1위 한정 신화 카드 획득!') + '</small></span></div>' : '';
+    const cardHtml = (grant.card || grant.cardReplaced) && card ? '<div class="ow-cm-card got"><img src="' + MD.Art.cardUrl(rw.card) + '" alt="' + esc(card.name) + '" data-art-path="' + esc(card.art || ('assets/cards/' + rw.card + '.webp')) + '"><span class="ow-cm-card-txt"><b>🃏 ' + esc(card.name) + '</b><small>' + (grant.cardReplaced ? ('이미 보유 중 → 💎 +' + grant.cardFallbackGems + ' 대체 지급') : '주간 상위권(1~3위) 한정 신화 카드 획득!') + '</small></span></div>' : '';
     const html = '<h3>🏆 보상 수령 완료!</h3>' +
       '<div class="ow-claim-modal-body">' +
         '<div class="ow-cm-rank">지난주(' + esc(res.weekId) + ') · ' + esc((rw.tierName || res.tierName || '')) + ' <b>' + res.rank + '위</b> <span>/ ' + fmt(res.total || 0) + '명</span></div>' +
         cardHtml +
         (td ? '<div class="ow-cm-title">' + esc(td.label) + ' <small>칭호 획득!</small></div>' : '') +
         '<div class="ow-cm-chips">' + (chips || '<span class="ow-chip item">보상 지급 완료</span>') + '</div>' +
-        '<div class="ow-cm-note">보상은 이 기기의 저장소에 즉시 반영되었습니다. 다음 주에도 1위를 노려 보세요!</div>' +
+        '<div class="ow-cm-note">보상은 이 기기의 저장소에 즉시 반영되었습니다. 다음 주에도 1~3위를 노려 보세요!</div>' +
         '<div class="ow-cm-btns"><button type="button" class="btn lg" id="ow-claim-ok">확인</button></div>' +
       '</div>';
     UI().modal(html, { cls: 'arena-claim-modal', onMount: function (m) { const b = m.querySelector('#ow-claim-ok'); if (b) b.onclick = function () { clickSfx(); UI().closeModal(); }; } });
@@ -731,7 +734,7 @@
 
     const boardHtml = (d.entries && d.entries.length)
       ? d.entries.map(function (e) { return boardRowHTML(e, myUid); }).join('')
-      : '<div class="ow-empty">아직 이번 주 기록이 없습니다.<br>첫 번째 도전자가 되어 전체 서버 랭킹 1위를 노려 보세요!</div>';
+      : '<div class="ow-empty">아직 이번 주 기록이 없습니다.<br>첫 번째 도전자가 되어 전체 서버 랭킹 1~3위를 노려 보세요!</div>';
 
     el.innerHTML =
       '<div class="orig-arena orig-arena-weekly" id="orig-arena-weekly" data-view="weekly" data-week="' + esc(cur) + '" data-prev="' + esc(prev) + '" data-conn="' + conn.k + '">' +

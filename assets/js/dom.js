@@ -117,7 +117,7 @@
     if (def && def.storyOnly) el.classList.add('story-only');
     if (def && def.forgeOnly) el.classList.add('forge-only-card');
     if (def && def.eventOnly) el.classList.add(def.id === 'l_newyear_dawn' ? 'newyear-event-card' : 'xmas-event-card');   /* v66: 🎄 2026 크리스마스 이벤트 한정 · v77: 🌅 2027 신년 이벤트 한정 */
-    if (def && def.arenaOnly) el.classList.add('arena-only-card');   /* v71: 🏆 아레나 주간 랭킹 1위 한정 */
+    if (def && def.arenaOnly) el.classList.add('arena-only-card');   /* v71/v105: 🏆 아레나 주간 랭킹 1~3위 한정 */
     if (def && def.endgameOnly) el.classList.add('endgame-only-card');   /* v93: 🏆 내 덱 도전 4종 모드 전용 */
     if (vtag) { el.classList.add('has-variant', 'v-' + (vKind || 'attr')); el.dataset.variant = vtag; }
     if (isMasked) { el.classList.add('card-hidden-mask'); el.dataset.hiddenMask = '1'; }
@@ -378,10 +378,10 @@
       `<b class="dex-main">획득처: 🎄 2026 크리스마스 이벤트 — 로비 이벤트 배너에서 1장 확정 지급</b>` +
       `<span class="dex-note">팩 뽑기 · 카드 조합소 · 아레나 드래프트 · 거래소 · 일일 미션 보상 등에서는 등장하지 않는 이벤트 한정 카드입니다. 도감 · 덱 편성 · 전투 · 변종(+1/-1/속성) 조회는 정상 동작합니다.</span>` +
       `</div>` : '';
-    /* v71: 🏆 아레나 주간 서버 전체 랭킹 1위 한정 — 획득처 안내 */
+    /* v71/v105: 🏆 아레나 주간 서버 전체 랭킹 1~3위 한정 — 획득처 안내 */
     const arenaExclBox = def.arenaOnly ? `<div class="detail-excl-box arena-excl-box">` +
       `<span class="arena-only-badge">🏆 아레나 한정</span>` +
-      `<b class="dex-main">획득처: 🏆 주간 아레나 서버 전체 랭킹 1위 보상 — 지난주 보상 수령 시 1장 확정 지급</b>` +
+      `<b class="dex-main">획득처: 🏆 주간 아레나 서버 전체 랭킹 1~3위 보상 — 지난주 보상 수령 시 1장 확정 지급</b>` +
       `<span class="dex-note">팩 뽑기 · 카드 조합소 · 렌탈 랜덤덱 · 아레나 드래프트 · 거래소 · 일일 미션 보상 등에서는 등장하지 않는 아레나 한정 카드입니다. 이미 보유 중이면 보석 <b>+30</b>으로 대체 지급됩니다.</span>` +
       `</div>` : '';
     /* v93: 🏆 내 덱 도전 4종 모드 전용 — 획득처 안내 */

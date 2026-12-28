@@ -19,7 +19,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v104';
+  O.VERSION = 'v105';
 
   /* ---------------- v47: 원작 요일 효과 옵션 토글 (기본 OFF · 스토리/PvP 제외) ---------------- */
   O.DAY_KEY = 'md_orig_dayeffect';
@@ -252,7 +252,7 @@
         row('market', IC.market, '거래소', '') +
         row('craft', IC.craft, '카드 조합소', '✦ ' + fmt(w.starlight)) +
       '</div>' +
-      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v104<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
+      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v105<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
   };
 
   function handleSheetAction(act) {
@@ -331,7 +331,7 @@
      · 로비 첫 진입(페이지당 1회)에 자동 표시 — localStorage 'md_event_notice_hide_date'
        가 오늘(KST YYYY-MM-DD)과 같으면 표시하지 않는다.
      · 3장 슬라이드: 터치/드래그 스와이프 + 좌우 화살표 + 하단 점 표시
-       ① 주간 아레나(현재 KST ISO 주 · 시즌 종료까지 실시간 카운트다운 · 1위 보상)
+       ① 주간 아레나(현재 KST ISO 주 · 시즌 종료까지 실시간 카운트다운 · 1~3위 한정 신화 카드 · 1~3위 보상 상향)
        ② 2026 크리스마스 「성탄의 약속」 ③ 2027 신년 「새해의 여명」
      · 오늘 하루 보지 않기 → md_event_notice_hide_date 저장 후 닫힘 · ✕ 닫기(오늘 숨김 아님)
      · 로비 공지 티커의 '📢 이벤트' 버튼으로 언제든 다시 열 수 있다.
@@ -423,9 +423,9 @@
                   '<span class="on-count" id="orig-notice-countdown">시즌 종료까지 ' + esc(wk.cd) + '</span>' +
                 '</div>' +
                 '<ul class="on-rewards">' +
-                  '<li><b>🥇 1위 한정 신화 「아레나 제왕」</b> 1장 확정</li>' +
-                  '<li><b>🏆 칭호</b> 「주간 아레나 제왕」</li>' +
-                  '<li><b>💎 50 · 💰 5,000 G</b> · 아이템 3종 🛡️×3 🔨×2 📜×3</li>' +
+                  '<li><b>🥇~🥉 1~3위 한정 신화 「아레나 제왕」</b> 1장 확정</li>' +
+                  '<li><b>🏆 칭호</b> 1위 「주간 아레나 제왕」 · 2위 준우승 · 3위 동메달</li>' +
+                  '<li><b>💎 35~80 · 💰 3,500~8,000 G</b> · 아이템 🛡️ 🔨 📜 (1~3위 차등)</li>' +
                 '</ul>' +
                 '<button type="button" class="on-cta arena" id="orig-notice-arena-go">아레나 바로 가기 ▶</button>' +
               '</div>' +

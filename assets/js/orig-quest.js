@@ -9,6 +9,7 @@
      3-C) ⚡ G3·G4 확장팩 챌린지 6전 (v82) — 매복 · 필드 결계 체험전 · 완주 보상 3,000G · 💎100 · G34 확정 팩 ×1 (md_g34_claimed)
      3-D) 🏜️ G5 「마법의 사막」 10화 (v107 · 5챕터 × 2화) — G2/G3·G4 완주 해금 · 완주 보상 5,000G · 💎200 · 프리미엄 팩 (md_g5_claimed)
      3-E) 🖤 G6 「칠흑의 제국」 10화 (v107 · 5챕터 × 2화) — G5 완주 해금 · 완주 보상 7,000G · 💎300 · 프리미엄 팩 (md_g6_claimed)
+     3-F) ⚡ G3·G4 허브 카드 풀배경 스토리 카드 통일 (v108) — G1·G2·G5·G6 와 동일한 .orig-q-g1 + .orig-q-g34x 구조 (동작·잠김·클리어 카운트·GM 해금·월드맵 100% 보존)
      4) 랜덤 드래프트 챌린지 — 4×3 = 12장 보드 · 줄 고정(LOCK) · 무료 리롤 3회 · 100G 추가 리롤
         · 3속성 초과 시 속성 제외 · 초급/중급/상급 연전 (스태미나 5/10/20 · 보석 1/2/4)
      5) 오늘의 미션 — 오늘의 요일 효과 자동 적용 · KST 날짜 시드 테마 NPC 연전
@@ -20,7 +21,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v107';
+  O.VERSION = 'v108';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -2124,13 +2125,13 @@
     const g2Hero = g2HeroCard ? MD.Art.cardUrl('m_merfolk_sise') : MD.Art.url('assets/bg/bg_lobby.webp');
     const g2HeroPath = g2HeroCard ? (g2HeroCard.art || 'assets/cards/m_merfolk_sise.webp') : 'assets/bg/bg_lobby.webp';
     const g2Sub = !g2Open ? ('20화 · 5챕터 · 🔒 G1 완주 해금 (' + clearedG1 + '/20)') : ('20화 · 5챕터 · ' + clearedG2 + '/20 클리어' + (nextEp2 ? (' · 다음: ' + nextEp2.chapter + '-' + nextEp2.ep + ' ' + nextEp2.title) : ' · 🏆 전 화 클리어!'));
-    /* v82: ⚡ G3·G4 확장팩 챌린지 (6전) — 허브 슬림 카드 */
+    /* v82 · v108: ⚡ G3·G4 확장팩 챌린지 (6전) — 허브 풀배경 스토리 카드 (G1·G2·G5·G6 와 동일 구조) */
     const clearedG34 = g34Cleared().filter(function (n) { return !!g34ByNo(n); }).length;
     const nextEp34 = g34Next();
     const g34ArtCard = (MD.CARD && MD.CARD['l_radiant_ward_knight']) ? MD.CARD['l_radiant_ward_knight'] : null;
     const g34Hero = g34ArtCard ? MD.Art.cardUrl('l_radiant_ward_knight') : MD.Art.url('assets/cards/l_radiant_ward_knight.webp');
     const g34HeroPath = g34ArtCard ? (g34ArtCard.art || 'assets/cards/l_radiant_ward_knight.webp') : 'assets/cards/l_radiant_ward_knight.webp';
-    const g34Sub = clearedG34 + '/6 클리어' + (nextEp34 ? (' · 다음: ' + nextEp34.title) : ' · 🏆 6전 완주!');
+    const g34Sub = '6전 · 매복 · 결계 · ' + clearedG34 + '/6 클리어' + (nextEp34 ? (' · 다음: ' + nextEp34.title) : ' · 🏆 6전 완주!');
     /* v107: 🏜️ G5 「마법의 사막」 · 🖤 G6 「칠흑의 제국」 — 허브 스토리 카드 요약 */
     const g5Open = g5SeriesUnlocked();
     const clearedG5 = g5Cleared().length;
@@ -2243,15 +2244,16 @@
           '<span class="orig-q-go">' + (g2Open ? '입장 ▶' : '🔒 잠김') + '</span>' +
         '</button>' +
 
-        /* v82: ⚡ G3·G4 확장팩 챌린지 슬림 카드 (G1·G2 아래) */
-        '<button type="button" class="orig-q-card orig-q-g34" id="orig-hub-g34" data-go="g34" data-cleared="' + clearedG34 + '">' +
-          '<span class="orig-q-g34-badge">⚡<br>G3·G4</span>' +
-          '<span class="orig-q-g34-body">' +
-            '<span class="orig-q-tag">⚡ 확장팩 챌린지 · 6전</span>' +
-            '<span class="orig-q-g34-title">G3·G4 확장팩 챌린지</span>' +
-            '<span class="orig-q-g34-sub">' + esc(g34Sub) + '</span>' +
+        /* v108: ⚡ G3·G4 확장팩 챌린지 — G1·G2·G5·G6 와 동일한 풀배경 스토리 카드 (.orig-q-g1 + .orig-q-g34x) */
+        '<button type="button" class="orig-q-card orig-q-g1 orig-q-g34x" id="orig-hub-g34" data-go="g34" data-cleared="' + clearedG34 + '">' +
+          '<img class="orig-q-g1-art" src="' + g34Hero + '" data-art-path="' + esc(g34HeroPath) + '" alt="">' +
+          '<span class="orig-q-g1-shade"></span>' +
+          '<span class="orig-q-g1-body">' +
+            '<span class="orig-q-tag">⚡ 확장팩 챌린지</span>' +
+            '<span class="orig-q-g1-g">G3·G4</span>' +
+            '<span class="orig-q-g1-title">천년전쟁 · 빛과 어둠</span>' +
+            '<span class="orig-q-g1-sub">' + esc(g34Sub) + '</span>' +
           '</span>' +
-          '<img class="orig-q-g34-art" src="' + g34Hero + '" data-art-path="' + esc(g34HeroPath) + '" alt="">' +
           '<span class="orig-q-go">입장 ▶</span>' +
         '</button>' +
 

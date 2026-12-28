@@ -3645,3 +3645,21 @@ button.orig-stamina:active{transform:translateY(1px);}
   .orig-g5-ep-thumb, .orig-g6-ep-thumb{width:54px; height:54px;}
   .orig-g5-final-txt b, .orig-g6-final-txt b{font-size:13px;}
 }
+
+/* ============================================================
+   v108 ⚡ 퀘스트 허브 G3·G4 확장팩 챌린지 카드 — G1·G2·G5·G6 와 동일한 풀배경 스토리 카드 디자인 통일 (.orig-q-g1 + .orig-q-g34x)
+   · 크기 · 높이(148px) · 여백 · 타이포 계층 · 풀배경 일러스트 + 어두운 그라데이션 · 오른쪽 입장 ▶ 필 버튼 100% 동일
+   · 천년전쟁 · 빛과 어둠 테마: 시안(#9fe6ff) + 골드(#ffe08a) 그라데이션 타이포 · 테두리 청람빛 발광
+   · 기존 동작(진입 · 잠김 · 클리어 카운트 N/6 · GM 전체 해금 · 월드맵 연동)은 orig-quest.js 그대로 보존
+   ============================================================ */
+.orig-q-g34x{border-color:rgba(150,205,255,.92); background:#0f1c2e;}
+.orig-q-g34x .orig-q-g1-art{object-position:center 22%; filter:saturate(1.06) brightness(.84);}
+.orig-q-g34x .orig-q-g1-shade{background:linear-gradient(90deg, rgba(7,18,32,.96) 0%, rgba(7,18,32,.64) 52%, rgba(7,18,32,.12) 100%), linear-gradient(180deg, rgba(0,0,0,.05) 0%, rgba(3,9,18,.82) 100%);}
+.orig-q-g34x .orig-q-tag{color:#9fe6ff;}
+.orig-q-g34x .orig-q-g1-g{color:#ffe7a0; text-shadow:0 2px 0 #0c2236, 0 0 14px rgba(150,220,255,.55);}
+@supports ((-webkit-background-clip:text) or (background-clip:text)){
+  .orig-q-g34x .orig-q-g1-g{background:linear-gradient(180deg,#fff4c8 0%,#ffe08a 36%,#9fe6ff 100%); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; text-shadow:none; filter:drop-shadow(0 2px 0 #0c2236) drop-shadow(0 0 10px rgba(150,220,255,.45));}
+}
+.orig-q-g34x .orig-q-go{background:linear-gradient(180deg,#eafaff,#9fe6ff 42%,#3a9cc4); border-color:#1a5670; color:#04202c; box-shadow:0 2px 0 #0c3448;}
+.orig-q-g34x.locked{filter:grayscale(.55) brightness(.78);}
+.orig-q-g34x.locked .orig-q-go{background:linear-gradient(180deg,#cfd6e0,#98a4b5 42%,#5c6779); border-color:#3c4656; color:#1a2130; box-shadow:0 2px 0 #2a3342;}

@@ -33,7 +33,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v109';
+  O.VERSION = 'v110';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;

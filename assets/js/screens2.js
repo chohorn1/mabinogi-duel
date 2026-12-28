@@ -1054,13 +1054,13 @@
     const bCost = MD.VARIANT_SHOP.booster.gold;
     return `<div class="glass variant-shop-box" id="variant-shop-section">
       <div class="vsb-head"><b>🧬 변종 상점</b><span>보유 변종 ${ownedN}장 · 원작 변종 (+1 / -1 / 속성)</span></div>
-      <div class="vsb-rule">원작 변종 룰 — 덱에 넣은 변종 1장당 <b>시작 HP -1</b> · <b>레벨업 HP 회복 -2%p</b>(기본 +25%, 최소 +10%). <b>-1 변종</b>: 영웅 레벨 -1 능력치(영웅 Lv.1 발동 불가) · <b>+1 변종</b>: 영웅 레벨 +1 능력치(Lv.3→Lv.4는 능력치·효과·비용 강화), 발동 시 영웅 EXP -1(영웅 Lv.3 만렙은 EXP 면제) · <b>속성 변종</b>: 발동 속성만 변경.</div>
+      <div class="vsb-rule">원작 변종 룰 — 덱에 넣은 변종 1장당 <b>시작 HP -1</b> · <b>레벨업 HP 회복 -2%p</b>(기본 +25%, 최소 +10%). <b>-1 변종</b>: 영웅 레벨 -1 능력치(영웅 Lv.1 발동 불가) · <b>+1 변종</b>: 영웅 레벨 +1 능력치(Lv.3→Lv.4는 능력치·효과·비용 강화), 발동 시 영웅 EXP -1(영웅 Lv.3 만렙은 EXP 면제) · <b>속성 변종</b>: 기본 카드 1장을 소모해 다른 속성으로 변환(같은 카드가 남지 않음 · 능력치·효과 유지).</div>
       <div class="vsb-grid">${cards}</div>
       <div class="vsb-booster">
         <div class="vsb-b-info"><b>🎲 변종 부스터</b><span>보유 카드 1종의 변종(+1 / -1 / 다른 속성)을 무작위로 1장 획득 · 이미 보유한 변종은 제외</span></div>
         <button type="button" class="btn sm${gold >= bCost ? '' : ' dis'}" id="variant-booster-btn"${gold >= bCost ? '' : ' disabled'}>💰 ${fmt(bCost)} G · 뽑기</button>
       </div>
-      <div class="vsb-note">🧬 대표 변종 3종(고블린 십인장 +1 · 사냥 빛 속성 · 사냥개 -1)은 첫 부팅 때 무료 지급됩니다. 도감·덱의 카드 상세 모달에서도 보유 카드의 변종을 💰 골드로 직접 제작할 수 있습니다.</div>
+      <div class="vsb-note">🧬 대표 변종 3종(고블린 십인장 +1 · 사냥 빛 속성 · 사냥개 -1)은 첫 부팅 때 무료 지급됩니다. 도감·덱의 카드 상세 모달에서도 보유 카드의 변종을 💰 골드로 직접 제작할 수 있습니다. 🔄 <b>속성 변종</b>은 구매 시에도 기본 카드 1장을 소모해 변환되며, 덱에 들어 있던 카드라면 새 변종으로 자동 교체됩니다.</div>
     </div>`;
   };
   S.buyVariantUI = function (vid) {
@@ -1074,7 +1074,11 @@
       return r;
     }
     try { if (AU && AU.reveal) AU.reveal('rare'); } catch (e) { }
-    UI.toast('🧬 「' + (MD.CARD[r.vid] || {}).name + '」 ' + MD.variantTagText(sp.tag) + ' 변종 획득! (💰 ' + fmt(r.cost) + ' G)', 2800);
+    if (MD.variantKind(sp.tag) === 'attr') {
+      UI.toast('🔄 속성 변환 완료! 기본 카드 1장이 ' + MD.variantTagText(sp.tag) + ' 변종으로 바뀌었습니다' + (r.replacedDecks ? ' (덱 ' + r.replacedDecks + '곳 자동 교체)' : ''), 2800);
+    } else {
+      UI.toast('🧬 「' + (MD.CARD[r.vid] || {}).name + '」 ' + MD.variantTagText(sp.tag) + ' 변종 획득! (💰 ' + fmt(r.cost) + ' G)', 2800);
+    }
     S.renderShop();
     return r;
   };
@@ -2175,7 +2179,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v109' : 'app v109'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v110' : 'app v110'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */

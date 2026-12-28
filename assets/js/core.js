@@ -610,6 +610,7 @@
      · 변종 카드 키: '<기본ID>#<태그>' (태그: '+1' | '-1' | 'G' | 'M' | 'L' | 'D' | 'N')
      · 대표 변종 3종(MD.VARIANT_STARTERS)은 첫 부팅 때 1회 무료 지급(md_variants_init_v63 플래그).
      · 변종 제작: Core.createVariant(baseId, tag) — 보유 기본 카드 필요 · 골드 소모(상점 가격 MD.VARIANT_SHOP)
+     · v110: 🔄 속성 변종(#G/#M/#L/#D/#N)은 기본 카드 1장을 소모해 변환 — 변환 후 기본 카드가 0장이 되면 덱 슬롯의 기본 카드를 새 변종으로 자동 교체
      · 변종 부스터: Core.buyVariantBooster() — 보유 카드 1종의 미보유 변종 1장을 무작위 획득(MD.VARIANT_SHOP.booster.gold) */
   Core.VARIANT_INIT_KEY = 'md_variants_init_v63';
   Core.loadVariants = function () {
@@ -662,11 +663,41 @@
     const vid = MD.variantId(baseId, tag);
     if (Core.hasVariant(vid)) return { ok: false, error: 'owned', vid: vid };
     if (!Core.hasCard(baseId)) return { ok: false, error: 'no_base', baseId: baseId };
+    const kind = MD.variantKind(tag);
     const cost = opts.free ? 0 : Core.variantCreateCost(tag);
     if (cost && (Core.wallet.gold || 0) < cost) return { ok: false, error: 'gold', need: cost, have: Core.wallet.gold || 0, vid: vid };
     if (cost) Core.addGold(-cost);
+    /* 🔄 v110: 속성 변종은 기본 카드 1장을 소모해 변환한다(같은 카드가 남지 않음).
+       +1 / −1 레벨 변종은 기존처럼 기본 카드를 소모하지 않는다. */
+    if (kind === 'attr') {
+      Core.owned[baseId] = (Core.owned[baseId] || 0) - 1;
+      if (Core.owned[baseId] <= 0) { Core.owned[baseId] = 0; delete Core.owned[baseId]; }
+      Core.saveOwned();
+      Core.variants[vid] = (Core.variants[vid] || 0) + 1;
+      Core.saveVariants();
+      /* 덱 안전 처리: 변환 후 기본 카드가 0장이 되었고 저장된 덱 슬롯에 그 카드가 있으면 새 변종으로 자동 교체 */
+      let replacedDecks = 0;
+      if (!(Core.owned[baseId] > 0)) {
+        const slots = (Core.decks && Array.isArray(Core.decks.slots)) ? Core.decks.slots : [];
+        slots.forEach(function (slot) {
+          if (!slot || !Array.isArray(slot.cards)) return;
+          let hit = false;
+          for (let i = 0; i < slot.cards.length; i++) {
+            if (slot.cards[i] !== baseId) continue;
+            hit = true;
+            if (slot.cards.indexOf(vid) < 0) slot.cards[i] = vid;
+            else { slot.cards.splice(i, 1); i--; }
+          }
+          if (!hit) return;
+          if (Array.isArray(slot.hold)) slot.hold = slot.hold.map(function (h) { return h === baseId ? vid : h; });
+          replacedDecks++;
+        });
+        if (replacedDecks) Core.saveDecks();
+      }
+      return { ok: true, vid: vid, baseId: baseId, tag: tag, cost: cost, consumedBase: true, replacedDecks: replacedDecks };
+    }
     Core.variants[vid] = 1; Core.saveVariants();
-    return { ok: true, vid: vid, baseId: baseId, tag: tag, cost: cost };
+    return { ok: true, vid: vid, baseId: baseId, tag: tag, cost: cost, consumedBase: false, replacedDecks: 0 };
   };
   /* 보유 카드 중 미보유 변종 후보 목록 */
   Core.variantBoosterCandidates = function () {

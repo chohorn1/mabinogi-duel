@@ -249,20 +249,20 @@
       let desc = sh.desc || '';
       if (tag === '+1') desc = '영웅 Lv.1→Lv.2 · Lv.2→Lv.3 · Lv.3→Lv.4(능력치·효과·비용 강화)로 발동 · 발동 시 영웅 EXP -1 (영웅 Lv.3 만렙은 EXP 면제)';
       else if (tag === '-1') desc = '영웅 Lv.2→Lv.1 · Lv.3→Lv.2 능력치로 발동 · 영웅 Lv.1에서는 발동 불가';
-      else if (MD.ATTRS[tag]) desc = '발동 속성(자원)만 ' + MD.ATTRS[tag].name + '(' + tag + ')로 변경 · 능력치·효과 유지';
+      else if (MD.ATTRS[tag]) desc = '기본 카드 1장을 소모해 속성 변환 · 골드 ' + cost + ' G · 발동 속성(자원)을 ' + MD.ATTRS[tag].name + '(' + tag + ')로 변경 · 능력치·효과 유지 (같은 카드 남지 않음)';
       return `<div class="vb-row${owned ? ' owned' : ''}${curTag === tag ? ' current' : ''}" data-variant-row="${UI.esc(vid)}" data-variant-tag="${UI.esc(tag)}">
         <div class="vb-thumb">${owned ? UI.cardEl(vid, { lv: 1, w: '42px', noText: true }).outerHTML : `<span class="vb-empty">${kind === 'attr' ? `<i class="vb-dot" style="background:${(MD.ATTRS[tag] || {}).color || '#fff'}"></i>` : '🧬'}</span>`}</div>
         <div class="vb-info">
           <b>${UI.esc(sh.label || (MD.variantTagText(tag) + ' 변종'))} <span class="variant-badge vb-${UI.esc(kind)}">${kind === 'attr' ? UI.esc(MD.variantTagText(tag)) : UI.esc(tag === '+1' ? '+1' : '−1')}</span>${owned ? ' <span class="vb-owned">보유</span>' : ''}</b>
           <span>${UI.esc(desc)}</span>
-          <span class="vb-state">${owned ? '보유 중 — 카드 목록·덱에서 바로 사용할 수 있습니다' : (ownBase ? ('💰 ' + cost.toLocaleString() + ' G로 제작') : '기본 카드 미보유 — 먼저 기본 카드를 획득하세요')}</span>
+          <span class="vb-state">${owned ? '보유 중 — 카드 목록·덱에서 바로 사용할 수 있습니다' : (ownBase ? (kind === 'attr' ? ('💰 ' + cost.toLocaleString() + ' G로 변환 · 기본 카드 1장 소모 (보유 기본 ' + (Core.ownCount ? Core.ownCount(baseId) : 0) + '장 → ' + Math.max(0, (Core.ownCount ? Core.ownCount(baseId) : 0) - 1) + '장)') : ('💰 ' + cost.toLocaleString() + ' G로 제작')) : '기본 카드 미보유 — 먼저 기본 카드를 획득하세요')}</span>
         </div>
-        <div class="vb-act">${owned ? `<button type="button" class="btn ghost sm" data-var-open="${UI.esc(vid)}">보기</button>` : `<button type="button" class="btn sm${can ? '' : ' dis'}" data-var-create="${UI.esc(vid)}" data-var-base="${UI.esc(baseId)}" data-var-tag="${UI.esc(tag)}"${can ? '' : ' disabled'}>제작</button>`}</div>
+        <div class="vb-act">${owned ? `<button type="button" class="btn ghost sm" data-var-open="${UI.esc(vid)}">보기</button>` : `<button type="button" class="btn sm${can ? '' : ' dis'}" data-var-create="${UI.esc(vid)}" data-var-base="${UI.esc(baseId)}" data-var-tag="${UI.esc(tag)}"${can ? '' : ' disabled'}>${kind === 'attr' ? '변환' : '제작'}</button>`}</div>
       </div>`;
     }).join('');
     return `<div class="variant-box" id="orig-cd-variant" data-card="${UI.esc(id)}" data-base="${UI.esc(baseId)}">
       <div class="vb-head"><span>🧬 원작 변종</span><span class="vb-sub">변종 1장당 시작 HP -1 · 레벨업 회복 -2%p (최소 +10%)</span></div>
-      <div class="vb-rule"><b>-1 변종</b> 영웅 레벨 -1 능력치 (Lv.1 발동 불가) · <b>+1 변종</b> 영웅 레벨 +1 능력치 · 발동 시 EXP -1 (Lv.3 만렙은 면제) · <b>속성 변종</b> 발동 속성만 변경</div>
+      <div class="vb-rule"><b>-1 변종</b> 영웅 레벨 -1 능력치 (Lv.1 발동 불가) · <b>+1 변종</b> 영웅 레벨 +1 능력치 · 발동 시 EXP -1 (Lv.3 만렙은 면제) · <b>속성 변종</b> 기본 카드 1장을 소모해 속성 변환 (같은 카드가 남지 않음)</div>
       <div class="vb-list">${rows}</div>
     </div>`;
   };
@@ -282,7 +282,11 @@
           return;
         }
         try { if (MD.Audio && MD.Audio.reveal) MD.Audio.reveal('rare'); } catch (e) { }
-        UI.toast('🧬 변종 제작 완료! ' + (MD.CARD[r.vid] || {}).name + ' (' + MD.variantTagText(tag) + ' 변종) — 덱에서 사용할 수 있습니다', 2800);
+        if (MD.variantKind(tag) === 'attr') {
+          UI.toast('🔄 속성 변환 완료! 기본 카드 1장이 ' + MD.variantTagText(tag) + ' 변종으로 바뀌었습니다' + (r.replacedDecks ? ' (덱 ' + r.replacedDecks + '곳 자동 교체)' : ''), 2800);
+        } else {
+          UI.toast('🧬 변종 제작 완료! ' + (MD.CARD[r.vid] || {}).name + ' (' + MD.variantTagText(tag) + ' 변종) — 덱에서 사용할 수 있습니다', 2800);
+        }
         UI.showCardDetail(r.vid, { curLv: 1 });
       };
     });

@@ -1,4 +1,4 @@
-/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v111)
+/* 마비노기 듀얼: 에린 아레나 — PWA 서비스 워커 (v112)
    · 페이지 이동(navigate)과 .html · .js · .css · .webmanifest: 네트워크 우선.
      fetch(req, { cache: 'no-cache' }) 로 서버에 재확인 → 성공 시 캐시 갱신, 오프라인 실패 시에만 캐시 폴백.
    · 이미지(.webp · .png · .jpg · .jpeg · .svg): 캐시 우선(빠른 로딩 · 용량 절약).
@@ -58,6 +58,7 @@
    · v104: ⚔️ 「아레나 제왕」 레벨별 효과 제왕급 상향(data.js l_arena_champion · battle.js creatureRes/turnRes 실제 수치 표시 · index.html · app.py arena_champ_scaling_v104) — Lv.1 관통·부활 1·빛 +1 · Lv.2 방어 2·부활 2·빛 +1 · Lv.3 방어 3·부활 2·빛 +2 · +1 변종 Lv.4 외삽 14/4/33·빛 +3 · 카드 928장 유지 · 새 파일 0 · 미니 78파일(≤80) · CACHE 이름만 v104 로 올림(정책 변화 없음).
    · v105: 🎁 주간 아레나 1~3위 한정 신화 카드 「아레나 제왕」 확대 + 1~3위 보상 상향(orig-arena.js WEEKLY_REWARDS/rewardForRank/보상 표·수령 문구 · web-api.js ARENA_REWARDS · dom.js 획득처 문구 · data.js 주석 · orig-ui.js 이벤트 슬라이드 · index.html · app.py arena_top3_reward_v105) — 1위 💎80·8,000 G, 2위 💎50·5,000 G·한정 카드 1장, 3위 💎35·3,500 G·한정 카드 1장(중복 시 💎+30) · 카드 928장 유지 · 새 파일 0 · 미니 78파일 유지
    · v111: 📐 전투 카드·전장 위치 완전 고정(Δy=0.00px)(orig-theme.css v111 · battle.js #orig-status-extra · index.html · app.py battle_hud_fixed_v111) — 전투 상단 상태줄(.orig-status-row)을 항상 2줄 고정 구조로 잠금(#turn-chip 26px 고정 · flex-wrap:nowrap · .tc-label flex:1+min-width:0+nowrap+ellipsis · 난이도/🤖 자동/⏸ 자동 정지 flex:0 0 auto → 「⏸ 자동 정지」 줄바꿈 0 · #orig-status-extra 22px 고정 한 줄) · 목표 배너 27px · 적 HUD 74px · 손패 슬롯(hand-strip 최소 높이) 고정 · 보스 말풍선 상태줄 아래 · 전투 컷인(.fx-banner.battle-banner) 46% 로 자막과 분리 · 내 턴↔상대 턴↔자동 정지 유무 Δy 0.00px · 카드 928장 유지 · 새 파일 0 · 미니 79파일 ≤ 80 — CACHE 이름만 v111 로 올림(정책 변화 없음).
+   · v112: 🃏 일일 50장 추가(928→978장 · data.js · assets/cards/*.webp 50장 · 미니 cards-art-q.js 104→154키 확장 · index.html · app.py) — 오리지널 50장(G10·M10·L10·D10·N10 · 크리처 30 + 주문 20 · 신규 주문 20종 SPELL_CAT_MAP/SPELL_TYPE_MAP 등록 · MD.TAG_MAP.card_tags 50키(530→580) · 신규 엔진 훅·토큰 0 · 기존 훅만 재사용) · 미니 79파일(≤80) · CACHE 이름만 v112 로 올림(정책 변화 없음).
    · v110: 🔄 속성 변종 기본 카드 1장 소모·변환(core.js createVariant · dom.js variantBoxHTML/bindVariantBox · screens2.js 변종 상점 · data.js 문구 · screens.js 도움말 · index.html · app.py attr_variant_consume_v110) — #G/#M/#L/#D/#N 속성 변종 제작 시 기본 카드 1장을 소모하고 변종 1장으로 변환(기본 카드가 0장이 되면 덱 슬롯의 해당 카드를 새 변종으로 자동 교체 · replacedDecks) · +1/−1 레벨 변종은 기존처럼 기본 카드 소모 없음 · 카드 928장 유지 · 새 파일 0 · 미니 79파일 ≤ 80 — CACHE 이름만 v110 로 올림(정책 변화 없음).
    · v109: ⚔️ G3 「천년전쟁」 · ✨ G4 「빛과 어둠」 풀 스토리 분리·확장(각 10화 · 5챕터 × 2화 · orig-quest.js G3_STORY/G4_STORY · orig-theme.css v109 · orig-ui.js 모드 배지 G3/G4 · screens2.js GM 연속 자동 data-modes g3·g4 · index.html · app.py story_g3_g4_split_v109) — MAP_DEFS.g3/g4 10거점·5지역·시안 전장/빛↔어둠 테마 베일 · 퀘스트 허브 G1·G2·G3·G4·G5·G6 6장 통일 카드 · 완주 보상 G3 4,000G·💎150·프리미엄 팩×2·G34 확정 팩×1 / G4 4,500G·💎180·황실 전설 팩×1·프리미엄 팩×2 · 기존 md_g34_cleared/md_g34_claimed·G34 함수 하위 호환 보존 · 카드 928장 유지 · 새 파일 0 · 미니 79파일 ≤ 80 — CACHE 이름만 v109 로 올림(정책 변화 없음).
    · v108: ⚡ 퀘스트 허브 G3·G4 확장팩 챌린지 카드를 G1·G2·G5·G6 와 동일한 풀배경 스토리 카드 디자인으로 통일(orig-quest.js 허브 카드 #orig-hub-g34 · orig-theme.css v108 .orig-q-g34x · index.html · app.py g34_card_unified_v108) — orig-q-g1 베이스 + .orig-q-g34x 테마(148px 풀배경 일러스트 · 어두운 그라데이션 · ⚡ 확장팩 챌린지 · G3·G4 큰 타이포(시안·골드 그라데이션) · 천년전쟁 · 빛과 어둠 · 입장 ▶ 필 버튼) · 기존 G3·G4 진입/잠김/클리어 카운트/GM 해금/월드맵 연동 100% 보존 · 카드 928장 유지 · 새 파일 0 · 미니 79파일 ≤ 80 — CACHE 이름만 v108 로 올림(정책 변화 없음).
@@ -66,7 +67,7 @@
    · install: addAll 에 cache:'reload'(HTTP 캐시 우회) + skipWaiting() / activate: 구버전 mabinogi-duel-* 캐시 전부 삭제 + clients.claim()
    · /api/* 는 페이지 안의 web-api.js(fetch 가로채기)가 처리하므로 여기까지 오지 않는다.
    · 파일을 고쳐 다시 배포할 때는 아래 CACHE 이름의 버전을 올려 주세요. */
-const CACHE = 'mabinogi-duel-v111';
+const CACHE = 'mabinogi-duel-v112';
 const CACHE_PREFIX = 'mabinogi-duel-';
 const CORE = [
   './',

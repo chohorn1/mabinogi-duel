@@ -19,7 +19,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v108';
+  O.VERSION = 'v109';
 
   /* ---------------- v47: 원작 요일 효과 옵션 토글 (기본 OFF · 스토리/PvP 제외) ---------------- */
   O.DAY_KEY = 'md_orig_dayeffect';
@@ -252,7 +252,7 @@
         row('market', IC.market, '거래소', '') +
         row('craft', IC.craft, '카드 조합소', '✦ ' + fmt(w.starlight)) +
       '</div>' +
-      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v108<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
+      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v109<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
   };
 
   function handleSheetAction(act) {
@@ -938,7 +938,7 @@
      v94: 🤖 GM 연속 자동 (MD.Orig.AutoContinue) — 승리 시 다음 단계로 자동 진행
      v96: 전체 PvE 모드 확대 적용 + 결과 오버레이 잔존 버그 근본 수정
      · 대상(전체 PvE): 🗼 무한의 탑 · ⚔️ 에린 로그라이크 원정 · 🏆 주간 제약 챌린지 · 👹 주간 거대 보스 ·
-       G1/G2/G3·G4 · 클래식 스토리 · ⚡ 빠른 대전(렌탈 포함) · 🏆 아레나(뉴비·루키·베테랑·드래프트·클래식·특훈) ·
+       G1~G6 (⚔️ G3 천년전쟁 · ✨ G4 빛과 어둠 포함) · 클래식 스토리 · ⚡ 빠른 대전(렌탈 포함) · 🏆 아레나(뉴비·루키·베테랑·드래프트·클래식·특훈) ·
        🎲 랜덤 드래프트 챌린지 · 📅 오늘의 미션 (PvP — 친구 대전·소울링크·PvP 아레나 — 는 제외)
      · 관리자(owner) && GM 자동 전투 ON && 연속 자동 설정(localStorage md_gm_auto_continue, 기본 '1') 일 때만 예약
      · 예약 시 결과 오버레이/유물 모달 안에 카운트다운 바(#gm-auto-continue-bar) + ⏸ 자동 정지 버튼(#gm-auto-continue-stop)
@@ -1160,6 +1160,12 @@
         out.detail = (meta.stage && meta.stage.title) || '';
       } else if (meta.g2) {
         out.title = '📜 G2 ' + (meta.epNo || 1) + '화';
+        out.detail = (meta.stage && meta.stage.title) || '';
+      } else if (meta.g3) {
+        out.title = '⚔️ G3 ' + (meta.epNo || 1) + '화';
+        out.detail = (meta.stage && meta.stage.title) || '';
+      } else if (meta.g4) {
+        out.title = '✨ G4 ' + (meta.epNo || 1) + '화';
         out.detail = (meta.stage && meta.stage.title) || '';
       } else if (meta.g34) {
         out.title = '⚡ G3·G4 ' + (meta.epNo || 1) + '/6';

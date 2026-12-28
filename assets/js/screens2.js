@@ -2125,11 +2125,11 @@
             <div id="gm-auto-continue-panel" data-on="${gmContOn ? '1' : '0'}" style="display:flex;align-items:center;gap:12px;border-top:1px dashed rgba(120,240,180,.35);padding-top:8px">
               <div style="flex:1;min-width:0">
                 <b style="font-family:var(--f-head);font-size:15px;color:#bdf5d2">🔁 연속 자동 <span style="font-family:var(--f-body);font-weight:600;font-size:11px;color:var(--dim)">(승리 시 다음 단계 자동 진행 · 전체 PvE)</span></b>
-                <div style="font-size:11.5px;color:var(--dim);line-height:1.5;margin-top:2px">🗼 무한의 탑 다음 층 · ⚔️ 원정 유물 자동 선택→다음 전 · 🏆 제약 챌린지 다음 단계 · 👹 거대 보스 다시 도전 · G1/G2/G3·G4·클래식 스토리 다음 화 · ⚡ 빠른 대전(렌탈) · 🏆 아레나 5종(뉴비·루키·베테랑·드래프트·PvP 고스트 AI)·클래식·특훈 · 🎲 랜덤 드래프트 · 📅 오늘의 미션에서 승리 시 약 <b>1.5초 카운트다운</b> 후 다음 단계를 자동 진행합니다. 아레나는 <b>패배해도 1.8초 후 자동 재도전</b>(GM ∞ 무제한 · 잔여 횟수·스태미나가 없으면 정지)하며, 다른 모드는 패배·완주·횟수 소진 시 정지합니다. 결과창·전투 상단의 <b>⏸ 자동 정지</b>로 언제든 즉시 멈출 수 있습니다. <b>사람과의 PvP(친구 대전·소울링크)는 제외</b>됩니다. (GM 자동 전투 ON일 때 함께 동작 · 관리자 전용)</div>
+                <div style="font-size:11.5px;color:var(--dim);line-height:1.5;margin-top:2px">🗼 무한의 탑 다음 층 · ⚔️ 원정 유물 자동 선택→다음 전 · 🏆 제약 챌린지 다음 단계 · 👹 거대 보스 다시 도전 · G1~G6(⚔️ G3 · ✨ G4 포함)·클래식 스토리 다음 화 · ⚡ 빠른 대전(렌탈) · 🏆 아레나 5종(뉴비·루키·베테랑·드래프트·PvP 고스트 AI)·클래식·특훈 · 🎲 랜덤 드래프트 · 📅 오늘의 미션에서 승리 시 약 <b>1.5초 카운트다운</b> 후 다음 단계를 자동 진행합니다. 아레나는 <b>패배해도 1.8초 후 자동 재도전</b>(GM ∞ 무제한 · 잔여 횟수·스태미나가 없으면 정지)하며, 다른 모드는 패배·완주·횟수 소진 시 정지합니다. 결과창·전투 상단의 <b>⏸ 자동 정지</b>로 언제든 즉시 멈출 수 있습니다. <b>사람과의 PvP(친구 대전·소울링크)는 제외</b>됩니다. (GM 자동 전투 ON일 때 함께 동작 · 관리자 전용)</div>
               </div>
               <button type="button" id="gm-auto-continue-toggle" class="scene-switch gm-auto-switch ${gmContOn ? 'on' : ''}" data-gm-cont-toggle role="switch" aria-checked="${gmContOn ? 'true' : 'false'}" aria-label="연속 자동 ${gmContOn ? '켜짐' : '꺼짐'}"><i class="knob"></i></button>
             </div>
-            <div id="gm-auto-continue-state" data-gm-cont-on="${gmContOn ? '1' : '0'}" data-modes="tower,expedition,challenge,raid,g1,g2,g34,g5,g6,classic,quick,arena,arena-classic,arena-training,draft,daily" style="font-size:11px;color:${gmContOn ? '#9df0b8' : 'var(--dim)'}">${gmContOn ? '● 현재 ON — 무한의 탑·원정·제약 챌린지·거대 보스·G1~G6·클래식 스토리·빠른 대전·아레나·드래프트·오늘의 미션·특훈에서 승리 시 다음 단계로 자동 진행합니다. (아레나 패배 후 자동 재도전 · 사람과의 PvP 제외)' : '○ 현재 OFF — 승리 결과 화면에서 멈춥니다.'}</div>
+            <div id="gm-auto-continue-state" data-gm-cont-on="${gmContOn ? '1' : '0'}" data-modes="tower,expedition,challenge,raid,g1,g2,g3,g4,g34,g5,g6,classic,quick,arena,arena-classic,arena-training,draft,daily" style="font-size:11px;color:${gmContOn ? '#9df0b8' : 'var(--dim)'}">${gmContOn ? '● 현재 ON — 무한의 탑·원정·제약 챌린지·거대 보스·G1~G6·클래식 스토리·빠른 대전·아레나·드래프트·오늘의 미션·특훈에서 승리 시 다음 단계로 자동 진행합니다. (아레나 패배 후 자동 재도전 · 사람과의 PvP 제외)' : '○ 현재 OFF — 승리 결과 화면에서 멈춥니다.'}</div>
           </div>
           ${window.IS_WEB_BUILD ? `<div id="gm-gift-gen" style="margin-top:4px;padding:12px;border-radius:12px;background:rgba(255,220,140,.07);border:1px solid rgba(255,220,140,.3);display:flex;flex-direction:column;gap:8px">
             <b style="font-family:var(--f-head);font-size:16px;color:#ffe9b0">🎁 선물 코드·링크 자동 생성기</b>
@@ -2175,7 +2175,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v108' : 'app v108'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v109' : 'app v109'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */

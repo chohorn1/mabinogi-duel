@@ -4647,19 +4647,23 @@ window.MD = window.MD || {};
       { cost: 4, atk: 10, hp: 22, kw: ['reborn:1'], turnHealAllAlly: 3, text: '매 턴 아군 전체 체력 +3 / 사망 시 부활 1 / 행복한 성탄절 되세요!' }
     ]
   });
-  /* ============ v71: 🏆 아레나 주간 서버 전체 랭킹 — 1위 한정 신화 (459→460장) · v76: 이름·일러스트·능력치 교체 「아레나 제왕」 ============ */
-  /* l_arena_champion (v76): 빛(L) · 크리처 · 신화(hero) · arenaOnly 플래그 — 아레나 주간 서버 전체 랭킹 1위 보상으로만 지급.
+  /* ============ v71: 🏆 아레나 주간 서버 전체 랭킹 — 1위 한정 신화 (459→460장) · v76: 이름·일러스트·능력치 교체 「아레나 제왕」 · v104: 레벨별 차등(제왕급 강함) ============ */
+  /* l_arena_champion (v76 → v104): 빛(L) · 크리처 · 신화(hero) · arenaOnly 플래그 — 아레나 주간 서버 전체 랭킹 1위 보상으로만 지급.
      arenaOnly → 팩 뽑기 · 카드 조합소 · 렌탈 랜덤덱 · 아레나 드래프트 · 거래소 등 모든 확률 획득 경로에서 등장 0%.
      이미 보유 중이면 보석 +30 대체 지급(orig-arena.js · web-api.js · app.py 공통).
-     v76 능력치(밸런스 최상급): 코스트 3 · 공격 8/10/12 · 체력 18/23/28 · 관통 + 부활 1 + 매 내 턴 시작 시 빛 +1 (kw pierce · reborn:1 · turnRes L+1).
-     +1 변종 Lv.4는 외삽(코스트 4 · ATK 14 · HP 33 · 같은 효과). */
+     v76 최초: 코스트 3 · 공격 8/10/12 · 방어 0 · 체력 18/23/28 · 관통 + 부활 1 + 매 내 턴 시작 시 빛 +1 (kw pierce · reborn:1 · turnRes L+1) — 세 레벨 효과가 모두 같았음.
+     v104 제왕급 강함 상향(레벨별 차등): 코스트 3 · 공격 8/10/12 · 방어 0/2/3 · 체력 18/23/28.
+       Lv.1 관통 · 부활 1 · 매 내 턴 시작 시 빛 +1 (kw pierce · reborn:1 · turnRes L+1)
+       Lv.2 관통 · 부활 2 · 매 내 턴 시작 시 빛 +1 · 방어 2 (reborn:2 — 처음 죽을 때 HP 2로 1회 부활, 키워드 설명 기준)
+       Lv.3 관통 · 부활 2 · 매 내 턴 시작 시 빛 +2 · 방어 3 (reborn:2 · turnRes L+2)
+     +1 변종 Lv.4는 Lv.2→Lv.3 증가폭 외삽(코스트 4 · ATK 14 · DEF 4 · HP 33 · 관통 · 부활 2 · 매 내 턴 시작 시 빛 +3). */
   C.push({
     id: 'l_arena_champion', name: '아레나 제왕', attr: 'L', type: 'creature', rarity: 'hero', arenaOnly: true, pack: 'V71',
     lore: '황금 홀인원 트로피를 들어 올린 아레나의 제왕. 손을 뻗는 것만으로 경기장에 빛이 쏟아지고, 쓰러져도 다시 일어나 마지막까지 왕좌를 지킨다.',
     lv: [
-      { cost: 3, atk: 8, hp: 18, kw: ['pierce', 'reborn:1'], turnRes: { attr: 'L', v: 1 }, text: '관통, 부활 1. 매 내 턴 시작 시 빛 +1.' },
-      { cost: 3, atk: 10, hp: 23, kw: ['pierce', 'reborn:1'], turnRes: { attr: 'L', v: 1 }, text: '관통, 부활 1. 매 내 턴 시작 시 빛 +1.' },
-      { cost: 3, atk: 12, hp: 28, kw: ['pierce', 'reborn:1'], turnRes: { attr: 'L', v: 1 }, text: '관통, 부활 1. 매 내 턴 시작 시 빛 +1.' }
+      { cost: 3, atk: 8, def: 0, hp: 18, kw: ['pierce', 'reborn:1'], turnRes: { attr: 'L', v: 1 }, text: '관통, 부활 1. 매 내 턴 시작 시 빛 +1.' },
+      { cost: 3, atk: 10, def: 2, hp: 23, kw: ['pierce', 'reborn:2'], turnRes: { attr: 'L', v: 1 }, text: '관통, 부활 2. 매 내 턴 시작 시 빛 +1.' },
+      { cost: 3, atk: 12, def: 3, hp: 28, kw: ['pierce', 'reborn:2'], turnRes: { attr: 'L', v: 2 }, text: '관통, 부활 2. 매 내 턴 시작 시 빛 +2.' }
     ]
   });
   /* ============ v77: 🌅 2027 신년 이벤트 — 특별 신화 「새해의 여명」 (513→514장) ============ */

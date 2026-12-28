@@ -1779,9 +1779,26 @@
       case 'turnRes': {
         const orb = document.getElementById('orb-' + side(ev.p) + '-' + ev.attr);
         const pos = center(orb);
-        FX.floatNum(pos.x, pos.y - 12, '+1', 'buff');
+        /* v104: 실제 증가량(ev.v) 표시 — 2 이상 지급(빛 +2 등)도 정확히 */
+        FX.floatNum(pos.x, pos.y - 12, '+' + (ev.v || 1), 'buff');
         FX.ring(pos.x, pos.y, attrColor(ev.attr), 60);
         await sleep(70);
+        break;
+      }
+      /* v104: 🛡 크리처 턴 시작 자원 패시브(turnRes) — 「아레나 제왕」 Lv.3 빛 +2 등 실제 증가량을 자원 오브·크리처 위에 표시 */
+      case 'creatureRes': {
+        const resName = (MD.ATTRS[ev.attr] && MD.ATTRS[ev.attr].name) || '자원';
+        const orbC = document.getElementById('orb-' + side(ev.p) + '-' + ev.attr);
+        const posC = orbC ? center(orbC) : null;
+        if (posC) {
+          FX.floatNum(posC.x, posC.y - 14, '+' + (ev.v || 1) + ' ' + resName, 'buff');
+          FX.ring(posC.x, posC.y, attrColor(ev.attr), 70);
+        }
+        if (ev.lane != null) {
+          const posL = laneCenter(ev.p, ev.lane);
+          FX.floatNum(posL.x, posL.y - 12, resName + ' +' + (ev.v || 1), 'buff');
+        }
+        await sleep(90);
         break;
       }
       case 'xp': { await sleep(8); break; }

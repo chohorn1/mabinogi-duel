@@ -3772,3 +3772,102 @@ button.orig-stamina:active{transform:translateY(1px);}
   .orig-g3-ep-thumb, .orig-g4-ep-thumb{width:54px; height:54px;}
   .orig-g3-final-txt b, .orig-g4-final-txt b{font-size:13px;}
 }
+
+/* ============================================================
+   v111 📐 전투 카드·전장 위치 완전 고정 (Δy = 0.00px) — "카드의 카드랑 위치가 변하는데 고정되게하고싶어" (실제 아이폰 캡처 IMG_6995 · IMG_6996)
+   · 원인: .orig-status-row 가 flex-wrap:wrap 이고 .turn-chip 도 flex-wrap:wrap 이라
+     「내 턴 · 행동 1회 남음 | 난이도 | 🤖 자동 진행 중 | ⏸ 자동 정지」가 화면 폭에 따라 1줄↔2줄로 바뀌며
+     상태줄 높이가 50 ↔ 72px 로 출렁 → 아래 보드(5칸 레인)·내 HUD·손패가 통째로 ~22px 위아래로 튐.
+   · 해결: 상태줄을 항상 "2줄 고정" 구조로 잠근다 (flex-wrap 없음)
+       1줄 #turn-chip  : 높이 26px 고정 · flex-wrap:nowrap · overflow:hidden
+                         .tc-label = flex:1 1 auto + min-width:0 + nowrap + ellipsis → 문구가 길어져도 줄 수 불변
+                         난이도 배지 · 🤖 자동 / ⏸ 자동 정지 = flex:0 0 auto + nowrap → 「⏸ 자동 정지」 줄바꿈 0 (높이 항상 20px)
+       2줄 #orig-status-extra : PiP · 요일 효과 · 결계 · 탑 · 원정 · 보스 · 챌린지 · 시너지 배지 = 높이 22px 고정 한 줄
+                         (배지가 많아 가로로 넘치면 줄바꿈 대신 가로 스크롤 → 상태줄 높이는 어떤 모드에서도 불변)
+     상태줄 총 높이 = 26 + 3 + 22 = 51px (<600px) / 32 + 4 + 26 = 62px (≥600px)
+   · 목표 배너(27px) · 적 HUD(74px) · 내 HUD · 5칸 레인 · 손패 슬롯(hand-strip 최소 높이 = 카드 높이 + 패딩) 모두
+     flex:0 0 auto 고정 높이 → 내 턴 ↔ 상대 턴 ↔ 전투 연출 ↔ 자동 정지 표시 유무 어느 순간에도 카드 rect.top Δy = 0.00px
+   · 보스 대사 말풍선(.boss-bubble)은 상태줄 아래로, 전투 컷인(.fx-banner.battle-banner)은 자막(.battle-subtitle)과
+     다른 y 대역으로 옮겨 글자 겹침 0 — 모두 position:absolute 오버레이라 문서 흐름(전장 밀림)은 0
+   ============================================================ */
+/* ---- 1) 상태줄: 2줄 고정 (높이 51px) ---- */
+#screen-battle.orig-battle .orig-status-row{
+  display:flex; flex-direction:column; flex-wrap:nowrap; align-items:stretch; justify-content:flex-start;
+  gap:3px; padding:0 8px; height:51px; min-height:51px; max-height:51px; overflow:visible;
+}
+#screen-battle.orig-battle .orig-status-row .turn-chip{
+  flex:0 0 auto; display:flex; flex-wrap:nowrap; align-items:center; justify-content:flex-start;
+  width:100%; max-width:100%; height:26px; min-height:26px; max-height:26px;
+  margin:0; padding:0 4px; gap:2px; overflow:hidden; box-sizing:border-box;
+  font-size:10.5px; line-height:1; letter-spacing:0; white-space:nowrap;
+}
+#screen-battle.orig-battle .orig-status-row .turn-chip .tc-label{
+  flex:1 1 auto; min-width:0; max-width:100%; display:block;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; line-height:1.15;
+}
+#screen-battle.orig-battle .orig-status-row .turn-chip .battle-diff-badge{
+  flex:0 0 auto; white-space:nowrap; padding:1px 4px; line-height:1.15;
+}
+#screen-battle.orig-battle .orig-status-row .turn-chip .gm-auto-mini{
+  flex:0 0 auto; margin-left:0; gap:2px; padding:0 2px 0 4px; white-space:nowrap;
+}
+#screen-battle.orig-battle .orig-status-row .turn-chip .gm-auto-mini .gtxt,
+#screen-battle.orig-battle .orig-status-row .turn-chip .gm-auto-mini .gctxt{ white-space:nowrap; }
+#screen-battle.orig-battle .orig-status-row .turn-chip .gm-cont-mini{ padding:0 5px; }
+/* 상태줄 2번째 줄 — PiP · 요일 · 모드 배지 (고정 22px 한 줄 · 넘치면 가로 스크롤) */
+#screen-battle.orig-battle .orig-status-row .orig-status-extra{
+  flex:0 0 auto; display:flex; align-items:center; justify-content:center; justify-content:safe center;
+  flex-wrap:nowrap; gap:3px 5px; width:100%; max-width:100%; min-width:0;
+  height:22px; min-height:22px; max-height:22px; padding:1px 0; box-sizing:border-box;
+  overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; touch-action:pan-x;
+  overscroll-behavior-x:contain; scrollbar-width:none; -ms-overflow-style:none;
+}
+#screen-battle.orig-battle .orig-status-row .orig-status-extra::-webkit-scrollbar{display:none; width:0; height:0;}
+#screen-battle.orig-battle .orig-status-row .orig-status-extra > *{flex:0 0 auto;}
+
+/* ---- 2) 상단 목표 배너 · 적 HUD · 하단 HUD · 손패 슬롯: 고정 높이 + flex-shrink 0 ---- */
+.orig-battle-grid > .orig-obj-banner{flex:0 0 auto; height:27px; min-height:27px; max-height:27px; overflow:hidden;}
+#screen-battle.orig-battle .battle-topbar.orig-enemy-zone{flex:0 0 auto; height:74px; min-height:74px; max-height:74px; overflow:hidden;}
+#screen-battle.orig-battle .battle-topbar .hero-info,
+#screen-battle.orig-battle .battle-topbar .hero-name-row,
+#screen-battle.orig-battle .orig-enemy-sub{flex-wrap:nowrap; min-height:0; overflow:hidden;}
+#screen-battle.orig-battle .battle-bottom-v2.orig-my-zone{flex:0 0 auto;}
+#screen-battle.orig-battle .battle-bottom-v2.orig-my-zone > .mybar,
+#screen-battle.orig-battle .battle-bottom-v2.orig-my-zone > .hand-zone,
+#screen-battle.orig-battle .orig-my-row > .orig-my-top,
+#screen-battle.orig-battle .orig-my-row > .orig-my-ctl{flex:0 0 auto;}
+/* 손패 슬롯 높이 고정 — 카드 0장(hand-empty)이나 장수 변화에도 hand-strip 높이가 카드 높이 + 패딩 그대로 */
+#screen-battle.orig-battle .hand-strip{
+  --hw:clamp(78px, 21.8vw, 108px);
+  min-height:calc(var(--hw) * 1.46 + 31px + 8px + var(--safe-b));
+}
+/* 5칸 레인 행: 보드 높이를 정확히 반으로 나눠 갖는다(렌더마다 동일) */
+#screen-battle.orig-battle .battle-board{flex:1 1 auto; min-height:0; overflow:hidden;}
+#screen-battle.orig-battle .battle-board > .lanes-row{flex:1 1 0; min-height:0;}
+#screen-battle.orig-battle .battle-board > .board-center-line{flex:0 0 10px; height:10px;}
+
+/* ---- 3) 오버레이 배너: 문서 흐름 0 · 서로 겹침 0 ---- */
+/* 자막(.battle-subtitle)은 32% — 전투 컷인(.fx-banner.battle-banner)은 46% 로 내려 겹치지 않는다 */
+#screen-battle .battle-subtitle{top:max(32%, 246px);}
+.fx-banner.battle-banner{top:46%;}
+/* 보스 대사 말풍선: 목표 배너(27) + 적 HUD(74) + 상태줄(51) 아래에서 떠서 HUD 글자를 가리지 않는다 */
+#screen-battle .boss-bubble{top:calc(env(safe-area-inset-top, 0px) + 157px); z-index:66; pointer-events:none;}
+
+/* ---- 4) 브레이크포인트별 고정 높이 (≤380px · ≥600px) ---- */
+@media (max-width:380px){
+  #screen-battle.orig-battle .hand-strip{--hw:clamp(68px, 21vw, 92px);}
+  /* 375·360px 소형 — 상태줄 1줄의 고정 배지(난이도 · 자동 · 자동 정지)를 살짝 줄여 턴 문구가 더 보이게 (높이는 그대로 26px) */
+  #screen-battle.orig-battle .orig-status-row .turn-chip{padding:0 3px; gap:1px;}
+  #screen-battle.orig-battle .orig-status-row .turn-chip .battle-diff-badge{font-size:9px; padding:1px 3px;}
+  #screen-battle.orig-battle .orig-status-row .turn-chip .gm-auto-mini{font-size:9px; padding:0 2px 0 3px;}
+  #screen-battle.orig-battle .orig-status-row .turn-chip .gm-cont-mini{padding:0 4px;}
+}
+@media (min-width:600px){
+  #screen-battle.orig-battle .orig-status-row{height:62px; min-height:62px; max-height:62px; gap:4px; padding:0 20px;}
+  #screen-battle.orig-battle .orig-status-row .turn-chip{height:32px; min-height:32px; max-height:32px; padding:0 8px; gap:4px; font-size:12px;}
+  #screen-battle.orig-battle .orig-status-row .orig-status-extra{height:26px; min-height:26px; max-height:26px; padding:1px 0; gap:4px 6px;}
+  .orig-battle-grid > .orig-obj-banner{height:31px; min-height:31px; max-height:31px;}
+  #screen-battle.orig-battle .battle-topbar.orig-enemy-zone{height:82px; min-height:82px; max-height:82px;}
+  #screen-battle.orig-battle .hand-strip{--hw:clamp(96px, 21.8vw, 128px); min-height:calc(var(--hw) * 1.46 + 31px + 10px + var(--safe-b));}
+  #screen-battle .boss-bubble{top:calc(env(safe-area-inset-top, 0px) + 182px);}
+}

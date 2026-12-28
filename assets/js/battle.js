@@ -735,7 +735,7 @@
           `</div>` +
           `<button class="menu-fab" id="battle-menu" title="메뉴">⋯</button>` +
         `</div>` +
-        /* ---- 상태 표시줄: 턴 표시 · 난이도 배지 · 🤖 GM 자동 토글 · 오늘의 요일 효과 배지 ---- */
+        /* ---- 상태 표시줄(v111 고정 2줄): 1줄 = 턴 표시 · 난이도 배지 · 🤖 GM 자동/연속 자동 토글 · 2줄 = PiP · 요일 효과 · 모드 배지 ---- */
         `<div class="orig-status-row">` +
           `<div class="turn-chip" id="turn-chip"><span class="tc-label">${UI.esc(turnLabel)}${pvpTag}</span>${(() => {
             /* v26: 스토리 전투에서 GM 난이도가 기본값(6단계)과 다르면 작은 배지로 표시 */
@@ -747,14 +747,17 @@
               return `<span class="chip diff-lv-chip battle-diff-badge" id="battle-diff-badge" title="스토리 난이도 Lv.${dl} · 배율 ×${dm.toFixed(2)}">🎚️ 난이도 Lv.${dl} ×${dm.toFixed(2)}</span>`;
             } catch (e) { return ''; }
           })()}${gmAutoMiniHTML()}</div>` +
-          battlePiPButtonHTML() +   /* v97: 📺 PiP 미니 창 버튼 — 일반 유저 포함 전투 중 언제든 */
-          dayEffectBadgeHTML(s) +
-          fieldAuraBadgeHTML(s) +
-          towerRuleBadgeHTML(s) +
-          expeditionBadgeHTML(s) +
-          raidBadgeHTML(s) +
-          challengeBadgeHTML(s) +
-          synergyBadgeHTML(s) +
+          /* v111: 📐 상태줄 2번째 줄 — PiP · 요일 · 결계 · 탑 · 원정 · 보스 · 챌린지 · 시너지 배지 (고정 높이 한 줄 · 줄바꿈 없음) */
+          `<div class="orig-status-extra" id="orig-status-extra">` +
+            battlePiPButtonHTML() +   /* v97: 📺 PiP 미니 창 버튼 — 일반 유저 포함 전투 중 언제든 */
+            dayEffectBadgeHTML(s) +
+            fieldAuraBadgeHTML(s) +
+            towerRuleBadgeHTML(s) +
+            expeditionBadgeHTML(s) +
+            raidBadgeHTML(s) +
+            challengeBadgeHTML(s) +
+            synergyBadgeHTML(s) +
+          `</div>` +
         `</div>` +
         // ---- board (5×2) ----
         `<div class="battle-board">` +
@@ -1813,7 +1816,7 @@
       }
       case 'actionLeft': { await sleep(8); break; }
       case 'recall': {
-        FX.banner('묘지 재생!', ev.n + '장 회수 · HP -' + (ev.hpCost || 0), '', 900);
+        FX.banner('묘지 재생!', ev.n + '장 회수 · HP -' + (ev.hpCost || 0), 'battle-banner', 900);
         const orb = orbEl(ev.p); const pos = orb ? center(orb) : { x: innerWidth / 2, y: innerHeight - 90 };
         if (ev.hpCost > 0) { FX.floatNum(pos.x, pos.y - 20, '-' + ev.hpCost, 'dmg'); FX.flash(pos.x, pos.y, '#ff6d5e'); }
         FX.ring(innerWidth / 2, innerHeight - 90, '#ffe27a', 220);
@@ -1824,7 +1827,7 @@
       }
       case 'levelup': {
         const pos = center(orbEl(ev.p));
-        FX.banner('LEVEL UP!', 'Lv.' + ev.lv + ' — 최대 HP +' + (ev.hpGain || 0) + ' · 행동 +1 · 카드 강화', '', 1300);
+        FX.banner('LEVEL UP!', 'Lv.' + ev.lv + ' — 최대 HP +' + (ev.hpGain || 0) + ' · 행동 +1 · 카드 강화', 'battle-banner', 1300);
         FX.ring(pos.x, pos.y, '#ffe27a', 260);
         FX.ring(pos.x, pos.y, '#ffffff', 160);
         FX.flash(pos.x, pos.y, '#fff3b0');
@@ -1843,7 +1846,7 @@
         if (ev.turn > 1) {
           const mine = ev.p === B.myIdx;
           const el = document.getElementById('battle-subtitle');
-          FX.banner(mine ? '내 턴' : '상대 턴', 'TURN ' + ev.turn, mine ? '' : 'prism', 800);
+          FX.banner(mine ? '내 턴' : '상대 턴', 'TURN ' + ev.turn, 'battle-banner' + (mine ? '' : ' prism'), 800);
           AU.click();
           await sleep(300);
         }
@@ -2032,7 +2035,7 @@
       }
       case 'threeHeroes': {
         subtitle('📅 3용사 강림 — 궁수 · 전사 · 마법사!');
-        FX.banner('3용사 강림!', '궁수 · 전사 · 마법사', '', 1000);
+        FX.banner('3용사 강림!', '궁수 · 전사 · 마법사', 'battle-banner', 1000);
         const triCols = ['#5fe08a', '#f5c542', '#7b8cff'];
         const pts3 = (ev.lanes || []).map((lane, i) => { const lp3 = laneCenter(ev.p, lane); return { x: lp3.x, y: lp3.y, color: triCols[i % triCols.length] }; });
         if (MD.BattleFX && MD.BattleFX.threeHeroesRise) {
@@ -2053,7 +2056,7 @@
       /* ---------- v82: ⚡ 필드 결계 · 매복 기습 이벤트 ---------- */
       case 'fieldAura': {
         subtitle(`${ev.icon || '✦'} 필드 결계 「${ev.name}」 전개! (${ev.turns}턴 · ${ev.desc || ''})`);
-        try { FX.banner(`${ev.icon || '✦'} ${ev.name}`, 'FIELD AURA · ' + (ev.turns || 3) + '턴', '', 1100); } catch (e) { }
+        try { FX.banner(`${ev.icon || '✦'} ${ev.name}`, 'FIELD AURA · ' + (ev.turns || 3) + '턴', 'battle-banner', 1100); } catch (e) { }
         FX.flash(innerWidth / 2, innerHeight * 0.42, ev.color || '#ffe9a3');
         FX.ring(innerWidth / 2, innerHeight * 0.42, ev.color || '#ffe9a3', 320, 'thick');
         FX.ring(innerWidth / 2, innerHeight * 0.42, '#ffffff', 180);

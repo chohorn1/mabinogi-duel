@@ -201,7 +201,7 @@
       const profCont = document.getElementById('gm-auto-continue-toggle');
       if (profCont) { profCont.classList.toggle('on', contOn); profCont.setAttribute('aria-checked', contOn ? 'true' : 'false'); }
       const profContSt = document.getElementById('gm-auto-continue-state');
-      if (profContSt) { profContSt.setAttribute('data-gm-cont-on', contOn ? '1' : '0'); profContSt.style.color = contOn ? '#9df0b8' : 'var(--dim)'; profContSt.textContent = contOn ? '● 현재 ON — 무한의 탑·원정·제약 챌린지·거대 보스·G1~G4·클래식 스토리·빠른 대전·아레나·드래프트·오늘의 미션·특훈에서 승리 시 다음 단계로 자동 진행합니다. (아레나 패배 후 자동 재도전 · 사람과의 PvP 제외)' : '○ 현재 OFF — 승리 결과 화면에서 멈춥니다.'; }
+      if (profContSt) { profContSt.setAttribute('data-gm-cont-on', contOn ? '1' : '0'); profContSt.style.color = contOn ? '#9df0b8' : 'var(--dim)'; profContSt.textContent = contOn ? '● 현재 ON — 무한의 탑·원정·제약 챌린지·거대 보스·G1~G6·클래식 스토리·빠른 대전·아레나·드래프트·오늘의 미션·특훈에서 승리 시 다음 단계로 자동 진행합니다. (아레나 패배 후 자동 재도전 · 사람과의 PvP 제외)' : '○ 현재 OFF — 승리 결과 화면에서 멈춥니다.'; }
     } catch (e) { }
   }
   function toggleAutoContinueFromBattle() {

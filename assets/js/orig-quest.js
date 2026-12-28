@@ -7,6 +7,8 @@
      3) G1 「파르카의 제왕」 20화 (5챕터) — 대화 연출 + 조력자 대여 덱 + 특수 클리어 조건
      3-B) G2 「망각의 해안」 20화 (5챕터 · v75) — G1 완주/GM 해금 · 대화 연출 + 조력자 대여 덱 + 완주 보상
      3-C) ⚡ G3·G4 확장팩 챌린지 6전 (v82) — 매복 · 필드 결계 체험전 · 완주 보상 3,000G · 💎100 · G34 확정 팩 ×1 (md_g34_claimed)
+     3-D) 🏜️ G5 「마법의 사막」 10화 (v107 · 5챕터 × 2화) — G2/G3·G4 완주 해금 · 완주 보상 5,000G · 💎200 · 프리미엄 팩 (md_g5_claimed)
+     3-E) 🖤 G6 「칠흑의 제국」 10화 (v107 · 5챕터 × 2화) — G5 완주 해금 · 완주 보상 7,000G · 💎300 · 프리미엄 팩 (md_g6_claimed)
      4) 랜덤 드래프트 챌린지 — 4×3 = 12장 보드 · 줄 고정(LOCK) · 무료 리롤 3회 · 100G 추가 리롤
         · 3속성 초과 시 속성 제외 · 초급/중급/상급 연전 (스태미나 5/10/20 · 보석 1/2/4)
      5) 오늘의 미션 — 오늘의 요일 효과 자동 적용 · KST 날짜 시드 테마 NPC 연전
@@ -18,7 +20,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v106';
+  O.VERSION = 'v107';
 
   const Core = () => MD.Core;
   const UI = () => MD.UI;
@@ -2129,6 +2131,21 @@
     const g34Hero = g34ArtCard ? MD.Art.cardUrl('l_radiant_ward_knight') : MD.Art.url('assets/cards/l_radiant_ward_knight.webp');
     const g34HeroPath = g34ArtCard ? (g34ArtCard.art || 'assets/cards/l_radiant_ward_knight.webp') : 'assets/cards/l_radiant_ward_knight.webp';
     const g34Sub = clearedG34 + '/6 클리어' + (nextEp34 ? (' · 다음: ' + nextEp34.title) : ' · 🏆 6전 완주!');
+    /* v107: 🏜️ G5 「마법의 사막」 · 🖤 G6 「칠흑의 제국」 — 허브 스토리 카드 요약 */
+    const g5Open = g5SeriesUnlocked();
+    const clearedG5 = g5Cleared().length;
+    const nextEp5 = g5Next();
+    const g5ArtCard = (MD.CARD && MD.CARD['g_gilded_lion']) ? MD.CARD['g_gilded_lion'] : null;
+    const g5Hero = g5ArtCard ? MD.Art.cardUrl('g_gilded_lion') : MD.Art.url('assets/cards/g_gilded_lion.webp');
+    const g5HeroPath = g5ArtCard ? (g5ArtCard.art || 'assets/cards/g_gilded_lion.webp') : 'assets/cards/g_gilded_lion.webp';
+    const g5Sub = !g5Open ? ('10화 · 5챕터 · 🔒 G2 완주 또는 G3·G4 완주 해금 (' + clearedG2 + '/20)') : ('10화 · 5챕터 · ' + clearedG5 + '/10 클리어' + (nextEp5 ? (' · 다음: ' + nextEp5.chapter + '-' + nextEp5.ep + ' ' + nextEp5.title) : ' · 🏆 전 화 클리어!'));
+    const g6Open = g6SeriesUnlocked();
+    const clearedG6 = g6Cleared().length;
+    const nextEp6 = g6Next();
+    const g6ArtCard = (MD.CARD && MD.CARD['b_avis']) ? MD.CARD['b_avis'] : null;
+    const g6Hero = g6ArtCard ? MD.Art.cardUrl('b_avis') : MD.Art.url('assets/cards/b_avis.webp');
+    const g6HeroPath = g6ArtCard ? (g6ArtCard.art || 'assets/cards/b_avis.webp') : 'assets/cards/b_avis.webp';
+    const g6Sub = !g6Open ? ('10화 · 5챕터 · 🔒 G5 완주 해금 (' + clearedG5 + '/10)') : ('10화 · 5챕터 · ' + clearedG6 + '/10 클리어' + (nextEp6 ? (' · 다음: ' + nextEp6.chapter + '-' + nextEp6.ep + ' ' + nextEp6.title) : ' · 🏆 전 화 클리어!'));
     /* v89: 🗼 내 덱 도전 — 무한의 탑 (내 덱 전용 엔드게임 · 이후 v90~v92 에서 확장) */
     const EG = (MD.Orig && MD.Orig.Endgame && MD.Orig.Endgame.Tower) ? MD.Orig.Endgame : null;
     const twSum = EG ? EG.Tower.summary() : { floor: 1, best: 0, rule: { id: 'normal', icon: '🗼', name: '일반층' } };
@@ -2238,6 +2255,31 @@
           '<span class="orig-q-go">입장 ▶</span>' +
         '</button>' +
 
+        /* v107: 🏜️ G5 「마법의 사막」 · 🖤 G6 「칠흑의 제국」 스토리 카드 (G1 · G2 · G3·G4 아래 G5 · G6 순서) */
+        '<button type="button" class="orig-q-card orig-q-g1 orig-q-g5' + (g5Open ? '' : ' locked') + '" id="orig-hub-g5" data-go="g5" data-locked="' + (g5Open ? '0' : '1') + '">' +
+          '<img class="orig-q-g1-art" src="' + g5Hero + '" data-art-path="' + esc(g5HeroPath) + '" alt="">' +
+          '<span class="orig-q-g1-shade"></span>' +
+          '<span class="orig-q-g1-body">' +
+            '<span class="orig-q-tag">📖 스토리 모드' + (g5Open ? '' : ' · 🔒 잠김') + '</span>' +
+            '<span class="orig-q-g1-g">G5</span>' +
+            '<span class="orig-q-g1-title">마법의 사막</span>' +
+            '<span class="orig-q-g1-sub">' + esc(g5Sub) + '</span>' +
+          '</span>' +
+          '<span class="orig-q-go">' + (g5Open ? '입장 ▶' : '🔒 잠김') + '</span>' +
+        '</button>' +
+
+        '<button type="button" class="orig-q-card orig-q-g1 orig-q-g6' + (g6Open ? '' : ' locked') + '" id="orig-hub-g6" data-go="g6" data-locked="' + (g6Open ? '0' : '1') + '">' +
+          '<img class="orig-q-g1-art" src="' + g6Hero + '" data-art-path="' + esc(g6HeroPath) + '" alt="">' +
+          '<span class="orig-q-g1-shade"></span>' +
+          '<span class="orig-q-g1-body">' +
+            '<span class="orig-q-tag">📖 스토리 모드' + (g6Open ? '' : ' · 🔒 잠김') + '</span>' +
+            '<span class="orig-q-g1-g">G6</span>' +
+            '<span class="orig-q-g1-title">칠흑의 제국</span>' +
+            '<span class="orig-q-g1-sub">' + esc(g6Sub) + '</span>' +
+          '</span>' +
+          '<span class="orig-q-go">' + (g6Open ? '입장 ▶' : '🔒 잠김') + '</span>' +
+        '</button>' +
+
         /* v89: ⚔️ 내 덱 도전 — 🗼 무한의 탑 · v90 ⚔️ 에린 로그라이크 원정 · v91 👹 주간 거대 보스 · v92 🏆 주간 제약 챌린지 (4종 라인업 완성) */
         '<section class="orig-eg-sec" id="orig-eg-sec">' +
           '<div class="orig-eg-head"><span class="orig-eg-lb">⚔️ 내 덱 도전</span><span class="orig-eg-sub">내 덱 12장으로 끝없이 도전하는 엔드게임</span></div>' +
@@ -2317,7 +2359,7 @@
             '<span class="orig-q-classic-go">▶</span>' +
           '</button>' +
         '</details>' +
-        '<div class="orig-q-foot">원작 「마비노기 듀얼」(2015) G1 파르카의 제왕 · G2 망각의 해안 · ⚡ G3·G4 확장팩 챌린지(6전) · 🗼 내 덱 도전(무한의 탑 · 에린 로그라이크 원정 · 주간 거대 보스 · 주간 제약 챌린지) · 스토리는 조력자 대여 덱으로, 오늘의 미션·무한의 탑·원정·거대 보스·제약 챌린지는 내 덱으로!</div>' +
+        '<div class="orig-q-foot">원작 「마비노기 듀얼」(2015) G1 파르카의 제왕 · G2 망각의 해안 · ⚡ G3·G4 확장팩 챌린지(6전) · 🏜️ G5 마법의 사막 · 🖤 G6 칠흑의 제국 · 🗼 내 덱 도전(무한의 탑 · 에린 로그라이크 원정 · 주간 거대 보스 · 주간 제약 챌린지) · 스토리는 조력자 대여 덱으로, 오늘의 미션·무한의 탑·원정·거대 보스·제약 챌린지는 내 덱으로!</div>' +
       '</div>';
     el.onclick = function (e) {
       const b = e.target.closest ? e.target.closest('[data-go],[data-qstamina],#orig-hub-stamina') : null;
@@ -2331,6 +2373,14 @@
         questView = 'g2'; renderStoryTab();
       }
       else if (go === 'g34') { questView = 'g34'; renderStoryTab(); }
+      else if (go === 'g5') {
+        if (!g5SeriesUnlocked()) { toast('🔒 G2 「망각의 해안」 20화 또는 G3·G4 6전을 완주하면 G5가 해금됩니다'); return; }
+        questView = 'g5'; renderStoryTab();
+      }
+      else if (go === 'g6') {
+        if (!g6SeriesUnlocked()) { toast('🔒 G5 「마법의 사막」 10화를 완주하면 G6가 해금됩니다'); return; }
+        questView = 'g6'; renderStoryTab();
+      }
       else if (go === 'tower') { questView = 'tower'; renderStoryTab(); }
       else if (go === 'expedition') { questView = 'expedition'; renderStoryTab(); }
       else if (go === 'raid') { questView = 'raid'; renderStoryTab(); }
@@ -2557,6 +2607,8 @@
     if (questView === 'g1') { renderG1List(el); return; }
     if (questView === 'g2') { renderG2List(el); return; }
     if (questView === 'g34') { renderG34List(el); return; }
+    if (questView === 'g5') { renderG5List(el); return; }
+    if (questView === 'g6') { renderG6List(el); return; }
     if (questView === 'tower') {
       if (MD.Orig && MD.Orig.Endgame && MD.Orig.Endgame.Tower && MD.Orig.Endgame.Tower.render) { MD.Orig.Endgame.Tower.render(el); return; }
       questView = 'hub';
@@ -3089,10 +3141,1186 @@
   } catch (e) { }
 
   /* ============================================================
+     v107: 🏜️ G5 「마법의 사막」 — 10화 (5챕터 × 2화)
+     · 해금: G2 「망각의 해안」 20화 완주 또는 ⚡ G3·G4 확장팩 챌린지 6전 완주 또는 관리자(GM)
+     · 대화 연출 + 조력자 대여 덱 + 특수 클리어 조건 + 10화 완주 보상 (5,000 G · 💎 200 · 프리미엄 팩)
+     · 저장 키: md_g5_cleared · md_g5_claimed
+     ============================================================ */
+  const G5_DECK = {
+    g5_dune_guide: ['g_caravan', 'g_caravan_guard', 'g_knight', 'g_squire', 'g_shieldmaiden', 'g_dwarf', 'n_hyena', 'n_hyena_king', 'n_elephant', 'n_fox', 'n_hawk', 'n_druid'],
+    g5_boss_scorpion: ['n_arachne', 'n_venom_spider', 'n_giant_spider', 'n_net_spider', 'n_stalker_spider', 'n_giant_ant', 'n_queen_ant', 'n_wasp', 'n_basilisk', 'n_giant_snake', 'n_giant_worm', 'n_titanoboa'],
+    g5_sand_ward: ['m_fire_spirit', 'm_crystal_cave_spirit', 'm_mana_spring_wisp', 'm_wisp', 'm_stone_golem', 'm_runic_golem', 'm_fireball', 'm_firebolt', 'n_sunbeam_blessing', 'n_grace', 'n_druid', 'n_elf'],
+    g5_boss_sandspirit: ['m_fire_spirit', 'm_crystal_cave_spirit', 'm_arcane_warden', 'm_mana_spring_wisp', 'm_stone_golem', 'm_runic_golem', 'm_fireball', 'm_firebolt', 'm_firewall', 'm_fire_servant', 'm_imp', 'm_wisp'],
+    g5_oasis: ['m_undine_aquora', 'm_water_servant', 'm_jellyfish', 'm_dolphin', 'm_merfolk_sise', 'm_icebolt', 'n_elf', 'n_archer', 'n_druid', 'l_heal', 'l_priest', 'l_blessing'],
+    g5_boss_oasis: ['m_undine_aquora', 'm_water_servant', 'm_jellyfish', 'm_dolphin', 'm_merfolk_seris', 'm_icebolt', 'm_ice_mage', 'm_frostshield', 'm_tidal_wave', 'm_tsunami', 'n_elephant', 'n_big_hippo'],
+    g5_illusion: ['m_mirror_mage', 'm_beauty_phantom', 'm_wolf_phantom', 'm_hawk_phantom', 'm_hero_phantom', 'm_bear_phantom', 'm_knight_phantom', 'm_witch_phantom', 'l_true_mirror', 'l_priest', 'l_heal', 'l_blessing'],
+    g5_boss_mirage: ['m_mirror_mage', 'm_beauty_phantom', 'm_wolf_phantom', 'm_hawk_phantom', 'm_hero_phantom', 'm_bear_phantom', 'm_knight_phantom', 'm_witch_phantom', 'm_shapeshifter', 'm_doppelganger_trauma', 'm_disappear', 'm_illusion_shot'],
+    g5_ruin: ['g_dwarf', 'g_relic_guardian', 'g_caravan_guard', 'g_knight', 'g_squire', 'g_gold_golem', 'm_runic_golem', 'm_stone_golem', 'm_arcane_tome', 'm_scholar', 'm_mana_shield', 'm_seal'],
+    g5_boss_golem: ['m_runelight_golem', 'm_runic_golem', 'm_stone_golem', 'm_metal_golem', 'm_golem', 'm_siege_golem', 'm_wisdom_golem', 'm_blue_crossbow_golem', 'm_rune_golem_pilot', 'g_gold_golem', 'g_red_crossbow_golem', 'm_arcane_warden'],
+    g5_starlight: ['m_star_oracle', 'm_tara_star_archivist', 'm_starlight_librarian', 'm_scholar', 'm_spellscribe', 'm_arcane_tome', 'm_starlight_volley', 'm_starfall_sage', 'l_scholar', 'l_book_of_knowledge', 'l_priest', 'l_heal'],
+    g5_boss_scribe: ['m_tara_star_archivist', 'm_spellscribe', 'm_starlight_librarian', 'm_scholar', 'm_arcane_tome', 's_arc_grimoire', 'm_star_library', 'm_altar_of_knowledge', 'm_magic_missile', 'm_icebolt', 'm_fireball', 'm_lightning'],
+    g5_fire_tower: ['g_firebomb', 'g_flame_throw', 'g_fire_storm', 'g_volcano_shot', 'g_magma_monster', 'g_phoenix', 'g_red_dragon', 'g_ifrit_paiora', 'm_fireball', 'm_firebolt', 'm_firewall', 'm_flame_barrage'],
+    g5_boss_archmage: ['m_astral_archmage', 'm_imen_archmage', 'm_archmage', 'm_mage_genoa', 'm_guild_archmage', 'm_tara_grand_magister', 'm_fire_servant', 'm_fire_spirit', 'm_flame_barrage', 'm_fireball', 'm_firewall', 'm_firebolt'],
+    g5_flame_cmd: ['g_ifrit_paiora', 'g_red_dragon', 'g_phoenix', 'g_volcano_barus', 'g_magma_monster', 'g_firebomb', 'g_flame_throw', 'g_fire_storm', 'g_eternal_fire', 'm_fire_servant', 'm_fireball', 'm_flame_barrage'],
+    g5_boss_flamecmd: ['g_ifrit_paiora', 'g_red_dragon', 'g_phoenix', 'g_volcano_barus', 'g_magma_monster', 'g_firebomb', 'g_flame_throw', 'g_fire_storm', 'g_eternal_fire', 'g_volcano_shot', 'g_mud_pyromancer', 'g_phoenix_feather'],
+    g5_spinx: ['g_gilded_lion', 'g_sunking_arthur', 'g_emperor_kadan', 'g_warlord', 'g_hero_kadan', 'g_gold_golem', 'g_relic_guardian', 'g_oath', 'g_golden_baptism', 'l_sunburst', 'l_blessing', 'l_angel'],
+    g5_boss_sphinx: ['g_gilded_lion', 'g_sunking_arthur', 'g_emperor_kadan', 'g_warlord', 'g_hero_kadan', 'g_gold_golem', 'g_relic_guardian', 'g_oath', 'g_golden_baptism', 'g_muster', 'g_nuada', 'g_tarka'],
+    g5_sage: ['m_elder_sage_of_ages', 'm_starfall_sage', 'm_elatha', 'm_star_oracle', 'm_star_library', 'm_starlight_volley', 'l_judgment', 'l_blessing', 'l_sunburst', 'n_sunbeam_blessing', 'n_grace', 'n_worldtree'],
+    g5_boss_sage: ['m_elatha', 'm_elder_sage_of_ages', 'm_starfall_sage', 'm_star_oracle', 'm_star_library', 'm_starlight_volley', 'm_meteor', 's_armageddon', 'm_arcane_surge', 'm_mana_eruption', 'm_starlight_moth', 'm_thunder'],
+  };
+
+  const G5_CHARS = Object.assign({}, G1_CHARS, {
+    sahira: { name: '사막의 무녀 사히라', img: 'card:m_star_oracle' },
+    jamil: { name: '사막 상인 자밀', img: 'card:g_caravan' },
+    scorpion: { name: '붉은 모래 전갈', img: 'card:n_arachne' },
+    sandspirit: { name: '모래 정령', img: 'card:m_fire_spirit' },
+    oasis: { name: '오아시스 수호자', img: 'card:m_undine_aquora' },
+    mirage: { name: '신기루 환술사', img: 'card:b_mirage' },
+    golem: { name: '마도 골렘', img: 'card:m_runelight_golem' },
+    scribe: { name: '고대 서기관', img: 'card:m_tara_star_archivist' },
+    flamemage: { name: '불꽃의 대마도사', img: 'card:m_astral_archmage' },
+    flamecmd: { name: '화염 사령관', img: 'card:g_ifrit_paiora' },
+    sphinx: { name: '황금 스핑크스', img: 'card:g_gilded_lion' },
+    sage: { name: '사막의 현자', img: 'card:m_starfall_sage' },
+    narrator: G1_CHARS.narrator
+  });
+  O.G5_CHARS = G5_CHARS;
+
+  const G5_CHAPTERS = {
+    1: '제1장 붉은 모래 언덕',
+    2: '제2장 신기루 오아시스',
+    3: '제3장 별이 잠든 고대 유적',
+    4: '제4장 화염 마법사의 탑',
+    5: '제5장 황금 스핑크스의 왕좌'
+  };
+  O.G5_CHAPTERS = G5_CHAPTERS;
+
+  const G5_STORY = O.G5_STORY = [
+    {
+      no: 1, chapter: 1, ep: 1, title: '붉은 모래 언덕', stamina: 5,
+      bossName: '붉은 모래 전갈', bossImg: 'assets/cards/n_arachne.webp', ai: 'beginner', bossHp: 22,
+      loanName: '사막 대상단 덱', loanDeck: G5_DECK.g5_dune_guide, bossDeck: G5_DECK.g5_boss_scorpion,
+      objective: { type: 'summonCount', count: 2, winText: '모래 속에서 크리처 소환 성공!', loseText: '소환 연습 실패…' },
+      setup: { myRes: { G: 1, N: 1 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '사삭… 붉은 모래 속에서 누가 오는지 보아라.', taunt: '크르륵… 독침을 맞아라!',
+      winQuote: '…모래 언덕 너머로 오아시스의 빛이 보인다.', loseQuote: '전갈 떼에게 길이 막혔다…',
+      reward: { gold: 300, gems: 12, card: 'n_hyena' },
+      script: {
+        intro: [
+          { who: 'sahira', text: '사막에 오신 것을 환영해요, 에린의 아이. 제 이름은 사히라 — 이 모래의 별을 읽는 무녀예요.' },
+          { who: 'sera', text: '뭐야, 모래밖에 없잖아! …저기, 뭐가 움직이는데?' },
+          { who: 'sahira', text: '붉은 모래 언덕에는 전갈 떼가 살아요. 먼저 빈 레인에 크리처를 두 번 소환해 길을 열어 보세요.' },
+          { who: 'narrator', text: '붉은 모래가 들썩인다. 빈 레인에 크리처를 2회 소환해 전갈 떼를 밀어 내자.' }
+        ],
+        clear: [{ who: 'sahira', text: '훌륭해요. 모래가 당신의 발자국을 기억했어요.' }],
+        fail: [{ who: 'sera', text: '으아, 모래가 눈에 들어왔어! 한 번 더 가자고.' }]
+      }
+    },
+    {
+      no: 2, chapter: 1, ep: 2, title: '모래 정령의 속삭임', stamina: 5,
+      bossName: '모래 정령', bossImg: 'assets/cards/m_fire_spirit.webp', ai: 'beginner', bossHp: 24,
+      loanName: '모래 결속 덱', loanDeck: G5_DECK.g5_sand_ward, bossDeck: G5_DECK.g5_boss_sandspirit,
+      objective: { type: 'surviveTurns', turns: 5, winText: '5턴을 버텨 냈다!', loseText: '모래에 발이 묶였다…' },
+      setup: { myRes: { M: 1, N: 1 }, enemyField: [{ lane: 2, card: 'm_wisp', lv: 1, atk: 1, hp: 2 }] },
+      scriptedAi: { mode: 'passive' },
+      quote: '…따뜻한 모래가 네 발목을 붙잡으리라.', taunt: '…도망칠 수 없다…',
+      winQuote: '…모래가 고개를 숙였다. 길이 열린다.', loseQuote: '모래에 발이 묶였다…',
+      reward: { gold: 320, gems: 12, card: 'm_fire_spirit' },
+      script: {
+        intro: [
+          { who: 'remiel', text: '…모래가 스스로 움직인다.' },
+          { who: 'sahira', text: '사막의 마법이 깨어난 거예요. 모래 정령이 우리를 시험하고 있어요.' },
+          { who: 'elis', text: '5턴만 버티면 정령도 길을 비켜 줄 거예요. 제가 뒤를 지킬게요.' },
+          { who: 'narrator', text: '모래 정령이 회오리를 일으킨다. 5턴을 버텨 모래의 길을 열자!' }
+        ],
+        clear: [{ who: 'sahira', text: '모래의 별이 길을 열었어요. 오아시스는 멀지 않았어요.' }],
+        fail: [{ who: 'elis', text: '모래의 무게에 밀렸어요… 다시 한 번 버텨 봐요.' }]
+      }
+    },
+    {
+      no: 3, chapter: 2, ep: 1, title: '신기루 오아시스', stamina: 5,
+      bossName: '오아시스 수호자', bossImg: 'assets/cards/m_undine_aquora.webp', ai: 'intermediate', bossHp: 26,
+      loanName: '오아시스 정찰 덱', loanDeck: G5_DECK.g5_oasis, bossDeck: G5_DECK.g5_boss_oasis,
+      objective: { type: 'protectUnit', turns: 4, name: '오아시스 샘물 수호자', winText: '샘물을 4턴 지켜 냈다!', loseText: '샘물이 모래에 묻혔다…' },
+      setup: { myRes: { M: 1, L: 1 }, myField: [{ lane: 1, card: 'n_lifespring_warden', lv: 1, tag: 'protect', protected: true, name: '오아시스 샘물 수호자', hp: 6, atk: 1 }], enemyField: [{ lane: 3, card: 'm_water_servant', lv: 1, atk: 1, hp: 2 }] },
+      scriptedAi: { mode: 'passive' },
+      quote: '이 샘물은 사막의 목숨이다. 함부로 손대지 마라.', taunt: '물이 모든 것을 씻어 내리라.',
+      winQuote: '…샘물이 다시 맑아졌다. 가라, 순례자여.', loseQuote: '샘물이 모래에 잠겼다…',
+      reward: { gold: 340, gems: 15, card: 'm_water_servant' },
+      script: {
+        intro: [
+          { who: 'sera', text: '와! 진짜 오아시스다! 물이 반짝여!' },
+          { who: 'jamil', text: '잠깐, 손대지 마! 그 샘물엔 수호자가 깃들어 있소. 함부로 다가가면 목숨을 잃지.' },
+          { who: 'elis', text: '샘물 곁의 수호자를 4턴 동안 지켜 내면 수호자께서 길을 허락하실 거예요.' },
+          { who: 'narrator', text: '오아시스의 샘물이 소용돌이친다. 샘물 수호자를 4턴 지켜 내자!' }
+        ],
+        clear: [{ who: 'jamil', text: '훗, 이 샘물을 지켜 낸 이는 오랜만이오. 자, 이 카드를 받으시오.' }],
+        fail: [{ who: 'sera', text: '물이… 또 사라지고 있어! 다시 지켜 보자!' }]
+      }
+    },
+    {
+      no: 4, chapter: 2, ep: 2, title: '신기루의 환술사', stamina: 5,
+      bossName: '신기루 환술사', bossImg: 'assets/cards/b_mirage.webp', ai: 'intermediate', bossHp: 26,
+      loanName: '환영을 꿰뚫는 덱', loanDeck: G5_DECK.g5_illusion, bossDeck: G5_DECK.g5_boss_mirage,
+      objective: { type: 'killTarget', target: { tag: 'mirage', name: '신기루의 환영' }, count: 1, withinTurns: 5, winText: '환영을 꿰뚫었다!', loseText: '환영 속에서 길을 잃었다…' },
+      setup: { myRes: { M: 1, L: 1 }, enemyField: [{ lane: 2, card: 'm_beauty_phantom', lv: 1, tag: 'mirage', name: '신기루의 환영', atk: 2, hp: 6 }], enemyRes: { M: 1 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '어머, 내가 보이니? 아니면 저쪽이 진짜일까~?', taunt: '어느 쪽을 노려도 다 환영이야~',
+      winQuote: '…치, 진짜를 찾아냈네. 오아시스 뒤의 길은 열어 줄게.', loseQuote: '환영에게 속아 샘을 잃었다…',
+      reward: { gold: 360, gems: 15, card: 'm_mirror_mage' },
+      script: {
+        intro: [
+          { who: 'sahira', text: '이 오아시스… 사실은 신기루일지도 몰라요. 사막의 환술사가 길을 접고 있어요.' },
+          { who: 'remiel', text: '…저기 샘물이 두 개다.' },
+          { who: 'sera', text: '뭐? 같은 게 두 개? 그럼 하나는 가짜네!' },
+          { who: 'narrator', text: '환술사가 수많은 환영을 만들어 낸다. 5턴 안에 신기루의 환영을 꿰뚫자!' }
+        ],
+        clear: [{ who: 'sahira', text: '환영이 걷히니 진짜 길이 보여요. 사막은 거짓 너머에 진실을 감춰요.' }],
+        fail: [{ who: 'remiel', text: '…환영이 너무 많았다.' }]
+      }
+    },
+    {
+      no: 5, chapter: 3, ep: 1, title: '별이 잠든 고대 유적', stamina: 5,
+      bossName: '마도 골렘', bossImg: 'assets/cards/m_runelight_golem.webp', ai: 'intermediate', bossHp: 28,
+      loanName: '유적 탐험 덱', loanDeck: G5_DECK.g5_ruin, bossDeck: G5_DECK.g5_boss_golem,
+      objective: { type: 'playCard', kind: 'creature', count: 3, winText: '유적의 골렘 3체 소환!', loseText: '골렘 소환 실패…' },
+      setup: { myRes: { G: 1, M: 1 }, enemyField: [{ lane: 1, card: 'm_golem', lv: 1, atk: 2, hp: 4 }] },
+      scriptedAi: { mode: 'passive' },
+      quote: '…침입자… 별의 기록을… 지켜라…', taunt: '…기동… 룬이… 빛난다…',
+      winQuote: '…코드… 해제… 깊은 곳의… 별이… 깨어난다…', loseQuote: '골렘의 룬이 길을 막았다…',
+      reward: { gold: 380, gems: 18, card: 'm_runic_golem' },
+      script: {
+        intro: [
+          { who: 'elis', text: '저 거대한 돌문… 사막의 유적이군요. 별이 잠든다는 전설이 있어요.' },
+          { who: 'sahira', text: '마도 골렘은 침입자를 가리지 않아요. 룬빛이 꺼지기 전에 우리 크리처를 세워야 해요.' },
+          { who: 'remiel', text: '…골렘 안에 별빛이 들어 있다.' },
+          { who: 'narrator', text: '유적의 수호 골렘이 깨어난다. 크리처를 3회 소환해 골렘의 룬을 멈추자!' }
+        ],
+        clear: [{ who: 'elis', text: '골렘이 멈췄습니다… 문이 열렸어요. 저 안쪽에 서기관의 석실이 있어요.' }],
+        fail: [{ who: 'sahira', text: '룬빛이 너무 강해요… 다시 도전해 볼까요?' }]
+      }
+    },
+    {
+      no: 6, chapter: 3, ep: 2, title: '고대 서기관의 석실', stamina: 5,
+      bossName: '고대 서기관', bossImg: 'assets/cards/m_tara_star_archivist.webp', ai: 'intermediate', bossHp: 28,
+      loanName: '별빛 기록 덱', loanDeck: G5_DECK.g5_starlight, bossDeck: G5_DECK.g5_boss_scribe,
+      objective: { type: 'killTarget', target: { tag: 'tome', name: '고대 마도서' }, count: 1, withinTurns: 4, winText: '고대 마도서 봉인!', loseText: '마도서가 스스로를 닫지 않았다…' },
+      setup: { myRes: { M: 1, L: 1 }, enemyField: [{ lane: 2, card: 'm_star_library', lv: 1, tag: 'tome', name: '고대 마도서', atk: 1, hp: 8 }], enemyRes: { M: 1 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '별이 잠든 기록에 손을 대려는 자인가.', taunt: '한 줄도 놓치지 않고 기록해 두겠다.',
+      winQuote: '…기록이 열렸다. 모래 아래의 별이 길을 가리킨다.', loseQuote: '기록의 봉인이 풀리지 않았다…',
+      reward: { gold: 400, gems: 18, card: 'm_spellscribe' },
+      script: {
+        intro: [
+          { who: 'scribe', text: '여기는 별이 잠든 서고. 침입자의 이름을 기록 중이다.' },
+          { who: 'sahira', text: '저 서기관이 매개 없이 끄는 마도서… 4턴 안에 봉인하지 못하면 어디로든 도망가요.' },
+          { who: 'remiel', text: '…그 마도서를 먼저 끊는다.' },
+          { who: 'narrator', text: '고대 마도서가 페이지를 뒤집는다. 4턴 안에 고대 마도서를 격파하자!' }
+        ],
+        clear: [{ who: 'scribe', text: '…기록이 끝났다. 사막 북쪽, 화염의 탑으로 가라. 별의 열쇠가 너희를 기다린다.' }],
+        fail: [{ who: 'elis', text: '마도서가 더 강해졌어요… 다시 봉인을 노려 봐요.' }]
+      }
+    },
+    {
+      no: 7, chapter: 4, ep: 1, title: '화염 마법사의 탑', stamina: 5,
+      bossName: '불꽃의 대마도사', bossImg: 'assets/cards/m_astral_archmage.webp', ai: 'master', bossHp: 30,
+      loanName: '화염의 탑 공략 덱', loanDeck: G5_DECK.g5_fire_tower, bossDeck: G5_DECK.g5_boss_archmage,
+      objective: { type: 'playCard', kind: 'spell', count: 3, winText: '화염 주문 3회 발동!', loseText: '화염 주문이 막혔다…' },
+      setup: { myRes: { G: 1, M: 2 }, enemyField: [{ lane: 2, card: 'm_fire_servant', lv: 1, atk: 2, hp: 3 }], enemyRes: { M: 2 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '이 탑의 불꽃은 천 년을 태워 왔다. 네 잿더미도 여기 남으리라.', taunt: '타올라라, 나의 불꽃!',
+      winQuote: '…불꽃이 꺼지지 않는다… 위층의 사령관이 기다린다.', loseQuote: '불꽃에 모든 것을 태워졌다…',
+      reward: { gold: 420, gems: 20, card: 'm_fire_servant' },
+      script: {
+        intro: [
+          { who: 'sera', text: '뜨거워…! 저 탑, 불꽃이 뿜어져 나오고 있어!' },
+          { who: 'sahira', text: '불꽃의 대마도사가 탑 꼭대기의 별을 불로 봉인하고 있어요. 화염 주문으로 맞불을 놓아야 해요.' },
+          { who: 'elis', text: '3번의 주문이면 탑의 불꽃 결계가 흔들릴 거예요.' },
+          { who: 'narrator', text: '탑의 불길이 뛰어오른다. 화염 주문을 3회 발동해 불꽃의 봉인을 깨자!' }
+        ],
+        clear: [{ who: 'sera', text: '불길이 잠깐 꺾였어! 지금 올라가자!' }],
+        fail: [{ who: 'sahira', text: '불꽃이 너무 뜨거워요… 물러섰다가 다시 가요.' }]
+      }
+    },
+    {
+      no: 8, chapter: 4, ep: 2, title: '화염 사령관의 불길', stamina: 5,
+      bossName: '화염 사령관', bossImg: 'assets/cards/g_ifrit_paiora.webp', ai: 'master', bossHp: 30,
+      loanName: '화염 사령부 덱', loanDeck: G5_DECK.g5_flame_cmd, bossDeck: G5_DECK.g5_boss_flamecmd,
+      objective: { type: 'killTarget', target: { tag: 'flame_guard', name: '화염 정예병' }, count: 1, withinTurns: 5, winText: '화염 정예병 격파!', loseText: '화염에 밀려났다…' },
+      setup: { myRes: { G: 2, M: 1 }, enemyField: [{ lane: 1, card: 'g_red_dragon', lv: 1, tag: 'flame_guard', name: '화염 정예병', atk: 3, hp: 8 }], enemyRes: { G: 1 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '불꽃의 탑을 오른 자여, 내 정예병을 꺾어 보아라.', taunt: '불길이 모든 것을 삼킨다!',
+      winQuote: '…불꽃이 잦아든다. 탑 꼭대기의 별이 모습을 드러냈다.', loseQuote: '화염 사령관의 불길이 길을 막았다…',
+      reward: { gold: 450, gems: 20, card: 'g_phoenix' },
+      script: {
+        intro: [
+          { who: 'flamecmd', text: '탑의 불꽃을 지키는 것이 내 임무다. 정예병의 불길을 뚫어 보아라.' },
+          { who: 'remiel', text: '…정예병이 앞을 막는다.' },
+          { who: 'sahira', text: '저 정예병부터 쓰러뜨려야 사령관의 불길이 약해져요! 5턴 안에 부탁해요!' },
+          { who: 'narrator', text: '화염 사령관의 정예병이 불길을 내뿜는다. 5턴 안에 화염 정예병을 격파하자!' }
+        ],
+        clear: [{ who: 'sera', text: '정예병이 쓰러졌어! 사령관도 물러나고 있어!' }],
+        fail: [{ who: 'remiel', text: '…불길이 너무 거셌다.' }]
+      }
+    },
+    {
+      no: 9, chapter: 5, ep: 1, title: '황금 스핑크스의 왕좌', stamina: 5,
+      bossName: '황금 스핑크스', bossImg: 'assets/cards/g_gilded_lion.webp', ai: 'master', bossHp: 34,
+      loanName: '황금 왕좌 도전 덱', loanDeck: G5_DECK.g5_spinx, bossDeck: G5_DECK.g5_boss_sphinx,
+      objective: { type: 'killTarget', target: { tag: 'sphinx_guard', name: '황금 수호병' }, count: 1, withinTurns: 5, winText: '황금 수호병 돌파!', loseText: '황금의 벽에 막혔다…' },
+      setup: { myRes: { G: 2, L: 1 }, enemyField: [{ lane: 2, card: 'g_gold_golem', lv: 1, tag: 'sphinx_guard', name: '황금 수호병', atk: 3, hp: 9 }], enemyRes: { G: 2 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '수수께끼를 풀지 못한 자는 황금 모래에 묻히리라.', taunt: '황금이 모든 것을 압도한다!',
+      winQuote: '…왕좌의 문이 열렸다. 현자가 너를 기다린다.', loseQuote: '황금의 무게에 짓눌렸다…',
+      reward: { gold: 500, gems: 25, card: 'g_gold_golem' },
+      script: {
+        intro: [
+          { who: 'sahira', text: '황금 스핑크스의 왕좌… 별이 잠든 사막의 심장이에요.' },
+          { who: 'sphinx', text: '에린에서 온 자여, 왕좌에 오르려면 먼저 나의 황금 수호병을 넘어라.' },
+          { who: 'sera', text: '수호병? 저 커다란 황금 골렘 말이야? 5턴 안에 부수면 되는 거지?' },
+          { who: 'narrator', text: '황금 모래가 일어선다. 5턴 안에 황금 수호병을 돌파하자!' }
+        ],
+        clear: [{ who: 'sphinx', text: '…훌륭하다. 왕좌 너머의 길을 열어 주마. 현자가 너를 기다린다.' }],
+        fail: [{ who: 'elis', text: '황금의 벽이 두껍습니다… 다시 도전해 봐요.' }]
+      }
+    },
+    {
+      no: 10, chapter: 5, ep: 2, title: '사막의 현자', stamina: 5,
+      bossName: '사막의 현자', bossImg: 'assets/cards/m_starfall_sage.webp', ai: 'master', bossHp: 36,
+      loanName: '현자의 시험 덱', loanDeck: G5_DECK.g5_sage, bossDeck: G5_DECK.g5_boss_sage,
+      objective: { type: 'killTarget', target: { tag: 'sage', name: '사막의 현자' }, count: 1, winText: '사막의 현자 격파!', loseText: '현자의 별빛 앞에 무릎을 꿇었다…' },
+      setup: { myRes: { M: 2, L: 1 }, enemyField: [{ lane: 2, card: 'm_starfall_sage', lv: 1, tag: 'sage', name: '사막의 현자', atk: 3, hp: 11 }], enemyRes: { M: 2, L: 1 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '별이 잠든 사막의 끝에 온 것을 환영하노라. 나의 별빛을 꺾어 보아라.', taunt: '별빛이여, 길을 밝혀라!',
+      winQuote: '…훌륭하다. 사막의 별은 이제 그대의 것이다. 그러나 북쪽 칠흑의 제국이 눈을 떴으니…', loseQuote: '현자의 별빛에 길이 가려졌다…',
+      reward: { gold: 800, gems: 40, card: 'm_star_oracle' },
+      script: {
+        intro: [
+          { who: 'sage', text: '나는 사막의 현자. 잠든 별이 깨어나면 북쪽의 칠흑도 함께 깨어난다는 것을 알고 있느냐.' },
+          { who: 'sahira', text: '현자님… 사막의 별을 지키는 마지막 수호자시죠.' },
+          { who: 'remiel', text: '…우리는 그 별을 지켜야 한다. 칠흑이 오기 전에.' },
+          { who: 'narrator', text: '현자의 별빛이 사막을 가득 채운다. 사막의 현자를 꺾어 잠든 별을 깨우자!' }
+        ],
+        clear: [{ who: 'sage', text: '…사막의 시험을 통과하였다. 별의 열쇠를 가져가라. 칠흑의 제국이 기다린다.' }],
+        fail: [{ who: 'sahira', text: '현자님의 별빛은 아직 너무 강해요… 다시 도전해요!' }]
+      }
+    }
+  ];
+
+  /* ---------- G5 진행도 저장 (md_g5_cleared) · 완주 보상 (md_g5_claimed) ---------- */
+  const G5_KEY = 'md_g5_cleared';
+  const G5_CLAIM_KEY = 'md_g5_claimed';
+  const G5_FINAL_REWARD = { gold: 5000, gems: 200, packs: [{ id: 'royal', n: 1 }, { id: 'premium', n: 2 }], exp: 100 };
+  function g5Cleared() {
+    try { const a = Store().get(G5_KEY, []); return Array.isArray(a) ? a.slice() : []; } catch (e) { return []; }
+  }
+  function g5Save(list) {
+    try { Store().set(G5_KEY, list.slice()); } catch (e) { }
+  }
+  function g5ByNo(no) { return G5_STORY.find(function (e) { return e.no === Number(no); }) || null; }
+  function g5IsCleared(no) { return g5Cleared().indexOf(Number(no)) >= 0; }
+  function g5EpisodeUnlocked(no) { return Number(no) === 1 || g5IsCleared(Number(no) - 1); }
+  function g5Next() {
+    for (let i = 0; i < G5_STORY.length; i++) { if (!g5IsCleared(G5_STORY[i].no)) return G5_STORY[i]; }
+    return null;
+  }
+  function g5Label(ep) { return ep.chapter + '-' + ep.ep + ' ' + ep.title; }
+  /* G5 해금 — G2 「망각의 해안」 20화 완주 또는 ⚡ G3·G4 확장팩 챌린지 6전 완주 또는 관리자(GM) */
+  function g5SeriesUnlocked() {
+    try { if (Core() && Core().isOwner && Core().isOwner()) return true; } catch (e) { }
+    return g2Cleared().length >= G2_STORY.length || g34Cleared().length >= G34_STAGES.length;
+  }
+  function g5Claimed() {
+    try { return !!Store().get(G5_CLAIM_KEY, false); } catch (e) { return false; }
+  }
+  /* 10화 전 화 완주 보상 — 중복 수령 차단(md_g5_claimed) */
+  function g5ClaimCompletion() {
+    const C = Core();
+    if (!C) return { ok: false, reason: 'no_core' };
+    if (g5Cleared().length < G5_STORY.length) return { ok: false, reason: 'not_cleared', cleared: g5Cleared().length };
+    if (g5Claimed()) return { ok: false, reason: 'already' };
+    const rw = G5_FINAL_REWARD; const rewards = [];
+    try { Store().set(G5_CLAIM_KEY, true); } catch (e) { }
+    if (rw.gold) { C.addGold(rw.gold); rewards.push({ txt: '💰 +' + fmt(rw.gold) + ' G' }); }
+    if (rw.gems) { C.addGems(rw.gems); rewards.push({ txt: '💎 +' + rw.gems }); }
+    (rw.packs || []).forEach(function (p) {
+      if (C.addOwnedPack && C.addOwnedPack(p.id, p.n)) {
+        const pk = (MD.PACK_BY_ID && MD.PACK_BY_ID[p.id]) || {};
+        rewards.push({ txt: '🎒 ' + (pk.short || pk.name || p.id) + ' ×' + p.n });
+      }
+    });
+    try { C.addExp(rw.exp || 100); rewards.push({ txt: '⭐ EXP +' + (rw.exp || 100) }); } catch (e) { }
+    return { ok: true, rewards: rewards };
+  }
+  O.G5 = {
+    KEY: G5_KEY, CLAIM_KEY: G5_CLAIM_KEY, FINAL_REWARD: G5_FINAL_REWARD, TOTAL: G5_STORY.length,
+    cleared: g5Cleared, save: g5Save, byNo: g5ByNo, isCleared: g5IsCleared, unlocked: g5EpisodeUnlocked,
+    next: g5Next, label: g5Label, CHAPTERS: G5_CHAPTERS, seriesUnlocked: g5SeriesUnlocked,
+    claimed: g5Claimed, claimCompletion: g5ClaimCompletion
+  };
+
+  /* ---------- G5 대화 연출 · 전투 · 보상 (v107) ---------- */
+  let dlg5 = null;   /* { no, step } */
+  function openG5Episode(no) {
+    const ep = g5ByNo(no); if (!ep) return false;
+    if (!g5SeriesUnlocked()) { toast('G2 「망각의 해안」 20화 또는 G3·G4 6전을 완주하면 G5가 해금됩니다'); return false; }
+    if (!g5EpisodeUnlocked(no) && !mapGM()) { toast('이전 화를 먼저 클리어해야 해금됩니다'); return false; }
+    dlg5 = { no: ep.no, step: 0 };
+    const lines = (ep.script && ep.script.intro) ? ep.script.intro : [];
+    if (!lines.length) { dlg5 = null; return Quest.startG5Battle(no); }
+    UI().modal('<div class="orig-g1-dlg" id="orig-g5-dialog" data-series="g5"></div>', {
+      cls: 'orig-g1-dialog-modal', backdropClose: false,
+      onMount: function (m) {
+        const root = m.querySelector('#orig-g5-dialog'); if (!root) return;
+        root.onclick = function (e) {
+          const b = e.target.closest ? e.target.closest('button') : null;
+          if (!b) return;
+          if (b.id === 'orig-g5-dlg-skip') { clickSfx(); const n = dlg5 ? dlg5.no : ep.no; dlg5 = null; UI().closeModal(); Quest.startG5Battle(n); return; }
+          if (b.id === 'orig-g5-dlg-next') {
+            clickSfx();
+            const n = dlg5 ? dlg5.no : ep.no; const e2 = g5ByNo(n); const total = (e2.script && e2.script.intro) ? e2.script.intro.length : 0;
+            if (dlg5 && dlg5.step + 1 < total) { dlg5.step += 1; renderG5Dialog(); }
+            else { dlg5 = null; UI().closeModal(); Quest.startG5Battle(n); }
+          }
+        };
+        renderG5Dialog();
+      }
+    });
+    return true;
+  }
+  function renderG5Dialog() {
+    const root = document.getElementById('orig-g5-dialog'); if (!root || !dlg5) return;
+    const ep = g5ByNo(dlg5.no); if (!ep) return;
+    const lines = (ep.script && ep.script.intro) ? ep.script.intro : [];
+    const step = Math.max(0, Math.min(lines.length - 1, dlg5.step));
+    const ln = lines[step] || { who: 'narrator', text: '' };
+    const ch = G5_CHARS[ln.who] || G5_CHARS.narrator;
+    const last = step >= lines.length - 1;
+    const deck = (ep.loanDeck || []).filter(function (id) { return !!MD.CARD[id]; });
+    const deckHTML = deck.map(function (id) {
+      const c = MD.CARD[id]; if (!c) return '';
+      const path = c.art || ('assets/cards/' + id + '.webp');
+      return '<div class="orig-g1-dlg-deck-card orig-g5-dlg-deck-card" data-card-id="' + esc(id) + '" data-attr="' + esc(c.attr) + '"><img src="' + MD.Art.cardUrl(id) + '" data-art-path="' + esc(path) + '" alt="' + esc(c.name) + '"><span>' + esc(c.name) + '</span></div>';
+    }).join('');
+    root.dataset.ep = String(ep.no); root.dataset.step = String(step); root.dataset.total = String(lines.length); root.dataset.who = ln.who || ''; root.dataset.series = 'g5';
+    root.innerHTML =
+      '<div class="orig-g1-dlg-top">' +
+        '<span class="orig-g1-dlg-ch">G5 · ' + esc(G5_CHAPTERS[ep.chapter] || '') + ' · ' + ep.chapter + '-' + ep.ep + '</span>' +
+        '<span class="orig-g1-dlg-step" id="orig-g5-dlg-step">' + (step + 1) + ' / ' + lines.length + '</span>' +
+      '</div>' +
+      '<div class="orig-g1-dlg-scene">' +
+        '<div class="orig-g1-dlg-portrait' + (ln.who === 'narrator' ? ' narr' : '') + '" id="orig-g5-dlg-portrait">' + charImgHTML(ln.who, G5_CHARS) + '</div>' +
+        '<div class="orig-g1-dlg-say">' +
+          '<span class="orig-g1-dlg-name" id="orig-g5-dlg-name">' + esc(ch.name) + '</span>' +
+          '<div class="orig-g1-dlg-bubble" id="orig-g5-dlg-text">' + esc(ln.text || '') + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="orig-g1-dlg-deck" id="orig-g5-dlg-deck">' +
+        '<div class="orig-g1-dlg-deck-head"><b>🎴 조력자 대여 덱</b><span class="orig-g1-dlg-deck-name" id="orig-g5-dlg-deck-name">' + esc(ep.loanName || '대여 덱') + ' · ' + deck.length + '장</span><span class="orig-g1-dlg-objwrap" id="orig-g5-dlg-objective">' + objectiveChip(ep.objective) + '</span></div>' +
+        '<div class="orig-g1-dlg-deck-grid">' + deckHTML + '</div>' +
+        '<div class="orig-g1-dlg-deck-note">💡 내 덱 선택 없이 이 대여 덱으로 바로 도전합니다. ' + esc(ep.title) + ' — ' + esc(ep.bossName) + '</div>' +
+      '</div>' +
+      '<div class="orig-g1-dlg-actions">' +
+        '<button type="button" class="btn ghost" id="orig-g5-dlg-skip">건너뛰기</button>' +
+        '<button type="button" class="btn" id="orig-g5-dlg-next">' + (last ? '⚔ 전투 시작' : '다음 ▶') + '</button>' +
+      '</div>';
+  }
+
+  function startG5Battle(no) {
+    const ep = g5ByNo(no); if (!ep) return false;
+    const C = Core(), E2 = E();
+    if (!C || !E2) return false;
+    if (!g5SeriesUnlocked()) { toast('G2 「망각의 해안」 20화 또는 G3·G4 6전을 완주하면 G5가 해금됩니다'); return false; }
+    const cost = ep.stamina || 5;
+    const st = Stamina.spend(cost);
+    if (!st.ok) { toast('스태미나가 부족합니다 (필요 ⚡' + cost + ' — 현재 ' + st.cur + ')'); openStaminaModal(); return false; }
+    const loan = (ep.loanDeck || []).filter(function (id) { return !!MD.CARD[id]; });
+    const boss = (ep.bossDeck || []).filter(function (id) { return !!MD.CARD[id]; });
+    if (loan.length !== 12 || boss.length !== 12) { toast('스테이지 덱 데이터 오류'); return false; }
+    const stage = { no: ep.no, title: ep.title, bossName: ep.bossName, bossImg: ep.bossImg, quote: ep.quote, taunt: ep.taunt, passiveText: '' };
+    const meta = { g5: true, g1: false, g2: false, g34: false, epNo: ep.no, chapter: ep.chapter, stage: stage, aiLevel: ep.ai, objective: ep.objective || null, setup: ep.setup || null, scriptedAi: ep.scriptedAi || null, dayEffect: null, loan: true, deckRef: 'loan', deckCards: loan.slice() };
+    let state;
+    try {
+      state = E2.newGame({
+        seed: rnd(1e9) + 1, mode: 'story', meta: meta,
+        p0: { uid: C.me.uid, name: C.me.name, heroImg: C.avatarImgPath(), heroName: '레미엘', deck: loan.slice(), deckName: ep.loanName, heroClass: C.heroClassId(), heroSkin: C.heroSkinId() },
+        p1: { uid: 'g5boss' + ep.no, name: ep.bossName, heroImg: ep.bossImg, heroName: G5_CHAPTERS[ep.chapter] || ep.title, deck: boss.slice(), deckName: '보스 덱', isAI: true, ai: ep.ai, bossHp: ep.bossHp || 25 }
+      });
+    } catch (e) { console.error('g5 newGame', e); toast('전투를 시작할 수 없습니다'); return false; }
+    MD.Battle.start({
+      state: state, myIdx: 0, mode: 'story', meta: meta,
+      onFinish: function (win, s) { finishG5Battle(ep.no, win, s); },
+      onForfeit: function () { }
+    });
+    return true;
+  }
+
+  function finishG5Battle(no, win, s) {
+    try {
+      const ep = g5ByNo(no); if (!ep) return;
+      const C = Core();
+      const rw = ep.reward || { gold: 300, gems: 12 };
+      const failLn = (ep.script && ep.script.fail && ep.script.fail[0]) || null;
+      const clearLn = (ep.script && ep.script.clear && ep.script.clear[0]) || null;
+      if (win) {
+        const first = !g5IsCleared(no);
+        const rewards = [];
+        if (first) {
+          const list = g5Cleared(); if (list.indexOf(no) < 0) list.push(no); g5Save(list);
+          if (rw.gold) { C.addGold(rw.gold); rewards.push({ txt: '💰 +' + fmt(rw.gold) + ' G' }); }
+          if (rw.gems) { C.addGems(rw.gems); rewards.push({ txt: '💎 +' + rw.gems }); }
+          if (rw.card && MD.CARD[rw.card]) {
+            const r = C.addCard(rw.card);
+            rewards.push({ txt: '🃏 ' + MD.CARD[rw.card].name + (r.isNew ? ' (NEW!)' : ' → ✨+' + r.starlight) });
+          }
+        } else {
+          C.addGold(80); rewards.push({ txt: '💰 +80 G (반복 클리어)' });
+        }
+        try { C.addExp(20); rewards.push({ txt: '⭐ EXP +20' }); } catch (e) { }
+        const next = g5ByNo(no + 1);
+        const buttons = [];
+        if (next) buttons.push({ label: '▶ 다음 화 — ' + g5Label(next), cls: 'lg', onClick: function () { questView = 'g5'; UI().show('story'); setTimeout(function () { Quest.openG5Episode(next.no); }, 140); } });
+        if (!next && !g5Claimed() && g5Cleared().length >= G5_STORY.length) {
+          buttons.push({ label: '🏆 G5 10화 완주 보상 받기', cls: 'lg', onClick: function () { questView = 'g5'; Quest.claimG5(); } });
+        }
+        buttons.push({ label: '스토리 목록', cls: (next || !buttons.length) ? '' : 'lg', onClick: function () { questView = 'g5'; UI().show('story'); } });
+        buttons.push({ label: '퀘스트 허브', cls: 'ghost', onClick: function () { questView = 'hub'; UI().show('story'); } });
+        const objTxt = (ep.objective && s && (s.winReason === 'objective' || s.winReason === 'turnLimit' || s.winReason === 'hp')) ? ('🎯 ' + (s.winReason === 'objective' ? (ep.objective.winText || '특수 조건 달성!') : '전투 승리!') + ' · ') : '';
+        Packs().showResult({
+          win: true, title: 'VICTORY',
+          sub: objTxt + '“' + ep.winQuote + '” — ' + ep.bossName + ' 격파!' + (first && next ? ' · 🔓 ' + next.chapter + '-' + next.ep + ' 「' + next.title + '」 해금!' : '') + (first && !next ? ' · 🏆 G5 「마법의 사막」 10화 완주! 완주 보상을 받으세요!' : ''),
+          rewards: rewards, buttons: buttons
+        });
+        if (clearLn) {
+          const ch = G5_CHARS[clearLn.who] || G5_CHARS.narrator;
+          setTimeout(function () { toast('💬 ' + ch.name + ': ' + clearLn.text, 3200); }, 650);
+        }
+        if (first && next) setTimeout(function () { toast('🔓 ' + next.chapter + '-' + next.ep + ' 「' + next.title + '」 해금!', 3000); }, 420);
+        /* v107: 🔁 GM 연속 자동 — G5 승리 시 다음 화 자동 진입 (10화 완주 시 정지) */
+        if (next) autoContinue({ mode: 'g5', label: 'G5 ' + g5Label(next) + ' 「' + next.title + '」 자동 진입', delay: 1500, run: function () { return startG5Battle(next.no); } });
+        else autoStop('🔁 연속 자동 정지 — 🏜️ G5 마법의 사막 10화 완주!');
+      } else {
+        const objFail = ep.objective && s && (s.winReason === 'objectiveFail' || s.winReason === 'turnLimit');
+        Packs().showResult({
+          win: false, title: 'DEFEAT',
+          sub: (objFail ? '🎯 ' + (ep.objective.loseText || '특수 조건 실패…') + ' · ' : '') + '“' + ep.loseQuote + '” — ' + ep.bossName + '에게 패배했습니다',
+          rewards: [{ txt: failLn ? ('💬 ' + ((G5_CHARS[failLn.who] || G5_CHARS.narrator).name) + ': ' + failLn.text) : '💬 다시 한 번 도전해 보자.' }],
+          buttons: [
+            { label: '다시 도전', cls: 'lg', onClick: function () { questView = 'g5'; Quest.startG5Battle(no); } },
+            { label: '스토리 목록', cls: 'ghost', onClick: function () { questView = 'g5'; UI().show('story'); } },
+            { label: '퀘스트 허브', cls: 'ghost', onClick: function () { questView = 'hub'; UI().show('story'); } }
+          ]
+        });
+        autoStop('🔁 연속 자동 정지 — 🏜️ G5 ' + no + '화 패배');
+      }
+    } catch (e) {
+      console.error('finishG5Battle error', e);
+      try { Packs().showResult({ win: !!win, title: win ? 'VICTORY' : 'DEFEAT', sub: '결과 처리 중 오류', rewards: [], buttons: [{ label: '스토리 목록', cls: 'lg', onClick: function () { questView = 'g5'; UI().show('story'); } }] }); } catch (e2) { }
+    }
+  }
+
+  function claimG5AndShow() {
+    const r = g5ClaimCompletion();
+    if (!r.ok) {
+      toast(r.reason === 'already' ? '이미 G5 완주 보상을 받았습니다' : '아직 10화를 모두 클리어하지 않았습니다');
+      return r;
+    }
+    Packs().showResult({
+      win: true, title: 'G5 COMPLETE',
+      sub: '🏜️ G5 「마법의 사막」 10화 완주! 잠든 별이 깨어나 사막에 황금빛이 내렸습니다.',
+      rewards: r.rewards,
+      buttons: [
+        { label: 'G5 스토리 목록', cls: 'lg', onClick: function () { questView = 'g5'; if (MD.UI.current === 'story') renderStoryTab(); else MD.UI.show('story'); } },
+        { label: '퀘스트 허브', cls: 'ghost', onClick: function () { questView = 'hub'; if (MD.UI.current === 'story') renderStoryTab(); else MD.UI.show('story'); } }
+      ]
+    });
+    return r;
+  }
+
+  function g5EpCardHTML(ep, opts) {
+    opts = opts || {};
+    const cleared = g5IsCleared(ep.no);
+    const unlocked = g5EpisodeUnlocked(ep.no);
+    const isNext = opts.isNext;
+    const cls = 'orig-g5-ep' + (cleared ? ' cleared' : '') + (unlocked ? '' : ' locked') + (isNext ? ' next-target' : '');
+    const stTxt = !unlocked ? '🔒' : (cleared ? '✔ 클리어' : (isNext ? '▶ 지금 진행' : '도전'));
+    const rw = ep.reward || {};
+    return '<div class="' + cls + '" data-g5-no="' + ep.no + '" data-state="' + (!unlocked ? 'locked' : (cleared ? 'cleared' : (isNext ? 'next' : 'open'))) + '" role="button" tabindex="0">' +
+      '<div class="orig-g5-ep-thumb"><img src="' + MD.Art.url(ep.bossImg) + '" data-art-path="' + esc(ep.bossImg) + '" alt=""></div>' +
+      '<div class="orig-g5-ep-body">' +
+        '<div class="orig-g5-ep-no">' + ep.chapter + '-' + ep.ep + (isNext ? ' <span class="orig-g5-badge next">▶ 지금 진행할 화</span>' : '') + (cleared ? ' <span class="orig-g5-badge ok">✔ 클리어</span>' : '') + (!unlocked ? ' <span class="orig-g5-badge no">🔒 이전 화 클리어 필요</span>' : '') + '</div>' +
+        '<div class="orig-g5-ep-title">' + esc(ep.title) + '</div>' +
+        '<div class="orig-g5-ep-desc">' + esc(ep.bossName) + ' · 🎴 ' + esc(ep.loanName || '대여 덱') + '</div>' +
+        '<div class="orig-g5-ep-chips">' + objectiveChip(ep.objective) + '<span class="orig-g5-rw">💰 ' + fmt(rw.gold || 0) + ' · 💎 ' + (rw.gems || 0) + (rw.card && MD.CARD[rw.card] ? (' · 🃏 ' + esc(MD.CARD[rw.card].name)) : '') + '</span></div>' +
+      '</div>' +
+      '<span class="orig-g5-ep-go">' + stTxt + '</span>' +
+    '</div>';
+  }
+
+  function renderG5List(el) {
+    const unlockedSeries = g5SeriesUnlocked();
+    const cleared = g5Cleared().length;
+    const nextEp = g5Next();
+    const claimed = g5Claimed();
+    const fr = G5_FINAL_REWARD;
+    const frTxt = '💰 ' + fmt(fr.gold) + ' G · 💎 ' + fr.gems + ' · ' + fr.packs.map(function (p) { const pk = (MD.PACK_BY_ID && MD.PACK_BY_ID[p.id]) || {}; return (pk.short || p.id) + ' ×' + p.n; }).join(' · ');
+    const chapters = [1, 2, 3, 4, 5];
+    const mapView = unlockedSeries && mapMode('g5') === 'map';   /* v107: 기본값 🗺️ 지도 */
+    let html = '<div class="orig-quest' + (mapView ? ' orig-mapview' : '') + '" id="orig-g5-list" data-view="g5" data-mode="' + (!unlockedSeries ? 'locked' : (mapView ? 'map' : 'list')) + '" data-cleared="' + cleared + '" data-unlocked="' + (unlockedSeries ? '1' : '0') + '" data-claimed="' + (claimed ? '1' : '0') + '">' +
+      '<header class="orig-q-head orig-q-subhead">' +
+        '<button type="button" class="orig-q-back" data-qback="hub" aria-label="퀘스트 허브로">◀</button>' +
+        '<div class="orig-q-head-txt"><div class="orig-q-eyebrow">STORY MODE · 원작 스토리 G5</div><h1 class="orig-q-title">🏜️ G5 마법의 사막</h1></div>' +
+        hubStaminaHTML() +
+      '</header>';
+    if (!unlockedSeries) {
+      html += '<div class="orig-g5-lockbox" id="orig-g5-locked"><b>🔒 G2 20화 또는 G3·G4 6전 완주 시 해금</b><span>현재 G2 ' + g2Cleared().length + '/20 · G3·G4 ' + g34Cleared().length + '/6 — G5는 바다 건너 사막으로 이어지는 이야기입니다.</span></div>';
+    } else {
+      html += mapToggleHTML('g5');
+      html += '<div class="orig-q-prog"><span>진행도 <b>' + cleared + '/10</b> 화</span><span class="orig-q-prog-bar"><i style="width:' + Math.round(cleared / 10 * 100) + '%"></i></span></div>';
+      if (nextEp) {
+        html += '<div class="orig-g5-next" id="orig-g5-next" data-g5-next="' + nextEp.no + '" role="button" tabindex="0">' +
+          '<div class="orig-g5-next-txt"><span class="orig-g5-next-lb">▶ 다음 진행 화 · ' + nextEp.chapter + '-' + nextEp.ep + '</span><b>' + esc(nextEp.title) + '</b><span>' + esc(nextEp.bossName) + ' · 🎴 ' + esc(nextEp.loanName) + ' · ⚡' + (nextEp.stamina || 5) + '</span></div>' +
+          '<span class="orig-g5-next-go">대화 시작 ▶</span>' +
+        '</div>';
+      } else {
+        html += '<div class="orig-g5-next done" id="orig-g5-next"><div class="orig-g5-next-txt"><span class="orig-g5-next-lb">🏆 G5 완주</span><b>마법의 사막 — 10화 클리어!</b><span>잠든 별이 깨어났습니다. 완주 보상을 챙기세요.</span></div></div>';
+      }
+      if (cleared >= 10 && !claimed) {
+        html += '<div class="orig-g5-final ready" id="orig-g5-final" data-claimed="0"><div class="orig-g5-final-txt"><span class="orig-g5-final-lb">🏆 G5 10화 완주 보상</span><b>' + esc(frTxt) + '</b></div><button type="button" class="orig-g5-claimbtn" id="orig-g5-claim">🏆 받기 ▶</button></div>';
+      } else if (cleared >= 10 && claimed) {
+        html += '<div class="orig-g5-final done" id="orig-g5-final" data-claimed="1"><div class="orig-g5-final-txt"><span class="orig-g5-final-lb">🏆 G5 10화 완주 보상</span><b>✔ 완주 보상 수령 완료</b></div></div>';
+      } else if (!mapView) {
+        html += '<div class="orig-g5-final pending" id="orig-g5-final" data-claimed="0"><div class="orig-g5-final-txt"><span class="orig-g5-final-lb">🏆 G5 10화 완주 보상</span><b>' + esc(frTxt) + '</b><span>남은 화 ' + (10 - cleared) + ' — 10화 전 화 클리어 시 수령</span></div></div>';
+      }
+      if (mapView) {
+        html += mapBoxHTML('g5');
+      } else {
+        chapters.forEach(function (ch) {
+          const eps = G5_STORY.filter(function (e) { return e.chapter === ch; });
+          const cc = eps.filter(function (e) { return g5IsCleared(e.no); }).length;
+          html += '<section class="orig-g5-chapter" data-chapter="' + ch + '">' +
+            '<div class="orig-g5-ch-head"><b>' + esc(G5_CHAPTERS[ch]) + '</b><span>' + cc + '/' + eps.length + '</span></div>' +
+            '<div class="orig-g5-ep-list">' + eps.map(function (e) { return g5EpCardHTML(e, { isNext: nextEp && nextEp.no === e.no }); }).join('') + '</div>' +
+          '</section>';
+        });
+      }
+    }
+    html += '</div>';
+    el.innerHTML = html;
+    if (mapView) mapMount(el, 'g5');
+    el.onclick = function (e) {
+      const t = e.target.closest ? e.target.closest('[data-qback],[data-qstamina],[data-map-mode],[data-g5-no],#orig-g5-next,#orig-g5-claim') : null;
+      if (!t) return;
+      clickSfx();
+      if (t.dataset.qstamina) { openStaminaModal(); return; }
+      if (t.dataset.qback === 'hub') { questView = 'hub'; renderStoryTab(); return; }
+      if (t.dataset.mapMode) { setMapMode('g5', t.dataset.mapMode); renderStoryTab(); return; }
+      if (t.id === 'orig-g5-claim') { claimG5AndShow(); return; }
+      const isNode = !!(t.classList && t.classList.contains('map-node'));
+      let no = null;
+      if (t.getAttribute('data-g5-no')) no = Number(t.getAttribute('data-g5-no'));
+      else if (t.id === 'orig-g5-next' && t.dataset.g5Next) no = Number(t.dataset.g5Next);
+      if (!no) return;
+      if (isNode || (unlockedSeries && mapMode('g5') === 'map' && t.id === 'orig-g5-next')) { mapWalkThen(el, 'g5', no, function () { openG5Episode(no); }); return; }
+      openG5Episode(no);
+    };
+  }
+
+
+  /* ============================================================
+     v107: 🖤 G6 「칠흑의 제국」 — 10화 (5챕터 × 2화)
+     · 해금: G5 「마법의 사막」 10화 완주 또는 관리자(GM)
+     · 대화 연출 + 조력자 대여 덱 + 특수 클리어 조건 + 10화 완주 보상 (7,000 G · 💎 300 · 프리미엄 팩)
+     · 저장 키: md_g6_cleared · md_g6_claimed
+     ============================================================ */
+  const G6_DECK = {
+    g6_iron_gate: ['g_knight', 'g_squire', 'g_shieldmaiden', 'g_goldarmor', 'g_captain', 'g_barbarian', 'l_knight', 'l_archer', 'l_paladin', 'l_priest', 'l_heal', 'l_blessing'],
+    g6_boss_vanguard: ['d_skeleton', 'd_skeleton_soldier', 'd_skeleton_knight', 'd_black_knight', 'd_grave_warden', 'd_cursed_knight', 'd_dark_knight', 'd_soul_armor', 'd_skeleton_swordmaster', 'd_skeleton_king', 'd_curse', 'd_dark_armor'],
+    g6_iron_armor: ['l_knight', 'l_paladin', 'l_celestial_shield', 'l_sanctum_sentinel', 'l_shield_soldier', 'l_hammer_warrior', 'l_barricade', 'l_aegis', 'l_light_rider', 'l_light_reflect', 'l_angel', 'l_blessing'],
+    g6_boss_ironknight: ['d_black_knight', 'd_soul_armor', 'd_cursed_knight', 'd_dark_knight', 'd_skeleton_knight', 'd_skeleton_king', 'd_skeleton_swordmaster', 'd_blood_armor', 'd_dark_armor', 'd_curse', 'd_curse_arrow', 'd_death_sentence'],
+    g6_shadow_net: ['l_archer', 'l_knight', 'l_priest', 'l_heal', 'n_elf', 'n_archer', 'n_druid', 'n_hawk', 'n_hawk_scout', 'n_stalker_panther', 'n_wolf', 'n_spellweaver_elbenkier'],
+    g6_boss_assassin: ['d_assassin', 'd_silent_assassin', 'd_assassin_shasra', 'd_assassin_nosran', 'd_black_cat', 'd_nightmare', 'd_medusa', 'd_hellhound', 'd_ghost_tracker', 'd_wraith', 'd_curse', 'd_shadow_burst'],
+    g6_silence: ['m_mage_genoa', 'm_mage_miro', 'm_arcane_warden', 'm_mana_knight', 'm_spellblade_dancer', 'm_rune_aegis_knight', 'm_spell_counter', 'm_seal', 'l_priest', 'l_purify', 'l_heal', 'l_blessing'],
+    g6_boss_inquisitor: ['d_executioner', 'd_torture_device', 'd_tanor_jailer', 'd_blood_priestess', 'd_dark_knight', 'd_curse', 'd_death_sentence', 'd_mind_storm', 'd_memory_loss', 'd_silent_assassin', 'd_curse_doll', 'd_hypnosis'],
+    g6_cathedral: ['l_crusader', 'l_sanctuary', 'l_archangel', 'l_valkyrie', 'l_heal', 'l_blessing', 'l_purify', 'l_judgment', 'l_sunburst', 'l_holy_spear', 'l_dawn_archangel', 'l_radiant_seraph'],
+    g6_boss_valen: ['d_fallen_paladin_valen', 'd_dark_knight', 'd_cursed_knight', 'd_black_knight', 'd_abyss_mist_spell', 'd_blood_armor', 'd_curse', 'd_death_sentence', 'd_soul_armor', 'd_dark_elf_archer', 'd_dark_elf', 'd_dark_elf_hero'],
+    g6_black_bishop: ['l_grand_holy_knight', 'l_dawn_archangel', 'l_radiant_seraph', 'l_oath_paladin', 'l_paladin', 'l_heal', 'l_purify', 'l_judgment', 'l_sunburst', 'm_mana_knight', 'm_rune_aegis_knight', 'm_mana_spring'],
+    g6_boss_bishop: ['d_blood_priestess', 'd_wraith_summoner', 'd_abyss_mist_witch', 'd_abyss_mist_spell', 'd_curse', 'd_dark_ritual', 'd_blood_armor', 'd_death_ray', 'd_plague', 'd_undying_totem', 'd_manticore', 'd_dark_knight'],
+    g6_dragon_hall: ['g_hunter_scott', 'g_dragonkin_knight', 'g_dragon_rider_bombing', 'g_red_dragon', 'g_phoenix', 'g_dragon_bombardment', 'm_sky_dragon_spira', 'm_dragon_phantom', 'm_knight_phantom', 'm_mana_knight', 'g_squire', 'g_knight'],
+    g6_boss_zeraska: ['d_black_dragon_zeraska', 'd_zombie_dragon', 'd_hellhound', 'd_manticore', 'd_manticore_helord', 'd_nightmare', 'd_dark_knight', 'd_black_knight', 'd_cursed_knight', 'd_curse', 'd_shadow_burst', 'd_death_sentence'],
+    g6_royal_guard: ['g_warlord', 'g_mercenary_warlord', 'g_golden_guildmaster', 'g_gold_golem', 'g_captain', 'g_shieldmaiden', 'g_barbarian', 'g_knight', 'm_imen_swordmaster', 'm_mana_knight', 'm_astral_archmage', 'm_starway_archmage'],
+    g6_boss_guard: ['d_cursed_knight', 'd_dark_knight', 'd_black_knight', 'd_soul_armor', 'd_blood_armor', 'd_dark_armor', 'd_skeleton_knight', 'd_skeleton_king', 'd_curse', 'd_death_sentence', 'd_curse_arrow', 'd_dark_blade'],
+    g6_black_throne: ['l_grand_holy_knight', 'l_dawn_archangel', 'l_radiant_seraph', 'l_judgment_savior', 'l_heavenly_guardian', 'l_paladin', 'l_knight', 'm_astral_archmage', 'm_mana_knight', 'g_warlord', 'g_shieldmaiden', 'g_captain'],
+    g6_boss_emperor: ['d_abyss_overlord', 'd_dark_lord_noctis', 'd_demon_calamos', 'd_demon_chafrak', 'd_succubus', 'd_succubus_semi', 'd_black_dragon_zeraska', 'd_dark_knight', 'd_curse', 'd_shadow_burst', 'd_death_sentence', 'd_blood_armor'],
+    g6_final_oath: ['l_grand_holy_knight', 'l_dawn_archangel', 'l_oath_paladin', 'l_paladin', 'l_heal', 'l_blessing', 'm_astral_archmage', 'm_mana_knight', 'm_arcane_warden', 'g_warlord', 'g_shieldmaiden', 'g_gold_golem'],
+    g6_boss_end: ['d_abyss_overlord', 'd_abyss_soulking', 'd_king_of_ghouls', 'd_reaper', 'd_soul_armor', 'd_lord', 'd_doom_machine_mak', 'd_black_dragon_zeraska', 'd_dark_lord_noctis', 'd_curse', 'd_soulthief', 'd_death_wave'],
+  };
+
+  const G6_CHARS = Object.assign({}, G1_CHARS, {
+    crusader: { name: '성전 기사단장', img: 'card:l_crusader' },
+    vanguard: { name: '제국 선봉대장', img: 'card:d_skeleton_knight' },
+    ironknight: { name: '철갑 기사단장', img: 'card:d_black_knight' },
+    shasra: { name: '그림자 암살단장 샤스라', img: 'card:d_assassin_shasra' },
+    inquisitor: { name: '침묵의 심문관', img: 'card:d_executioner' },
+    valen: { name: '타락한 성기사 발렌', img: 'card:d_fallen_paladin_valen' },
+    bishop: { name: '칠흑의 주교', img: 'card:d_blood_priestess' },
+    zeraska: { name: '흑룡 기사 제라스카', img: 'card:d_black_dragon_zeraska' },
+    guard: { name: '황제의 근위병', img: 'card:d_cursed_knight' },
+    emperor: { name: '칠흑의 황제', img: 'card:b_avis' },
+    avatar: { name: '종말의 화신', img: 'card:d_doom_machine_mak' },
+    narrator: G1_CHARS.narrator
+  });
+  O.G6_CHARS = G6_CHARS;
+
+  const G6_CHAPTERS = {
+    1: '제1장 검은 철문',
+    2: '제2장 잿빛 수도',
+    3: '제3장 심연의 대성당',
+    4: '제4장 용기사의 회랑',
+    5: '제5장 칠흑의 황좌'
+  };
+  O.G6_CHAPTERS = G6_CHAPTERS;
+
+  const G6_STORY = O.G6_STORY = [
+    {
+      no: 1, chapter: 1, ep: 1, title: '검은 철문', stamina: 5,
+      bossName: '제국 선봉대', bossImg: 'assets/cards/d_skeleton_knight.webp', ai: 'intermediate', bossHp: 28,
+      loanName: '검은 철문 돌파 덱', loanDeck: G6_DECK.g6_iron_gate, bossDeck: G6_DECK.g6_boss_vanguard,
+      objective: { type: 'surviveTurns', turns: 5, winText: '5턴을 버텨 철문을 돌파했다!', loseText: '철문이 굳게 닫혔다…' },
+      setup: { myRes: { G: 1, L: 1 }, enemyField: [{ lane: 1, card: 'd_skeleton_soldier', lv: 1, atk: 1, hp: 2 }, { lane: 3, card: 'd_skeleton', lv: 1, atk: 1, hp: 2 }] },
+      scriptedAi: { mode: 'passive' },
+      quote: '멈춰라. 이 철문 뒤는 칠흑의 제국 영토다.', taunt: '선봉대, 전진하라!',
+      winQuote: '…철문이 열렸다. 잿빛 수도의 냄새가 풍긴다.', loseQuote: '철문이 굳게 닫혔다…',
+      reward: { gold: 400, gems: 15, card: 'd_skeleton' },
+      script: {
+        intro: [
+          { who: 'sahira', text: '이게… 칠흑의 제국. 사막 너머 북쪽에 이런 곳이 있었다니.' },
+          { who: 'sera', text: '저 검은 철문, 엄청나게 두꺼워 보여…!' },
+          { who: 'elis', text: '제국 선봉대가 문 앞을 지키고 있어요. 5턴만 버티면 문 안쪽으로 길이 열릴 거예요.' },
+          { who: 'narrator', text: '검은 철문 앞에서 제국 선봉대가 길을 막는다. 5턴을 버텨 철문을 돌파하자!' }
+        ],
+        clear: [{ who: 'elis', text: '철문이 열렸어요… 잿빛 수도의 안개가 보여요.' }],
+        fail: [{ who: 'sera', text: '으윽, 벌써 밀렸어! 다시 가자!' }]
+      }
+    },
+    {
+      no: 2, chapter: 1, ep: 2, title: '철갑 기사단', stamina: 5,
+      bossName: '철갑 기사단', bossImg: 'assets/cards/d_black_knight.webp', ai: 'intermediate', bossHp: 30,
+      loanName: '철벽 돌파 덱', loanDeck: G6_DECK.g6_iron_armor, bossDeck: G6_DECK.g6_boss_ironknight,
+      objective: { type: 'killTarget', target: { tag: 'ironwall', name: '철갑 기사단장' }, count: 1, withinTurns: 5, winText: '철갑 기사단장 격파!', loseText: '철갑의 벽에 막혔다…' },
+      setup: { myRes: { L: 1, G: 1 }, enemyField: [{ lane: 2, card: 'd_black_knight', lv: 1, tag: 'ironwall', name: '철갑 기사단장', atk: 3, hp: 9 }], enemyRes: { D: 1 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '우리의 갑옷은 빛조차 튕겨 낸다.', taunt: '철갑의 벽을 넘어 보아라!',
+      winQuote: '…철갑이 무너졌다. 수도로 가는 길이 열렸다.', loseQuote: '철갑의 벽에 막혔다…',
+      reward: { gold: 420, gems: 15, card: 'l_knight' },
+      script: {
+        intro: [
+          { who: 'crusader', text: '에린의 용사들이여, 나는 이 땅에 남은 저항군을 이끄는 성전 기사단장이다. 제국의 철갑 기사단을 뚫어야 수도로 갈 수 있다.' },
+          { who: 'sera', text: '저 녀석들, 갑옷이 엄청 단단해 보이는데?' },
+          { who: 'crusader', text: '철갑 기사단장을 5턴 안에 꺾어라. 그자가 서 있는 한 대열이 무너지지 않는다.' },
+          { who: 'narrator', text: '철갑 기사단이 창을 세운다. 5턴 안에 철갑 기사단장을 격파하자!' }
+        ],
+        clear: [{ who: 'crusader', text: '좋아! 대열이 무너졌어. 잿빛 수도로 들어가자.' }],
+        fail: [{ who: 'elis', text: '철갑이 너무 두껍습니다… 다시 노려 봐요.' }]
+      }
+    },
+    {
+      no: 3, chapter: 2, ep: 1, title: '잿빛 수도의 그림자', stamina: 5,
+      bossName: '그림자 암살단', bossImg: 'assets/cards/d_assassin_shasra.webp', ai: 'intermediate', bossHp: 30,
+      loanName: '그림자 추적 덱', loanDeck: G6_DECK.g6_shadow_net, bossDeck: G6_DECK.g6_boss_assassin,
+      objective: { type: 'killTarget', target: { tag: 'shadow', name: '그림자 암살단장' }, count: 1, withinTurns: 4, winText: '그림자 암살단장 격파!', loseText: '그림자에 발목을 붙잡혔다…' },
+      setup: { myRes: { L: 1, N: 1 }, enemyField: [{ lane: 2, card: 'd_assassin_shasra', lv: 1, tag: 'shadow', name: '그림자 암살단장', atk: 2, hp: 7 }], enemyRes: { D: 1 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '…그림자 속에 사는 자가 왜 빛을 밟았느냐.', taunt: '어둠은 영원히 네 등에 있다!',
+      winQuote: '…암살단장이 쓰러졌다. 잿빛 안개가 잠시 걷힌다.', loseQuote: '그림자에 발목을 붙잡혔다…',
+      reward: { gold: 450, gems: 18, card: 'd_assassin' },
+      script: {
+        intro: [
+          { who: 'crusader', text: '잿빛 수도는 제국의 심장부다. 어디에나 그림자 암살자들이 숨어 있다.' },
+          { who: 'remiel', text: '…등 뒤에 기척이 있다.' },
+          { who: 'sera', text: '봤어! 저 그림자, 사람이었어!' },
+          { who: 'narrator', text: '잿빛 안개 속에서 그림자 암살단이 덤벼든다. 4턴 안에 그림자 암살단장을 격파하자!' }
+        ],
+        clear: [{ who: 'crusader', text: '암살단이 흩어졌어. 이제 수도 안쪽으로 들어가자.' }],
+        fail: [{ who: 'remiel', text: '…그림자에 당했다.' }]
+      }
+    },
+    {
+      no: 4, chapter: 2, ep: 2, title: '침묵의 심문관', stamina: 5,
+      bossName: '침묵의 심문관', bossImg: 'assets/cards/d_executioner.webp', ai: 'intermediate', bossHp: 32,
+      loanName: '침묵을 깨는 덱', loanDeck: G6_DECK.g6_silence, bossDeck: G6_DECK.g6_boss_inquisitor,
+      objective: { type: 'noHeroDamage', turns: 4, winText: '4턴 동안 영웅 무피해!', loseText: '심문관의 칼이 영웅을 스쳤다…' },
+      setup: { myRes: { M: 1, L: 1 }, enemyField: [{ lane: 2, card: 'd_torture_device', lv: 1, atk: 0, hp: 4 }], enemyRes: { D: 1 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '…말하라. 누가 너희를 이곳으로 들였는가.', taunt: '침묵은 고문으로 깨지리라.',
+      winQuote: '…심문관이 무릎을 꿇었다. 성당으로 가는 문이 열렸다.', loseQuote: '심문관의 칼날에 영웅이 쓰러졌다…',
+      reward: { gold: 480, gems: 18, card: 'd_silent_assassin' },
+      script: {
+        intro: [
+          { who: 'inquisitor', text: '…말하라. 누가 너희를 이곳으로 들였는가.' },
+          { who: 'sera', text: '으아, 저 눈빛 싫어! 말할 것 같아?' },
+          { who: 'elis', text: '심문관의 칼날이 영웅을 노립니다. 4턴 동안 영웅이 단 한 대도 맞지 않게 막아 내요!' },
+          { who: 'narrator', text: '침묵의 심문관이 칼을 휘두른다. 4턴 동안 영웅 무피해로 버텨 내자!' }
+        ],
+        clear: [{ who: 'elis', text: '…영웅께서 무사하세요. 심문관이 길을 비켰어요.' }],
+        fail: [{ who: 'sera', text: '아야! 영웅이 맞았잖아… 다시 해 보자.' }]
+      }
+    },
+    {
+      no: 5, chapter: 3, ep: 1, title: '타락한 성기사', stamina: 5,
+      bossName: '타락한 성기사 발렌', bossImg: 'assets/cards/d_fallen_paladin_valen.webp', ai: 'master', bossHp: 34,
+      loanName: '심연의 대성당 덱', loanDeck: G6_DECK.g6_cathedral, bossDeck: G6_DECK.g6_boss_valen,
+      objective: { type: 'surviveTurns', turns: 5, winText: '5턴을 버텨 대성당의 문을 열었다!', loseText: '어둠의 성광에 짓눌렸다…' },
+      setup: { myRes: { L: 1, M: 1 }, enemyField: [{ lane: 1, card: 'd_black_knight', lv: 1, atk: 2, hp: 4 }] },
+      scriptedAi: { mode: 'passive' },
+      quote: '빛을 버린 자가 어떻게 다시 빛을 두려워하겠는가.', taunt: '이 어둠이 나의 새로운 신이다!',
+      winQuote: '…빛이… 아직… 남아 있었는가…', loseQuote: '어둠의 성광에 짓눌렸다…',
+      reward: { gold: 520, gems: 22, card: 'l_paladin' },
+      script: {
+        intro: [
+          { who: 'crusader', text: '심연의 대성당… 제국의 왕좌로 가는 마지막 문이다.' },
+          { who: 'valen', text: '빛을 버린 자가 어떻게 다시 빛을 두려워하겠는가. 나는 이미 어둠의 기사다.' },
+          { who: 'remiel', text: '…빛의 사제가 되었던 기사. 발렌.' },
+          { who: 'narrator', text: '타락한 성기사 발렌이 어둠의 검을 뽑는다. 5턴을 버텨 대성당의 문을 열자!' }
+        ],
+        clear: [{ who: 'valen', text: '…빛이… 아직… 남아 있었는가… 주교가… 기다린다…' }],
+        fail: [{ who: 'crusader', text: '발렌의 검이 너무 무겁다… 다시 버텨 보자.' }]
+      }
+    },
+    {
+      no: 6, chapter: 3, ep: 2, title: '칠흑의 주교', stamina: 5,
+      bossName: '칠흑의 주교', bossImg: 'assets/cards/d_blood_priestess.webp', ai: 'master', bossHp: 34,
+      loanName: '성광 결전 덱', loanDeck: G6_DECK.g6_black_bishop, bossDeck: G6_DECK.g6_boss_bishop,
+      objective: { type: 'killTarget', target: { tag: 'bishop', name: '칠흑의 주교' }, count: 1, withinTurns: 5, winText: '칠흑의 주교 격파!', loseText: '칠흑의 기도에 짓눌렸다…' },
+      setup: { myRes: { L: 2, M: 1 }, enemyField: [{ lane: 2, card: 'd_blood_priestess', lv: 1, tag: 'bishop', name: '칠흑의 주교', atk: 2, hp: 9 }], enemyRes: { D: 2 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '어서 오라, 어린 순례자여. 이 대성당이 너희의 제단이 되리라.', taunt: '칠흑의 기도가 너희를 삼키리라!',
+      winQuote: '…주교가 쓰러졌다. 대성당 너머 용기사의 회랑이 드러났다.', loseQuote: '칠흑의 기도에 짓눌렸다…',
+      reward: { gold: 560, gems: 22, card: 'l_grand_holy_knight' },
+      script: {
+        intro: [
+          { who: 'bishop', text: '어서 오라, 어린 순례자여. 이 대성당이 너희의 제단이 되리라.' },
+          { who: 'crusader', text: '저 자가 제국의 주교… 수도의 모든 어둠을 모아 두었다.' },
+          { who: 'elis', text: '성광의 힘으로 주교를 꺾어야 해요. 5턴 안에 부탁해요!' },
+          { who: 'narrator', text: '칠흑의 주교가 검은 기도를 올린다. 5턴 안에 칠흑의 주교를 격파하자!' }
+        ],
+        clear: [{ who: 'crusader', text: '주교가 쓰러졌다! 대성당 뒤, 용기사의 회랑이 보인다.' }],
+        fail: [{ who: 'remiel', text: '…어둠의 기도가 강했다.' }]
+      }
+    },
+    {
+      no: 7, chapter: 4, ep: 1, title: '흑룡 기사', stamina: 5,
+      bossName: '흑룡 기사 제라스카', bossImg: 'assets/cards/d_black_dragon_zeraska.webp', ai: 'master', bossHp: 36,
+      loanName: '용기사의 회랑 덱', loanDeck: G6_DECK.g6_dragon_hall, bossDeck: G6_DECK.g6_boss_zeraska,
+      objective: { type: 'playCard', kind: 'creature', count: 3, winText: '용기사 3체 소환!', loseText: '용의 회랑에 밀려났다…' },
+      setup: { myRes: { G: 1, M: 1 }, enemyField: [{ lane: 2, card: 'd_zombie_dragon', lv: 1, atk: 3, hp: 5 }], enemyRes: { D: 1 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '용의 피가 흐르는 회랑에 발을 들였다면, 비늘에 짓밟혀라.', taunt: '흑룡의 숨결이 회랑을 태운다!',
+      winQuote: '…흑룡이 고개를 숙였다. 회랑 너머 황좌의 문이 열린다.', loseQuote: '흑룡의 숨결에 길이 막혔다…',
+      reward: { gold: 620, gems: 26, card: 'd_hellhound' },
+      script: {
+        intro: [
+          { who: 'zeraska', text: '용의 피가 흐르는 회랑에 발을 들였다면, 비늘에 짓밟혀라.' },
+          { who: 'sera', text: '저 거대한 흑룡… 진짜 용이야?!' },
+          { who: 'crusader', text: '흑룡 기사가 회랑을 지키고 있다. 크리처를 3체 세워 용의 위세를 꺾어야 한다!' },
+          { who: 'narrator', text: '용기사의 회랑에 흑룡의 포효가 울린다. 크리처를 3회 소환해 흑룡 기사를 꺾자!' }
+        ],
+        clear: [{ who: 'zeraska', text: '…크윽… 황제께서… 기다리신다…' }],
+        fail: [{ who: 'elis', text: '용의 위세가 너무 강합니다… 다시 세워 봐요.' }]
+      }
+    },
+    {
+      no: 8, chapter: 4, ep: 2, title: '황제의 근위병', stamina: 5,
+      bossName: '황제의 근위병', bossImg: 'assets/cards/d_cursed_knight.webp', ai: 'master', bossHp: 36,
+      loanName: '근위대 돌파 덱', loanDeck: G6_DECK.g6_royal_guard, bossDeck: G6_DECK.g6_boss_guard,
+      objective: { type: 'surviveTurns', turns: 5, winText: '5턴을 버텨 황좌의 문을 열었다!', loseText: '근위대의 창벽에 막혔다…' },
+      setup: { myRes: { G: 2, M: 1 }, enemyField: [{ lane: 1, card: 'd_cursed_knight', lv: 1, atk: 3, hp: 5 }, { lane: 3, card: 'd_black_knight', lv: 1, atk: 3, hp: 5 }], enemyRes: { D: 1 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '황좌 앞에는 오직 우리의 칼날만이 허락되어 있다.', taunt: '근위대, 황좌를 사수하라!',
+      winQuote: '…근위대가 무너졌다. 황좌의 문이 열린다.', loseQuote: '근위대의 창벽에 막혔다…',
+      reward: { gold: 680, gems: 26, card: 'd_dark_knight' },
+      script: {
+        intro: [
+          { who: 'crusader', text: '드디어 황좌로 가는 마지막 문… 황제의 근위병들이 문을 막고 있다.' },
+          { who: 'guard', text: '황좌 앞에는 오직 우리의 칼날만이 허락되어 있다.' },
+          { who: 'sera', text: '5턴만 버티면 저 문도 열리는 거지? 좋아, 가자!' },
+          { who: 'narrator', text: '황제의 근위병이 창벽을 세운다. 5턴을 버텨 황좌의 문을 열자!' }
+        ],
+        clear: [{ who: 'crusader', text: '문이 열렸다! 이제… 칠흑의 황좌뿐이다.' }],
+        fail: [{ who: 'remiel', text: '…근위대가 강하다.' }]
+      }
+    },
+    {
+      no: 9, chapter: 5, ep: 1, title: '칠흑의 황제', stamina: 5,
+      bossName: '칠흑의 황제', bossImg: 'assets/cards/b_avis.webp', ai: 'master', bossHp: 38,
+      loanName: '황좌 도전 덱', loanDeck: G6_DECK.g6_black_throne, bossDeck: G6_DECK.g6_boss_emperor,
+      objective: { type: 'killTarget', target: { tag: 'emperor', name: '칠흑의 황제' }, count: 1, withinTurns: 6, winText: '칠흑의 황제 격파!', loseText: '황제의 칠흑에 눈이 멀었다…' },
+      setup: { myRes: { G: 1, M: 1, L: 1 }, enemyField: [{ lane: 2, card: 'd_abyss_overlord', lv: 1, tag: 'emperor', name: '칠흑의 황제', atk: 4, hp: 12 }], enemyRes: { D: 2, G: 1 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '에린의 빛이 이 황좌 앞에서 꺾여 왔다. 너희도 다르지 않다.', taunt: '칠흑이 모든 것을 삼키리라!',
+      winQuote: '…황제가 쓰러졌다. 그러나 황좌 뒤에서 종말의 그림자가 일어선다.', loseQuote: '황제의 칠흑에 눈이 멀었다…',
+      reward: { gold: 900, gems: 45, card: 'd_dark_lord_noctis' },
+      script: {
+        intro: [
+          { who: 'emperor', text: '에린의 빛이 이 황좌 앞에서 꺾여 왔다. 너희도 다르지 않다.' },
+          { who: 'remiel', text: '…황제를 꺾으면 이 어둠도 끝난다.' },
+          { who: 'crusader', text: '칠흑의 황제를 6턴 안에! 황좌의 힘이 황제에게 쏠려 있다!' },
+          { who: 'narrator', text: '칠흑의 황좌에서 황제가 일어선다. 6턴 안에 칠흑의 황제를 격파하자!' }
+        ],
+        clear: [{ who: 'emperor', text: '…어리석은… 나는… 겨우 문지기였을 뿐… 종말이… 이미… 깨어났다…' }],
+        fail: [{ who: 'elis', text: '황제의 어둠이 너무 짙습니다… 다시 도전해요.' }]
+      }
+    },
+    {
+      no: 10, chapter: 5, ep: 2, title: '종말의 화신', stamina: 5,
+      bossName: '종말의 화신', bossImg: 'assets/cards/d_doom_machine_mak.webp', ai: 'master', bossHp: 40,
+      loanName: '종말에 맞서는 맹세 덱', loanDeck: G6_DECK.g6_final_oath, bossDeck: G6_DECK.g6_boss_end,
+      objective: { type: 'killTarget', target: { tag: 'avatar', name: '종말의 화신' }, count: 1, winText: '종말의 화신 격파!', loseText: '종말이 현실이 되었다…' },
+      setup: { myRes: { G: 1, M: 1, L: 1 }, enemyField: [{ lane: 2, card: 'd_doom_machine_mak', lv: 1, tag: 'avatar', name: '종말의 화신', atk: 5, hp: 13 }], enemyRes: { D: 3 } },
+      scriptedAi: { mode: 'passive' },
+      quote: '…종말이… 너희의… 이름을… 부른다…', taunt: '모든 것이… 끝난다…',
+      winQuote: '…종말의 그림자가 걷혔다. 에린의 하늘이 다시 맑아진다.', loseQuote: '종말의 그림자가 에린을 덮었다…',
+      reward: { gold: 1200, gems: 60, card: 'l_grand_holy_knight' },
+      script: {
+        intro: [
+          { who: 'avatar', text: '…종말이… 너희의… 이름을… 부른다…' },
+          { who: 'sera', text: '저게… 황제 뒤에 있던 거야? 뭐야, 이건…' },
+          { who: 'remiel', text: '…에린의 모든 빛을 모아 여기서 끝낸다.' },
+          { who: 'crusader', text: '모두의 맹세를 모았다! 이 한 전투로 칠흑의 제국을 끝내자!' },
+          { who: 'narrator', text: '종말의 화신이 칠흑의 황좌를 집어삼킨다. 에린을 지키기 위해, 종말의 화신을 격파하자!' }
+        ],
+        clear: [{ who: 'sera', text: '…끝났어. 해가… 떠오르고 있어. 다음 이야기도… 기다리고 있겠지, 츤.' }],
+        fail: [{ who: 'elis', text: '아직… 에린은 끝나지 않았습니다! 다시 일어서요!' }]
+      }
+    }
+  ];
+
+  /* ---------- G6 진행도 저장 (md_g6_cleared) · 완주 보상 (md_g6_claimed) ---------- */
+  const G6_KEY = 'md_g6_cleared';
+  const G6_CLAIM_KEY = 'md_g6_claimed';
+  const G6_FINAL_REWARD = { gold: 7000, gems: 300, packs: [{ id: 'royal', n: 2 }, { id: 'premium', n: 3 }], exp: 150 };
+  function g6Cleared() {
+    try { const a = Store().get(G6_KEY, []); return Array.isArray(a) ? a.slice() : []; } catch (e) { return []; }
+  }
+  function g6Save(list) {
+    try { Store().set(G6_KEY, list.slice()); } catch (e) { }
+  }
+  function g6ByNo(no) { return G6_STORY.find(function (e) { return e.no === Number(no); }) || null; }
+  function g6IsCleared(no) { return g6Cleared().indexOf(Number(no)) >= 0; }
+  function g6EpisodeUnlocked(no) { return Number(no) === 1 || g6IsCleared(Number(no) - 1); }
+  function g6Next() {
+    for (let i = 0; i < G6_STORY.length; i++) { if (!g6IsCleared(G6_STORY[i].no)) return G6_STORY[i]; }
+    return null;
+  }
+  function g6Label(ep) { return ep.chapter + '-' + ep.ep + ' ' + ep.title; }
+  /* G6 해금 — G5 「마법의 사막」 10화 완주 또는 관리자(GM) */
+  function g6SeriesUnlocked() {
+    try { if (Core() && Core().isOwner && Core().isOwner()) return true; } catch (e) { }
+    return g5Cleared().length >= G5_STORY.length;
+  }
+  function g6Claimed() {
+    try { return !!Store().get(G6_CLAIM_KEY, false); } catch (e) { return false; }
+  }
+  /* 10화 전 화 완주 보상 — 중복 수령 차단(md_g6_claimed) */
+  function g6ClaimCompletion() {
+    const C = Core();
+    if (!C) return { ok: false, reason: 'no_core' };
+    if (g6Cleared().length < G6_STORY.length) return { ok: false, reason: 'not_cleared', cleared: g6Cleared().length };
+    if (g6Claimed()) return { ok: false, reason: 'already' };
+    const rw = G6_FINAL_REWARD; const rewards = [];
+    try { Store().set(G6_CLAIM_KEY, true); } catch (e) { }
+    if (rw.gold) { C.addGold(rw.gold); rewards.push({ txt: '💰 +' + fmt(rw.gold) + ' G' }); }
+    if (rw.gems) { C.addGems(rw.gems); rewards.push({ txt: '💎 +' + rw.gems }); }
+    (rw.packs || []).forEach(function (p) {
+      if (C.addOwnedPack && C.addOwnedPack(p.id, p.n)) {
+        const pk = (MD.PACK_BY_ID && MD.PACK_BY_ID[p.id]) || {};
+        rewards.push({ txt: '🎒 ' + (pk.short || pk.name || p.id) + ' ×' + p.n });
+      }
+    });
+    try { C.addExp(rw.exp || 100); rewards.push({ txt: '⭐ EXP +' + (rw.exp || 100) }); } catch (e) { }
+    return { ok: true, rewards: rewards };
+  }
+  O.G6 = {
+    KEY: G6_KEY, CLAIM_KEY: G6_CLAIM_KEY, FINAL_REWARD: G6_FINAL_REWARD, TOTAL: G6_STORY.length,
+    cleared: g6Cleared, save: g6Save, byNo: g6ByNo, isCleared: g6IsCleared, unlocked: g6EpisodeUnlocked,
+    next: g6Next, label: g6Label, CHAPTERS: G6_CHAPTERS, seriesUnlocked: g6SeriesUnlocked,
+    claimed: g6Claimed, claimCompletion: g6ClaimCompletion
+  };
+
+  /* ---------- G6 대화 연출 · 전투 · 보상 (v107) ---------- */
+  let dlg6 = null;   /* { no, step } */
+  function openG6Episode(no) {
+    const ep = g6ByNo(no); if (!ep) return false;
+    if (!g6SeriesUnlocked()) { toast('G5 「마법의 사막」 10화를 완주하면 G6가 해금됩니다'); return false; }
+    if (!g6EpisodeUnlocked(no) && !mapGM()) { toast('이전 화를 먼저 클리어해야 해금됩니다'); return false; }
+    dlg6 = { no: ep.no, step: 0 };
+    const lines = (ep.script && ep.script.intro) ? ep.script.intro : [];
+    if (!lines.length) { dlg6 = null; return Quest.startG6Battle(no); }
+    UI().modal('<div class="orig-g1-dlg" id="orig-g6-dialog" data-series="g6"></div>', {
+      cls: 'orig-g1-dialog-modal', backdropClose: false,
+      onMount: function (m) {
+        const root = m.querySelector('#orig-g6-dialog'); if (!root) return;
+        root.onclick = function (e) {
+          const b = e.target.closest ? e.target.closest('button') : null;
+          if (!b) return;
+          if (b.id === 'orig-g6-dlg-skip') { clickSfx(); const n = dlg6 ? dlg6.no : ep.no; dlg6 = null; UI().closeModal(); Quest.startG6Battle(n); return; }
+          if (b.id === 'orig-g6-dlg-next') {
+            clickSfx();
+            const n = dlg6 ? dlg6.no : ep.no; const e2 = g6ByNo(n); const total = (e2.script && e2.script.intro) ? e2.script.intro.length : 0;
+            if (dlg6 && dlg6.step + 1 < total) { dlg6.step += 1; renderG6Dialog(); }
+            else { dlg6 = null; UI().closeModal(); Quest.startG6Battle(n); }
+          }
+        };
+        renderG6Dialog();
+      }
+    });
+    return true;
+  }
+  function renderG6Dialog() {
+    const root = document.getElementById('orig-g6-dialog'); if (!root || !dlg6) return;
+    const ep = g6ByNo(dlg6.no); if (!ep) return;
+    const lines = (ep.script && ep.script.intro) ? ep.script.intro : [];
+    const step = Math.max(0, Math.min(lines.length - 1, dlg6.step));
+    const ln = lines[step] || { who: 'narrator', text: '' };
+    const ch = G6_CHARS[ln.who] || G6_CHARS.narrator;
+    const last = step >= lines.length - 1;
+    const deck = (ep.loanDeck || []).filter(function (id) { return !!MD.CARD[id]; });
+    const deckHTML = deck.map(function (id) {
+      const c = MD.CARD[id]; if (!c) return '';
+      const path = c.art || ('assets/cards/' + id + '.webp');
+      return '<div class="orig-g1-dlg-deck-card orig-g6-dlg-deck-card" data-card-id="' + esc(id) + '" data-attr="' + esc(c.attr) + '"><img src="' + MD.Art.cardUrl(id) + '" data-art-path="' + esc(path) + '" alt="' + esc(c.name) + '"><span>' + esc(c.name) + '</span></div>';
+    }).join('');
+    root.dataset.ep = String(ep.no); root.dataset.step = String(step); root.dataset.total = String(lines.length); root.dataset.who = ln.who || ''; root.dataset.series = 'g6';
+    root.innerHTML =
+      '<div class="orig-g1-dlg-top">' +
+        '<span class="orig-g1-dlg-ch">G6 · ' + esc(G6_CHAPTERS[ep.chapter] || '') + ' · ' + ep.chapter + '-' + ep.ep + '</span>' +
+        '<span class="orig-g1-dlg-step" id="orig-g6-dlg-step">' + (step + 1) + ' / ' + lines.length + '</span>' +
+      '</div>' +
+      '<div class="orig-g1-dlg-scene">' +
+        '<div class="orig-g1-dlg-portrait' + (ln.who === 'narrator' ? ' narr' : '') + '" id="orig-g6-dlg-portrait">' + charImgHTML(ln.who, G6_CHARS) + '</div>' +
+        '<div class="orig-g1-dlg-say">' +
+          '<span class="orig-g1-dlg-name" id="orig-g6-dlg-name">' + esc(ch.name) + '</span>' +
+          '<div class="orig-g1-dlg-bubble" id="orig-g6-dlg-text">' + esc(ln.text || '') + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="orig-g1-dlg-deck" id="orig-g6-dlg-deck">' +
+        '<div class="orig-g1-dlg-deck-head"><b>🎴 조력자 대여 덱</b><span class="orig-g1-dlg-deck-name" id="orig-g6-dlg-deck-name">' + esc(ep.loanName || '대여 덱') + ' · ' + deck.length + '장</span><span class="orig-g1-dlg-objwrap" id="orig-g6-dlg-objective">' + objectiveChip(ep.objective) + '</span></div>' +
+        '<div class="orig-g1-dlg-deck-grid">' + deckHTML + '</div>' +
+        '<div class="orig-g1-dlg-deck-note">💡 내 덱 선택 없이 이 대여 덱으로 바로 도전합니다. ' + esc(ep.title) + ' — ' + esc(ep.bossName) + '</div>' +
+      '</div>' +
+      '<div class="orig-g1-dlg-actions">' +
+        '<button type="button" class="btn ghost" id="orig-g6-dlg-skip">건너뛰기</button>' +
+        '<button type="button" class="btn" id="orig-g6-dlg-next">' + (last ? '⚔ 전투 시작' : '다음 ▶') + '</button>' +
+      '</div>';
+  }
+
+  function startG6Battle(no) {
+    const ep = g6ByNo(no); if (!ep) return false;
+    const C = Core(), E2 = E();
+    if (!C || !E2) return false;
+    if (!g6SeriesUnlocked()) { toast('G5 「마법의 사막」 10화를 완주하면 G6가 해금됩니다'); return false; }
+    const cost = ep.stamina || 5;
+    const st = Stamina.spend(cost);
+    if (!st.ok) { toast('스태미나가 부족합니다 (필요 ⚡' + cost + ' — 현재 ' + st.cur + ')'); openStaminaModal(); return false; }
+    const loan = (ep.loanDeck || []).filter(function (id) { return !!MD.CARD[id]; });
+    const boss = (ep.bossDeck || []).filter(function (id) { return !!MD.CARD[id]; });
+    if (loan.length !== 12 || boss.length !== 12) { toast('스테이지 덱 데이터 오류'); return false; }
+    const stage = { no: ep.no, title: ep.title, bossName: ep.bossName, bossImg: ep.bossImg, quote: ep.quote, taunt: ep.taunt, passiveText: '' };
+    const meta = { g6: true, g1: false, g2: false, g34: false, epNo: ep.no, chapter: ep.chapter, stage: stage, aiLevel: ep.ai, objective: ep.objective || null, setup: ep.setup || null, scriptedAi: ep.scriptedAi || null, dayEffect: null, loan: true, deckRef: 'loan', deckCards: loan.slice() };
+    let state;
+    try {
+      state = E2.newGame({
+        seed: rnd(1e9) + 1, mode: 'story', meta: meta,
+        p0: { uid: C.me.uid, name: C.me.name, heroImg: C.avatarImgPath(), heroName: '레미엘', deck: loan.slice(), deckName: ep.loanName, heroClass: C.heroClassId(), heroSkin: C.heroSkinId() },
+        p1: { uid: 'g6boss' + ep.no, name: ep.bossName, heroImg: ep.bossImg, heroName: G6_CHAPTERS[ep.chapter] || ep.title, deck: boss.slice(), deckName: '보스 덱', isAI: true, ai: ep.ai, bossHp: ep.bossHp || 25 }
+      });
+    } catch (e) { console.error('g6 newGame', e); toast('전투를 시작할 수 없습니다'); return false; }
+    MD.Battle.start({
+      state: state, myIdx: 0, mode: 'story', meta: meta,
+      onFinish: function (win, s) { finishG6Battle(ep.no, win, s); },
+      onForfeit: function () { }
+    });
+    return true;
+  }
+
+  function finishG6Battle(no, win, s) {
+    try {
+      const ep = g6ByNo(no); if (!ep) return;
+      const C = Core();
+      const rw = ep.reward || { gold: 400, gems: 15 };
+      const failLn = (ep.script && ep.script.fail && ep.script.fail[0]) || null;
+      const clearLn = (ep.script && ep.script.clear && ep.script.clear[0]) || null;
+      if (win) {
+        const first = !g6IsCleared(no);
+        const rewards = [];
+        if (first) {
+          const list = g6Cleared(); if (list.indexOf(no) < 0) list.push(no); g6Save(list);
+          if (rw.gold) { C.addGold(rw.gold); rewards.push({ txt: '💰 +' + fmt(rw.gold) + ' G' }); }
+          if (rw.gems) { C.addGems(rw.gems); rewards.push({ txt: '💎 +' + rw.gems }); }
+          if (rw.card && MD.CARD[rw.card]) {
+            const r = C.addCard(rw.card);
+            rewards.push({ txt: '🃏 ' + MD.CARD[rw.card].name + (r.isNew ? ' (NEW!)' : ' → ✨+' + r.starlight) });
+          }
+        } else {
+          C.addGold(80); rewards.push({ txt: '💰 +80 G (반복 클리어)' });
+        }
+        try { C.addExp(20); rewards.push({ txt: '⭐ EXP +20' }); } catch (e) { }
+        const next = g6ByNo(no + 1);
+        const buttons = [];
+        if (next) buttons.push({ label: '▶ 다음 화 — ' + g6Label(next), cls: 'lg', onClick: function () { questView = 'g6'; UI().show('story'); setTimeout(function () { Quest.openG6Episode(next.no); }, 140); } });
+        if (!next && !g6Claimed() && g6Cleared().length >= G6_STORY.length) {
+          buttons.push({ label: '🏆 G6 10화 완주 보상 받기', cls: 'lg', onClick: function () { questView = 'g6'; Quest.claimG6(); } });
+        }
+        buttons.push({ label: '스토리 목록', cls: (next || !buttons.length) ? '' : 'lg', onClick: function () { questView = 'g6'; UI().show('story'); } });
+        buttons.push({ label: '퀘스트 허브', cls: 'ghost', onClick: function () { questView = 'hub'; UI().show('story'); } });
+        const objTxt = (ep.objective && s && (s.winReason === 'objective' || s.winReason === 'turnLimit' || s.winReason === 'hp')) ? ('🎯 ' + (s.winReason === 'objective' ? (ep.objective.winText || '특수 조건 달성!') : '전투 승리!') + ' · ') : '';
+        Packs().showResult({
+          win: true, title: 'VICTORY',
+          sub: objTxt + '“' + ep.winQuote + '” — ' + ep.bossName + ' 격파!' + (first && next ? ' · 🔓 ' + next.chapter + '-' + next.ep + ' 「' + next.title + '」 해금!' : '') + (first && !next ? ' · 🏆 G6 「칠흑의 제국」 10화 완주! 완주 보상을 받으세요!' : ''),
+          rewards: rewards, buttons: buttons
+        });
+        if (clearLn) {
+          const ch = G6_CHARS[clearLn.who] || G6_CHARS.narrator;
+          setTimeout(function () { toast('💬 ' + ch.name + ': ' + clearLn.text, 3200); }, 650);
+        }
+        if (first && next) setTimeout(function () { toast('🔓 ' + next.chapter + '-' + next.ep + ' 「' + next.title + '」 해금!', 3000); }, 420);
+        /* v107: 🔁 GM 연속 자동 — G6 승리 시 다음 화 자동 진입 (10화 완주 시 정지) */
+        if (next) autoContinue({ mode: 'g6', label: 'G6 ' + g6Label(next) + ' 「' + next.title + '」 자동 진입', delay: 1500, run: function () { return startG6Battle(next.no); } });
+        else autoStop('🔁 연속 자동 정지 — 🖤 G6 칠흑의 제국 10화 완주!');
+      } else {
+        const objFail = ep.objective && s && (s.winReason === 'objectiveFail' || s.winReason === 'turnLimit');
+        Packs().showResult({
+          win: false, title: 'DEFEAT',
+          sub: (objFail ? '🎯 ' + (ep.objective.loseText || '특수 조건 실패…') + ' · ' : '') + '“' + ep.loseQuote + '” — ' + ep.bossName + '에게 패배했습니다',
+          rewards: [{ txt: failLn ? ('💬 ' + ((G6_CHARS[failLn.who] || G6_CHARS.narrator).name) + ': ' + failLn.text) : '💬 다시 한 번 도전해 보자.' }],
+          buttons: [
+            { label: '다시 도전', cls: 'lg', onClick: function () { questView = 'g6'; Quest.startG6Battle(no); } },
+            { label: '스토리 목록', cls: 'ghost', onClick: function () { questView = 'g6'; UI().show('story'); } },
+            { label: '퀘스트 허브', cls: 'ghost', onClick: function () { questView = 'hub'; UI().show('story'); } }
+          ]
+        });
+        autoStop('🔁 연속 자동 정지 — 🖤 G6 ' + no + '화 패배');
+      }
+    } catch (e) {
+      console.error('finishG6Battle error', e);
+      try { Packs().showResult({ win: !!win, title: win ? 'VICTORY' : 'DEFEAT', sub: '결과 처리 중 오류', rewards: [], buttons: [{ label: '스토리 목록', cls: 'lg', onClick: function () { questView = 'g6'; UI().show('story'); } }] }); } catch (e2) { }
+    }
+  }
+
+  function claimG6AndShow() {
+    const r = g6ClaimCompletion();
+    if (!r.ok) {
+      toast(r.reason === 'already' ? '이미 G6 완주 보상을 받았습니다' : '아직 10화를 모두 클리어하지 않았습니다');
+      return r;
+    }
+    Packs().showResult({
+      win: true, title: 'G6 COMPLETE',
+      sub: '🖤 G6 「칠흑의 제국」 10화 완주! 칠흑의 황좌가 무너지고 에린의 하늘이 다시 맑아졌습니다.',
+      rewards: r.rewards,
+      buttons: [
+        { label: 'G6 스토리 목록', cls: 'lg', onClick: function () { questView = 'g6'; if (MD.UI.current === 'story') renderStoryTab(); else MD.UI.show('story'); } },
+        { label: '퀘스트 허브', cls: 'ghost', onClick: function () { questView = 'hub'; if (MD.UI.current === 'story') renderStoryTab(); else MD.UI.show('story'); } }
+      ]
+    });
+    return r;
+  }
+
+  function g6EpCardHTML(ep, opts) {
+    opts = opts || {};
+    const cleared = g6IsCleared(ep.no);
+    const unlocked = g6EpisodeUnlocked(ep.no);
+    const isNext = opts.isNext;
+    const cls = 'orig-g6-ep' + (cleared ? ' cleared' : '') + (unlocked ? '' : ' locked') + (isNext ? ' next-target' : '');
+    const stTxt = !unlocked ? '🔒' : (cleared ? '✔ 클리어' : (isNext ? '▶ 지금 진행' : '도전'));
+    const rw = ep.reward || {};
+    return '<div class="' + cls + '" data-g6-no="' + ep.no + '" data-state="' + (!unlocked ? 'locked' : (cleared ? 'cleared' : (isNext ? 'next' : 'open'))) + '" role="button" tabindex="0">' +
+      '<div class="orig-g6-ep-thumb"><img src="' + MD.Art.url(ep.bossImg) + '" data-art-path="' + esc(ep.bossImg) + '" alt=""></div>' +
+      '<div class="orig-g6-ep-body">' +
+        '<div class="orig-g6-ep-no">' + ep.chapter + '-' + ep.ep + (isNext ? ' <span class="orig-g6-badge next">▶ 지금 진행할 화</span>' : '') + (cleared ? ' <span class="orig-g6-badge ok">✔ 클리어</span>' : '') + (!unlocked ? ' <span class="orig-g6-badge no">🔒 이전 화 클리어 필요</span>' : '') + '</div>' +
+        '<div class="orig-g6-ep-title">' + esc(ep.title) + '</div>' +
+        '<div class="orig-g6-ep-desc">' + esc(ep.bossName) + ' · 🎴 ' + esc(ep.loanName || '대여 덱') + '</div>' +
+        '<div class="orig-g6-ep-chips">' + objectiveChip(ep.objective) + '<span class="orig-g6-rw">💰 ' + fmt(rw.gold || 0) + ' · 💎 ' + (rw.gems || 0) + (rw.card && MD.CARD[rw.card] ? (' · 🃏 ' + esc(MD.CARD[rw.card].name)) : '') + '</span></div>' +
+      '</div>' +
+      '<span class="orig-g6-ep-go">' + stTxt + '</span>' +
+    '</div>';
+  }
+
+  function renderG6List(el) {
+    const unlockedSeries = g6SeriesUnlocked();
+    const cleared = g6Cleared().length;
+    const nextEp = g6Next();
+    const claimed = g6Claimed();
+    const fr = G6_FINAL_REWARD;
+    const frTxt = '💰 ' + fmt(fr.gold) + ' G · 💎 ' + fr.gems + ' · ' + fr.packs.map(function (p) { const pk = (MD.PACK_BY_ID && MD.PACK_BY_ID[p.id]) || {}; return (pk.short || p.id) + ' ×' + p.n; }).join(' · ');
+    const chapters = [1, 2, 3, 4, 5];
+    const mapView = unlockedSeries && mapMode('g6') === 'map';   /* v107: 기본값 🗺️ 지도 */
+    let html = '<div class="orig-quest' + (mapView ? ' orig-mapview' : '') + '" id="orig-g6-list" data-view="g6" data-mode="' + (!unlockedSeries ? 'locked' : (mapView ? 'map' : 'list')) + '" data-cleared="' + cleared + '" data-unlocked="' + (unlockedSeries ? '1' : '0') + '" data-claimed="' + (claimed ? '1' : '0') + '">' +
+      '<header class="orig-q-head orig-q-subhead">' +
+        '<button type="button" class="orig-q-back" data-qback="hub" aria-label="퀘스트 허브로">◀</button>' +
+        '<div class="orig-q-head-txt"><div class="orig-q-eyebrow">STORY MODE · 원작 스토리 G6</div><h1 class="orig-q-title">🖤 G6 칠흑의 제국</h1></div>' +
+        hubStaminaHTML() +
+      '</header>';
+    if (!unlockedSeries) {
+      html += '<div class="orig-g6-lockbox" id="orig-g6-locked"><b>🔒 G5 「마법의 사막」 10화 완주 시 해금</b><span>현재 G5 ' + g5Cleared().length + '/10 클리어 — G6는 사막 너머 칠흑의 제국으로 이어지는 최종 이야기입니다.</span></div>';
+    } else {
+      html += mapToggleHTML('g6');
+      html += '<div class="orig-q-prog"><span>진행도 <b>' + cleared + '/10</b> 화</span><span class="orig-q-prog-bar"><i style="width:' + Math.round(cleared / 10 * 100) + '%"></i></span></div>';
+      if (nextEp) {
+        html += '<div class="orig-g6-next" id="orig-g6-next" data-g6-next="' + nextEp.no + '" role="button" tabindex="0">' +
+          '<div class="orig-g6-next-txt"><span class="orig-g6-next-lb">▶ 다음 진행 화 · ' + nextEp.chapter + '-' + nextEp.ep + '</span><b>' + esc(nextEp.title) + '</b><span>' + esc(nextEp.bossName) + ' · 🎴 ' + esc(nextEp.loanName) + ' · ⚡' + (nextEp.stamina || 5) + '</span></div>' +
+          '<span class="orig-g6-next-go">대화 시작 ▶</span>' +
+        '</div>';
+      } else {
+        html += '<div class="orig-g6-next done" id="orig-g6-next"><div class="orig-g6-next-txt"><span class="orig-g6-next-lb">🏆 G6 완주</span><b>칠흑의 제국 — 10화 클리어!</b><span>칠흑의 황좌가 무너졌습니다. 완주 보상을 챙기세요.</span></div></div>';
+      }
+      if (cleared >= 10 && !claimed) {
+        html += '<div class="orig-g6-final ready" id="orig-g6-final" data-claimed="0"><div class="orig-g6-final-txt"><span class="orig-g6-final-lb">🏆 G6 10화 완주 보상</span><b>' + esc(frTxt) + '</b></div><button type="button" class="orig-g6-claimbtn" id="orig-g6-claim">🏆 받기 ▶</button></div>';
+      } else if (cleared >= 10 && claimed) {
+        html += '<div class="orig-g6-final done" id="orig-g6-final" data-claimed="1"><div class="orig-g6-final-txt"><span class="orig-g6-final-lb">🏆 G6 10화 완주 보상</span><b>✔ 완주 보상 수령 완료</b></div></div>';
+      } else if (!mapView) {
+        html += '<div class="orig-g6-final pending" id="orig-g6-final" data-claimed="0"><div class="orig-g6-final-txt"><span class="orig-g6-final-lb">🏆 G6 10화 완주 보상</span><b>' + esc(frTxt) + '</b><span>남은 화 ' + (10 - cleared) + ' — 10화 전 화 클리어 시 수령</span></div></div>';
+      }
+      if (mapView) {
+        html += mapBoxHTML('g6');
+      } else {
+        chapters.forEach(function (ch) {
+          const eps = G6_STORY.filter(function (e) { return e.chapter === ch; });
+          const cc = eps.filter(function (e) { return g6IsCleared(e.no); }).length;
+          html += '<section class="orig-g6-chapter" data-chapter="' + ch + '">' +
+            '<div class="orig-g6-ch-head"><b>' + esc(G6_CHAPTERS[ch]) + '</b><span>' + cc + '/' + eps.length + '</span></div>' +
+            '<div class="orig-g6-ep-list">' + eps.map(function (e) { return g6EpCardHTML(e, { isNext: nextEp && nextEp.no === e.no }); }).join('') + '</div>' +
+          '</section>';
+        });
+      }
+    }
+    html += '</div>';
+    el.innerHTML = html;
+    if (mapView) mapMount(el, 'g6');
+    el.onclick = function (e) {
+      const t = e.target.closest ? e.target.closest('[data-qback],[data-qstamina],[data-map-mode],[data-g6-no],#orig-g6-next,#orig-g6-claim') : null;
+      if (!t) return;
+      clickSfx();
+      if (t.dataset.qstamina) { openStaminaModal(); return; }
+      if (t.dataset.qback === 'hub') { questView = 'hub'; renderStoryTab(); return; }
+      if (t.dataset.mapMode) { setMapMode('g6', t.dataset.mapMode); renderStoryTab(); return; }
+      if (t.id === 'orig-g6-claim') { claimG6AndShow(); return; }
+      const isNode = !!(t.classList && t.classList.contains('map-node'));
+      let no = null;
+      if (t.getAttribute('data-g6-no')) no = Number(t.getAttribute('data-g6-no'));
+      else if (t.id === 'orig-g6-next' && t.dataset.g6Next) no = Number(t.dataset.g6Next);
+      if (!no) return;
+      if (isNode || (unlockedSeries && mapMode('g6') === 'map' && t.id === 'orig-g6-next')) { mapWalkThen(el, 'g6', no, function () { openG6Episode(no); }); return; }
+      openG6Episode(no);
+    };
+  }
+
+
+  /* ============================================================
      v106: 🗺️ 에린 월드맵 + 캐릭터 이동 (G1 · G2 · G3·G4 확장팩)
      ------------------------------------------------------------
      · MAP_DEFS — 시리즈별 거점(노드)·지역 테이블(좌표는 지도 박스 기준 %).
-       추후 G5 · G6 는 MAP_DEFS.g5 / MAP_DEFS.g6 를 같은 형식으로 추가하면 지도·경로·이동 연출이 그대로 붙는다.
+       v107: MAP_DEFS.g5 · MAP_DEFS.g6 (10화 · 5챕터 × 2화) 추가 — 같은 형식으로 지도·경로·이동 연출 연동.
      · 지도 ↔ 목록 1탭 토글(기본값 🗺️ 지도) — 저장: md_story_map_mode
      · 노드 상태: cleared(✓ 금빛 + 완료된 길 황금 실선) · next(맥동 금빛 테두리 + 「현재」) · locked(🔒 흐림)
        · GM(Core.isOwner) 은 전체 해금 표시
@@ -3109,6 +4337,9 @@
   const MAP_WAVE = [0, -0.4, 1.3, 0.6];                /* 밴드 안 구불거림(dy% · 핀·라벨 겹침 방지 하한 -0.4 / 상한 1.3) */
   const MAP_X_LR = [12, 37.5, 63, 88];                /* 왼→오 */
   const MAP_X_RL = [88, 63, 37.5, 12];                /* 오→왼 (지그재그) */
+  const MAP_X_2_LR = [26, 70];                        /* v107: 10화(챕터당 2노드) 왼→오 */
+  const MAP_X_2_RL = [70, 26];                        /* v107: 오→왼 (지그재그) */
+  const MAP_WAVE2 = [0, 1.3];                          /* v107: 2노드 밴드 안 구불거림(dy%) */
   const MAP_PIN_LIFT = 0;                             /* 핀 끝(아래 꼭짓점)이 노드 중심에 닿게 선다 */
   const MAP_MOVE_MS = 560;                            /* 기본 보행 연출(450~700ms 범위) */
   const MAP_DONE_LEN = {};
@@ -3123,6 +4354,18 @@
       const xs = rev ? MAP_X_RL : MAP_X_LR;
       for (let ep = 1; ep <= 4; ep++) {
         out.push({ no: (ch - 1) * 4 + ep, ch: ch, ep: ep, x: xs[ep - 1], y: base + MAP_WAVE[ep - 1] });
+      }
+    }
+    return out;
+  }
+  function buildEp2MapNodes(startRight) {
+    const out = [];
+    for (let ch = 1; ch <= 5; ch++) {
+      const base = MAP_BASE_Y[ch - 1];
+      const rev = startRight ? (ch % 2 === 1) : (ch % 2 === 0);
+      const xs = rev ? MAP_X_2_RL : MAP_X_2_LR;
+      for (let ep = 1; ep <= 2; ep++) {
+        out.push({ no: (ch - 1) * 2 + ep, ch: ch, ep: ep, x: xs[ep - 1], y: base + MAP_WAVE2[ep - 1] });
       }
     }
     return out;
@@ -3169,6 +4412,24 @@
         { no: 6, ch: 'G4', ep: 3, x: 20, y: 75 }
       ],
       code: function (n) { return String(n.no); }
+    },
+    g5: {
+      id: 'g5', series: 'ep', theme: 'g5', title: 'G5 마법의 사막', sub: '10화 · 5챕터',
+      regions: epMapRegions([
+        ['🏜️', '붉은 모래 언덕'], ['🏝️', '신기루 오아시스'], ['🌌', '별이 잠든 고대 유적'],
+        ['🔥', '화염 마법사의 탑'], ['👑', '황금 스핑크스의 왕좌']
+      ], false),
+      nodes: buildEp2MapNodes(false),
+      code: function (n) { return n.ch + '-' + n.ep; }
+    },
+    g6: {
+      id: 'g6', series: 'ep', theme: 'g6', title: 'G6 칠흑의 제국', sub: '10화 · 5챕터',
+      regions: epMapRegions([
+        ['🚪', '검은 철문'], ['🏙️', '잿빛 수도'], ['⛪', '심연의 대성당'],
+        ['🐉', '용기사의 회랑'], ['🖤', '칠흑의 황좌']
+      ], true),
+      nodes: buildEp2MapNodes(true),
+      code: function (n) { return n.ch + '-' + n.ep; }
     }
   };
 
@@ -3187,6 +4448,12 @@
     }
     if (id === 'g34') {
       return { gm: gm, cleared: g34Cleared(), isCleared: g34IsCleared, isUnlocked: function (no) { return gm || g34Unlocked(no); }, next: g34Next(), open: true, byNo: g34ByNo };
+    }
+    if (id === 'g5') {
+      return { gm: gm, cleared: g5Cleared(), isCleared: g5IsCleared, isUnlocked: function (no) { return gm || g5EpisodeUnlocked(no); }, next: g5Next(), open: g5SeriesUnlocked(), byNo: g5ByNo };
+    }
+    if (id === 'g6') {
+      return { gm: gm, cleared: g6Cleared(), isCleared: g6IsCleared, isUnlocked: function (no) { return gm || g6EpisodeUnlocked(no); }, next: g6Next(), open: g6SeriesUnlocked(), byNo: g6ByNo };
     }
     return { gm: gm, cleared: g1Cleared(), isCleared: g1IsCleared, isUnlocked: function (no) { return gm || g1Unlocked(no); }, next: g1Next(), open: true, byNo: g1ByNo };
   }
@@ -3254,7 +4521,7 @@
       const code = def.code(n);
       const glyph = isCleared ? '✓' : (isNext ? '▶' : (unlocked ? '•' : '🔒'));
       const label = isNext ? ('<b>' + esc(code) + '</b><em class="map-node-now">현재</em>') : ('<b>' + esc(code) + '</b>');
-      const attr = id === 'g1' ? (' data-g1-no="' + n.no + '"') : (id === 'g2' ? (' data-g2-no="' + n.no + '"') : (' data-g34-no="' + n.no + '"'));
+      const attr = id === 'g1' ? (' data-g1-no="' + n.no + '"') : (id === 'g2' ? (' data-g2-no="' + n.no + '"') : (id === 'g34' ? (' data-g34-no="' + n.no + '"') : (id === 'g5' ? (' data-g5-no="' + n.no + '"') : (' data-g6-no="' + n.no + '"'))));
       const aria = code + ' ' + nm + ' — ' + (isCleared ? '클리어' : (isNext ? '현재 진행' : (unlocked ? '도전 가능' : '잠김')));
       return '<button type="button" class="map-node ' + state + '" data-map-no="' + n.no + '" data-state="' + state + '"' + attr +
         ' style="left:' + n.x + '%; top:' + n.y + '%;" title="' + esc(aria) + '" aria-label="' + esc(aria) + '">' +
@@ -3468,6 +4735,8 @@
           if (!MD.UI || MD.UI.current !== 'story') return;
           if (!MAP_DEFS[questView] || mapMode(questView) !== 'map') return;
           if (questView === 'g2' && !g2SeriesUnlocked()) return;
+          if (questView === 'g5' && !g5SeriesUnlocked()) return;
+          if (questView === 'g6' && !g6SeriesUnlocked()) return;
           renderStoryTab();
         } catch (e) { }
       }, 220);
@@ -3484,6 +4753,13 @@
     startG1Battle: startG1Battle,
     openG2Episode: openG2Episode,
     startG2Battle: startG2Battle,
+    /* v107: 🏜️ G5 「마법의 사막」 · 🖤 G6 「칠흑의 제국」 */
+    openG5Episode: openG5Episode,
+    startG5Battle: startG5Battle,
+    claimG5: claimG5AndShow,
+    openG6Episode: openG6Episode,
+    startG6Battle: startG6Battle,
+    claimG6: claimG6AndShow,
     /* v94: 🧬 분석형 종족·속성 조합 도감 */
     openCodex: openCodex,
     codexSummary: codexSummary,
@@ -3496,7 +4772,9 @@
     staminaChipHTML: hubStaminaHTML,
     /* 테스트·다른 모듈용: 스토리 G1 · G2 요약 */
     g1Progress: function () { return { cleared: g1Cleared(), next: g1Next() ? g1Next().no : null, total: G1_STORY.length }; },
-    g2Progress: function () { return { cleared: g2Cleared(), next: g2Next() ? g2Next().no : null, total: G2_STORY.length, unlocked: g2SeriesUnlocked(), claimed: g2Claimed() }; }
+    g2Progress: function () { return { cleared: g2Cleared(), next: g2Next() ? g2Next().no : null, total: G2_STORY.length, unlocked: g2SeriesUnlocked(), claimed: g2Claimed() }; },
+    g5Progress: function () { return { cleared: g5Cleared(), next: g5Next() ? g5Next().no : null, total: G5_STORY.length, unlocked: g5SeriesUnlocked(), claimed: g5Claimed() }; },
+    g6Progress: function () { return { cleared: g6Cleared(), next: g6Next() ? g6Next().no : null, total: G6_STORY.length, unlocked: g6SeriesUnlocked(), claimed: g6Claimed() }; }
   };
 
   /* ---------- 화면 이동 시 허브 뷰 초기화 (orig-ui.onShow 래핑) ---------- */

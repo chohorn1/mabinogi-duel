@@ -2129,7 +2129,7 @@
               </div>
               <button type="button" id="gm-auto-continue-toggle" class="scene-switch gm-auto-switch ${gmContOn ? 'on' : ''}" data-gm-cont-toggle role="switch" aria-checked="${gmContOn ? 'true' : 'false'}" aria-label="연속 자동 ${gmContOn ? '켜짐' : '꺼짐'}"><i class="knob"></i></button>
             </div>
-            <div id="gm-auto-continue-state" data-gm-cont-on="${gmContOn ? '1' : '0'}" data-modes="tower,expedition,challenge,raid,g1,g2,g34,classic,quick,arena,arena-classic,arena-training,draft,daily" style="font-size:11px;color:${gmContOn ? '#9df0b8' : 'var(--dim)'}">${gmContOn ? '● 현재 ON — 무한의 탑·원정·제약 챌린지·거대 보스·G1~G4·클래식 스토리·빠른 대전·아레나·드래프트·오늘의 미션·특훈에서 승리 시 다음 단계로 자동 진행합니다. (아레나 패배 후 자동 재도전 · 사람과의 PvP 제외)' : '○ 현재 OFF — 승리 결과 화면에서 멈춥니다.'}</div>
+            <div id="gm-auto-continue-state" data-gm-cont-on="${gmContOn ? '1' : '0'}" data-modes="tower,expedition,challenge,raid,g1,g2,g34,g5,g6,classic,quick,arena,arena-classic,arena-training,draft,daily" style="font-size:11px;color:${gmContOn ? '#9df0b8' : 'var(--dim)'}">${gmContOn ? '● 현재 ON — 무한의 탑·원정·제약 챌린지·거대 보스·G1~G6·클래식 스토리·빠른 대전·아레나·드래프트·오늘의 미션·특훈에서 승리 시 다음 단계로 자동 진행합니다. (아레나 패배 후 자동 재도전 · 사람과의 PvP 제외)' : '○ 현재 OFF — 승리 결과 화면에서 멈춥니다.'}</div>
           </div>
           ${window.IS_WEB_BUILD ? `<div id="gm-gift-gen" style="margin-top:4px;padding:12px;border-radius:12px;background:rgba(255,220,140,.07);border:1px solid rgba(255,220,140,.3);display:flex;flex-direction:column;gap:8px">
             <b style="font-family:var(--f-head);font-size:16px;color:#ffe9b0">🎁 선물 코드·링크 자동 생성기</b>
@@ -2175,7 +2175,7 @@
             <button class="btn" id="prof-coupon-redeem" type="button" style="white-space:nowrap">선물 받기</button>
           </div>
         </div>` : ''}
-        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v106' : 'app v106'}</div>
+        <div class="prof-footer" id="prof-version">Erin Arena · ${window.IS_WEB_BUILD ? 'web v107' : 'app v107'}</div>
       </div>`;
     bindBack(el);
     /* v21: 프로필 사진(아바타) 변경 — 상단 원형 초상화를 탭하면 보유 카드 일러스트 선택 모달이 열린다 */

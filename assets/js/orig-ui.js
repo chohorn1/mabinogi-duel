@@ -19,7 +19,7 @@
 (function (MD) {
   'use strict';
   const O = MD.Orig = MD.Orig || {};
-  O.VERSION = 'v106';
+  O.VERSION = 'v107';
 
   /* ---------------- v47: 원작 요일 효과 옵션 토글 (기본 OFF · 스토리/PvP 제외) ---------------- */
   O.DAY_KEY = 'md_orig_dayeffect';
@@ -252,7 +252,7 @@
         row('market', IC.market, '거래소', '') +
         row('craft', IC.craft, '카드 조합소', '✦ ' + fmt(w.starlight)) +
       '</div>' +
-      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v106<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
+      '<div class="orig-sheet-foot">마비노기 듀얼: 에린 아레나 · 원작풍 v107<br>카드 ' + MD.CARDS.length + '장 · 도감 ' + coll + '장 · 플레이어 Lv.' + lv + '</div>';
   };
 
   function handleSheetAction(act) {
@@ -1163,6 +1163,12 @@
         out.detail = (meta.stage && meta.stage.title) || '';
       } else if (meta.g34) {
         out.title = '⚡ G3·G4 ' + (meta.epNo || 1) + '/6';
+        out.detail = (meta.stage && meta.stage.title) || '';
+      } else if (meta.g5) {
+        out.title = '🏜️ G5 ' + (meta.epNo || 1) + '화';
+        out.detail = (meta.stage && meta.stage.title) || '';
+      } else if (meta.g6) {
+        out.title = '🖤 G6 ' + (meta.epNo || 1) + '화';
         out.detail = (meta.stage && meta.stage.title) || '';
       } else if (meta.origArena && meta.training) {
         out.title = (meta.training === 'ghost' ? '🪞 거울유령 특훈' : '🐱 고양이 상인 특훈');
